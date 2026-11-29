@@ -39,6 +39,10 @@ public class DemoSeedRunner implements CommandLineRunner {
     private static final Logger log = LoggerFactory.getLogger(DemoSeedRunner.class);
     private static final String IDEMPOTENZ_SLUG = "fc-beispiel-zuerich";
     private static final String BILD_CONTENT_TYPE = "image/svg+xml";
+    static final List<DemoOrganisationUmbenennung> DEMO_ORGANISATIONS_UMBENENNUNGEN = List.of(
+            new DemoOrganisationUmbenennung("toppharm-apotheken", "Apotheke am Platz", "apotheke-am-platz"),
+            new DemoOrganisationUmbenennung("biosuisse-foods", "Bio Muster Foods", "bio-muster-foods")
+    );
     private static final List<String> PROJEKT_BILDER = List.of(
             "sommerfest-2026",
             "junioren-camp-2026",
@@ -58,8 +62,8 @@ public class DemoSeedRunner implements CommandLineRunner {
             "vitafresh-basel",
             "selbsthilfe-aargau",
             "muster-versicherung",
-            "toppharm-apotheken",
-            "biosuisse-foods"
+            "apotheke-am-platz",
+            "bio-muster-foods"
     );
 
     private final AppUserRepository userRepository;
@@ -97,7 +101,22 @@ public class DemoSeedRunner implements CommandLineRunner {
             log.info("DEMO-Seed: Daten existieren bereits (Slug {} vorhanden) — übersprungen.", IDEMPOTENZ_SLUG);
         }
 
+        benenneDemoOrganisationenUm();
         erstelleDemoBilder();
+    }
+
+    private void benenneDemoOrganisationenUm() {
+        for (DemoOrganisationUmbenennung umbenennung : DEMO_ORGANISATIONS_UMBENENNUNGEN) {
+            var organisation = orgRepository.findBySlug(umbenennung.alterSlug());
+            if (organisation.isEmpty() || orgRepository.existsBySlug(umbenennung.neuerSlug())) {
+                continue;
+            }
+
+            Organisation zuAendern = organisation.get();
+            zuAendern.setName(umbenennung.neuerName());
+            zuAendern.setSlug(umbenennung.neuerSlug());
+            orgRepository.save(zuAendern);
+        }
     }
 
     private void erstelleDemoDaten() {
@@ -123,9 +142,9 @@ public class DemoSeedRunner implements CommandLineRunner {
         List<Organisation> sponsoren = new ArrayList<>();
         sponsoren.add(erstelleSponsor("Muster Versicherung", "muster-versicherung", SponsorBranche.VERSICHERUNG,
                 "Fiktive Krankenversicherung mit Fokus auf Prävention und Gesundheitsförderung."));
-        sponsoren.add(erstelleSponsor("TopPharm Apotheken", "toppharm-apotheken", SponsorBranche.PHARMA,
-                "Schweizer Apothekenkette mit 100+ Standorten. Partner für Gesundheitsberatung und Prävention."));
-        sponsoren.add(erstelleSponsor("BioSuisse Foods", "biosuisse-foods", SponsorBranche.LEBENSMITTEL,
+        sponsoren.add(erstelleSponsor("Apotheke am Platz", "apotheke-am-platz", SponsorBranche.PHARMA,
+                "Beispiel-Apotheke mit Fokus auf Gesundheitsberatung und Prävention."));
+        sponsoren.add(erstelleSponsor("Bio Muster Foods", "bio-muster-foods", SponsorBranche.LEBENSMITTEL,
                 "Nachhaltiger Lebensmittelhersteller mit Schwerpunkt auf biologischer Produktion."));
 
         // Mitgliedschaften (Demo-Admin ist überall Owner)
@@ -314,5 +333,7 @@ public class DemoSeedRunner implements CommandLineRunner {
         }
         anfrageRepository.save(anfrage);
     }
+
+    record DemoOrganisationUmbenennung(String alterSlug, String neuerName, String neuerSlug) {}
 }
 
