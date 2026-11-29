@@ -53,7 +53,7 @@ passenden Sponsoren.
 ### Sekundär: Marken mit Health-Affinität
 
 - Krankenkassen (CSS, Helsana, Swica, Sanitas, ÖKK, Sympany, Concordia, Visana ...)
-- Apotheken-Ketten (Galenica/Amavita, TopPharm, Coop Vitality)
+- Apotheken-Ketten und -Gruppen
 - Lebensmittel mit Gesundheitsbezug (Bio-Marken, Sportnahrung, Migros/Coop Health-Linien)
 - Fitness- und Sportartikel-Marken
 - Stiftungen mit Schwerpunkt Gesundheit / Bewegung

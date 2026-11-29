@@ -58,19 +58,22 @@ public class MedienAssetService {
                 ? datei.getOriginalFilename()
                 : "upload-" + UUID.randomUUID();
 
-        String pfad = entityTyp.name().toLowerCase() + "/" + entityId + "/" + UUID.randomUUID() + "-" + dateiname;
+        String pfad = erstelleStoragePfad(entityTyp, entityId, dateiname);
         String gespeicherterPfad = storageService.speichere(datei, pfad);
 
-        MedienAsset asset = new MedienAsset();
-        asset.setDateiname(dateiname);
-        asset.setContentType(datei.getContentType());
-        asset.setGroesseBytes(datei.getSize());
-        asset.setStoragePfad(gespeicherterPfad);
-        asset.setEntityTyp(entityTyp);
-        asset.setEntityId(entityId);
-        asset.setAssetTyp(assetTyp);
+        return repository.save(erstelleAsset(dateiname, datei.getContentType(), datei.getSize(),
+                gespeicherterPfad, entityTyp, entityId, assetTyp));
+    }
 
-        return repository.save(asset);
+    public MedienAsset speichereBytes(byte[] inhalt, String dateiname, String contentType,
+                                      EntityTyp entityTyp, UUID entityId, AssetTyp assetTyp) {
+        validiereBytes(inhalt, contentType, entityTyp, entityId);
+
+        String gespeicherterPfad = storageService.speichereBytes(
+                inhalt, contentType, erstelleStoragePfad(entityTyp, entityId, dateiname));
+
+        return repository.save(erstelleAsset(dateiname, contentType, inhalt.length,
+                gespeicherterPfad, entityTyp, entityId, assetTyp));
     }
 
     /**
@@ -193,7 +196,18 @@ public class MedienAssetService {
         if (datei == null || datei.isEmpty()) {
             throw new IllegalArgumentException("Keine Datei hochgeladen");
         }
-        String contentType = datei.getContentType();
+        validiereContentTypeUndGroesse(datei.getContentType(), datei.getSize(), entityTyp, entityId);
+    }
+
+    private void validiereBytes(byte[] inhalt, String contentType, EntityTyp entityTyp, UUID entityId) {
+        if (inhalt == null || inhalt.length == 0) {
+            throw new IllegalArgumentException("Keine Datei hochgeladen");
+        }
+        validiereContentTypeUndGroesse(contentType, inhalt.length, entityTyp, entityId);
+    }
+
+    private void validiereContentTypeUndGroesse(String contentType, long groesse,
+                                                 EntityTyp entityTyp, UUID entityId) {
         boolean istBild = ERLAUBTE_BILD_TYPES.contains(contentType);
         boolean istDokument = ERLAUBTE_DOKUMENT_TYPES.contains(contentType);
         if (!istBild && !istDokument) {
@@ -202,7 +216,7 @@ public class MedienAssetService {
                     + ". Erlaubt: Bilder (JPEG, PNG, WebP) oder Dokumente (PDF, PPTX, DOCX, XLSX)");
         }
         long maxBytes = istDokument ? MAX_DOKUMENT_BYTES : MAX_GROESSE_BYTES;
-        if (datei.getSize() > maxBytes) {
+        if (groesse > maxBytes) {
             throw new IllegalArgumentException(
                     "Datei zu gross (max. " + (maxBytes / 1024 / 1024) + " MB)");
         }
@@ -210,6 +224,23 @@ public class MedienAssetService {
         if (anzahl >= MAX_ASSETS_PRO_ENTITY) {
             throw new IllegalArgumentException("Maximum von " + MAX_ASSETS_PRO_ENTITY + " Medien pro Entity erreicht");
         }
+    }
+
+    private String erstelleStoragePfad(EntityTyp entityTyp, UUID entityId, String dateiname) {
+        return entityTyp.name().toLowerCase() + "/" + entityId + "/" + UUID.randomUUID() + "-" + dateiname;
+    }
+
+    private MedienAsset erstelleAsset(String dateiname, String contentType, long groesseBytes,
+                                      String storagePfad, EntityTyp entityTyp, UUID entityId, AssetTyp assetTyp) {
+        MedienAsset asset = new MedienAsset();
+        asset.setDateiname(dateiname);
+        asset.setContentType(contentType);
+        asset.setGroesseBytes(groesseBytes);
+        asset.setStoragePfad(storagePfad);
+        asset.setEntityTyp(entityTyp);
+        asset.setEntityId(entityId);
+        asset.setAssetTyp(assetTyp);
+        return asset;
     }
 }
 

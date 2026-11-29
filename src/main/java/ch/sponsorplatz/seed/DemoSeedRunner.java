@@ -12,20 +12,24 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Erstellt Beispiel-Daten im Profil "demo" für Stakeholder-Präsentationen
  * und Validierungs-Interviews.
  *
- * <p>Idempotent: Wenn der erste Verein-Slug bereits existiert, wird nichts angelegt.
+ * <p>Idempotent: Bereits vorhandene Demo-Daten werden übersprungen; fehlende Bilder werden ergänzt.
  * Aktivierung: {@code spring.profiles.active=demo} oder {@code --spring.profiles.active=demo}.
  */
 @Component
@@ -34,6 +38,32 @@ public class DemoSeedRunner implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DemoSeedRunner.class);
     private static final String IDEMPOTENZ_SLUG = "fc-beispiel-zuerich";
+    static final List<DemoOrganisationUmbenennung> DEMO_ORGANISATIONS_UMBENENNUNGEN = List.of(
+            new DemoOrganisationUmbenennung("toppharm-apotheken", "Apotheke am Platz", "apotheke-am-platz"),
+            new DemoOrganisationUmbenennung("biosuisse-foods", "Bio Muster Foods", "bio-muster-foods")
+    );
+    private static final List<String> PROJEKT_BILDER = List.of(
+            "sommerfest-2026",
+            "junioren-camp-2026",
+            "aqua-reha-programm",
+            "bewegungstag-fuer-alle",
+            "achtsamkeits-retreat",
+            "resilienz-kurs-herbst",
+            "kochkurs-herbst-winter",
+            "schulprojekt-gesund-essen",
+            "peer-beratungs-netzwerk",
+            "jahrestagung-selbsthilfe"
+    );
+    private static final List<String> ORGANISATIONS_BILDER = List.of(
+            "fc-beispiel-zuerich",
+            "rehafit-bern",
+            "mindbalance-luzern",
+            "vitafresh-basel",
+            "selbsthilfe-aargau",
+            "muster-versicherung",
+            "apotheke-am-platz",
+            "bio-muster-foods"
+    );
 
     private final AppUserRepository userRepository;
     private final OrganisationRepository orgRepository;
@@ -41,6 +71,7 @@ public class DemoSeedRunner implements CommandLineRunner {
     private final ProjektRepository projektRepository;
     private final SponsoringPaketRepository paketRepository;
     private final SponsoringAnfrageRepository anfrageRepository;
+    private final MedienAssetService medienAssetService;
     private final PasswordEncoder encoder;
 
     public DemoSeedRunner(AppUserRepository userRepository,
@@ -49,6 +80,7 @@ public class DemoSeedRunner implements CommandLineRunner {
                           ProjektRepository projektRepository,
                           SponsoringPaketRepository paketRepository,
                           SponsoringAnfrageRepository anfrageRepository,
+                          MedienAssetService medienAssetService,
                           PasswordEncoder encoder) {
         this.userRepository = userRepository;
         this.orgRepository = orgRepository;
@@ -56,16 +88,37 @@ public class DemoSeedRunner implements CommandLineRunner {
         this.projektRepository = projektRepository;
         this.paketRepository = paketRepository;
         this.anfrageRepository = anfrageRepository;
+        this.medienAssetService = medienAssetService;
         this.encoder = encoder;
     }
 
     @Override
     public void run(String... args) {
-        if (orgRepository.findBySlug(IDEMPOTENZ_SLUG).isPresent()) {
+        if (orgRepository.findBySlug(IDEMPOTENZ_SLUG).isEmpty()) {
+            erstelleDemoDaten();
+        } else {
             log.info("DEMO-Seed: Daten existieren bereits (Slug {} vorhanden) — übersprungen.", IDEMPOTENZ_SLUG);
-            return;
         }
 
+        benenneDemoOrganisationenUm();
+        erstelleDemoBilder();
+    }
+
+    private void benenneDemoOrganisationenUm() {
+        for (DemoOrganisationUmbenennung umbenennung : DEMO_ORGANISATIONS_UMBENENNUNGEN) {
+            var organisation = orgRepository.findBySlug(umbenennung.alterSlug());
+            if (organisation.isEmpty() || orgRepository.existsBySlug(umbenennung.neuerSlug())) {
+                continue;
+            }
+
+            Organisation zuAendern = organisation.get();
+            zuAendern.setName(umbenennung.neuerName());
+            zuAendern.setSlug(umbenennung.neuerSlug());
+            orgRepository.save(zuAendern);
+        }
+    }
+
+    private void erstelleDemoDaten() {
         log.info("DEMO-Seed: Erstelle Beispiel-Daten für Demo-Betrieb...");
 
         // Demo-User (Admin für alle Demos)
@@ -88,9 +141,9 @@ public class DemoSeedRunner implements CommandLineRunner {
         List<Organisation> sponsoren = new ArrayList<>();
         sponsoren.add(erstelleSponsor("Muster Versicherung", "muster-versicherung", SponsorBranche.VERSICHERUNG,
                 "Fiktive Krankenversicherung mit Fokus auf Prävention und Gesundheitsförderung."));
-        sponsoren.add(erstelleSponsor("TopPharm Apotheken", "toppharm-apotheken", SponsorBranche.PHARMA,
-                "Schweizer Apothekenkette mit 100+ Standorten. Partner für Gesundheitsberatung und Prävention."));
-        sponsoren.add(erstelleSponsor("BioSuisse Foods", "biosuisse-foods", SponsorBranche.LEBENSMITTEL,
+        sponsoren.add(erstelleSponsor("Apotheke am Platz", "apotheke-am-platz", SponsorBranche.PHARMA,
+                "Beispiel-Apotheke mit Fokus auf Gesundheitsberatung und Prävention."));
+        sponsoren.add(erstelleSponsor("Bio Muster Foods", "bio-muster-foods", SponsorBranche.LEBENSMITTEL,
                 "Nachhaltiger Lebensmittelhersteller mit Schwerpunkt auf biologischer Produktion."));
 
         // Mitgliedschaften (Demo-Admin ist überall Owner)
@@ -155,6 +208,54 @@ public class DemoSeedRunner implements CommandLineRunner {
 
         log.info("DEMO-Seed: {} Vereine, {} Sponsor-Orgs, {} Projekte, {} Anfragen erstellt.",
                 vereine.size(), sponsoren.size(), projekte.size(), 5);
+    }
+
+    private void erstelleDemoBilder() {
+        for (String slug : PROJEKT_BILDER) {
+            projektRepository.findBySlug(slug).ifPresentOrElse(
+                    projekt -> erstelleBildWennFehlt("projekte", slug, ".jpg", EntityTyp.PROJEKT,
+                            projekt.getId(), AssetTyp.COVER),
+                    () -> log.warn("DEMO-Bild übersprungen: Projekt-Slug {} fehlt.", slug));
+        }
+        for (String slug : ORGANISATIONS_BILDER) {
+            orgRepository.findBySlug(slug).ifPresentOrElse(
+                    organisation -> erstelleBildWennFehlt("organisationen", slug, ".svg", EntityTyp.ORGANISATION,
+                            organisation.getId(), AssetTyp.LOGO),
+                    () -> log.warn("DEMO-Bild übersprungen: Organisations-Slug {} fehlt.", slug));
+        }
+    }
+
+    private void erstelleBildWennFehlt(String ordner, String slug, String dateiendung, EntityTyp entityTyp,
+                                       UUID entityId, AssetTyp assetTyp) {
+        boolean vorhanden = medienAssetService.findeNachEntity(entityTyp, entityId).stream()
+                .anyMatch(asset -> asset.getAssetTyp() == assetTyp);
+        if (vorhanden) {
+            return;
+        }
+
+        String dateiname = slug + dateiendung;
+        ClassPathResource datei = new ClassPathResource("seed/demo-bilder/" + ordner + "/" + dateiname);
+        if (!datei.exists()) {
+            log.warn("DEMO-Bild übersprungen: Ressource für Slug {} fehlt.", slug);
+            return;
+        }
+
+        try (InputStream inhalt = datei.getInputStream()) {
+            medienAssetService.speichereBytes(inhalt.readAllBytes(), dateiname, contentTypeFuerDatei(dateiname),
+                    entityTyp, entityId, assetTyp);
+        } catch (IOException e) {
+            throw new IllegalStateException("Demo-Bild konnte nicht gelesen werden.", e);
+        }
+    }
+
+    private String contentTypeFuerDatei(String dateiname) {
+        if (dateiname.endsWith(".jpg")) {
+            return "image/jpeg";
+        }
+        if (dateiname.endsWith(".svg")) {
+            return "image/svg+xml";
+        }
+        throw new IllegalArgumentException("Unbekannte Dateiendung für Demo-Bild.");
     }
 
     private AppUser erstelleUser(String email, String name, String passwort, PlatformRolle rolle) {
@@ -242,5 +343,7 @@ public class DemoSeedRunner implements CommandLineRunner {
         }
         anfrageRepository.save(anfrage);
     }
+
+    record DemoOrganisationUmbenennung(String alterSlug, String neuerName, String neuerSlug) {}
 }
 

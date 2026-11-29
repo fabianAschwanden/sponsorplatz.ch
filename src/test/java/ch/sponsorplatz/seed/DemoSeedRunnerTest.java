@@ -29,11 +29,12 @@ class DemoSeedRunnerTest {
     @Mock private ProjektRepository projektRepository;
     @Mock private SponsoringPaketRepository paketRepository;
     @Mock private SponsoringAnfrageRepository anfrageRepository;
+    @Mock private MedienAssetService medienAssetService;
     @Mock private PasswordEncoder encoder;
 
     private DemoSeedRunner erstelleRunner() {
         return new DemoSeedRunner(userRepository, orgRepository, mitgliedschaftRepository,
-                projektRepository, paketRepository, anfrageRepository, encoder);
+                projektRepository, paketRepository, anfrageRepository, medienAssetService, encoder);
     }
 
     /** SEED-01: DemoSeedRunner erstellt konsistente Daten (Vereine, Projekte, Anfragen). */
@@ -83,6 +84,25 @@ class DemoSeedRunnerTest {
         // Keine neuen Orgs/Projekte angelegt
         verify(orgRepository, never()).save(any());
         verify(projektRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Ein vorhandenes Organisationslogo wird beim erneuten Seed nicht dupliziert")
+    void vorhandenesLogoWirdNichtDupliziert() {
+        Organisation organisation = new Organisation();
+        organisation.setId(java.util.UUID.randomUUID());
+        organisation.setSlug("fc-beispiel-zuerich");
+        when(orgRepository.findBySlug("fc-beispiel-zuerich")).thenReturn(Optional.of(organisation));
+
+        MedienAsset logo = new MedienAsset();
+        logo.setAssetTyp(AssetTyp.LOGO);
+        when(medienAssetService.findeNachEntity(EntityTyp.ORGANISATION, organisation.getId()))
+                .thenReturn(List.of(logo));
+
+        erstelleRunner().run();
+
+        verify(medienAssetService, never()).speichereBytes(
+                any(), any(), any(), any(), any(), any());
     }
 }
 
