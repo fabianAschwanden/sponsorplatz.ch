@@ -38,7 +38,6 @@ public class DemoSeedRunner implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DemoSeedRunner.class);
     private static final String IDEMPOTENZ_SLUG = "fc-beispiel-zuerich";
-    private static final String BILD_CONTENT_TYPE = "image/svg+xml";
     static final List<DemoOrganisationUmbenennung> DEMO_ORGANISATIONS_UMBENENNUNGEN = List.of(
             new DemoOrganisationUmbenennung("toppharm-apotheken", "Apotheke am Platz", "apotheke-am-platz"),
             new DemoOrganisationUmbenennung("biosuisse-foods", "Bio Muster Foods", "bio-muster-foods")
@@ -214,19 +213,19 @@ public class DemoSeedRunner implements CommandLineRunner {
     private void erstelleDemoBilder() {
         for (String slug : PROJEKT_BILDER) {
             projektRepository.findBySlug(slug).ifPresentOrElse(
-                    projekt -> erstelleBildWennFehlt("projekte", slug, EntityTyp.PROJEKT,
+                    projekt -> erstelleBildWennFehlt("projekte", slug, ".jpg", EntityTyp.PROJEKT,
                             projekt.getId(), AssetTyp.COVER),
                     () -> log.warn("DEMO-Bild übersprungen: Projekt-Slug {} fehlt.", slug));
         }
         for (String slug : ORGANISATIONS_BILDER) {
             orgRepository.findBySlug(slug).ifPresentOrElse(
-                    organisation -> erstelleBildWennFehlt("organisationen", slug, EntityTyp.ORGANISATION,
+                    organisation -> erstelleBildWennFehlt("organisationen", slug, ".svg", EntityTyp.ORGANISATION,
                             organisation.getId(), AssetTyp.LOGO),
                     () -> log.warn("DEMO-Bild übersprungen: Organisations-Slug {} fehlt.", slug));
         }
     }
 
-    private void erstelleBildWennFehlt(String ordner, String slug, EntityTyp entityTyp,
+    private void erstelleBildWennFehlt(String ordner, String slug, String dateiendung, EntityTyp entityTyp,
                                        UUID entityId, AssetTyp assetTyp) {
         boolean vorhanden = medienAssetService.findeNachEntity(entityTyp, entityId).stream()
                 .anyMatch(asset -> asset.getAssetTyp() == assetTyp);
@@ -234,18 +233,29 @@ public class DemoSeedRunner implements CommandLineRunner {
             return;
         }
 
-        ClassPathResource datei = new ClassPathResource("seed/demo-bilder/" + ordner + "/" + slug + ".svg");
+        String dateiname = slug + dateiendung;
+        ClassPathResource datei = new ClassPathResource("seed/demo-bilder/" + ordner + "/" + dateiname);
         if (!datei.exists()) {
             log.warn("DEMO-Bild übersprungen: Ressource für Slug {} fehlt.", slug);
             return;
         }
 
         try (InputStream inhalt = datei.getInputStream()) {
-            medienAssetService.speichereBytes(inhalt.readAllBytes(), slug + ".svg", BILD_CONTENT_TYPE,
+            medienAssetService.speichereBytes(inhalt.readAllBytes(), dateiname, contentTypeFuerDatei(dateiname),
                     entityTyp, entityId, assetTyp);
         } catch (IOException e) {
             throw new IllegalStateException("Demo-Bild konnte nicht gelesen werden.", e);
         }
+    }
+
+    private String contentTypeFuerDatei(String dateiname) {
+        if (dateiname.endsWith(".jpg")) {
+            return "image/jpeg";
+        }
+        if (dateiname.endsWith(".svg")) {
+            return "image/svg+xml";
+        }
+        throw new IllegalArgumentException("Unbekannte Dateiendung für Demo-Bild.");
     }
 
     private AppUser erstelleUser(String email, String name, String passwort, PlatformRolle rolle) {

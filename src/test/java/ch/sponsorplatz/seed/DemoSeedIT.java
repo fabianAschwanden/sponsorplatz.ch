@@ -115,13 +115,19 @@ class DemoSeedIT {
     void seedErstelltAlleDemoBilder() {
         assertThat(PROJEKT_SLUGS).allSatisfy(slug -> {
             Projekt projekt = projekte.findBySlug(slug).orElseThrow();
-            assertThat(medienAssets.findByEntityTypAndEntityIdAndAssetTypOrderBySortierungAsc(
-                    EntityTyp.PROJEKT, projekt.getId(), AssetTyp.COVER)).hasSize(1);
+            var covers = medienAssets.findByEntityTypAndEntityIdAndAssetTypOrderBySortierungAsc(
+                    EntityTyp.PROJEKT, projekt.getId(), AssetTyp.COVER);
+            assertThat(covers).hasSize(1);
+            assertThat(covers.getFirst().getDateiname()).isEqualTo(slug + ".jpg");
+            assertThat(covers.getFirst().getContentType()).isEqualTo("image/jpeg");
         });
         assertThat(ORGANISATIONS_SLUGS).allSatisfy(slug -> {
             Organisation organisation = organisationen.findBySlug(slug).orElseThrow();
-            assertThat(medienAssets.findByEntityTypAndEntityIdAndAssetTypOrderBySortierungAsc(
-                    EntityTyp.ORGANISATION, organisation.getId(), AssetTyp.LOGO)).hasSize(1);
+            var logos = medienAssets.findByEntityTypAndEntityIdAndAssetTypOrderBySortierungAsc(
+                    EntityTyp.ORGANISATION, organisation.getId(), AssetTyp.LOGO);
+            assertThat(logos).hasSize(1);
+            assertThat(logos.getFirst().getDateiname()).isEqualTo(slug + ".svg");
+            assertThat(logos.getFirst().getContentType()).isEqualTo("image/svg+xml");
         });
     }
 
@@ -182,13 +188,26 @@ class DemoSeedIT {
     }
 
     @Test
-    @DisplayName("Demo-Titelbild wird als SVG-Download ausgeliefert")
-    void demoTitelbildWirdAlsSvgDownloadAusgeliefert() throws Exception {
+    @DisplayName("Demo-Titelbild wird als JPEG inline ausgeliefert")
+    void demoTitelbildWirdAlsJpegInlineAusgeliefert() throws Exception {
         Projekt projekt = projekte.findBySlug("sommerfest-2026").orElseThrow();
         var cover = medienAssets.findByEntityTypAndEntityIdAndAssetTypOrderBySortierungAsc(
                 EntityTyp.PROJEKT, projekt.getId(), AssetTyp.COVER).getFirst();
 
         mockMvc.perform(get("/medien/{id}", cover.getId()))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "image/jpeg"))
+                .andExpect(header().string("Content-Disposition", "inline"));
+    }
+
+    @Test
+    @DisplayName("Demo-Logo wird weiterhin als SVG-Anhang ausgeliefert")
+    void demoLogoWirdAlsSvgAnhangAusgeliefert() throws Exception {
+        Organisation organisation = organisationen.findBySlug("fc-beispiel-zuerich").orElseThrow();
+        var logo = medienAssets.findByEntityTypAndEntityIdAndAssetTypOrderBySortierungAsc(
+                EntityTyp.ORGANISATION, organisation.getId(), AssetTyp.LOGO).getFirst();
+
+        mockMvc.perform(get("/medien/{id}", logo.getId()))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Type", "image/svg+xml"))
                 .andExpect(header().string("Content-Disposition",
