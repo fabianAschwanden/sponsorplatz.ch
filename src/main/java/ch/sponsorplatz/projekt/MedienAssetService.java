@@ -1,10 +1,12 @@
 package ch.sponsorplatz.projekt;
+import ch.sponsorplatz.organisation.OrgStatus;
 import ch.sponsorplatz.shared.storage.StorageService;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -137,6 +139,15 @@ public class MedienAssetService {
     public Optional<MedienAsset> findeCover(EntityTyp entityTyp, UUID entityId) {
         return repository.findFirstByEntityTypAndEntityIdAndAssetTypOrderBySortierungAsc(
                 entityTyp, entityId, AssetTyp.COVER);
+    }
+
+    @Transactional(readOnly = true)
+    public List<MedienAsset> findeOeffentlicheProjektCovers(Collection<UUID> projektIds) {
+        if (projektIds == null || projektIds.isEmpty()) {
+            return List.of();
+        }
+        return repository.findeOeffentlicheProjektCovers(
+                projektIds, EntityTyp.PROJEKT, AssetTyp.COVER, Sichtbarkeit.OEFFENTLICH, OrgStatus.SICHTBAR);
     }
 
     /**

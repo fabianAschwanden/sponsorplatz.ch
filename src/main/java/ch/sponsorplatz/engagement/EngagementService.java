@@ -10,6 +10,7 @@ import ch.sponsorplatz.organisation.OrganisationRepository;
 import ch.sponsorplatz.organisation.OrgStatus;
 import ch.sponsorplatz.shared.exception.NotFoundException;
 import ch.sponsorplatz.shared.medien.OrganisationLogoLookup;
+import ch.sponsorplatz.shared.medien.ProjektCoverLookup;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,13 +34,16 @@ public class EngagementService {
     private final SponsoringAnfrageRepository anfrageRepository;
     private final OrganisationRepository orgRepository;
     private final OrganisationLogoLookup logoLookup;
+    private final ProjektCoverLookup projektCoverLookup;
 
     public EngagementService(SponsoringAnfrageRepository anfrageRepository,
                              OrganisationRepository orgRepository,
-                             OrganisationLogoLookup logoLookup) {
+                             OrganisationLogoLookup logoLookup,
+                             ProjektCoverLookup projektCoverLookup) {
         this.anfrageRepository = anfrageRepository;
         this.orgRepository = orgRepository;
         this.logoLookup = logoLookup;
+        this.projektCoverLookup = projektCoverLookup;
     }
 
     /** Obergrenze der Kandidaten für den Startseiten-Teaser (genug Kanton-Vielfalt vor dem Limit). */
@@ -52,8 +56,10 @@ public class EngagementService {
      * Nur ANGENOMMEN-Anfragen, neueste zuerst.
      */
     public StartseitenTeaser findeStartseitenEngagements(String kantonCode, int anzahl) {
-        List<EngagementView> kandidaten = mitLogos(anfrageRepository.findNeuesteNachStatus(
-                AnfrageStatus.ANGENOMMEN, oeffentlicheOrgStati(), PageRequest.of(0, TEASER_KANDIDATEN)));
+        List<SponsoringAnfrage> anfragen = anfrageRepository.findNeuesteNachStatus(
+                AnfrageStatus.ANGENOMMEN, oeffentlicheOrgStati(), PageRequest.of(0, TEASER_KANDIDATEN));
+        Map<UUID, String> coverUrls = findeProjektCoverUrls(anfragen);
+        List<EngagementView> kandidaten = mitLogos(anfragen, coverUrls);
 
         List<Kanton> verfuegbareKantone = kandidaten.stream()
                 .map(EngagementView::kanton)
@@ -81,17 +87,35 @@ public class EngagementService {
     }
 
     /**
-     * Mappt Anfragen auf Views und reichert jede mit der Verein-Logo-URL an.
-     * Logos werden pro Verein nur einmal nachgeschlagen (Cache), weil ein Verein
-     * mehrfach im Portfolio vorkommen kann.
+     * Mappt Anfragen auf Views und reichert sie mit Verein-Logo- und Projekt-Cover-URL an.
+     * Logos werden pro Verein nur einmal nachgeschlagen, weil ein Verein mehrfach vorkommen kann.
      */
-    private List<EngagementView> mitLogos(List<SponsoringAnfrage> anfragen) {
+    private List<EngagementView> mitLogos(List<SponsoringAnfrage> anfragen, Map<UUID, String> coverUrls) {
         Map<UUID, String> logoCache = new HashMap<>();
-        return anfragen.stream()
-                .map(a -> EngagementView.von(a, logoCache.computeIfAbsent(
-                        EngagementView.vereinVon(a).getId(),
-                        id -> logoLookup.findeLogoUrl(id).orElse(null))))
+        return anfragen.stream().map(a -> {
+                    EngagementView view = EngagementView.von(a, logoCache.computeIfAbsent(
+                            EngagementView.vereinVon(a).getId(),
+                            id -> logoLookup.findeLogoUrl(id).orElse(null)));
+                    UUID projektId = projektId(a);
+                    return view.mitProjektCoverUrl(projektId == null ? null : coverUrls.get(projektId));
+                })
                 .toList();
+    }
+
+    private Map<UUID, String> findeProjektCoverUrls(List<SponsoringAnfrage> anfragen) {
+        List<UUID> projektIds = anfragen.stream()
+                .map(EngagementService::projektId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        return projektIds.isEmpty() ? Map.of() : projektCoverLookup.findeCoverUrls(projektIds);
+    }
+
+    private static UUID projektId(SponsoringAnfrage anfrage) {
+        if (anfrage.getPaket() == null || anfrage.getPaket().getProjekt() == null) {
+            return null;
+        }
+        return anfrage.getPaket().getProjekt().getId();
     }
 
     /**
@@ -108,7 +132,7 @@ public class EngagementService {
         }
         List<EngagementView> alle = mitLogos(
                 anfrageRepository.findByAnfragenderOrgIdAndStatusOrderByCreatedAtDesc(
-                        org.getId(), AnfrageStatus.ANGENOMMEN, oeffentlicheOrgStati()));
+                        org.getId(), AnfrageStatus.ANGENOMMEN, oeffentlicheOrgStati()), Map.of());
         String logoUrl = logoLookup.findeLogoUrl(org.getId()).orElse(null);
         return SchaufensterAnsicht.erstelle(org.getName(), slug, logoUrl, alle, kantonCode, branche);
     }

@@ -9,6 +9,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.util.Optional;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -140,6 +141,28 @@ class MedienAssetServiceTest {
 
         verify(storageService).loesche("projekt/123/bild.jpg");
         verify(repository).delete(asset);
+    }
+
+    @Test
+    void findeCoversLaedtMehrereEntitiesInEinerAbfrage() {
+        List<UUID> projektIds = List.of(UUID.randomUUID(), UUID.randomUUID());
+        List<MedienAsset> covers = List.of(new MedienAsset(), new MedienAsset());
+        when(repository.findeOeffentlicheProjektCovers(
+                projektIds, EntityTyp.PROJEKT, AssetTyp.COVER, Sichtbarkeit.OEFFENTLICH,
+                ch.sponsorplatz.organisation.OrgStatus.SICHTBAR)).thenReturn(covers);
+
+        assertThat(service.findeOeffentlicheProjektCovers(projektIds)).isSameAs(covers);
+
+        verify(repository).findeOeffentlicheProjektCovers(
+                projektIds, EntityTyp.PROJEKT, AssetTyp.COVER, Sichtbarkeit.OEFFENTLICH,
+                ch.sponsorplatz.organisation.OrgStatus.SICHTBAR);
+    }
+
+    @Test
+    void findeCoversMitLeererListeFragtRepositoryNichtAb() {
+        assertThat(service.findeOeffentlicheProjektCovers(List.of())).isEmpty();
+
+        org.mockito.Mockito.verifyNoInteractions(repository);
     }
 
     /** MA-06: Leere Datei wird abgelehnt. */

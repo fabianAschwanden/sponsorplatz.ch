@@ -104,6 +104,6 @@ class SchaufensterAnsichtTest {
 
     private EngagementView ev(String verein, String slug, Branche branche, Kanton kanton) {
         return new EngagementView(UUID.randomUUID(), "Muster Versicherung", "muster-versicherung",
-                verein, slug, branche, null, "Projekt " + slug, "p-" + slug, "Gold", null, kanton, Instant.now());
+                verein, slug, branche, null, "Projekt " + slug, "p-" + slug, null, "Gold", null, kanton, Instant.now());
     }
 }
