@@ -15,6 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -78,6 +79,27 @@ class MedienAssetServiceTest {
 
         assertThat(asset.getContentType()).isEqualTo("image/svg+xml");
         assertThat(asset.getAssetTyp()).isEqualTo(AssetTyp.LOGO);
+    }
+
+    @Test
+    void speichertDemoBytesUeberStorageService() {
+        byte[] inhalt = "<svg/>".getBytes();
+        UUID entityId = UUID.randomUUID();
+        when(repository.countByEntityTypAndEntityId(EntityTyp.PROJEKT, entityId)).thenReturn(0L);
+        when(storageService.speichereBytes(eq(inhalt), eq("image/svg+xml"), anyString()))
+                .thenReturn("projekt/" + entityId + "/demo.svg");
+        when(repository.save(any(MedienAsset.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        MedienAsset asset = service.speichereBytes(
+                inhalt, "demo.svg", "image/svg+xml", EntityTyp.PROJEKT, entityId, AssetTyp.COVER);
+
+        assertThat(asset.getDateiname()).isEqualTo("demo.svg");
+        assertThat(asset.getContentType()).isEqualTo("image/svg+xml");
+        assertThat(asset.getGroesseBytes()).isEqualTo(inhalt.length);
+        assertThat(asset.getEntityTyp()).isEqualTo(EntityTyp.PROJEKT);
+        assertThat(asset.getEntityId()).isEqualTo(entityId);
+        assertThat(asset.getAssetTyp()).isEqualTo(AssetTyp.COVER);
+        verify(storageService).speichereBytes(eq(inhalt), eq("image/svg+xml"), anyString());
     }
 
     /** MA-03: Datei über 5 MB wird abgelehnt. */

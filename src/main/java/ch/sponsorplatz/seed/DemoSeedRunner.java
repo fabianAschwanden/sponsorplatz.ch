@@ -12,20 +12,24 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Erstellt Beispiel-Daten im Profil "demo" für Stakeholder-Präsentationen
  * und Validierungs-Interviews.
  *
- * <p>Idempotent: Wenn der erste Verein-Slug bereits existiert, wird nichts angelegt.
+ * <p>Idempotent: Bereits vorhandene Demo-Daten werden übersprungen; fehlende Bilder werden ergänzt.
  * Aktivierung: {@code spring.profiles.active=demo} oder {@code --spring.profiles.active=demo}.
  */
 @Component
@@ -34,6 +38,29 @@ public class DemoSeedRunner implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DemoSeedRunner.class);
     private static final String IDEMPOTENZ_SLUG = "fc-beispiel-zuerich";
+    private static final String BILD_CONTENT_TYPE = "image/svg+xml";
+    private static final List<String> PROJEKT_BILDER = List.of(
+            "sommerfest-2026",
+            "junioren-camp-2026",
+            "aqua-reha-programm",
+            "bewegungstag-fuer-alle",
+            "achtsamkeits-retreat",
+            "resilienz-kurs-herbst",
+            "kochkurs-herbst-winter",
+            "schulprojekt-gesund-essen",
+            "peer-beratungs-netzwerk",
+            "jahrestagung-selbsthilfe"
+    );
+    private static final List<String> ORGANISATIONS_BILDER = List.of(
+            "fc-beispiel-zuerich",
+            "rehafit-bern",
+            "mindbalance-luzern",
+            "vitafresh-basel",
+            "selbsthilfe-aargau",
+            "muster-versicherung",
+            "toppharm-apotheken",
+            "biosuisse-foods"
+    );
 
     private final AppUserRepository userRepository;
     private final OrganisationRepository orgRepository;
@@ -41,6 +68,7 @@ public class DemoSeedRunner implements CommandLineRunner {
     private final ProjektRepository projektRepository;
     private final SponsoringPaketRepository paketRepository;
     private final SponsoringAnfrageRepository anfrageRepository;
+    private final MedienAssetService medienAssetService;
     private final PasswordEncoder encoder;
 
     public DemoSeedRunner(AppUserRepository userRepository,
@@ -49,6 +77,7 @@ public class DemoSeedRunner implements CommandLineRunner {
                           ProjektRepository projektRepository,
                           SponsoringPaketRepository paketRepository,
                           SponsoringAnfrageRepository anfrageRepository,
+                          MedienAssetService medienAssetService,
                           PasswordEncoder encoder) {
         this.userRepository = userRepository;
         this.orgRepository = orgRepository;
@@ -56,16 +85,22 @@ public class DemoSeedRunner implements CommandLineRunner {
         this.projektRepository = projektRepository;
         this.paketRepository = paketRepository;
         this.anfrageRepository = anfrageRepository;
+        this.medienAssetService = medienAssetService;
         this.encoder = encoder;
     }
 
     @Override
     public void run(String... args) {
-        if (orgRepository.findBySlug(IDEMPOTENZ_SLUG).isPresent()) {
+        if (orgRepository.findBySlug(IDEMPOTENZ_SLUG).isEmpty()) {
+            erstelleDemoDaten();
+        } else {
             log.info("DEMO-Seed: Daten existieren bereits (Slug {} vorhanden) — übersprungen.", IDEMPOTENZ_SLUG);
-            return;
         }
 
+        erstelleDemoBilder();
+    }
+
+    private void erstelleDemoDaten() {
         log.info("DEMO-Seed: Erstelle Beispiel-Daten für Demo-Betrieb...");
 
         // Demo-User (Admin für alle Demos)
@@ -155,6 +190,43 @@ public class DemoSeedRunner implements CommandLineRunner {
 
         log.info("DEMO-Seed: {} Vereine, {} Sponsor-Orgs, {} Projekte, {} Anfragen erstellt.",
                 vereine.size(), sponsoren.size(), projekte.size(), 5);
+    }
+
+    private void erstelleDemoBilder() {
+        for (String slug : PROJEKT_BILDER) {
+            projektRepository.findBySlug(slug).ifPresentOrElse(
+                    projekt -> erstelleBildWennFehlt("projekte", slug, EntityTyp.PROJEKT,
+                            projekt.getId(), AssetTyp.COVER),
+                    () -> log.warn("DEMO-Bild übersprungen: Projekt-Slug {} fehlt.", slug));
+        }
+        for (String slug : ORGANISATIONS_BILDER) {
+            orgRepository.findBySlug(slug).ifPresentOrElse(
+                    organisation -> erstelleBildWennFehlt("organisationen", slug, EntityTyp.ORGANISATION,
+                            organisation.getId(), AssetTyp.LOGO),
+                    () -> log.warn("DEMO-Bild übersprungen: Organisations-Slug {} fehlt.", slug));
+        }
+    }
+
+    private void erstelleBildWennFehlt(String ordner, String slug, EntityTyp entityTyp,
+                                       UUID entityId, AssetTyp assetTyp) {
+        boolean vorhanden = medienAssetService.findeNachEntity(entityTyp, entityId).stream()
+                .anyMatch(asset -> asset.getAssetTyp() == assetTyp);
+        if (vorhanden) {
+            return;
+        }
+
+        ClassPathResource datei = new ClassPathResource("seed/demo-bilder/" + ordner + "/" + slug + ".svg");
+        if (!datei.exists()) {
+            log.warn("DEMO-Bild übersprungen: Ressource für Slug {} fehlt.", slug);
+            return;
+        }
+
+        try (InputStream inhalt = datei.getInputStream()) {
+            medienAssetService.speichereBytes(inhalt.readAllBytes(), slug + ".svg", BILD_CONTENT_TYPE,
+                    entityTyp, entityId, assetTyp);
+        } catch (IOException e) {
+            throw new IllegalStateException("Demo-Bild konnte nicht gelesen werden.", e);
+        }
     }
 
     private AppUser erstelleUser(String email, String name, String passwort, PlatformRolle rolle) {
