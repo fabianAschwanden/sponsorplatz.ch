@@ -31,6 +31,7 @@ public record EngagementView(
         String vereinLogoUrl,
         String projektName,
         String projektSlug,
+        String projektCoverUrl,
         String paketName,
         String region,
         Kanton kanton,
@@ -74,11 +75,17 @@ public record EngagementView(
                 vereinLogoUrl,
                 projekt != null ? projekt.getName() : null,
                 projekt != null ? projekt.getSlug() : null,
+                null,
                 paket != null ? paket.getName() : null,
                 projektOrt,
                 kanton,
                 anfrage.getBeantwortetAm()
         );
+    }
+
+    public EngagementView mitProjektCoverUrl(String url) {
+        return new EngagementView(id, sponsorName, sponsorSlug, vereinName, vereinSlug, vereinBranche,
+                vereinLogoUrl, projektName, projektSlug, url, paketName, region, kanton, angenommenAm);
     }
 }
 

@@ -11,6 +11,7 @@ import ch.sponsorplatz.organisation.OrganisationRepository;
 import ch.sponsorplatz.projekt.Projekt;
 import ch.sponsorplatz.projekt.SponsoringPaket;
 import ch.sponsorplatz.shared.medien.OrganisationLogoLookup;
+import ch.sponsorplatz.shared.medien.ProjektCoverLookup;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,6 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -35,6 +37,7 @@ class EngagementServiceTest {
     @Mock private SponsoringAnfrageRepository anfrageRepository;
     @Mock private OrganisationRepository orgRepository;
     @Mock private OrganisationLogoLookup logoLookup;
+    @Mock private ProjektCoverLookup projektCoverLookup;
     @InjectMocks private EngagementService service;
 
     @Test
@@ -131,6 +134,28 @@ class EngagementServiceTest {
         assertThat(result.get(0).vereinLogoUrl()).isEqualTo("/medien/v");
     }
 
+    @Test
+    @DisplayName("ENG-09: Titelbilder mehrerer Projekte werden gesammelt zugeordnet")
+    void startseitenEngagementsMitProjektCovers() {
+        Organisation sponsor = erstelleOrg("muster-versicherung", Branche.PRAEVENTION);
+        SponsoringAnfrage ersteAnfrage = erstelleAnfrage(sponsor);
+        SponsoringAnfrage zweiteAnfrage = erstelleAnfrage(sponsor);
+        List<SponsoringAnfrage> anfragen = List.of(ersteAnfrage, zweiteAnfrage);
+        List<UUID> projektIds = anfragen.stream()
+                .map(a -> a.getPaket().getProjekt().getId())
+                .toList();
+        when(anfrageRepository.findNeuesteNachStatus(eq(AnfrageStatus.ANGENOMMEN), any(), any()))
+                .thenReturn(anfragen);
+        when(projektCoverLookup.findeCoverUrls(projektIds))
+                .thenReturn(Map.of(projektIds.get(0), "/medien/cover-1"));
+
+        List<EngagementView> views = service.findeStartseitenEngagements(null, 6).engagements();
+
+        assertThat(views).extracting(EngagementView::projektCoverUrl)
+                .containsExactly("/medien/cover-1", null);
+        org.mockito.Mockito.verify(projektCoverLookup).findeCoverUrls(projektIds);
+    }
+
     private Organisation erstelleOrg(String slug, Branche branche) {
         Organisation org = new Organisation();
         org.setId(UUID.randomUUID());
@@ -147,6 +172,7 @@ class EngagementServiceTest {
     private SponsoringAnfrage erstelleAnfrage(Organisation sponsor) {
         Organisation verein = erstelleOrg("verein-test", Branche.SPORT);
         Projekt p = new Projekt();
+        p.setId(UUID.randomUUID());
         p.setName("Test-Projekt");
         p.setSlug("test-projekt");
         p.setOrt("Zürich");
@@ -168,6 +194,7 @@ class EngagementServiceTest {
         Organisation verein = erstelleOrg("verein-" + ort.toLowerCase(), Branche.SPORT);
         verein.setPostleitzahl(plz);
         Projekt p = new Projekt();
+        p.setId(UUID.randomUUID());
         p.setName("Projekt " + ort);
         p.setSlug("projekt-" + ort.toLowerCase());
         p.setOrt(ort);

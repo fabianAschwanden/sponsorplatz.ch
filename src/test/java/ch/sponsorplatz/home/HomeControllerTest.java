@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -52,7 +53,7 @@ class HomeControllerTest {
     @Test
     void engagementTeaserRendert() throws Exception {
         EngagementView ev = new EngagementView(UUID.randomUUID(), "Muster Versicherung", "muster-versicherung",
-                "FC Beispiel", "fc-beispiel", Branche.SPORT, null, "Sommerfest", "sommerfest", "Gold",
+                "FC Beispiel", "fc-beispiel", Branche.SPORT, null, "Sommerfest", "sommerfest", null, "Gold",
                 "Zürich", Kanton.ZH, Instant.now());
         when(engagementService.findeStartseitenEngagements(any(), anyInt()))
                 .thenReturn(new StartseitenTeaser(List.of(ev), List.of(Kanton.ZH), null, true));
@@ -63,5 +64,37 @@ class HomeControllerTest {
             .andExpect(content().string(containsString("pe-grid")))
             .andExpect(content().string(containsString("FC Beispiel")))
             .andExpect(content().string(containsString("/marken/muster-versicherung/engagements")));
+    }
+
+    @Test
+    void engagementTeaserRendertTitelbild() throws Exception {
+        EngagementView engagement = engagementMitTitelbild("/medien/cover-1");
+        when(engagementService.findeStartseitenEngagements(any(), anyInt()))
+                .thenReturn(new StartseitenTeaser(List.of(engagement), List.of(), null, true));
+
+        String html = mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("class=\"pe-cover\"", "src=\"/medien/cover-1\"", "loading=\"lazy\"", "alt=\"\"");
+    }
+
+    @Test
+    void engagementTeaserOhneTitelbildRendertKeinBild() throws Exception {
+        EngagementView engagement = engagementMitTitelbild(null);
+        when(engagementService.findeStartseitenEngagements(any(), anyInt()))
+                .thenReturn(new StartseitenTeaser(List.of(engagement), List.of(), null, true));
+
+        String html = mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).doesNotContain("class=\"pe-cover\"");
+    }
+
+    private EngagementView engagementMitTitelbild(String coverUrl) {
+        return new EngagementView(UUID.randomUUID(), "Muster Versicherung", "muster-versicherung",
+                "FC Beispiel", "fc-beispiel", Branche.SPORT, null, "Sommerfest", "sommerfest", coverUrl, "Gold",
+                "Zürich", Kanton.ZH, Instant.now());
     }
 }

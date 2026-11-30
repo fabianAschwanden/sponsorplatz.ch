@@ -71,7 +71,7 @@ class EngagementControllerTest {
 
     private SchaufensterAnsicht ansicht(String kantonCode, Branche branche) {
         EngagementView ev = new EngagementView(UUID.randomUUID(), "Muster Versicherung", "muster-versicherung",
-                "FC Beispiel", "fc-beispiel", Branche.SPORT, null, "Sommerfest", "sommerfest", "Gold",
+                "FC Beispiel", "fc-beispiel", Branche.SPORT, null, "Sommerfest", "sommerfest", null, "Gold",
                 "Zürich", ch.sponsorplatz.organisation.Kanton.ZH, Instant.now());
         return SchaufensterAnsicht.erstelle("Muster Versicherung", "muster-versicherung", null,
                 List.of(ev), kantonCode, branche);
