@@ -150,6 +150,18 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("A11Y-19: Home / auf dem Handy ist im hellen Farbschema zugänglich und ohne horizontalen Bildlauf")
+    void homeHandyHell() {
+        pruefeHomeAmHandy(ColorScheme.LIGHT);
+    }
+
+    @Test
+    @DisplayName("A11Y-20: Home / auf dem Handy ist im dunklen Farbschema zugänglich und ohne horizontalen Bildlauf")
+    void homeHandyDunkel() {
+        pruefeHomeAmHandy(ColorScheme.DARK);
+    }
+
+    @Test
     @DisplayName("A11Y-02: /login hat keine kritischen WCAG-Verstösse")
     void login() {
         pruefeSeite("/login");
@@ -275,6 +287,33 @@ class A11ySmokeIT {
                 .setViewportSize(360, 800)
                 .setColorScheme(farbschema))) {
             pruefeMitContext("/pilot", handy);
+        }
+    }
+
+    private void pruefeHomeAmHandy(ColorScheme farbschema) {
+        try (BrowserContext handy = browser.newContext(new Browser.NewContextOptions()
+                .setViewportSize(360, 800)
+                .setColorScheme(farbschema))) {
+            try (Page page = handy.newPage()) {
+                page.navigate("http://localhost:" + port + "/");
+                String dimensionen = (String) page.evaluate(
+                        "() => JSON.stringify({"
+                                + "viewport: document.documentElement.clientWidth,"
+                                + "document: document.documentElement.scrollWidth,"
+                                + "ueberlauf: [...document.querySelectorAll('body *')]"
+                                + ".map(e => ({tag: e.tagName, klasse: e.className,"
+                                + " rechts: Math.round(e.getBoundingClientRect().right),"
+                                + " links: Math.round(e.getBoundingClientRect().left)}))"
+                                + ".filter(e => e.rechts > window.innerWidth || e.links < 0)"
+                                + ".slice(0, 10)"
+                                + "})");
+                assertThat((Boolean) page.evaluate(
+                        "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
+                        .as("Die Startseite darf am Handy nicht horizontal scrollen (%s): %s",
+                                farbschema, dimensionen)
+                        .isTrue();
+            }
+            pruefeMitContext("/", handy);
         }
     }
 

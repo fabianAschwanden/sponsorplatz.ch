@@ -14,7 +14,7 @@
   <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
 </head>
 
-<body class="public-body">
+<body class="public-body home-startseiten-layout">
 
   <a th:replace="~{fragments/a11y :: skip-link}"></a>
 
@@ -253,6 +253,14 @@
   .home-startseite .home-cta-buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: center; }
   .home-startseite .home-cta-pilot { margin: 1.5rem 0 0; font-size: 0.85rem; color: var(--muted); }
   .home-startseite .home-cta-pilot a { color: var(--verein); font-weight: 600; }
+  @media (max-width: 640px) {
+    .home-startseiten-layout .public-topbar { padding: 0.75rem 1rem; }
+    .home-startseiten-layout .public-topbar-inner { flex-wrap: wrap; gap: 0.5rem; }
+    .home-startseiten-layout .public-nav {
+      width: 100%; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem 0.75rem;
+    }
+    .home-startseiten-layout .public-nav a { display: inline-flex; align-items: center; min-height: 44px; }
+  }
 </style>
 
 <th:block th:replace="~{fragments/sentry-browser :: sentry-script}"></th:block>
