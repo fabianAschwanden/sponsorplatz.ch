@@ -31,7 +31,6 @@ public class HomeController {
 
     @GetMapping("/")
     public String index(
-            @RequestParam(required = false) String kanton,
             @RequestParam(required = false) String rolle,
             @RequestParam(required = false) String name,
             HttpServletRequest request,
@@ -41,14 +40,18 @@ public class HomeController {
             // Resolve the deferred token before Thymeleaf flushes this long page.
             csrfToken.getToken();
         }
-        StartseitenTeaser teaser = engagementService.findeStartseitenEngagements(kanton, ANZAHL_TEASER);
+        StartseitenTeaser teaser = engagementService.findeStartseitenEngagements(null, ANZAHL_TEASER);
         model.addAttribute(ModelAttributeNames.AKTIVE_SEITE, "home");
         model.addAttribute("featuredEngagements", teaser.engagements());
-        model.addAttribute("teaserKantone", teaser.verfuegbareKantone());
-        model.addAttribute("teaserKanton", teaser.filterKanton());
         model.addAttribute("teaserVorhanden", teaser.vorhanden());
         model.addAttribute("rolle", "sponsor".equalsIgnoreCase(rolle) ? "sponsor" : "verein");
         model.addAttribute("name", name == null ? "" : name.substring(0, Math.min(name.length(), 150)));
         return "home/index";
+    }
+
+    @GetMapping("/sponsoren")
+    public String sponsoren(Model model) {
+        model.addAttribute(ModelAttributeNames.AKTIVE_SEITE, "sponsoren");
+        return "home/sponsoren";
     }
 }

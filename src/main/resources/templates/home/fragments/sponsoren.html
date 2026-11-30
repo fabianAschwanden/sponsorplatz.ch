@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<section class="section wrap sponsor-content" id="sponsoren" aria-labelledby="sponsors-title"
+         th:fragment="inhalt">
+    <div class="section-head">
+        <p class="kicker" th:text="#{index.sponsors.kicker}">Für Sponsoren</p>
+        <h1 id="sponsors-title" th:text="#{index.sponsors.title}">Findet passende Vereinspakete.</h1>
+        <p class="lead" th:text="#{index.sponsors.intro}">Sucht nach Region und Angebot. Fragt Vereine gezielt an.</p>
+    </div>
+    <div class="search-demo">
+        <p class="sample-label" th:text="#{index.exampleSearch}">Beispielsuche</p>
+        <label for="demo-search" th:text="#{index.sponsors.searchLabel}">Suchbegriff</label>
+        <input id="demo-search" class="field-control" type="search" value="Volleyballverein in Baden"
+               th:placeholder="#{index.sponsors.searchPlaceholder}" placeholder="Sportart oder Region">
+        <button class="btn btn-outline sample-action" type="button" id="demo-reset"
+                th:text="#{index.sponsors.clearSearch}">Suche leeren</button>
+        <div class="search-filters" id="search-filters" aria-live="polite"
+             th:attr="data-search-label=#{index.sponsors.filterSearch},data-active-label=#{index.sponsors.filterActive},data-default-text=#{index.sponsors.filterDefault}">
+            <span class="filter-chip" th:text="#{index.sponsors.filterSport}">Sportart: Volleyball</span>
+            <span class="filter-chip" th:text="#{index.sponsors.filterRegion}">Region: Baden</span>
+        </div>
+        <div class="search-results">
+            <article class="search-result" data-terms="volleyball baden">
+                <h2 th:text="#{index.sponsors.result1Title}">Beispielverein · Region Baden</h2>
+                <p th:text="#{index.sponsors.result1Text}">Standaktion, Schnuppertraining, Newsletter</p>
+            </article>
+            <article class="search-result" data-terms="turnen baden">
+                <h2 th:text="#{index.sponsors.result2Title}">Beispielverein · Region Baden</h2>
+                <p th:text="#{index.sponsors.result2Text}">Wettbewerb, Kurzauftritt</p>
+            </article>
+        </div>
+        <p class="sample-caption" th:text="#{index.sponsors.disclaimer}">Beispiel. Die Treffer sind fiktiv.</p>
+    </div>
+    <aside class="cockpit-preview" aria-labelledby="cockpit-title">
+        <p class="sample-label" th:text="#{index.example}">Beispiel</p>
+        <h2 id="cockpit-title" th:text="#{index.sponsors.cockpitTitle}">Wirkung im Cockpit</h2>
+        <div class="cockpit-metrics">
+            <div><strong>CHF</strong><span th:text="#{index.sponsors.cockpitInvestment}">Einsatz</span></div>
+            <div><strong>—</strong><span th:text="#{index.sponsors.cockpitLeads}">Kontakte mit Einwilligung</span></div>
+            <div><strong>—</strong><span th:text="#{index.sponsors.cockpitCustomers}">Ergebnis</span></div>
+        </div>
+        <p class="sample-caption" th:text="#{index.sponsors.cockpitFootnote}">Schematische Beispielansicht, keine Echtdaten.</p>
+    </aside>
+    <p class="sponsor-action">
+        <a class="btn btn-sponsor" href="/?rolle=sponsor#anmelden" th:text="#{index.sponsors.cta}">Anmelden als Sponsor</a>
+    </p>
+</section>
+</body>
+</html>

@@ -117,10 +117,10 @@ public class SecurityConfig {
         http
                 .authorizeHttpRequests(auth -> {
                     auth
-                        // Öffentlich für anonyme Besucher: Home, Pilot-/Kontakt-Formular + Auth-Flows.
+                        // Öffentlich für anonyme Besucher: Home, Sponsor-Seite, Pilot-/Kontakt-Formular + Auth-Flows.
                         // Marktplatz, Vereine, Marken-Landing, Org-Listing, Sponsor-Self-Reg
                         // erfordern jetzt Login — die /kontakt-Seite ist der einzige Anfrage-Funnel.
-                        .requestMatchers("/", "/css/**", "/fonts/**", "/images/**", "/js/**", "/favicon.ico", "/sitemap.xml").permitAll()
+                        .requestMatchers("/", "/sponsoren", "/css/**", "/fonts/**", "/images/**", "/js/**", "/favicon.ico", "/sitemap.xml").permitAll()
                         .requestMatchers("/plz/**").permitAll()
                         .requestMatchers("/impressum", "/datenschutz", "/agb").permitAll()
                         .requestMatchers("/kontakt", "/pilot", "/pilot/**").permitAll()
@@ -230,10 +230,10 @@ public class SecurityConfig {
         http
                 .authorizeHttpRequests(auth -> {
                     auth
-                        // Öffentlich für anonyme Besucher: Home, Pilot-/Kontakt-Formular + Auth-Flows.
+                        // Öffentlich für anonyme Besucher: Home, Sponsor-Seite, Pilot-/Kontakt-Formular + Auth-Flows.
                         // Marktplatz, Vereine, Marken-Landing, Org-Listing, Sponsor-Self-Reg
                         // erfordern jetzt Login — die /kontakt-Seite ist der einzige Anfrage-Funnel.
-                        .requestMatchers("/", "/css/**", "/fonts/**", "/images/**", "/js/**", "/favicon.ico", "/sitemap.xml").permitAll()
+                        .requestMatchers("/", "/sponsoren", "/css/**", "/fonts/**", "/images/**", "/js/**", "/favicon.ico", "/sitemap.xml").permitAll()
                         .requestMatchers("/plz/**").permitAll()
                         .requestMatchers("/impressum", "/datenschutz", "/agb").permitAll()
                         .requestMatchers("/kontakt", "/pilot", "/pilot/**").permitAll()

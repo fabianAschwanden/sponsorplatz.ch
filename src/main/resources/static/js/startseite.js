@@ -1,20 +1,13 @@
 (() => {
-    const form = document.getElementById("engagement-filter");
-    form?.addEventListener("change", event => {
-        if (event.target instanceof HTMLSelectElement) form.requestSubmit();
-    });
-
     const builder = document.getElementById("builder-preview");
     const builderButtons = [...document.querySelectorAll(".builder-option")];
     const builderName = document.getElementById("builder-package-name");
-    const builderMembers = document.getElementById("builder-members");
     const previewTitle = document.getElementById("builder-preview-title");
     const previewList = document.getElementById("builder-preview-list");
-    const previewCount = document.getElementById("builder-preview-count");
     const activeOffers = new Set(["stand", "newsletter", "schnuppern", "qr", "performance", "member-benefit"]);
 
     function renderBuilder() {
-        if (!builder || !previewList || !previewCount || !previewTitle) return;
+        if (!builder || !previewList || !previewTitle) return;
         const selected = builderButtons.filter(button => button.getAttribute("aria-pressed") === "true");
         previewTitle.textContent = builderName?.value.trim() || builder.dataset.defaultTitle || "";
         previewList.replaceChildren(...selected.map(button => {
@@ -23,22 +16,13 @@
             item.textContent = `${isActive ? builder.dataset.activeLabel : builder.dataset.passiveLabel} · ${button.dataset.label}`;
             return item;
         }));
-        const activeCount = selected.filter(button => activeOffers.has(button.dataset.offer)).length;
-        const passiveCount = selected.length - activeCount;
-        const members = Number.parseInt(builderMembers?.value || "", 10);
-        const detail = Number.isFinite(members) && members > 0
-            ? ` · ${new Intl.NumberFormat(document.documentElement.lang || "de-CH").format(members)} ${builder.dataset.membersLabel}`
-            : "";
-        previewCount.textContent = `${activeCount} ${builder.dataset.activeCountLabel} · ${passiveCount} ${builder.dataset.passiveCountLabel}${detail}`;
     }
 
     builderButtons.forEach(button => button.addEventListener("click", () => {
-        const selected = button.getAttribute("aria-pressed") === "true";
-        button.setAttribute("aria-pressed", String(!selected));
+        button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
         renderBuilder();
     }));
     builderName?.addEventListener("input", renderBuilder);
-    builderMembers?.addEventListener("input", renderBuilder);
     renderBuilder();
 
     const search = document.getElementById("demo-search");
@@ -70,6 +54,9 @@
     const stepStatus = document.getElementById("form-step-status");
     const progress = [...document.querySelectorAll("[data-progress]")];
     const roleField = signup?.querySelector('input[name="rolle"]');
+    const roleChoices = [...(signup?.querySelectorAll("[data-role-choice]") || [])];
+    const roleFields = [...(signup?.querySelectorAll("[data-role-fields]") || [])];
+    const consentLabel = document.getElementById("consent-label");
     let currentStep = 1;
 
     function showStep(step, focus = true) {
@@ -131,71 +118,35 @@
         }
     });
 
-    const quickstart = document.getElementById("quickstart");
-    const quickstartRoleField = quickstart?.querySelector('input[name="quickstartRole"]');
-    const quickstartRoleButtons = [...(quickstart?.querySelectorAll("[data-quickstart-role]") || [])];
-    function chooseQuickstartRole(selectedRole) {
+    function chooseRole(selectedRole) {
         const role = selectedRole === "sponsor" ? "sponsor" : "verein";
-        if (quickstartRoleField instanceof HTMLInputElement) quickstartRoleField.value = role;
         if (roleField instanceof HTMLInputElement) roleField.value = role.toUpperCase();
-        quickstartRoleButtons.forEach(button => {
-            const selected = button.dataset.quickstartRole === role;
-            button.setAttribute("aria-pressed", String(selected));
-            button.classList.toggle("is-selected", selected);
+        roleChoices.forEach(choice => {
+            choice.checked = choice.dataset.roleChoice === role;
         });
+        roleFields.forEach(fields => {
+            const active = fields.dataset.roleFields === role;
+            fields.hidden = !active;
+            fields.querySelectorAll("select").forEach(select => {
+                select.disabled = !active;
+            });
+        });
+        if (consentLabel) {
+            consentLabel.textContent = role === "sponsor"
+                ? consentLabel.dataset.sponsorText || ""
+                : consentLabel.dataset.clubText || "";
+        }
     }
-    quickstartRoleButtons.forEach(button => button.addEventListener("click", () => {
-        chooseQuickstartRole(button.dataset.quickstartRole);
-    }));
-    quickstart?.addEventListener("submit", event => {
-        event.preventDefault();
-        const selectedRole = quickstartRoleField instanceof HTMLInputElement
-            ? quickstartRoleField.value : "verein";
-        const name = quickstart.querySelector('input[name="name"]')?.value.trim() || "";
-        const target = new URL("/", window.location.origin);
-        target.searchParams.set("rolle", selectedRole);
-        if (name) target.searchParams.set("name", name);
-        target.hash = "anmelden";
-        window.location.assign(target);
-    });
 
-    document.querySelectorAll(".role-picker [data-role], .mobile-cta [data-role]").forEach(link => link.addEventListener("click", event => {
-        const selectedRole = link.dataset.role;
-        if (!selectedRole || !roleField) return;
-        event.preventDefault();
-        const name = quickstart?.querySelector('[name="name"]')?.value.trim()
-            || signup?.querySelector('[name="organisationsName"]')?.value.trim() || "";
-        if (roleField.value.toLowerCase() === selectedRole) {
-            const organisation = signup?.querySelector('[name="organisationsName"]');
-            if (organisation instanceof HTMLInputElement && name) organisation.value = name;
-            document.getElementById("anmelden")?.scrollIntoView({ behavior: "smooth" });
-            return;
-        }
-        const target = new URL("/", window.location.origin);
-        target.searchParams.set("rolle", selectedRole);
-        if (name) target.searchParams.set("name", name);
-        target.hash = "anmelden";
-        window.location.assign(target);
+    roleChoices.forEach(choice => choice.addEventListener("change", () => {
+        chooseRole(choice.dataset.roleChoice);
     }));
-
-    const builderUse = document.getElementById("builder-use");
-    builderUse?.addEventListener("click", () => {
-        const packageName = signup?.querySelector('[name="paketname"]');
-        if (packageName && builderName instanceof HTMLInputElement) packageName.value = builderName.value;
-        builderButtons.forEach(button => {
-            const checkbox = signup?.querySelector(`[name="gegenleistungen"][value="${button.dataset.pilotOffer || button.dataset.offer}"]`);
-            if (checkbox instanceof HTMLInputElement) checkbox.checked = button.getAttribute("aria-pressed") === "true";
-        });
-        if (builderMembers instanceof HTMLInputElement) {
-            const count = signup?.querySelector('[name="mitgliederzahl"]');
-            if (count instanceof HTMLInputElement) count.value = builderMembers.value;
-        }
-        document.getElementById("anmelden")?.scrollIntoView({ behavior: "smooth" });
-    });
 
     const draftKey = "sponsorplatz-startseite-entwurf-v1";
     const draftStatus = document.getElementById("draft-status");
-    const privateDraftFields = new Set(["vorname", "nachname", "email", "telefon", "funktion", "einwilligung", "homepage", "rolle"]);
+    const privateDraftFields = new Set([
+        "vorname", "nachname", "email", "telefon", "funktion", "einwilligung", "homepage", "rolle", "rolle-auswahl"
+    ]);
     const draftFields = [...(signup?.querySelectorAll("input, select, textarea") || [])]
         .filter(field => field.name && !privateDraftFields.has(field.name)
             && field.type !== "hidden" && field.type !== "submit" && !field.name.startsWith("_"));
@@ -250,26 +201,13 @@
     });
 
     const params = new URLSearchParams(window.location.search);
-    const role = params.get("rolle");
-    chooseQuickstartRole(role || roleField?.value.toLowerCase() || "verein");
-    const quickstartName = quickstart?.querySelector('input[name="name"]');
+    chooseRole(params.get("rolle") || roleField?.value.toLowerCase() || "verein");
     const signupName = signup?.querySelector('[name="organisationsName"]');
-    if (params.get("name") && quickstartName instanceof HTMLInputElement) quickstartName.value = params.get("name");
     if (params.get("name") && signupName instanceof HTMLInputElement) signupName.value = params.get("name");
 
     showStep(1, false);
     if (window.location.hash === "#anmelden") {
         document.getElementById("anmelden")?.scrollIntoView({ block: "start" });
-        signup?.querySelector('input:not([type="hidden"]):not([disabled])')?.focus({ preventScroll: true });
-    }
-
-    const mobileCta = document.getElementById("mobile-cta");
-    const signupSection = document.getElementById("anmelden");
-    if (mobileCta && signupSection && "IntersectionObserver" in window) {
-        new IntersectionObserver(entries => {
-            entries.forEach(entry => {
-                mobileCta.hidden = entry.isIntersecting;
-            });
-        }).observe(signupSection);
+        signup?.querySelector("#organisation")?.focus({ preventScroll: true });
     }
 })();

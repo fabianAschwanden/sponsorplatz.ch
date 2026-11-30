@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="de-CH" th:lang="${#locale.toLanguageTag()}"
+      xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/oeffentlich :: kopf(#{index.title})}"></head>
+<body>
+<div th:if="${demoModus}" class="landing-demo-disclaimer" th:text="#{demo.disclaimer}">
+    DEMO — Beispieldaten. Keine echten Vereine oder Sponsoren.
+</div>
+<a th:replace="~{fragments/oeffentlich :: sprungmarke}"></a>
+<header th:replace="~{fragments/oeffentlich :: kopfzeile}"></header>
+<main class="landing" id="inhalt" tabindex="-1">
+    <section th:replace="~{home/fragments/sponsoren :: inhalt}"></section>
+    <nav class="language-switch wrap" th:aria-label="#{index.languageLabel}" aria-label="Sprache wählen">
+        <a th:href="@{/sponsoren(lang='de')}" lang="de">DE</a>
+        <a th:href="@{/sponsoren(lang='fr')}" lang="fr">FR</a>
+        <a th:href="@{/sponsoren(lang='it')}" lang="it">IT</a>
+        <a th:href="@{/sponsoren(lang='en')}" lang="en">EN</a>
+    </nav>
+</main>
+<footer th:replace="~{fragments/oeffentlich :: fuss}"></footer>
+<script th:src="@{/js/startseite.js}" defer></script>
+</body>
+</html>
