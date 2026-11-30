@@ -25,17 +25,18 @@ class StartseiteAbnahmeIT {
     private static final String BASIS = "http://localhost:18087";
     private static final double MINDESTANTEIL = 0.9;
     private static final int VORLAGENHOEHE = 12_093;
-    private static final Map<String, Integer> WORTZAHLEN = Map.of(
-            "vereine", 168,
-            "baukasten", 174,
-            "ablauf", 125,
-            "sponsoren", 367,
-            "mitglieder", 230,
-            "pilot", 104,
-            "datenschutz", 140,
-            "fragen", 105,
-            "los", 35,
-            "datenschutzerklaerung", 301);
+    private static final Map<String, Integer> WORTZAHLEN = Map.ofEntries(
+            Map.entry("vereine", 168),
+            Map.entry("baukasten", 174),
+            Map.entry("ablauf", 125),
+            Map.entry("sponsoren", 367),
+            Map.entry("mitglieder", 230),
+            Map.entry("pilot", 104),
+            Map.entry("datenschutz", 140),
+            Map.entry("anmelden", 133),
+            Map.entry("fragen", 105),
+            Map.entry("los", 35),
+            Map.entry("datenschutzerklaerung", 301));
     private static final Map<String, Integer> BEDIENELEMENTE = Map.of(
             "baukasten", 13,
             "sponsoren", 4);
@@ -44,7 +45,9 @@ class StartseiteAbnahmeIT {
             "baukasten", 11,
             "mitglieder", 2,
             "datenschutz", 5,
-            "fragen", 14);
+            "anmelden", 19,
+            "fragen", 14,
+            "los", 1);
 
     private Playwright playwright;
     private Browser browser;
@@ -72,7 +75,7 @@ class StartseiteAbnahmeIT {
 
             WORTZAHLEN.forEach((id, basis) -> {
                 int ist = ((Number) page.locator("#" + id).evaluate(
-                        "element => element.textContent.trim().split(/\\s+/).filter(Boolean).length")).intValue();
+                        "element => element.innerText.trim().split(/\\s+/).filter(Boolean).length")).intValue();
                 assertThat(ist)
                         .as("Wortzahl im Abschnitt #%s (Vorlage %s)", id, basis)
                         .isGreaterThanOrEqualTo(mindestwert(basis));
@@ -149,6 +152,27 @@ class StartseiteAbnahmeIT {
             assertThat(page.locator("#organisation").inputValue()).isEqualTo("Beispielverein");
             assertThat(page.locator("#paketname").inputValue()).isEqualTo("Beispielpaket");
             assertThat(page.locator("#vorname").inputValue()).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("Die Rollenwahl im Hero schaltet die Anmeldung um")
+    void schnellstartRollenwahlFunktioniert() {
+        try (BrowserContext context = browser.newContext();
+             Page page = context.newPage()) {
+            page.navigate(BASIS + "/");
+
+            assertThat(page.locator("[data-quickstart-role='verein']").getAttribute("aria-pressed"))
+                    .isEqualTo("true");
+            page.locator("[data-quickstart-role='sponsor']").click();
+            assertThat(page.locator("[data-quickstart-role='sponsor']").getAttribute("aria-pressed"))
+                    .isEqualTo("true");
+            assertThat(page.locator("#quickstart input[name='quickstartRole']").inputValue())
+                    .isEqualTo("sponsor");
+            page.locator("#quickstart-name").fill("Beispielorganisation");
+            page.locator("#quickstart button[type='submit']").click();
+
+            assertThat(page.url()).contains("?rolle=sponsor&name=Beispielorganisation#anmelden");
         }
     }
 

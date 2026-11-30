@@ -10,12 +10,6 @@
 <header th:replace="~{fragments/oeffentlich :: kopfzeile}"></header>
 
 <main class="landing" id="inhalt" tabindex="-1">
-    <nav class="language-switch wrap" th:aria-label="#{index.languageLabel}" aria-label="Sprache wählen">
-        <a th:href="@{/(lang='de')}" lang="de">DE</a>
-        <a th:href="@{/(lang='fr')}" lang="fr">FR</a>
-        <a th:href="@{/(lang='it')}" lang="it">IT</a>
-        <a th:href="@{/(lang='en')}" lang="en">EN</a>
-    </nav>
     <section class="hero" id="top" aria-labelledby="hero-title">
         <div class="wrap hero-grid">
             <div class="hero-copy">
@@ -23,13 +17,13 @@
                 <h1 id="hero-title" th:text="#{index.hero.title}">Weniger Bittbriefe. Mehr Partner, die passen.</h1>
                 <p class="lead" th:text="#{index.hero.text}">Vereine beschreiben, was sie bieten. Sponsoren finden passende Pakete, fragen gezielt an und sehen, was daraus wird.</p>
                 <form class="quickstart" id="quickstart" th:aria-label="#{index.quickstart.label}">
-                    <fieldset>
-                        <legend th:text="#{index.quickstart.legend}">Wer meldet sich an?</legend>
-                        <label><input type="radio" name="quickstartRole" value="verein" checked>
-                            <span th:text="#{index.signup.clubRole}">Wir sind ein Verein</span></label>
-                        <label><input type="radio" name="quickstartRole" value="sponsor">
-                            <span th:text="#{index.signup.sponsorRole}">Wir sind ein Sponsor</span></label>
-                    </fieldset>
+                    <div class="quickstart-roles" role="group" th:aria-label="#{index.quickstart.legend}">
+                        <button class="quickstart-role is-selected" type="button" data-quickstart-role="verein"
+                                aria-pressed="true" th:text="#{index.signup.clubRole}">Wir sind ein Verein</button>
+                        <button class="quickstart-role" type="button" data-quickstart-role="sponsor"
+                                aria-pressed="false" th:text="#{index.quickstart.sponsorRole}">Wir sponsern</button>
+                    </div>
+                    <input type="hidden" name="quickstartRole" value="verein">
                     <label for="quickstart-name" th:text="#{index.quickstart.nameLabel}">Name der Organisation</label>
                     <input id="quickstart-name" name="name" type="text" maxlength="150" autocomplete="organization"
                            th:placeholder="#{index.signup.organisationPlaceholder}" placeholder="Name">
@@ -425,6 +419,14 @@
                 <h2 id="signup-title" th:text="#{index.signup.title}">Jetzt Pilotplatz anfragen.</h2>
                 <p class="lead" th:text="#{index.signup.intro}">Füllt die Pflichtangaben aus. Alles Weitere ist freiwillig.</p>
                 <p class="muted" th:text="#{index.signup.nextStep}">Wir prüfen eure Angaben. Eine Organisation wird erst nach der Prüfung sichtbar.</p>
+                <aside class="signup-followup" aria-labelledby="signup-followup-title">
+                    <h3 id="signup-followup-title" th:text="#{index.signup.followupTitle}">Was danach passiert</h3>
+                    <ol>
+                        <li th:text="#{index.signup.followup1}">Wir prüfen eure Angaben.</li>
+                        <li th:text="#{index.signup.followup2}">Nach der Zusage bekommt ihr den Zugang per E-Mail.</li>
+                        <li th:text="#{index.signup.followup3}">Danach erfasst ihr Profil und Pakete. Die Suche wird in eurer Region freigeschaltet.</li>
+                    </ol>
+                </aside>
             </div>
             <form class="signup-form" id="signup-form" th:action="@{/pilot}" method="post"
                   th:attr="data-step-label=#{index.signup.stepLabel},data-saved-label=#{index.signup.savedLabel},data-save-failed-label=#{index.signup.saveFailedLabel},data-deleted-label=#{index.signup.deletedLabel},data-shared-label=#{index.signup.sharedLabel}">
@@ -436,12 +438,13 @@
                 </div>
                 <input type="hidden" name="rolle" th:value="${rolle == 'sponsor' ? 'SPONSOR' : 'VEREIN'}">
                 <ol class="signup-progress" aria-label="Fortschritt">
-                    <li class="is-current" data-progress="1"><span th:text="#{index.signup.step1}">Organisation</span></li>
-                    <li data-progress="2"><span th:text="#{index.signup.step2}">Angebot</span></li>
-                    <li data-progress="3"><span th:text="#{index.signup.step3}">Kontakt</span></li>
+                    <li class="is-current" data-progress="1"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M6 10h8"/></svg><span th:text="#{index.signup.step1}">Organisation</span></li>
+                    <li data-progress="2"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M6 10h8"/></svg><span th:text="#{index.signup.step2}">Angebot</span></li>
+                    <li data-progress="3"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M6 10h8"/></svg><span th:text="#{index.signup.step3}">Kontakt</span></li>
                 </ol>
                 <p class="form-step-status" id="form-step-status" aria-live="polite"></p>
                 <div class="signup-step" data-step="1">
+                <p class="step-intro" th:text="#{index.signup.step1Text}">Zuerst die Organisation, den Bereich und den Standort.</p>
                 <label for="organisation" th:text="#{index.signup.organisation}">Name der Organisation</label>
                 <input id="organisation" name="organisationsName" type="text" maxlength="150" required
                        th:value="${name}" th:placeholder="#{index.signup.organisationPlaceholder}" placeholder="Name">
@@ -481,11 +484,15 @@
                         <input id="ort" name="ort" autocomplete="address-level2" maxlength="100" required>
                     </div>
                 </div>
+                <p class="field-help" th:text="#{index.signup.locationHelp}">Damit wir euch der richtigen Region zuordnen.</p>
                 <div class="step-actions">
                     <button class="btn btn-primary" type="button" data-next="1" th:text="#{index.signup.next}">Weiter</button>
                 </div>
                 </div>
                 <div class="signup-step" data-step="2">
+                <p class="step-intro" th:text="${rolle == 'verein'} ? #{index.signup.step2ClubText} : #{index.signup.step2SponsorText}">
+                    Was könnt ihr Sponsoren bieten? Wählt, was passt. Ihr könnt alles später ändern.
+                </p>
                 <details class="optional-fields">
                     <summary th:text="#{index.signup.optionalTitle}">Weitere Angaben (freiwillig)</summary>
                     <label for="paketname" th:text="#{pilot.paketname}">Name des Pakets</label>
@@ -493,19 +500,19 @@
                     <p class="optional-heading" th:text="#{pilot.gegenleistungen}">Gewünschte Gegenleistungen</p>
                     <p class="optional-subheading" th:text="#{index.signup.activeBenefits}">Aktiv</p>
                     <div class="choice-grid">
-                        <label><input type="checkbox" name="gegenleistungen" value="stand"><span th:text="#{pilot.gegenleistung.stand}">Standaktion</span></label>
-                        <label><input type="checkbox" name="gegenleistungen" value="newsletter"><span th:text="#{pilot.gegenleistung.newsletter}">Newsletter</span></label>
-                        <label><input type="checkbox" name="gegenleistungen" value="schnuppertraining"><span th:text="#{pilot.gegenleistung.schnuppertraining}">Schnuppertraining</span></label>
-                        <label><input type="checkbox" name="gegenleistungen" value="qr-wettbewerb"><span th:text="#{pilot.gegenleistung.qr}">Wettbewerb mit QR-Code</span></label>
-                        <label><input type="checkbox" name="gegenleistungen" value="kurzauftritt"><span th:text="#{pilot.gegenleistung.kurzauftritt}">Kurzauftritt</span></label>
-                        <label><input type="checkbox" name="gegenleistungen" value="mitgliedervorteil"><span th:text="#{pilot.gegenleistung.mitgliedervorteil}">Mitgliedervorteil</span></label>
+                        <label><input type="checkbox" name="gegenleistungen" value="stand"><span th:text="#{pilot.gegenleistung.stand}">Standaktion</span><svg class="choice-check" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg></label>
+                        <label><input type="checkbox" name="gegenleistungen" value="newsletter"><span th:text="#{pilot.gegenleistung.newsletter}">Newsletter</span><svg class="choice-check" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg></label>
+                        <label><input type="checkbox" name="gegenleistungen" value="schnuppertraining"><span th:text="#{pilot.gegenleistung.schnuppertraining}">Schnuppertraining</span><svg class="choice-check" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg></label>
+                        <label><input type="checkbox" name="gegenleistungen" value="qr-wettbewerb"><span th:text="#{pilot.gegenleistung.qr}">Wettbewerb mit QR-Code</span><svg class="choice-check" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg></label>
+                        <label><input type="checkbox" name="gegenleistungen" value="kurzauftritt"><span th:text="#{pilot.gegenleistung.kurzauftritt}">Kurzauftritt</span><svg class="choice-check" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg></label>
+                        <label><input type="checkbox" name="gegenleistungen" value="mitgliedervorteil"><span th:text="#{pilot.gegenleistung.mitgliedervorteil}">Mitgliedervorteil</span><svg class="choice-check" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg></label>
                     </div>
                     <p class="optional-subheading" th:text="#{index.signup.passiveBenefits}">Passiv</p>
                     <div class="choice-grid">
-                        <label><input type="checkbox" name="gegenleistungen" value="trikot"><span th:text="#{pilot.gegenleistung.trikot}">Logo auf dem Trikot</span></label>
-                        <label><input type="checkbox" name="gegenleistungen" value="bande"><span th:text="#{pilot.gegenleistung.bande}">Hallenbande oder Banner</span></label>
-                        <label><input type="checkbox" name="gegenleistungen" value="website"><span th:text="#{pilot.gegenleistung.website}">Website und Social Media</span></label>
-                        <label><input type="checkbox" name="gegenleistungen" value="mitgliederversammlung"><span th:text="#{pilot.gegenleistung.mitgliederversammlung}">Dank an der Mitgliederversammlung</span></label>
+                        <label><input type="checkbox" name="gegenleistungen" value="trikot"><span th:text="#{pilot.gegenleistung.trikot}">Logo auf dem Trikot</span><svg class="choice-check" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg></label>
+                        <label><input type="checkbox" name="gegenleistungen" value="bande"><span th:text="#{pilot.gegenleistung.bande}">Hallenbande oder Banner</span><svg class="choice-check" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg></label>
+                        <label><input type="checkbox" name="gegenleistungen" value="website"><span th:text="#{pilot.gegenleistung.website}">Website und Social Media</span><svg class="choice-check" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg></label>
+                        <label><input type="checkbox" name="gegenleistungen" value="mitgliederversammlung"><span th:text="#{pilot.gegenleistung.mitgliederversammlung}">Dank an der Mitgliederversammlung</span><svg class="choice-check" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg></label>
                     </div>
                     <label for="mitgliederzahl" th:text="#{pilot.mitgliederzahl}">Anzahl Mitglieder (freiwillig)</label>
                     <input id="mitgliederzahl" name="mitgliederzahl" inputmode="numeric">
@@ -513,12 +520,12 @@
                     <input id="naechsterAnlass" name="naechsterAnlass" type="text" maxlength="200">
                     <p class="optional-heading" th:text="#{pilot.interessen}">Interessen (freiwillig)</p>
                     <div class="choice-grid">
-                        <label><input type="checkbox" name="interessen" value="standaktionen"><span th:text="#{pilot.interesse.standaktionen}">Standaktionen</span></label>
-                        <label><input type="checkbox" name="interessen" value="qr-kampagnen"><span th:text="#{pilot.interesse.qr}">QR-Kampagnen</span></label>
-                        <label><input type="checkbox" name="interessen" value="newsletter"><span th:text="#{pilot.interesse.newsletter}">Newsletter</span></label>
-                        <label><input type="checkbox" name="interessen" value="sichtbarkeit"><span th:text="#{pilot.interesse.sichtbarkeit}">Sichtbarkeit</span></label>
-                        <label><input type="checkbox" name="interessen" value="vorteile"><span th:text="#{pilot.interesse.vorteile}">Vorteile</span></label>
-                        <label><input type="checkbox" name="interessen" value="gemeinsame-pakete"><span th:text="#{pilot.interesse.gemeinsam}">Gemeinsame Pakete</span></label>
+                        <label><input type="checkbox" name="interessen" value="standaktionen"><span th:text="#{pilot.interesse.standaktionen}">Standaktionen</span><svg class="choice-check" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg></label>
+                        <label><input type="checkbox" name="interessen" value="qr-kampagnen"><span th:text="#{pilot.interesse.qr}">QR-Kampagnen</span><svg class="choice-check" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg></label>
+                        <label><input type="checkbox" name="interessen" value="newsletter"><span th:text="#{pilot.interesse.newsletter}">Newsletter</span><svg class="choice-check" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg></label>
+                        <label><input type="checkbox" name="interessen" value="sichtbarkeit"><span th:text="#{pilot.interesse.sichtbarkeit}">Sichtbarkeit</span><svg class="choice-check" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg></label>
+                        <label><input type="checkbox" name="interessen" value="vorteile"><span th:text="#{pilot.interesse.vorteile}">Vorteile</span><svg class="choice-check" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg></label>
+                        <label><input type="checkbox" name="interessen" value="gemeinsame-pakete"><span th:text="#{pilot.interesse.gemeinsam}">Gemeinsame Pakete</span><svg class="choice-check" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg></label>
                     </div>
                     <label for="zielgruppe" th:text="#{pilot.zielgruppe}">Wen möchtet ihr erreichen?</label>
                     <input id="zielgruppe" name="zielgruppe" type="text" maxlength="200">
@@ -529,12 +536,14 @@
                     <label for="uid" th:text="#{pilot.uid}">UID-Nummer</label>
                     <input id="uid" name="uid" type="text" maxlength="20">
                 </details>
+                <p class="field-help" th:text="#{index.signup.membersHelp}">Ungefähr reicht.</p>
                 <div class="step-actions">
                     <button class="btn btn-outline" type="button" data-previous="2" th:text="#{index.signup.previous}">Zurück</button>
                     <button class="btn btn-primary" type="button" data-next="2" th:text="#{index.signup.next}">Weiter</button>
                 </div>
                 </div>
                 <div class="signup-step" data-step="3">
+                <p class="step-intro" th:text="#{index.signup.step3Text}">Hierhin schicken wir das Ergebnis der Prüfung und den Zugang.</p>
                 <div class="form-pair">
                     <div>
                         <label for="vorname" th:text="#{index.signup.firstName}">Vorname</label>
@@ -573,11 +582,14 @@
                 </div>
                 </div>
                 <p class="draft-actions">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h10l3 3v11H3V3z"/><path d="M6 3v5h8V3M6 17v-6h8v6"/></svg>
                     <button class="textbtn" type="button" id="save-draft" th:text="#{index.signup.saveDraft}">Entwurf speichern</button>
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M8 5V3h4v2m-7 0 1 12h8l1-12M8 8v6m4-6v6"/></svg>
                     <button class="textbtn" type="button" id="delete-draft" th:text="#{index.signup.deleteDraft}">Entwurf löschen</button>
                     <span id="draft-status" role="status" aria-live="polite"></span>
                 </p>
                 <p class="share-actions">
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 13 13 7M8 6h6v6M14 11v5H4V6h5"/></svg>
                     <button class="textbtn" type="button" id="share-link" th:text="#{index.signup.share}">Link teilen</button>
                     <span id="share-status" class="vh" role="status" aria-live="polite"></span>
                 </p>
@@ -595,24 +607,28 @@
             <h2 id="faq-title" th:text="#{index.faq.title}">Häufige Fragen</h2>
         </div>
         <div class="faq-list">
-            <details><summary><span th:text="#{index.faq.q1}">Was kostet Sponsorplatz?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a1}">Für Vereine ist Sponsorplatz kostenlos.</p></details>
-            <details><summary><span th:text="#{index.faq.q2}">Ist die Plattform schon fertig?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a2}">Die Funktionen werden schrittweise freigeschaltet.</p></details>
-            <details><summary><span th:text="#{index.faq.q3}">Welche Organisationen können mitmachen?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a3}">Vereine aus Sport und Gesundheit sowie passende Sponsoren mit Bezug zur Schweiz.</p></details>
-            <details><summary><span th:text="#{index.faq.q4}">Was wird bei der Anmeldung geprüft?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a4}">Bezug zu Sport oder Gesundheit, Bezug zur Schweiz und Plausibilität der Angaben.</p></details>
-            <details><summary><span th:text="#{index.faq.q5}">Gehen wir mit der Anmeldung eine Verpflichtung ein?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a5}">Nein. Ein Engagement entsteht erst, wenn ein Verein einer Anfrage zustimmt.</p></details>
-            <details><summary><span th:text="#{index.faq.q6}">Wem gehören Kontakte aus Anlässen?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a6}">Kontakte gehören der Organisation, die sie mit Einwilligung erfasst.</p></details>
-            <details><summary><span th:text="#{index.faq.q7}">Welche Vereine passen?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a7}">Vereine aus Sport und Gesundheit mit Bezug zur Schweiz, vom Turnverein bis zu Angeboten für Bewegung und Prävention.</p></details>
-            <details><summary><span th:text="#{index.faq.q8}">Wer kann als Sponsor mitmachen?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a8}">Agenturen, lokale Partner und Gesundheitsmarken. Die Teilnahme wird geprüft und schrittweise ermöglicht.</p></details>
-            <details><summary><span th:text="#{index.faq.q9}">Muss der ganze Vorstand anmelden?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a9}">Nein. Eine Person meldet die Organisation an und bestätigt, dass sie dazu berechtigt ist.</p></details>
-            <details><summary><span th:text="#{index.faq.q10}">Was bedeutet aktiv oder passiv?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a10}">Aktive Gegenleistungen bringen Menschen zusammen, etwa eine Standaktion. Passive Gegenleistungen schaffen Sichtbarkeit, etwa ein Logo am Spielort.</p></details>
-            <details><summary><span th:text="#{index.faq.q11}">Wer sieht Kontakte?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a11}">Kontakte gehören der Organisation, die sie mit Einwilligung erfasst. Andere Organisationen sehen sie nicht.</p></details>
-            <details><summary><span th:text="#{index.faq.q12}">Ersetzt die Plattform das persönliche Gespräch?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a12}">Nein. Die Plattform unterstützt Suche, Anfrage und Auswertung. Das Gespräch zwischen Verein und Sponsor bleibt.</p></details>
-            <details><summary><span th:text="#{index.faq.q13}">Werden Programme von Partnern angebunden?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a13}">Nein. Sponsorplatz kann Angebote zeigen und verlinken, tauscht aber keine Daten mit Guthaben- oder Shopsystemen aus.</p></details>
-            <details><summary><span th:text="#{index.faq.q14}">Ist unsere Region schon im Pilot?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a14}">Der Pilot startet in ausgewählten Regionen. Nach eurer Anfrage informieren wir euch, ob eure Region dabei ist.</p></details>
+            <details open><summary><span th:text="#{index.faq.q1}">Was kostet Sponsorplatz?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a1}">Für Vereine ist Sponsorplatz kostenlos. Die Anmeldung ist für alle unverbindlich. Die Konditionen für Sponsoren legen wir im Pilot gemeinsam mit den teilnehmenden Sponsoren fest.</p></details>
+            <details><summary><span th:text="#{index.faq.q2}">Ist Sponsorplatz schon fertig?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a2}">Sponsorplatz startet als Pilot. Bis Februar 2027 bauen wir die Plattform zusammen mit den ersten Vereinen, Agenturen und Partnern aus. Wir schalten die Funktionen Schritt für Schritt frei: zuerst Vereinsprofil und Pakete, dann Suche und Anfragen, danach Cockpit und Anlass-Seiten. Wer jetzt dabei ist, gestaltet mit.</p></details>
+            <details><summary><span th:text="#{index.faq.q3}">Welche Vereine passen auf Sponsorplatz?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a3}">Vereine aus Sport und Gesundheit mit Bezug zur Schweiz. Vom Turnverein bis zum Lauftreff, vom Unihockey-Club bis zum Verein für Gesundheitssport.</p></details>
+            <details><summary><span th:text="#{index.faq.q4}">Wer kann als Sponsor mitmachen?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a4}">Im Pilot Agenturen und lokale Partner wie Sportgeschäfte, Ausrüster, Physiotherapien und Fitnesscenter. Weitere Gesundheitsmarken nehmen wir schrittweise auf.</p></details>
+            <details><summary><span th:text="#{index.faq.q5}">Was prüft ihr bei der Anmeldung?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a5}">Den Bezug zu Sport oder Gesundheit, den Bezug zur Schweiz und ob die Angaben plausibel sind, falls vorhanden über die UID im Handelsregister. Erst danach erscheint eine Organisation öffentlich.</p></details>
+            <details><summary><span th:text="#{index.faq.q6}">Unser Verein hat keine UID. Geht das trotzdem?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a6}">Ja. Viele Vereine stehen nicht im Handelsregister. Dann prüfen wir eure Angaben auf anderem Weg und melden uns, falls wir etwas brauchen.</p></details>
+            <details><summary><span th:text="#{index.faq.q7}">Muss das der ganze Vorstand entscheiden?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a7}">Nein. Anmelden kann eine Person, die für den Verein sprechen darf, etwa aus dem Vorstand oder die Sponsoring-Verantwortliche. Über Anfragen von Sponsoren entscheidet ihr so, wie es bei euch üblich ist.</p></details>
+            <details><summary><span th:text="#{index.faq.q8}">Gehen wir mit der Anmeldung eine Verpflichtung ein?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a8}">Nein. Ein Engagement entsteht erst, wenn ein Verein einer Anfrage zustimmt.</p></details>
+            <details><summary><span th:text="#{index.faq.q9}">Was heisst aktiv und passiv?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a9}">Aktiv sind Gegenleistungen, bei denen der Sponsor mit Menschen in Kontakt kommt, etwa eine Standaktion, ein Wettbewerb oder ein Newsletter. Passiv sind Gegenleistungen, die Sichtbarkeit bringen, etwa Trikot oder Hallenbande. Beides hat Platz. Sponsoren können gezielt nach aktivierbaren Paketen filtern.</p></details>
+            <details><summary><span th:text="#{index.faq.q10}">Wem gehören die Kontakte aus QR-Kampagnen?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a10}">Der Organisation, welche die Kampagne durchführt. Kontakte entstehen nur mit Einwilligung, andere Vereine und Sponsoren sehen sie nicht. An Partnerbetriebe gibt Sponsorplatz keine Personendaten weiter.</p></details>
+            <details><summary><span th:text="#{index.faq.q11}">Ersetzt Sponsorplatz das persönliche Gespräch?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a11}">Nein. Sponsorplatz übernimmt Suche, Anfrage und Auswertung. Das Gespräch zwischen Verein und Sponsor bleibt.</p></details>
+            <details><summary><span th:text="#{index.faq.q12}">Sind die Programme der Versicherungspartnerin direkt angebunden?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a12}">Nein. Sponsorplatz zeigt die Vorteile pro Verein und Region und verlinkt auf die Angebote der Versicherungspartnerin. Es gelten die Bedingungen der Programme.</p></details>
+            <details><summary><span th:text="#{index.faq.q13}">Ist unsere Region schon im Pilot?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a13}">Wir starten in ausgewählten Regionen. Meldet euch an, nach der Prüfung sagen wir euch, ob eure Region schon dabei ist. Wenn nicht, melden wir uns, sobald Sponsorplatz bei euch startet.</p></details>
+            <details><summary><span th:text="#{index.faq.q14}">Wer steht hinter Sponsorplatz?</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="faq-plus" d="M10 3v14"/></svg></summary><p th:text="#{index.faq.a14}">Sponsorplatz Gesundheit wird von der verantwortlichen Stelle betrieben und im Pilot zusammen mit Vereinen, Agenturen und lokalen Partnern aufgebaut. Die Kontaktangaben werden vor dem öffentlichen Betrieb ergänzt.</p></details>
         </div>
     </section>
 
     <section class="band band-last" id="los" aria-labelledby="last-title">
+        <svg class="last-lines" viewBox="0 0 1000 30" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+            <path d="M0 8 L1000 8" style="stroke:var(--verein)"/>
+            <path d="M0 22 L1000 22" style="stroke:var(--sponsor)"/>
+        </svg>
         <div class="wrap last-call">
             <h2 id="last-title" th:text="#{index.last.title}">Anpfiff für den Pilot.</h2>
             <p class="lead" th:text="#{index.last.text}">Ein Verein beschreibt sein Angebot, ein Sponsor findet passende Begegnungen, Mitglieder erfahren den Nutzen.</p>
@@ -654,6 +670,12 @@
             <p><a th:href="@{/datenschutz}" th:text="#{index.statement.link}">Vollständige Datenschutzerklärung lesen</a></p>
         </div>
     </section>
+    <nav class="language-switch wrap" th:aria-label="#{index.languageLabel}" aria-label="Sprache wählen">
+        <a th:href="@{/(lang='de')}" lang="de">DE</a>
+        <a th:href="@{/(lang='fr')}" lang="fr">FR</a>
+        <a th:href="@{/(lang='it')}" lang="it">IT</a>
+        <a th:href="@{/(lang='en')}" lang="en">EN</a>
+    </nav>
 </main>
 <footer th:replace="~{fragments/oeffentlich :: fuss}"></footer>
 <div class="mobile-cta" id="mobile-cta">

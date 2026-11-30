@@ -63,14 +63,49 @@ class HomeControllerTest {
                         "name=\"homepage\"", "name=\"_csrf\"", "name=\"rolle\"")
                 .contains("Beispielsuche", "2 aktive", "Vorteilsseite", "Suche und Anfragen",
                         "Cockpit und Anlass-Seiten")
+                .contains("Wir sind ein Verein", "Wir sponsern",
+                        "data-quickstart-role=\"verein\"", "data-quickstart-role=\"sponsor\"")
                 .contains("name=\"paketname\"", "name=\"gegenleistungen\"",
                         "name=\"mitgliederzahl\"", "name=\"naechsterAnlass\"", "name=\"interessen\"",
                         "name=\"zielgruppe\"", "name=\"marktgebiet\"", "name=\"programme\"", "name=\"uid\"",
                         "name=\"funktion\"", "name=\"telefon\"", "name=\"updates\"")
                 .doesNotContain("id=\"engagements\"", "signup.php");
         assertThat(EXTERNE_RESSOURCE.matcher(html).find()).isFalse();
+        assertThat(html.indexOf("id=\"top\"")).isLessThan(html.indexOf("class=\"language-switch"));
         assertThat(html).contains("src=\"/js/farbschema.js\"", "src=\"/js/startseite.js\"",
                 "href=\"/css/hallenboden.css\"", "href=\"/css/startseite.css\"");
+    }
+
+    @Test
+    void faqFragenStehenInVorlagenreihenfolge() throws Exception {
+        when(engagementService.findeStartseitenEngagements(any(), anyInt()))
+                .thenReturn(new StartseitenTeaser(List.of(), List.of(), null, false));
+
+        String html = mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        List<String> fragen = List.of(
+                "Was kostet Sponsorplatz?",
+                "Ist Sponsorplatz schon fertig?",
+                "Welche Vereine passen auf Sponsorplatz?",
+                "Wer kann als Sponsor mitmachen?",
+                "Was prüft ihr bei der Anmeldung?",
+                "Unser Verein hat keine UID. Geht das trotzdem?",
+                "Muss das der ganze Vorstand entscheiden?",
+                "Gehen wir mit der Anmeldung eine Verpflichtung ein?",
+                "Was heisst aktiv und passiv?",
+                "Wem gehören die Kontakte aus QR-Kampagnen?",
+                "Ersetzt Sponsorplatz das persönliche Gespräch?",
+                "Sind die Programme der Versicherungspartnerin direkt angebunden?",
+                "Ist unsere Region schon im Pilot?",
+                "Wer steht hinter Sponsorplatz?");
+        int vorherigePosition = -1;
+        for (String frage : fragen) {
+            int position = html.indexOf(frage);
+            assertThat(position).as("FAQ-Frage «%s» in Vorlagenreihenfolge", frage)
+                    .isGreaterThan(vorherigePosition);
+            vorherigePosition = position;
+        }
     }
 
     @Test

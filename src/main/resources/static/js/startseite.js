@@ -90,7 +90,8 @@
             if (number === step) item.setAttribute("aria-current", "step");
             else item.removeAttribute("aria-current");
         });
-        if (stepStatus) stepStatus.textContent = `${signup?.dataset.stepLabel || ""} ${step} / ${steps.length}`;
+        const title = progress[step - 1]?.querySelector("span")?.textContent?.trim() || "";
+        if (stepStatus) stepStatus.textContent = `${signup?.dataset.stepLabel || ""} ${step} / ${steps.length} · ${title}`;
         const firstControl = steps.find(section => Number(section.dataset.step) === step)
             ?.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), button');
         if (focus) firstControl?.focus({ preventScroll: true });
@@ -131,9 +132,25 @@
     });
 
     const quickstart = document.getElementById("quickstart");
+    const quickstartRoleField = quickstart?.querySelector('input[name="quickstartRole"]');
+    const quickstartRoleButtons = [...(quickstart?.querySelectorAll("[data-quickstart-role]") || [])];
+    function chooseQuickstartRole(selectedRole) {
+        const role = selectedRole === "sponsor" ? "sponsor" : "verein";
+        if (quickstartRoleField instanceof HTMLInputElement) quickstartRoleField.value = role;
+        if (roleField instanceof HTMLInputElement) roleField.value = role.toUpperCase();
+        quickstartRoleButtons.forEach(button => {
+            const selected = button.dataset.quickstartRole === role;
+            button.setAttribute("aria-pressed", String(selected));
+            button.classList.toggle("is-selected", selected);
+        });
+    }
+    quickstartRoleButtons.forEach(button => button.addEventListener("click", () => {
+        chooseQuickstartRole(button.dataset.quickstartRole);
+    }));
     quickstart?.addEventListener("submit", event => {
         event.preventDefault();
-        const selectedRole = quickstart.querySelector('input[name="quickstartRole"]:checked')?.value || "verein";
+        const selectedRole = quickstartRoleField instanceof HTMLInputElement
+            ? quickstartRoleField.value : "verein";
         const name = quickstart.querySelector('input[name="name"]')?.value.trim() || "";
         const target = new URL("/", window.location.origin);
         target.searchParams.set("rolle", selectedRole);
@@ -234,10 +251,7 @@
 
     const params = new URLSearchParams(window.location.search);
     const role = params.get("rolle");
-    if (role === "sponsor") {
-        const sponsorChoice = quickstart?.querySelector('input[value="sponsor"]');
-        if (sponsorChoice instanceof HTMLInputElement) sponsorChoice.checked = true;
-    }
+    chooseQuickstartRole(role || roleField?.value.toLowerCase() || "verein");
     const quickstartName = quickstart?.querySelector('input[name="name"]');
     const signupName = signup?.querySelector('[name="organisationsName"]');
     if (params.get("name") && quickstartName instanceof HTMLInputElement) quickstartName.value = params.get("name");
