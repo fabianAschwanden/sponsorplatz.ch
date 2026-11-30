@@ -108,7 +108,7 @@
       </p>
     </section>
 
-    <!-- FÜR WEN: die vier Akteure -->
+    <!-- FÜR WEN: die drei Akteure -->
     <section class="home-section" aria-labelledby="akteure-titel">
       <h2 id="akteure-titel" class="home-section-titel" th:text="#{index.akteure.titel}">Für wen Sponsorplatz ist</h2>
       <div class="home-akteure-grid">
@@ -117,12 +117,8 @@
           <p th:text="#{index.hero.akteur.verein.text}">…</p>
         </article>
         <article class="home-akteur">
-          <h3 th:text="#{index.hero.akteur.sponsor.title}">Sponsoring-Team</h3>
-          <p th:text="#{index.hero.akteur.sponsor.text}">…</p>
-        </article>
-        <article class="home-akteur">
-          <h3 th:text="#{index.hero.akteur.agentur.title}">Agentur</h3>
-          <p th:text="#{index.hero.akteur.agentur.text}">…</p>
+          <h3 th:text="#{index.hero.akteur.marke.title}">Marke / Firma</h3>
+          <p th:text="#{index.hero.akteur.marke.text}">Sponsoring-Teams und ihre Agenturen finden passende Vereine und prüfen Anfragen in einem gemeinsamen Ablauf.</p>
         </article>
         <article class="home-akteur">
           <h3 th:text="#{index.hero.akteur.versicherte.title}">Versicherte</h3>
@@ -268,8 +264,8 @@
   .home-startseite .pe-sponsor strong { color: var(--home-ink); overflow-wrap: anywhere; }
   .home-startseite .pe-sponsor:hover strong { text-decoration: underline; }
 
-  /* ===== Für wen — vier Akteure ===== */
-  .home-startseite .home-akteure-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+  /* ===== Für wen — drei Akteure ===== */
+  .home-startseite .home-akteure-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
   .home-startseite .home-akteur {
     background: var(--home-surface); border: 1px solid var(--home-line);
     border-radius: var(--dash-radius); padding: 1.25rem 1.3rem;
