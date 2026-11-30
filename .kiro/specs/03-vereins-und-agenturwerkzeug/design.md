@@ -9,6 +9,9 @@ Neues entsteht in eigenen Fachbereichen (`pilotanfrage`, `gegenleistung`, Engage
 Die Startseite der Vorschau wird das Template der Startseite der Plattform; ihre Demos bleiben Demos, bis die
 echten Funktionen stehen.
 
+### Startseite
+Am 30.11.2026 hat Fabian entschieden, die Startseite zu vereinfachen und ihren Inhalt gezielt für Vereine auszurichten; dies weicht bewusst von Spec 03, Requirement 16.1 ab.
+
 ## Components and Interfaces
 | Fachbereich | Art | Inhalt |
 | --- | --- | --- |
