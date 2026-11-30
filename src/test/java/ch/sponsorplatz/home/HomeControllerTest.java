@@ -57,6 +57,17 @@ class HomeControllerTest {
         assertThat(html)
                 .doesNotContain("Vier Akteure", "Fokusthema", "Balance")
                 .contains("Sponsoring anfragen");
+        String akteure = abschnitt(html, "<section class=\"home-section\" aria-labelledby=\"akteure-titel\">");
+        assertThat(akteure)
+                .contains("Verein", "Marke / Firma",
+                        "Sponsoring-Teams und ihre Agenturen finden passende Vereine und prüfen Anfragen in einem gemeinsamen Ablauf.",
+                        "Versicherte")
+                .doesNotContain(">Sponsoring-Team<", ">Agentur<");
+        assertThat(akteure.split("class=\"home-akteur\"", -1)).hasSize(4);
+        assertThat(akteure.indexOf("Verein"))
+                .isLessThan(akteure.indexOf("Marke / Firma"));
+        assertThat(akteure.indexOf("Marke / Firma"))
+                .isLessThan(akteure.indexOf("Versicherte"));
         assertThat(abschnitt(html, "<section class=\"home-cta-band\""))
                 .contains("Sponsoring anfragen", "href=\"/registrieren\"", "href=\"/kontakt\"",
                         "Du willst Pilot-Verein werden?");
