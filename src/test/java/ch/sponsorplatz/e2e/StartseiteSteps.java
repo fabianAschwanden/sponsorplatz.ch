@@ -51,6 +51,8 @@ public class StartseiteSteps {
         page.locator("#sponsor-art").selectOption("AGENTUR");
         page.locator("#plz").fill("8000");
         page.locator("#ort").fill("Beispielort");
+        page.locator("[data-next='1']").click();
+        page.locator("[data-next='2']").click();
         page.locator("#vorname").fill("Beispiel");
         page.locator("#nachname").fill("Kontakt");
         page.locator("#email").fill(email);

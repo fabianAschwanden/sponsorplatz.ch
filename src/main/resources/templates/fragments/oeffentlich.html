@@ -27,8 +27,13 @@
             <span class="wordmark"><span class="wm-main">sponsorplatz</span><span class="wm-sub">GESUNDHEIT</span></span>
         </a>
         <nav class="site-nav" th:aria-label="#{navigation.hauptnavigation}" aria-label="Hauptnavigation">
+            <a th:if="${aktiveSeite == 'home'}" href="#vereine" th:text="#{navigation.vereine}">Für Vereine</a>
+            <a th:if="${aktiveSeite == 'home'}" href="#sponsoren" th:text="#{navigation.sponsoren}">Für Sponsoren</a>
+            <a th:if="${aktiveSeite == 'home'}" href="#mitglieder" th:text="#{navigation.mitglieder}">Mitglieder</a>
+            <a th:if="${aktiveSeite == 'home'}" href="#fragen" th:text="#{navigation.fragen}">Fragen</a>
             <a sec:authorize="isAuthenticated()" th:href="@{/marktplatz}" th:text="#{navigation.marktplatz}">Marktplatz</a>
-            <a sec:authorize="!isAuthenticated()" th:href="@{/login}" th:text="#{navigation.anmelden}">Anmelden</a>
+            <a th:if="${aktiveSeite != 'home'}" sec:authorize="!isAuthenticated()"
+               th:href="@{/login}" th:text="#{navigation.anmelden}">Anmelden</a>
         </nav>
         <button class="theme-btn" id="theme-toggle" type="button" data-state="auto" title="Farbschema: Automatisch">
             <svg class="ico t-ico t-auto" viewBox="0 0 20 20" aria-hidden="true">
