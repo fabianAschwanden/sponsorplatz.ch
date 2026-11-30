@@ -1,12 +1,14 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head th:fragment="kopf(titel)">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <title th:text="${titel}">Sponsorplatz</title>
+    <meta th:if="${aktiveSeite == 'home'}" name="description" th:content="#{index.metaDescription}">
     <script th:src="@{/js/farbschema.js}"></script>
     <link rel="stylesheet" th:href="@{/css/hallenboden.css}">
+    <link th:if="${aktiveSeite == 'home'}" rel="stylesheet" th:href="@{/css/startseite.css}">
     <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
 </head>
 <body>
@@ -24,6 +26,15 @@
             </svg>
             <span class="wordmark"><span class="wm-main">sponsorplatz</span><span class="wm-sub">GESUNDHEIT</span></span>
         </a>
+        <nav class="site-nav" th:aria-label="#{navigation.hauptnavigation}" aria-label="Hauptnavigation">
+            <a th:if="${aktiveSeite == 'home'}" href="#vereine" th:text="#{navigation.vereine}">Für Vereine</a>
+            <a th:if="${aktiveSeite == 'home'}" href="#sponsoren" th:text="#{navigation.sponsoren}">Für Sponsoren</a>
+            <a th:if="${aktiveSeite == 'home'}" href="#mitglieder" th:text="#{navigation.mitglieder}">Mitglieder</a>
+            <a th:if="${aktiveSeite == 'home'}" href="#fragen" th:text="#{navigation.fragen}">Fragen</a>
+            <a sec:authorize="isAuthenticated()" th:href="@{/marktplatz}" th:text="#{navigation.marktplatz}">Marktplatz</a>
+            <a th:if="${aktiveSeite != 'home'}" sec:authorize="!isAuthenticated()"
+               th:href="@{/login}" th:text="#{navigation.anmelden}">Anmelden</a>
+        </nav>
         <button class="theme-btn" id="theme-toggle" type="button" data-state="auto" title="Farbschema: Automatisch">
             <svg class="ico t-ico t-auto" viewBox="0 0 20 20" aria-hidden="true">
                 <circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/>
@@ -53,11 +64,11 @@
                 </svg>
                 <span class="wordmark"><span class="wm-main">sponsorplatz</span><span class="wm-sub">GESUNDHEIT</span></span>
             </a>
-            <p>Der Sponsoring-Marktplatz für Sport und Gesundheit.</p>
+            <p th:text="#{index.footerText}">Der Sponsoring-Marktplatz für Sport und Gesundheit.</p>
         </div>
         <ul class="footer-links">
-            <li><a th:href="@{/datenschutz}">Datenschutz</a></li>
-            <li><a th:href="@{/impressum}">Impressum</a></li>
+            <li><a th:href="@{/datenschutz}" th:text="#{footer.datenschutz}">Datenschutz</a></li>
+            <li><a th:href="@{/impressum}" th:text="#{footer.impressum}">Impressum</a></li>
         </ul>
     </div>
 </footer>
