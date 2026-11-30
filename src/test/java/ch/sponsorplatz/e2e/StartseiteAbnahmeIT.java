@@ -9,8 +9,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 
 import java.util.Map;
 
@@ -23,31 +23,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 class StartseiteAbnahmeIT {
 
     private static final String BASIS = "http://localhost:18087";
-    private static final double MINDESTANTEIL = 0.9;
-    private static final int VORLAGENHOEHE = 12_093;
-    private static final Map<String, Integer> WORTZAHLEN = Map.ofEntries(
-            Map.entry("vereine", 168),
-            Map.entry("baukasten", 174),
-            Map.entry("ablauf", 125),
-            Map.entry("sponsoren", 367),
-            Map.entry("mitglieder", 230),
-            Map.entry("pilot", 104),
-            Map.entry("datenschutz", 140),
-            Map.entry("anmelden", 133),
-            Map.entry("fragen", 105),
-            Map.entry("los", 35),
-            Map.entry("datenschutzerklaerung", 301));
-    private static final Map<String, Integer> BEDIENELEMENTE = Map.of(
-            "baukasten", 13,
-            "sponsoren", 4);
-    private static final Map<String, Integer> SVG_GRAFIKEN = Map.of(
-            "vereine", 1,
-            "baukasten", 11,
-            "mitglieder", 2,
-            "datenschutz", 5,
-            "anmelden", 19,
-            "fragen", 14,
-            "los", 1);
+    // Baseline measured before this change on the rendered main area, without legal text or engagement cards.
+    private static final int WORTZAHL_VORHER = 2_438;
+    private static final int WORTZAHL_MAX = (int) Math.floor(WORTZAHL_VORHER * 0.55);
+    private static final Map<String, Integer> ABSCHNITTE_VORHER = Map.of(
+            "vereine", 168,
+            "baukasten", 174,
+            "ablauf", 125,
+            "sponsoren", 367,
+            "anmelden", 133);
 
     private Playwright playwright;
     private Browser browser;
@@ -65,64 +49,80 @@ class StartseiteAbnahmeIT {
     }
 
     @Test
-    @DisplayName("Die Startseite bleibt innerhalb von zehn Prozent der Vorlagenwerte")
-    void vorlagenwerteWerdenEingehalten() {
-        try (BrowserContext context = browser.newContext(new Browser.NewContextOptions()
-                     .setViewportSize(1280, 900));
+    @DisplayName("Die Startseite bleibt unter 55 Prozent der bisherigen Wortzahl")
+    void wortzahlBleibtUnterDerObergrenze() {
+        try (BrowserContext context = browser.newContext();
              Page page = context.newPage()) {
             page.navigate(BASIS + "/");
-            page.evaluate("() => document.fonts.ready");
-
-            WORTZAHLEN.forEach((id, basis) -> {
-                int ist = ((Number) page.locator("#" + id).evaluate(
-                        "element => element.innerText.trim().split(/\\s+/).filter(Boolean).length")).intValue();
-                assertThat(ist)
-                        .as("Wortzahl im Abschnitt #%s (Vorlage %s)", id, basis)
-                        .isGreaterThanOrEqualTo(mindestwert(basis));
-            });
-
-            BEDIENELEMENTE.forEach((id, basis) -> {
-                int ist = page.locator("#" + id)
-                        .locator("button, input:not([type=hidden]), select, textarea").count();
-                assertThat(ist)
-                        .as("Bedienelemente im Abschnitt #%s (Vorlage %s)", id, basis)
-                        .isGreaterThanOrEqualTo(mindestwert(basis));
-            });
-
-            SVG_GRAFIKEN.forEach((id, basis) -> {
-                int ist = page.locator("#" + id).locator("svg").count();
-                assertThat(ist)
-                        .as("SVG-Grafiken im Abschnitt #%s (Vorlage %s)", id, basis)
-                        .isGreaterThanOrEqualTo(mindestwert(basis));
-            });
-
-            int hoehe = ((Number) page.evaluate(
-                    "() => { document.querySelector('#engagements')?.remove();"
-                            + "return Math.max(document.body.scrollHeight, document.documentElement.scrollHeight); }"))
+            page.locator("main.landing").evaluate(
+                    "element => {"
+                            + "element.querySelector('#datenschutzerklaerung')?.remove();"
+                            + "element.querySelectorAll('.engagement-card').forEach(card => card.remove());"
+                            + "}");
+            int wortzahl = ((Number) page.locator("main.landing").evaluate(
+                    "element => element.innerText.trim().split(/\\s+/).filter(Boolean).length"))
                     .intValue();
-            assertThat(hoehe)
-                    .as("Seitenhöhe bei 1280 px ohne Engagements (Vorlage %s px)", VORLAGENHOEHE)
-                    .isGreaterThanOrEqualTo(mindestwert(VORLAGENHOEHE));
+
+            assertThat(wortzahl)
+                    .as("Wortzahl (vorher %s, höchstens 55 Prozent)", WORTZAHL_VORHER)
+                    .isLessThanOrEqualTo(WORTZAHL_MAX);
+            System.out.printf("Wörter Hauptinhalt ohne Rechtstext/Engagementkarten: %s → %s (max. %s)%n",
+                    WORTZAHL_VORHER, wortzahl, WORTZAHL_MAX);
+
+            ABSCHNITTE_VORHER.forEach((id, vorher) -> {
+                String route = id.equals("sponsoren") ? "/sponsoren" : "/";
+                page.navigate(BASIS + route);
+                int aktuell = ((Number) page.locator("#" + id).evaluate(
+                        "element => element.innerText.trim().split(/\\s+/).filter(Boolean).length"))
+                        .intValue();
+                int maximal = (int) Math.floor(vorher * 0.55);
+                assertThat(aktuell)
+                        .as("Wortzahl in #%s (vorher %s, höchstens 55 Prozent)", id, vorher)
+                        .isLessThanOrEqualTo(maximal);
+                System.out.printf("Wortzahl #%s: %s → %s%n", id, vorher, aktuell);
+            });
         }
     }
 
     @Test
-    @DisplayName("Baukasten, Suche, Formularschritte und datensparsamer Entwurf funktionieren")
-    void startseitenInteraktionenFunktionieren() {
+    @DisplayName("Vereinsstartseite, Sponsorenseite und Rollenwahl sind getrennt")
+    void seitenUndRollenFunktionieren() {
         try (BrowserContext context = browser.newContext();
              Page page = context.newPage()) {
-            page.navigate(BASIS + "/?rolle=verein#anmelden");
+            page.navigate(BASIS + "/");
+            assertThat(page.locator("form").count()).isEqualTo(1);
+            assertThat(page.locator("a[href='#anmelden']").count()).isEqualTo(1);
+            assertThat(page.locator("#sponsoren").count()).isZero();
+            assertThat(page.locator("#demo-search").count()).isZero();
 
-            page.locator("#builder-package-name").fill("Beispielpaket");
-            page.locator("#builder-members").fill("2400");
-            page.locator(".builder-option[data-offer='schnuppern']").click();
-            page.locator("#builder-use").click();
+            page.navigate(BASIS + "/?rolle=sponsor#anmelden");
+            assertThat(page.locator("input[name='rolle']").inputValue()).isEqualTo("SPONSOR");
+            assertThat(page.locator("[data-role-choice='sponsor']").isChecked()).isTrue();
+            assertThat(page.locator("#sponsor-art").isVisible()).isTrue();
 
+            page.navigate(BASIS + "/sponsoren");
+            assertThat(page.locator("form").count()).isZero();
+            assertThat(page.locator("a[href='/?rolle=sponsor#anmelden']").count()).isEqualTo(1);
+            assertThat(page.locator(".search-demo .sample-label").innerText()).isEqualToIgnoringCase("Beispielsuche");
             page.locator("#demo-search").fill("turnen");
             assertThat(page.locator(".search-result").nth(0).isVisible()).isFalse();
             assertThat(page.locator(".search-result").nth(1).isVisible()).isTrue();
             page.locator("#demo-reset").click();
             assertThat(page.locator(".search-result").nth(0).isVisible()).isTrue();
+        }
+    }
+
+    @Test
+    @DisplayName("Baukasten und datensparsamer Entwurf funktionieren")
+    void baukastenUndEntwurfFunktionieren() {
+        try (BrowserContext context = browser.newContext();
+             Page page = context.newPage()) {
+            page.navigate(BASIS + "/?rolle=verein#anmelden");
+
+            page.locator("#builder-package-name").fill("Beispielpaket");
+            page.locator(".builder-option[data-offer='schnuppern']").click();
+            assertThat(page.locator("#builder-preview-title").innerText()).isEqualTo("Beispielpaket");
+            assertThat(page.locator("#builder-preview-list").innerText()).contains("Schnuppertraining");
 
             page.locator("#organisation").fill("Beispielverein");
             page.locator("#bereich").selectOption("BALLSPORT");
@@ -132,7 +132,7 @@ class StartseiteAbnahmeIT {
             page.locator(".optional-fields summary").click();
             page.locator("#paketname").fill("Beispielpaket");
             page.locator("#mitgliederzahl").fill("2400");
-            assertThat(page.locator("[name='gegenleistungen'][value='schnuppertraining']").isChecked()).isTrue();
+            page.locator("[name='gegenleistungen'][value='schnuppertraining']").check();
             page.locator("[data-next='2']").click();
             page.locator("#vorname").fill("Beispiel");
             page.locator("#nachname").fill("Kontakt");
@@ -156,27 +156,22 @@ class StartseiteAbnahmeIT {
     }
 
     @Test
-    @DisplayName("Die Rollenwahl im Hero schaltet die Anmeldung um")
-    void schnellstartRollenwahlFunktioniert() {
-        try (BrowserContext context = browser.newContext();
+    @DisplayName("Beide öffentlichen Seiten passen auf 360 Pixel in hellem und dunklem Modus")
+    void oeffentlicheSeitenBleibenAufMobilenBildschirmenOhneHorizontalScrollen() {
+        try (BrowserContext context = browser.newContext(new Browser.NewContextOptions()
+                     .setViewportSize(360, 800));
              Page page = context.newPage()) {
-            page.navigate(BASIS + "/");
-
-            assertThat(page.locator("[data-quickstart-role='verein']").getAttribute("aria-pressed"))
-                    .isEqualTo("true");
-            page.locator("[data-quickstart-role='sponsor']").click();
-            assertThat(page.locator("[data-quickstart-role='sponsor']").getAttribute("aria-pressed"))
-                    .isEqualTo("true");
-            assertThat(page.locator("#quickstart input[name='quickstartRole']").inputValue())
-                    .isEqualTo("sponsor");
-            page.locator("#quickstart-name").fill("Beispielorganisation");
-            page.locator("#quickstart button[type='submit']").click();
-
-            assertThat(page.url()).contains("?rolle=sponsor&name=Beispielorganisation#anmelden");
+            for (String pfad : new String[]{"/", "/sponsoren"}) {
+                page.navigate(BASIS + pfad);
+                for (String farbschema : new String[]{"light", "dark"}) {
+                    page.evaluate("theme => document.documentElement.dataset.theme = theme", farbschema);
+                    boolean horizontalScroll = (Boolean) page.evaluate(
+                            "() => document.documentElement.scrollWidth > document.documentElement.clientWidth");
+                    assertThat(horizontalScroll)
+                            .as("Kein horizontales Scrollen für %s im %s-Modus", pfad, farbschema)
+                            .isFalse();
+                }
+            }
         }
-    }
-
-    private int mindestwert(int basis) {
-        return (int) Math.ceil(basis * MINDESTANTEIL);
     }
 }

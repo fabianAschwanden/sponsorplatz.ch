@@ -25,6 +25,31 @@ public class StartseiteSteps {
         ctx.getPage().navigate(ctx.getBaseUrl() + "/?rolle=" + rolle + "&name=Beispielorganisation");
     }
 
+    @Angenommen("ich öffne die Sponsorenseite")
+    public void oeffneSponsorenseite() {
+        ctx.getPage().navigate(ctx.getBaseUrl() + "/sponsoren");
+    }
+
+    @Dann("zeigt die Startseite Vereinsinhalte mit einem Anmeldeort")
+    public void startseiteZeigtVereinsinhalteMitEinemAnmeldeort() {
+        Page page = ctx.getPage();
+        assertThat(page.locator("form").count()).isEqualTo(1);
+        assertThat(page.locator("form").getAttribute("action")).endsWith("/pilot");
+        assertThat(page.locator("a[href='#anmelden']").count()).isEqualTo(1);
+        assertThat(page.locator("a[href*='rolle=']").count()).isZero();
+        assertThat(page.locator("#sponsoren").count()).isZero();
+        assertThat(page.locator("#demo-search").count()).isZero();
+        assertThat(page.locator("#hero [name='rolle-auswahl']").count()).isZero();
+    }
+
+    @Dann("führt die Sponsorenseite mit einem Link zur Sponsor-Anmeldung")
+    public void sponsorenseiteFuehrtMitEinemLinkZurAnmeldung() {
+        Page page = ctx.getPage();
+        assertThat(page.locator("form").count()).isZero();
+        assertThat(page.locator("#demo-search").count()).isEqualTo(1);
+        assertThat(page.locator("a[href='/?rolle=sponsor#anmelden']").count()).isEqualTo(1);
+    }
+
     @Dann("ist die Sponsorrolle auf der Startseite ausgewählt")
     public void sponsorrolleIstAusgewaehlt() {
         Page page = ctx.getPage();
@@ -84,6 +109,7 @@ public class StartseiteSteps {
     public void demosSindAlsBeispieleGekennzeichnet() {
         Page page = ctx.getPage();
         assertThat(page.locator(".builder-preview .sample-label").innerText()).isEqualToIgnoringCase("Beispiel");
+        page.navigate(ctx.getBaseUrl() + "/sponsoren");
         assertThat(page.locator(".search-demo .sample-label").innerText()).isEqualToIgnoringCase("Beispielsuche");
         assertThat(page.locator(".cockpit-preview .sample-label").innerText()).isEqualToIgnoringCase("Beispiel");
     }

@@ -1,7 +1,17 @@
 # language: de
 @spec-03
 Funktionalität: Startseite als Template
-  Die öffentliche Startseite führt zu einer Pilot-Anfrage und kennzeichnet Vorschauen.
+  Die Startseite führt Vereine zur Pilot-Anfrage und zeigt Sponsoreninhalte getrennt.
+
+  @req-16.1
+  Szenario: Die Startseite zeigt Vereinsinhalte mit einem Anmeldeort
+    Angenommen ich öffne die Startseite mit der Rolle "verein"
+    Dann zeigt die Startseite Vereinsinhalte mit einem Anmeldeort
+
+  @req-16.1
+  Szenario: Sponsoreninhalte stehen auf einer eigenen Seite
+    Angenommen ich öffne die Sponsorenseite
+    Dann führt die Sponsorenseite mit einem Link zur Sponsor-Anmeldung
 
   @req-16.2
   Szenario: Sponsorrolle und Organisation werden für die Anfrage vorbelegt

@@ -41,7 +41,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>Geprüfte Seiten (public, ohne Auth):
  * <ul>
- *   <li>{@code /} — Home/Marketing</li>
+ *   <li>{@code /} — Vereinsstartseite</li>
+ *   <li>{@code /sponsoren} — Sponsorenseite</li>
  *   <li>{@code /login} — Authentifizierungs-Einstieg</li>
  *   <li>{@code /kontakt} — Anfrage-Funnel</li>
  *   <li>{@code /pilot} und {@code /pilot/bestaetigung} — Pilot-Anfrage</li>
@@ -150,10 +151,18 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("A11Y-22: /sponsoren hat keine kritischen WCAG-Verstösse")
+    void sponsoren() {
+        pruefeSeite("/sponsoren");
+    }
+
+    @Test
     @DisplayName("A11Y-21: Home / hat in hellem und dunklem Farbschema sichtbare Karten und neutrale Rubrik")
     void homeFarbenHellUndDunkel() {
         pruefeHomeFarben(ColorScheme.LIGHT);
         pruefeHomeFarben(ColorScheme.DARK);
+        pruefeSponsorFarben(ColorScheme.LIGHT);
+        pruefeSponsorFarben(ColorScheme.DARK);
     }
 
     @Test
@@ -166,6 +175,18 @@ class A11ySmokeIT {
     @DisplayName("A11Y-20: Home / auf dem Handy ist im dunklen Farbschema zugänglich und ohne horizontalen Bildlauf")
     void homeHandyDunkel() {
         pruefeHomeAmHandy(ColorScheme.DARK);
+    }
+
+    @Test
+    @DisplayName("A11Y-23: /sponsoren am Handy im hellen Farbschema ist zugänglich")
+    void sponsorenHandyHell() {
+        pruefeOeffentlicheSeiteAmHandy("/sponsoren", ColorScheme.LIGHT);
+    }
+
+    @Test
+    @DisplayName("A11Y-24: /sponsoren am Handy im dunklen Farbschema ist zugänglich")
+    void sponsorenHandyDunkel() {
+        pruefeOeffentlicheSeiteAmHandy("/sponsoren", ColorScheme.DARK);
     }
 
     @Test
@@ -298,11 +319,15 @@ class A11ySmokeIT {
     }
 
     private void pruefeHomeAmHandy(ColorScheme farbschema) {
+        pruefeOeffentlicheSeiteAmHandy("/", farbschema);
+    }
+
+    private void pruefeOeffentlicheSeiteAmHandy(String pfad, ColorScheme farbschema) {
         try (BrowserContext handy = browser.newContext(new Browser.NewContextOptions()
                 .setViewportSize(360, 800)
                 .setColorScheme(farbschema))) {
             try (Page page = handy.newPage()) {
-                page.navigate("http://localhost:" + port + "/");
+                page.navigate("http://localhost:" + port + pfad);
                 String dimensionen = (String) page.evaluate(
                         "() => JSON.stringify({"
                                 + "viewport: document.documentElement.clientWidth,"
@@ -316,37 +341,50 @@ class A11ySmokeIT {
                                 + "})");
                 assertThat((Boolean) page.evaluate(
                         "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
-                        .as("Die Startseite darf am Handy nicht horizontal scrollen (%s): %s",
-                                farbschema, dimensionen)
+                        .as("Die Seite %s darf am Handy nicht horizontal scrollen (%s): %s",
+                                pfad, farbschema, dimensionen)
                         .isTrue();
             }
-            pruefeMitContext("/", handy);
+            pruefeMitContext(pfad, handy);
         }
     }
 
-    @SuppressWarnings("unchecked")
     private void pruefeHomeFarben(ColorScheme farbschema) {
+        pruefeFarbigeKarten("/", farbschema, ".builder-preview", ".signup-form");
+        String rubrikfarbe;
         try (BrowserContext farbContext = browser.newContext(new Browser.NewContextOptions()
                 .setColorScheme(farbschema));
              Page page = farbContext.newPage()) {
             page.navigate("http://localhost:" + port + "/");
+            rubrikfarbe = (String) page.evaluate(
+                    "() => getComputedStyle(document.querySelector('.hero .kicker')).color");
+        }
+        assertThat(rubrikfarbe)
+                .as("Die Hero-Rubrik soll im Farbschema %s neutral bleiben", farbschema)
+                .isNotEqualTo("rgb(139, 58, 31)");
+    }
+
+    private void pruefeSponsorFarben(ColorScheme farbschema) {
+        pruefeFarbigeKarten("/sponsoren", farbschema, ".search-demo", ".cockpit-preview");
+    }
+
+    @SuppressWarnings("unchecked")
+    private void pruefeFarbigeKarten(String pfad, ColorScheme farbschema, String... selectors) {
+        try (BrowserContext farbContext = browser.newContext(new Browser.NewContextOptions()
+                .setColorScheme(farbschema));
+             Page page = farbContext.newPage()) {
+            page.navigate("http://localhost:" + port + pfad);
             List<Map<String, String>> kartenStyles = (List<Map<String, String>>) page.evaluate(
-                    "() => ['.sample-card', '#los'].map(selector => {"
+                    "selectors => selectors.map(selector => {"
                             + "const stil = getComputedStyle(document.querySelector(selector));"
                             + "return {hintergrund: stil.backgroundColor};"
-                            + "})");
+                            + "})", (Object) selectors);
 
             assertThat(kartenStyles).hasSize(2).allSatisfy(stil -> {
                 assertThat(stil.get("hintergrund"))
-                        .as("Hintergrundfarbe im Farbschema %s", farbschema)
+                        .as("Hintergrundfarbe auf %s im Farbschema %s", pfad, farbschema)
                         .isNotEqualTo("rgba(0, 0, 0, 0)");
             });
-
-            String rubrikfarbe = (String) page.evaluate(
-                    "() => getComputedStyle(document.querySelector('.hero .kicker')).color");
-            assertThat(rubrikfarbe)
-                    .as("Die Hero-Rubrik soll im Farbschema %s neutral bleiben", farbschema)
-                    .isNotEqualTo("rgb(139, 58, 31)");
         }
     }
 

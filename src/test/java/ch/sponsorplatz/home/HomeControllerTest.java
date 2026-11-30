@@ -22,16 +22,12 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-/**
- * SP-02/SP-03: Startseite rendert + zeigt den Engagement-Teaser mit Kanton-Auswahl.
- */
 @WebMvcTest(controllers = HomeController.class)
 @Import({SecurityConfig.class, LocaleConfig.class})
 @ActiveProfiles("dev")
@@ -39,142 +35,81 @@ class HomeControllerTest {
 
     private static final Pattern EXTERNE_RESSOURCE =
             Pattern.compile("(?i)<(?:link|script)\\b[^>]+(?:href|src)\\s*=\\s*[\"']\\s*(?:https?:)?//");
+    private static final Pattern SPONSOR_ANMELDUNG =
+            Pattern.compile("href=\"/\\?rolle=sponsor#anmelden\"");
+    private static final Pattern SPONSORROLLE_VORGEWAEHLT =
+            Pattern.compile("(?s)<input type=\"radio\" name=\"rolle-auswahl\" value=\"SPONSOR\"[^>]*checked=\"checked\"");
 
     @Autowired MockMvc mockMvc;
     @MockitoBean EngagementService engagementService;
 
     @Test
-    void rootGibtIndexZurueck() throws Exception {
-        when(engagementService.findeStartseitenEngagements(any(), anyInt()))
-                .thenReturn(new StartseitenTeaser(List.of(), List.of(), null, false));
-
-        String html = mockMvc.perform(get("/"))
-            .andExpect(status().isOk())
-            .andExpect(view().name("home/index"))
-            .andExpect(model().attribute("aktiveSeite", "home"))
-            .andExpect(model().attributeExists("featuredEngagements", "teaserKantone", "teaserVorhanden"))
-            .andReturn().getResponse().getContentAsString();
-
-        assertThat(html)
-                .contains("id=\"vereine\"", "id=\"baukasten\"", "id=\"ablauf\"", "id=\"sponsoren\"",
-                        "id=\"mitglieder\"", "id=\"pilot\"", "id=\"datenschutz\"", "id=\"anmelden\"",
-                        "id=\"fragen\"", "id=\"los\"", "id=\"datenschutzerklaerung\"")
-                .contains("action=\"/pilot\"", "method=\"post\"", "name=\"einwilligung\"",
-                        "name=\"homepage\"", "name=\"_csrf\"", "name=\"rolle\"")
-                .contains("Beispielsuche", "2 aktive", "Vorteilsseite", "Suche und Anfragen",
-                        "Cockpit und Anlass-Seiten")
-                .contains("Wir sind ein Verein", "Wir sponsern",
-                        "data-quickstart-role=\"verein\"", "data-quickstart-role=\"sponsor\"")
-                .contains("name=\"paketname\"", "name=\"gegenleistungen\"",
-                        "name=\"mitgliederzahl\"", "name=\"naechsterAnlass\"", "name=\"interessen\"",
-                        "name=\"zielgruppe\"", "name=\"marktgebiet\"", "name=\"programme\"", "name=\"uid\"",
-                        "name=\"funktion\"", "name=\"telefon\"", "name=\"updates\"")
-                .doesNotContain("id=\"engagements\"", "signup.php");
-        assertThat(EXTERNE_RESSOURCE.matcher(html).find()).isFalse();
-        assertThat(html.indexOf("id=\"top\"")).isLessThan(html.indexOf("class=\"language-switch"));
-        assertThat(html).contains("src=\"/js/farbschema.js\"", "src=\"/js/startseite.js\"",
-                "href=\"/css/hallenboden.css\"", "href=\"/css/startseite.css\"");
-    }
-
-    @Test
-    void faqFragenStehenInVorlagenreihenfolge() throws Exception {
-        when(engagementService.findeStartseitenEngagements(any(), anyInt()))
-                .thenReturn(new StartseitenTeaser(List.of(), List.of(), null, false));
+    void startseiteZeigtNurVereinsinhalteUndEinenAnmeldeort() throws Exception {
+        ohneEngagements();
 
         String html = mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
+                .andExpect(view().name("home/index"))
+                .andExpect(model().attribute("aktiveSeite", "home"))
+                .andExpect(model().attributeExists("featuredEngagements", "teaserVorhanden"))
                 .andReturn().getResponse().getContentAsString();
-        List<String> fragen = List.of(
-                "Was kostet Sponsorplatz?",
-                "Ist Sponsorplatz schon fertig?",
-                "Welche Vereine passen auf Sponsorplatz?",
-                "Wer kann als Sponsor mitmachen?",
-                "Was prüft ihr bei der Anmeldung?",
-                "Unser Verein hat keine UID. Geht das trotzdem?",
-                "Muss das der ganze Vorstand entscheiden?",
-                "Gehen wir mit der Anmeldung eine Verpflichtung ein?",
-                "Was heisst aktiv und passiv?",
-                "Wem gehören die Kontakte aus QR-Kampagnen?",
-                "Ersetzt Sponsorplatz das persönliche Gespräch?",
-                "Sind die Programme der Versicherungspartnerin direkt angebunden?",
-                "Ist unsere Region schon im Pilot?",
-                "Wer steht hinter Sponsorplatz?");
-        int vorherigePosition = -1;
-        for (String frage : fragen) {
-            int position = html.indexOf(frage);
-            assertThat(position).as("FAQ-Frage «%s» in Vorlagenreihenfolge", frage)
-                    .isGreaterThan(vorherigePosition);
-            vorherigePosition = position;
-        }
+
+        String hero = abschnitt(html, "<section class=\"hero\"", "</section>");
+        assertThat(html.split("<form\\b", -1)).hasSize(2);
+        assertThat(html.split("href=\"#anmelden\"", -1)).hasSize(2);
+        assertThat(html).contains("action=\"/pilot\"", "method=\"post\"", "name=\"einwilligung\"",
+                        "name=\"homepage\"", "name=\"_csrf\"", "name=\"rolle\"")
+                .doesNotContain("id=\"sponsoren\"", "class=\"search-demo\"", "href=\"/?rolle=",
+                        "Turnier-Partner", "teaserKanton");
+        assertThat(hero).contains("Sponsoren finden eure Pakete", "Verein")
+                .doesNotContain("name=\"rolle-auswahl\"", "quickstart", "Sponsoren aus Sport und Gesundheit");
+        assertThat(EXTERNE_RESSOURCE.matcher(html).find()).isFalse();
+    }
+
+    @Test
+    void sponsorenSeiteIstOeffentlichUndEnthaeltNurDenEinenAnmeldelink() throws Exception {
+        String html = mockMvc.perform(get("/sponsoren"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("home/sponsoren"))
+                .andExpect(model().attribute("aktiveSeite", "sponsoren"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("id=\"sponsoren\"", "Beispielsuche", "Wirkung im Cockpit",
+                        "Pilotplatz als Sponsor anfragen")
+                .doesNotContain("<form", "href=\"#anmelden\"");
+        assertThat(SPONSOR_ANMELDUNG.matcher(html).results().count()).isEqualTo(1);
+        assertThat(EXTERNE_RESSOURCE.matcher(html).find()).isFalse();
+    }
+
+    @Test
+    void sponsorrolleWirdAusDerUrlImPilotformularVorgewaehlt() throws Exception {
+        ohneEngagements();
+
+        String html = mockMvc.perform(get("/").param("rolle", "sponsor"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("name=\"rolle\" value=\"SPONSOR\"");
+        assertThat(SPONSORROLLE_VORGEWAEHLT.matcher(html).find()).isTrue();
+    }
+
+    @Test
+    void startseiteRendertUebersetzt() throws Exception {
+        ohneEngagements();
+
+        mockMvc.perform(get("/").param("lang", "fr"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("De bons partenariats")));
     }
 
     @Test
     @WithMockUser
     void angemeldetePersonSiehtMarktplatzImKopf() throws Exception {
-        when(engagementService.findeStartseitenEngagements(any(), anyInt()))
-                .thenReturn(new StartseitenTeaser(List.of(), List.of(), null, false));
-
-        String html = mockMvc.perform(get("/"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-
-        assertThat(html).contains("class=\"site-nav\"", "href=\"/marktplatz\"", "Marktplatz");
-    }
-
-    @Test
-    void rolleUndNameDerSchnellanmeldungWerdenVorausgewaehlt() throws Exception {
-        when(engagementService.findeStartseitenEngagements(any(), anyInt()))
-                .thenReturn(new StartseitenTeaser(List.of(), List.of(), null, false));
-
-        String html = mockMvc.perform(get("/").param("rolle", "sponsor").param("name", "Beispiel Partner"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-
-        assertThat(html).contains("value=\"SPONSOR\"", "value=\"Beispiel Partner\"",
-                "name=\"sponsorArt\"", "Sponsor-Art", "href=\"/?rolle=sponsor#anmelden\"");
-    }
-
-    @Test
-    void vereinsrolleKannMitDerStartseiteVorbelegtWerden() throws Exception {
-        when(engagementService.findeStartseitenEngagements(any(), anyInt()))
-                .thenReturn(new StartseitenTeaser(List.of(), List.of(), null, false));
-
-        String html = mockMvc.perform(get("/").param("rolle", "verein"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-
-        assertThat(html).contains("value=\"VEREIN\"", "name=\"bereich\"",
-                "href=\"/?rolle=verein#anmelden\"");
-    }
-
-    @Test
-    void startseiteWirdInWeiterenSprachenGerendert() throws Exception {
-        when(engagementService.findeStartseitenEngagements(any(), anyInt()))
-                .thenReturn(new StartseitenTeaser(List.of(), List.of(), null, false));
-
-        String html = mockMvc.perform(get("/").param("lang", "fr"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-
-        assertThat(html).contains("Moins de lettres de sollicitation", "Association fictive",
-                "Rechercher par région");
-    }
-
-    /** SP-03: Engagement-Teaser rendert mit Verein-Karte, Kanton-Auswahl + Link ins Marken-Schaufenster. */
-    @Test
-    void engagementTeaserRendert() throws Exception {
-        EngagementView ev = new EngagementView(UUID.randomUUID(), "Muster Versicherung", "muster-versicherung",
-                "FC Beispiel", "fc-beispiel", Branche.SPORT, null, "Sommerfest", "sommerfest", null, "Gold",
-                "Zürich", Kanton.ZH, Instant.now());
-        when(engagementService.findeStartseitenEngagements(any(), anyInt()))
-                .thenReturn(new StartseitenTeaser(List.of(ev), List.of(Kanton.ZH), null, true));
+        ohneEngagements();
 
         mockMvc.perform(get("/"))
-            .andExpect(status().isOk())
-            .andExpect(content().string(containsString("home-eng-kanton")))   // Kanton-Auswahlbox
-            .andExpect(content().string(containsString("engagement-grid")))
-            .andExpect(content().string(containsString("FC Beispiel")))
-            .andExpect(content().string(containsString("/marken/muster-versicherung/engagements")));
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("href=\"/marktplatz\"")));
     }
 
     @Test
@@ -204,10 +139,22 @@ class HomeControllerTest {
         assertThat(html).doesNotContain("class=\"engagement-cover\"");
     }
 
+    private void ohneEngagements() {
+        when(engagementService.findeStartseitenEngagements(any(), anyInt()))
+                .thenReturn(new StartseitenTeaser(List.of(), List.of(), null, false));
+    }
+
+    private String abschnitt(String html, String start, String ende) {
+        int beginn = html.indexOf(start);
+        assertThat(beginn).as("Abschnitt beginnt mit %s", start).isGreaterThanOrEqualTo(0);
+        int schluss = html.indexOf(ende, beginn);
+        assertThat(schluss).as("Abschnitt endet mit %s", ende).isGreaterThan(beginn);
+        return html.substring(beginn, schluss);
+    }
+
     private EngagementView engagementMitTitelbild(String coverUrl) {
-        return new EngagementView(UUID.randomUUID(), "Muster Versicherung", "muster-versicherung",
+        return new EngagementView(UUID.randomUUID(), "Beispielpartner", "beispielpartner",
                 "FC Beispiel", "fc-beispiel", Branche.SPORT, null, "Sommerfest", "sommerfest", coverUrl, "Gold",
                 "Zürich", Kanton.ZH, Instant.now());
     }
-
 }
