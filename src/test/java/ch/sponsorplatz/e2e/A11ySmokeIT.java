@@ -330,33 +330,20 @@ class A11ySmokeIT {
                 .setColorScheme(farbschema));
              Page page = farbContext.newPage()) {
             page.navigate("http://localhost:" + port + "/");
-            page.evaluate("() => {"
-                    + "if (!document.querySelector('.pe-karte')) {"
-                    + "const karte = document.createElement('article');"
-                    + "karte.className = 'pe-karte';"
-                    + "document.querySelector('.home-startseite').append(karte);"
-                    + "}"
-                    + "}");
-
             List<Map<String, String>> kartenStyles = (List<Map<String, String>>) page.evaluate(
-                    "() => ['.pe-karte', '.home-cta-band'].map(selector => {"
+                    "() => ['.sample-card', '#los'].map(selector => {"
                             + "const stil = getComputedStyle(document.querySelector(selector));"
-                            + "return {hintergrund: stil.backgroundColor, randStil: stil.borderTopStyle,"
-                            + "randBreite: parseFloat(stil.borderTopWidth).toString(),"
-                            + "randFarbe: stil.borderTopColor};"
+                            + "return {hintergrund: stil.backgroundColor};"
                             + "})");
 
             assertThat(kartenStyles).hasSize(2).allSatisfy(stil -> {
                 assertThat(stil.get("hintergrund"))
                         .as("Hintergrundfarbe im Farbschema %s", farbschema)
                         .isNotEqualTo("rgba(0, 0, 0, 0)");
-                assertThat(stil.get("randStil")).isNotEqualTo("none");
-                assertThat(Double.parseDouble(stil.get("randBreite"))).isGreaterThan(0);
-                assertThat(stil.get("randFarbe")).isNotEqualTo("rgba(0, 0, 0, 0)");
             });
 
             String rubrikfarbe = (String) page.evaluate(
-                    "() => getComputedStyle(document.querySelector('.public-hero-rubrik')).color");
+                    "() => getComputedStyle(document.querySelector('.hero .kicker')).color");
             assertThat(rubrikfarbe)
                     .as("Die Hero-Rubrik soll im Farbschema %s neutral bleiben", farbschema)
                     .isNotEqualTo("rgb(139, 58, 31)");

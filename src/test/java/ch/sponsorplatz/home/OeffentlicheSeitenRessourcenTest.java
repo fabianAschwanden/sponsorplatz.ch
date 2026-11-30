@@ -73,6 +73,29 @@ class OeffentlicheSeitenRessourcenTest {
     }
 
     @Test
+    void startseiteLaedtIhrStylesheetUndSkriptLokal() throws Exception {
+        String html = mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        String css = new ClassPathResource("static/css/startseite.css")
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        String skript = new ClassPathResource("static/js/startseite.js")
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+
+        assertThat(html).contains("/css/startseite.css", "/js/startseite.js");
+        assertThat(EXTERNE_HTML_RESSOURCE.matcher(html).find()).isFalse();
+        assertThat(EXTERNE_CSS_RESSOURCE.matcher(css).find()).isFalse();
+        assertThat(EXTERNE_JS_RESSOURCE.matcher(skript).find()).isFalse();
+        mockMvc.perform(get("/css/startseite.css"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.parseMediaType("text/css")));
+        mockMvc.perform(get("/js/startseite.js"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void schriftdateienSindOhneAnmeldungAlsWoff2Erreichbar() throws Exception {
         for (String schrift : SCHRIFTEN) {
             mockMvc.perform(get("/fonts/barlow/{schrift}", schrift))

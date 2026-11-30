@@ -1,308 +1,460 @@
 <!DOCTYPE html>
-<html lang="de-CH" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<html lang="de-CH" th:lang="${#locale.toLanguageTag()}"
+      xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/oeffentlich :: kopf(#{index.title})}"></head>
+<body>
+<div th:if="${demoModus}" class="landing-demo-disclaimer" th:text="#{demo.disclaimer}">
+    DEMO — Beispieldaten. Keine echten Vereine oder Sponsoren.
+</div>
+<a th:replace="~{fragments/oeffentlich :: sprungmarke}"></a>
+<header th:replace="~{fragments/oeffentlich :: kopfzeile}"></header>
 
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title th:text="#{index.title}">Sponsorplatz — Wo Vereine und Marken zueinander finden</title>
-  <meta name="description" th:content="#{index.metaDescription}"
-    content="Sponsorplatz ist die kuratierte Plattform für Schweizer Sport- und Health-Vereine und ihre Sponsoren.">
-  <meta name="keywords"
-    content="Sportverein Sponsoring, Gesundheits-Sponsoring Schweiz, Mental Health, Bewegung, Reha, Ernährung">
-  <link rel="stylesheet" th:href="@{/css/main.css}">
-  <th:block th:replace="~{fragments/styles :: styles}"></th:block>
-  <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
-</head>
-
-<body class="public-body home-startseiten-layout">
-
-  <a th:replace="~{fragments/a11y :: skip-link}"></a>
-
-  <div th:if="${demoModus}" class="demo-disclaimer" th:text="#{demo.disclaimer}">
-    ⚠️ DEMO — Beispieldaten. Keine echten Vereine oder Sponsoren.
-  </div>
-
-  <header class="public-topbar">
-    <div class="public-topbar-inner">
-      <a class="public-logo" th:href="@{/}">
-        <img class="dash-logo-icon" th:src="@{/images/logo/icon-ringe.svg}" alt="">
-        <span>Sponsorplatz</span>
-      </a>
-      <nav class="public-nav">
-        <a sec:authorize="isAuthenticated()" th:href="@{/marktplatz}" th:text="#{navigation.marktplatz}">Marktplatz</a>
-        <a sec:authorize="!isAuthenticated()" th:href="@{/kontakt}" th:text="#{navigation.kontakt}">Kontakt</a>
-        <a sec:authorize="!isAuthenticated()" th:href="@{/login}" th:text="#{navigation.anmelden}">Anmelden</a>
-        <a sec:authorize="!isAuthenticated()" th:href="@{/registrieren}" class="app-btn"
-          th:text="#{navigation.registrieren}">Registrieren</a>
-        <a sec:authorize="isAuthenticated()" th:href="@{/dashboard}" class="app-btn"
-          th:text="#{topbar.zumDashboard}">Zum Dashboard</a>
-      </nav>
-    </div>
-  </header>
-
-  <main class="public-main home-startseite" id="inhalt">
-
-    <!-- HERO -->
-    <section class="public-hero">
-      <p class="public-hero-rubrik" th:text="#{index.hero.rubrik}">Sponsoring-Hub · Sport und Gesundheit · Schweiz</p>
-      <h1>
-        <span th:text="#{index.hero.h1.line1}">Wo Vereine und Marken</span><br>
-        <span th:text="#{index.hero.h1.line2}">zueinander finden.</span>
-      </h1>
-      <p class="public-hero-claim" th:text="#{index.hero.claim}">Fokussiert auf Sport und Gesundheit.</p>
-
-      <div class="public-hero-cta">
-        <a sec:authorize="isAuthenticated()" th:href="@{/marktplatz}" class="app-btn"
-          th:text="#{index.hero.cta.marktplatz}">Marktplatz entdecken</a>
-      </div>
-    </section>
-
-    <!-- PROOF: reale Engagements (PROJEKT_INFO §"Öffentliches Schaufenster") mit Kanton-Auswahl im Satz -->
-    <section class="home-section" th:if="${teaserVorhanden}" id="engagements" aria-labelledby="eng-titel">
-      <p class="home-section-rubrik" th:text="#{index.engagements.rubrik}">Bereits gefördert</p>
-      <h2 id="eng-titel" class="home-section-titel" th:text="#{index.engagements.titel}">Diese Vereine werden schon unterstützt</h2>
-
-      <form method="get" action="/" class="home-section-sub home-eng-satz">
-        <span th:text="#{index.engagements.satzPrefix}">Sponsoring sichtbar machen — ein Blick auf das, was auf Sponsorplatz bereits in</span>
-        <select name="kanton" class="home-eng-kanton" aria-label="Kanton"
-                onchange="location.href='/?kanton=' + encodeURIComponent(this.value) + '#engagements'">
-          <option value="" th:text="#{index.engagements.ganzeSchweiz}">der ganzen Schweiz</option>
-          <option th:each="k : ${teaserKantone}" th:value="${k.name()}"
-                  th:selected="${k == teaserKanton}" th:text="${k.getAnzeige()}">Zürich</option>
-        </select>
-        <span th:text="#{index.engagements.satzSuffix}">gefördert wird.</span>
-        <noscript><button type="submit" class="app-btn app-btn-sm">OK</button></noscript>
-      </form>
-
-      <div th:if="${not #lists.isEmpty(featuredEngagements)}" class="pe-grid">
-        <article class="pe-karte" th:each="e : ${featuredEngagements}">
-          <div class="pe-cover" th:if="${e.projektCoverUrl() != null}">
-            <img th:src="@{${e.projektCoverUrl()}}" alt="" loading="lazy">
-          </div>
-          <div class="pe-kopf">
-            <span class="pe-avatar" th:classappend="${e.vereinLogoUrl() != null} ? 'pe-avatar-logo'">
-              <img th:if="${e.vereinLogoUrl() != null}" th:src="@{${e.vereinLogoUrl()}}" alt="" loading="lazy">
-              <span th:unless="${e.vereinLogoUrl() != null}" th:text="${#strings.substring(e.vereinName(), 0, 1)}">F</span>
-            </span>
-            <div class="pe-titel">
-              <a class="pe-verein" th:href="@{/vereine/{slug}(slug=${e.vereinSlug()})}"
-                 th:text="${e.vereinName()}">FC Beispiel</a>
-              <span class="pe-chip" th:if="${e.vereinBranche() != null}"
-                    th:text="${e.vereinBranche().getAnzeige()}">Sport</span>
+<main class="landing" id="inhalt" tabindex="-1">
+    <nav class="language-switch wrap" th:aria-label="#{index.languageLabel}" aria-label="Sprache wählen">
+        <a th:href="@{/(lang='de')}" lang="de">DE</a>
+        <a th:href="@{/(lang='fr')}" lang="fr">FR</a>
+        <a th:href="@{/(lang='it')}" lang="it">IT</a>
+        <a th:href="@{/(lang='en')}" lang="en">EN</a>
+    </nav>
+    <section class="hero" id="top" aria-labelledby="hero-title">
+        <div class="wrap hero-grid">
+            <div class="hero-copy">
+                <p class="kicker" th:text="#{index.hero.kicker}">Für Vereine und Sponsoren aus Sport und Gesundheit</p>
+                <h1 id="hero-title" th:text="#{index.hero.title}">Weniger Bittbriefe. Mehr Partner, die passen.</h1>
+                <p class="lead" th:text="#{index.hero.text}">Vereine beschreiben, was sie bieten. Sponsoren finden passende Pakete, fragen gezielt an und sehen, was daraus wird.</p>
+                <div class="hero-actions">
+                    <a class="btn btn-primary" href="/?rolle=verein#anmelden" th:text="#{index.hero.clubCta}">Als Verein starten</a>
+                    <a class="btn btn-outline-sponsor" href="/?rolle=sponsor#anmelden" th:text="#{index.hero.sponsorCta}">Als Sponsor starten</a>
+                </div>
+                <p class="hero-note" th:text="#{index.hero.note}">Für Vereine kostenlos. Pilotplätze in ausgewählten Regionen.</p>
             </div>
-          </div>
-          <p class="pe-meta" th:if="${e.region() != null}">
-            <span aria-hidden="true">📍</span> <span th:text="${e.region()}">Zürich</span>
-          </p>
-          <a class="pe-sponsor" th:href="@{/marken/{slug}/engagements(slug=${e.sponsorSlug()})}">
-            <span th:text="#{index.engagements.von}">unterstützt von</span>
-            <strong th:text="${e.sponsorName()}">Muster Versicherung</strong>
-          </a>
-        </article>
-      </div>
-
-      <p th:if="${#lists.isEmpty(featuredEngagements)}" class="home-eng-leer">
-        <span th:text="#{index.engagements.leerImKanton(${teaserKanton != null ? teaserKanton.getAnzeige() : ''})}">
-          In diesem Kanton werden noch keine Vereine gefördert.</span>
-        <a th:href="@{/}" th:text="#{index.engagements.ganzeSchweizAnzeigen}">ganze Schweiz anzeigen</a>
-      </p>
+            <aside class="sample-card" th:aria-label="#{index.example}" aria-label="Beispiel">
+                <p class="sample-label" th:text="#{index.example}">Beispiel</p>
+                <h2 th:text="#{index.hero.cardTitle}">Paket «Turnier-Partner»</h2>
+                <p class="sample-subtitle" th:text="#{index.hero.cardSubtitle}">Fiktiver Verein · Beispielpaket</p>
+                <ul class="sample-list">
+                    <li th:text="#{index.hero.cardActive1}">Aktiv · Standaktion am Anlass</li>
+                    <li th:text="#{index.hero.cardActive2}">Aktiv · Newsletter an Mitglieder</li>
+                    <li th:text="#{index.hero.cardPassive}">Passiv · Sichtbarkeit am Spielort</li>
+                </ul>
+                <p class="sample-result" th:text="#{index.hero.cardResult}">2 aktive · 1 passive Gegenleistung</p>
+            </aside>
+        </div>
     </section>
 
-    <!-- FÜR WEN: die drei Akteure -->
-    <section class="home-section" aria-labelledby="akteure-titel">
-      <h2 id="akteure-titel" class="home-section-titel" th:text="#{index.akteure.titel}">Für wen Sponsorplatz ist</h2>
-      <div class="home-akteure-grid">
-        <article class="home-akteur">
-          <h3 th:text="#{index.hero.akteur.verein.title}">Verein</h3>
-          <p th:text="#{index.hero.akteur.verein.text}">…</p>
-        </article>
-        <article class="home-akteur">
-          <h3 th:text="#{index.hero.akteur.marke.title}">Marke / Firma</h3>
-          <p th:text="#{index.hero.akteur.marke.text}">Sponsoring-Teams und ihre Agenturen finden passende Vereine und prüfen Anfragen in einem gemeinsamen Ablauf.</p>
-        </article>
-        <article class="home-akteur">
-          <h3 th:text="#{index.hero.akteur.versicherte.title}">Versicherte</h3>
-          <p th:text="#{index.hero.akteur.versicherte.text}">…</p>
-        </article>
-      </div>
+    <section class="engagements wrap" th:if="${teaserVorhanden}" id="engagements" aria-labelledby="eng-title">
+        <p class="kicker" th:text="#{index.engagements.rubrik}">Bereits gefördert</p>
+        <h2 id="eng-title" th:text="#{index.engagements.titel}">Diese Vereine werden schon unterstützt</h2>
+        <form method="get" action="/" class="engagement-filter" id="engagement-filter">
+            <label for="kanton" th:text="#{index.engagements.filterLabel}">Kanton auswählen</label>
+            <select id="kanton" name="kanton" class="home-eng-kanton">
+                <option value="" th:text="#{index.engagements.ganzeSchweiz}">Ganze Schweiz</option>
+                <option th:each="k : ${teaserKantone}" th:value="${k.name()}"
+                        th:selected="${k == teaserKanton}" th:text="${k.getAnzeige()}">Zürich</option>
+            </select>
+            <input type="hidden" name="rolle" th:value="${rolle}">
+            <button type="submit" class="btn btn-outline" th:text="#{index.engagements.filterButton}">Anzeigen</button>
+        </form>
+        <div th:if="${not #lists.isEmpty(featuredEngagements)}" class="engagement-grid">
+            <article class="engagement-card" th:each="e : ${featuredEngagements}">
+                <div class="engagement-cover" th:if="${e.projektCoverUrl() != null}">
+                    <img th:src="@{${e.projektCoverUrl()}}" alt="" loading="lazy">
+                </div>
+                <div class="engagement-heading">
+                    <span class="engagement-avatar" th:classappend="${e.vereinLogoUrl() != null} ? ' has-logo'">
+                        <img th:if="${e.vereinLogoUrl() != null}" th:src="@{${e.vereinLogoUrl()}}" alt="" loading="lazy">
+                        <span th:unless="${e.vereinLogoUrl() != null}" th:text="${#strings.substring(e.vereinName(), 0, 1)}">V</span>
+                    </span>
+                    <div>
+                        <a class="engagement-club" th:href="@{/vereine/{slug}(slug=${e.vereinSlug()})}"
+                           th:text="${e.vereinName()}">Beispielverein</a>
+                        <span class="engagement-chip" th:if="${e.vereinBranche() != null}"
+                              th:text="${e.vereinBranche().getAnzeige()}">Sport</span>
+                    </div>
+                </div>
+                <p class="engagement-region" th:if="${e.region() != null}" th:text="${e.region()}">Region</p>
+                <p class="engagement-sponsor">
+                    <span th:text="#{index.engagements.von}">unterstützt durch</span>
+                    <a th:href="@{/marken/{slug}/engagements(slug=${e.sponsorSlug()})}"
+                       th:text="${e.sponsorName()}">Sponsor</a>
+                </p>
+            </article>
+        </div>
+        <p th:if="${#lists.isEmpty(featuredEngagements)}" class="empty-state">
+            <span th:text="#{index.engagements.leerImKanton(${teaserKanton != null ? teaserKanton.getAnzeige() : ''})}">Noch keine Einträge in dieser Region.</span>
+            <a th:href="@{/}" th:text="#{index.engagements.ganzeSchweizAnzeigen}">Ganze Schweiz anzeigen</a>
+        </p>
     </section>
 
-    <!-- CTA-BAND: ein gebündelter Abschluss -->
-    <section class="home-cta-band" aria-labelledby="cta-titel">
-      <h2 id="cta-titel" th:text="#{index.balance.titel}">Sponsoring anfragen</h2>
-      <div class="home-cta-buttons">
-        <a sec:authorize="!isAuthenticated()" th:href="@{/registrieren}" class="app-btn"
-           th:text="#{index.balance.cta.registrieren}">Verein registrieren</a>
-        <a sec:authorize="!isAuthenticated()" th:href="@{/kontakt}" class="app-btn app-btn-secondary"
-           th:text="#{index.balance.cta.kontakt}">Kontakt aufnehmen</a>
-        <a sec:authorize="isAuthenticated()" th:href="@{/marktplatz}" class="app-btn"
-           th:text="#{index.balance.cta.marktplatz}">Marktplatz entdecken</a>
-      </div>
-      <p class="home-cta-pilot">
-        <span th:text="#{index.aufbau.kontakt}">Du willst Pilot-Verein werden?</span>
-        <a th:href="@{/kontakt}" th:text="#{index.balance.cta.kontakt}">Kontakt aufnehmen</a>
-      </p>
+    <section class="section wrap" id="vereine" aria-labelledby="clubs-title">
+        <div class="section-head">
+            <p class="kicker" th:text="#{index.clubs.kicker}">Für Vereine</p>
+            <h2 id="clubs-title" th:text="#{index.clubs.title}">Kennt ihr das aus der Vorstandssitzung?</h2>
+        </div>
+        <div class="grid-two">
+            <div class="story-card">
+                <ul class="story-list">
+                    <li th:text="#{index.clubs.problem1}">Sponsoring bleibt nach Feierabend an wenigen Personen hängen.</li>
+                    <li th:text="#{index.clubs.problem2}">Ihr schreibt Briefe und wartet auf eine Antwort.</li>
+                    <li th:text="#{index.clubs.problem3}">Jede Anfrage verlangt eine neu zusammengestellte Antwort.</li>
+                </ul>
+            </div>
+            <div class="stack">
+                <p class="lead" th:text="#{index.clubs.intro}">Sponsorplatz gibt Gegenleistungen eine klare Form und einen Ort, an dem Sponsoren gezielt nach Vereinen suchen.</p>
+                <ul class="check-list">
+                    <li th:text="#{index.clubs.benefit1}">Pakete einmal erfassen und bei Bedarf anpassen.</li>
+                    <li th:text="#{index.clubs.benefit2}">Geführte Anfragen zusammen mit dem passenden Paket erhalten.</li>
+                    <li th:text="#{index.clubs.benefit3}">Nach der Prüfung im öffentlichen Schaufenster erscheinen.</li>
+                    <li th:text="#{index.clubs.benefit4}">Für Vereine kostenlos.</li>
+                </ul>
+                <a class="arrowlink" href="/?rolle=verein#anmelden" th:text="#{index.clubs.cta}">Verein anmelden</a>
+            </div>
+        </div>
     </section>
-  </main>
 
-  <footer class="public-footer">
-    <div class="public-footer-inner">
-      <p style="margin:0;">&copy; <span th:text="${#dates.year(#dates.createNow())}">2026</span> Sponsorplatz · Schweiz
-      </p>
-      <nav>
-        <a th:href="@{/impressum}" th:text="#{footer.impressum}">Impressum</a>
-        <a th:href="@{/datenschutz}" th:text="#{footer.datenschutz}">Datenschutz</a>
-        <span class="lang-switch">
-          <a th:href="@{/(lang=de)}">DE</a>
-          <a th:href="@{/(lang=fr)}">FR</a>
-          <a th:href="@{/(lang=it)}">IT</a>
-          <a th:href="@{/(lang=en)}">EN</a>
-        </span>
-      </nav>
-    </div>
-  </footer>
+    <section class="band band-club" id="baukasten" aria-labelledby="builder-title">
+        <div class="wrap builder-grid">
+            <div>
+                <p class="kicker" th:text="#{index.builder.kicker}">Zum Ausprobieren</p>
+                <h2 id="builder-title" th:text="#{index.builder.title}">Euer erstes Paket in einer Minute.</h2>
+                <p class="lead" th:text="#{index.builder.text}">Stellt euch ein Beispielpaket zusammen und seht, wie Sponsoren es vergleichen können. Die Vorschau wird nicht gespeichert.</p>
+                <label class="builder-label" for="quickstart-name" th:text="#{index.builder.nameLabel}">Name eures Vereins (optional)</label>
+                <input id="quickstart-name" class="field-control" type="text" maxlength="150"
+                       th:placeholder="#{index.builder.namePlaceholder}" placeholder="Vereinsname">
+                <button class="btn btn-primary" type="button" data-start-verein th:text="#{index.builder.cta}">Mit diesem Namen anmelden</button>
+            </div>
+            <div class="builder-preview">
+                <p class="sample-label" th:text="#{index.example}">Beispiel</p>
+                <h3 th:text="#{index.builder.previewTitle}">Turnier-Partner</h3>
+                <ul class="check-list">
+                    <li th:text="#{index.builder.previewActive1}">Aktiv · Standaktion am Anlass</li>
+                    <li th:text="#{index.builder.previewActive2}">Aktiv · Newsletter an Mitglieder</li>
+                    <li th:text="#{index.builder.previewPassive}">Passiv · Sichtbarkeit am Spielort</li>
+                </ul>
+                <p class="sample-result" th:text="#{index.builder.previewResult}">2 aktive · 1 passive Gegenleistung</p>
+                <p th:text="#{index.builder.previewFootnote}">Paketvorschau, keine echte Vereinsangabe.</p>
+            </div>
+        </div>
+    </section>
 
-<style>
-  .home-startseiten-layout {
-    color-scheme: light dark;
-    --home-surface: var(--dash-card);
-    --home-bg: var(--dash-bg);
-    --home-ink: var(--dash-text);
-    --home-muted: var(--dash-muted);
-    --home-line: var(--dash-border);
-    --home-akzent: var(--dash-success);
-    --home-shadow: var(--dash-shadow-sm);
-    --home-focus: var(--dash-text);
-  }
-  @media (prefers-color-scheme: dark) {
-    .home-startseiten-layout {
-      --home-surface: color-mix(in srgb, CanvasText 10%, Canvas);
-      --home-bg: Canvas;
-      --home-ink: CanvasText;
-      --home-muted: color-mix(in srgb, CanvasText 72%, Canvas);
-      --home-line: color-mix(in srgb, CanvasText 25%, Canvas);
-      --home-akzent: #45C99C;
-      --home-focus: CanvasText;
-    }
-  }
-  body.home-startseiten-layout { background: var(--home-bg); color: var(--home-ink); }
-  .home-startseiten-layout .public-topbar,
-  .home-startseiten-layout .public-footer {
-    background: var(--home-surface); border-color: var(--home-line); color: var(--home-muted);
-  }
-  .home-startseiten-layout .public-logo,
-  .home-startseiten-layout .public-hero h1 { color: var(--home-ink); }
-  .home-startseiten-layout .public-nav a,
-  .home-startseiten-layout .public-footer nav a { color: var(--home-muted); }
-  .home-startseiten-layout .public-nav .app-btn,
-  .home-startseiten-layout .public-nav .app-btn:hover { color: #fff; }
-  .home-startseiten-layout .public-nav a:hover,
-  .home-startseiten-layout .public-nav a.aktiv,
-  .home-startseiten-layout .public-footer nav a:hover { color: var(--home-ink); }
-  .home-startseiten-layout .public-hero-rubrik { color: var(--home-muted); }
-  .home-startseiten-layout .public-hero-claim { color: var(--home-muted); }
+    <section class="section wrap" id="ablauf" aria-labelledby="flow-title">
+        <div class="section-head">
+            <p class="kicker" th:text="#{index.flow.kicker}">Schritt für Schritt</p>
+            <h2 id="flow-title" th:text="#{index.flow.title}">So wird Sponsorplatz freigeschaltet.</h2>
+            <p class="lead" th:text="#{index.releaseOrder}">Zuerst Profil, Pakete und Vorteilsseite. Danach Suche und Anfragen. Anschliessend Cockpit und Anlass-Seiten.</p>
+        </div>
+        <ol class="steps">
+            <li>
+                <span class="step-number">1</span>
+                <div><h3 th:text="#{index.flow.step1Title}">Angebot und Vorteile</h3>
+                    <p th:text="#{index.flow.step1}">Vereine erfassen ihr Profil, Pakete und die Vorteilsseite.</p></div>
+            </li>
+            <li>
+                <span class="step-number">2</span>
+                <div><h3 th:text="#{index.flow.step2Title}">Finden und anfragen</h3>
+                    <p th:text="#{index.flow.step2}">Geprüfte Sponsoren suchen in freigeschalteten Regionen und fragen Vereine an.</p></div>
+            </li>
+            <li>
+                <span class="step-number">3</span>
+                <div><h3 th:text="#{index.flow.step3Title}">Wirkung nachvollziehen</h3>
+                    <p th:text="#{index.flow.step3}">Cockpit und Anlass-Seiten ergänzen die Auswertung und Begegnungen vor Ort.</p></div>
+            </li>
+        </ol>
+    </section>
 
-  /* ===== Startseite — gemeinsame Sektions-Rhythmik ===== */
-  .home-startseite .home-section { max-width: 1000px; margin: 3.5rem auto 0; }
-  .home-startseite .home-section-rubrik {
-    margin: 0; text-align: center; font-family: var(--dash-font-head);
-    font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.4px;
-    color: var(--home-muted); font-weight: 700;
-  }
-  .home-startseite .home-section-titel {
-    margin: 0.35rem 0 0.5rem; text-align: center; font-family: var(--dash-font-head);
-    font-size: clamp(1.5rem, 3vw, 2rem); color: var(--home-ink); line-height: 1.2;
-  }
-  .home-startseite .home-section-sub {
-    margin: 0 auto 1.75rem; text-align: center; max-width: 56ch;
-    color: var(--home-muted); font-size: 1.02rem; line-height: 1.8;
-  }
-  /* Kanton-Auswahl direkt im Satz */
-  .home-startseite .home-eng-kanton {
-    font: inherit; font-weight: 700; color: var(--home-ink);
-    background: var(--home-surface); border: none; border-bottom: 2px solid var(--home-akzent);
-    padding: 0 1.4rem 0 0.15rem; margin: 0 0.15rem; cursor: pointer; max-width: 100%;
-  }
-  .home-startseite .home-eng-kanton:focus { outline: 2px solid var(--home-focus); outline-offset: 3px; }
-  .home-startseite .home-eng-leer { text-align: center; color: var(--home-muted); margin: 0.25rem 0 0; }
-  .home-startseite .home-eng-leer a { color: var(--home-akzent); font-weight: 600; }
+    <section class="band band-sponsor" id="sponsoren" aria-labelledby="sponsors-title">
+        <div class="wrap">
+            <div class="section-head">
+                <p class="kicker" th:text="#{index.sponsors.kicker}">Für Sponsoren</p>
+                <h2 id="sponsors-title" th:text="#{index.sponsors.title}">Findet Pakete, die Begegnungen bringen.</h2>
+                <p class="lead" th:text="#{index.sponsors.intro}">Gegenleistungen sind als aktiv oder passiv beschrieben. So seht ihr, was Begegnungen ermöglicht und könnt passende Vereine anfragen.</p>
+            </div>
+            <div class="search-demo">
+                <p class="sample-label" th:text="#{index.exampleSearch}">Beispielsuche</p>
+                <label for="demo-search" th:text="#{index.sponsors.searchLabel}">Tippt ein, was ihr sucht</label>
+                <input id="demo-search" class="field-control" type="search"
+                       th:placeholder="#{index.sponsors.searchPlaceholder}" placeholder="Sportart oder Region">
+                <div class="search-results">
+                    <article class="search-result" data-terms="volleyball baden">
+                        <h3 th:text="#{index.sponsors.result1Title}">Beispielverein · Region Baden</h3>
+                        <p th:text="#{index.sponsors.result1Text}">3 aktive Gegenleistungen: Anlass, Schnuppertraining, Newsletter</p>
+                    </article>
+                    <article class="search-result" data-terms="turnen baden">
+                        <h3 th:text="#{index.sponsors.result2Title}">Beispielverein · Region Baden</h3>
+                        <p th:text="#{index.sponsors.result2Text}">2 aktive Gegenleistungen: Wettbewerb, Vereinsanlass</p>
+                    </article>
+                </div>
+                <p class="sample-caption" th:text="#{index.sponsors.disclaimer}">Beispiel. Die Treffer sind fiktiv; echte Suchergebnisse erscheinen erst nach Freischaltung.</p>
+            </div>
+            <div class="grid-two feature-grid">
+                <ul class="check-list">
+                    <li th:text="#{index.sponsors.benefit1}">Nach Region, Sportart und Aktivierbarkeit suchen.</li>
+                    <li th:text="#{index.sponsors.benefit2}">Pakete mit gleich beschriebenen Gegenleistungen vergleichen.</li>
+                    <li th:text="#{index.sponsors.benefit3}">Geführt anfragen; ein Engagement entsteht erst nach Zusage des Vereins.</li>
+                </ul>
+                <ul class="check-list">
+                    <li th:text="#{index.sponsors.benefit4}">Kontakte entstehen nur mit Einwilligung.</li>
+                    <li th:text="#{index.sponsors.benefit5}">Wirkung im Cockpit nachvollziehen, sobald es freigeschaltet ist.</li>
+                    <li th:text="#{index.sponsors.benefit6}">Lokale Partner können sich in passenden Paketen beteiligen.</li>
+                </ul>
+            </div>
+            <aside class="cockpit-preview" aria-labelledby="cockpit-title">
+                <p class="sample-label" th:text="#{index.example}">Beispiel</p>
+                <h3 id="cockpit-title" th:text="#{index.sponsors.cockpitTitle}">Wirkung im Cockpit</h3>
+                <div class="cockpit-metrics">
+                    <div><strong>CHF</strong><span th:text="#{index.sponsors.cockpitInvestment}">Investment</span></div>
+                    <div><strong>—</strong><span th:text="#{index.sponsors.cockpitLeads}">Kontakte mit Einwilligung</span></div>
+                    <div><strong>—</strong><span th:text="#{index.sponsors.cockpitCustomers}">Kunden</span></div>
+                </div>
+                <p class="sample-caption" th:text="#{index.sponsors.cockpitFootnote}">Schematische Beispielansicht, keine Echtdaten.</p>
+            </aside>
+            <div class="role-actions">
+                <a class="btn btn-sponsor" href="/?rolle=sponsor#anmelden" th:text="#{index.sponsors.cta}">Als Sponsor anmelden</a>
+                <a class="btn btn-outline" href="/?rolle=verein#anmelden" th:text="#{index.sponsors.clubCta}">Verein einladen</a>
+            </div>
+        </div>
+    </section>
 
-  /* ===== Engagement-Teaser ===== */
-  .home-startseite .pe-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 1.1rem; }
-  .home-startseite .pe-karte {
-    position: relative; overflow: hidden;
-    background: var(--home-surface); border: 1px solid var(--home-line); border-radius: var(--dash-radius);
-    padding: 1.2rem 1.25rem 1rem; transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
-  }
-  .home-startseite .pe-karte:hover { transform: translateY(-3px); box-shadow: var(--home-shadow); border-color: var(--home-line); }
-  .home-startseite .pe-cover {
-    width: calc(100% + 2.5rem); aspect-ratio: 16 / 9; margin: -1.2rem -1.25rem 1rem;
-    overflow: hidden; background: var(--home-surface);
-    border-bottom: 1px solid var(--home-line);
-  }
-  .home-startseite .pe-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .home-startseite .pe-kopf { display: flex; align-items: center; gap: 0.75rem; margin-top: 0.25rem; }
-  .home-startseite .pe-avatar {
-    flex: 0 0 auto; width: 46px; height: 46px; border-radius: 13px; background: var(--home-bg); overflow: hidden;
-    color: var(--home-muted); font-weight: 800; font-size: 1.25rem; display: flex; align-items: center; justify-content: center;
-  }
-  .home-startseite .pe-avatar-logo { background: var(--home-surface); border: 1px solid var(--home-line); }
-  .home-startseite .pe-avatar img { width: 100%; height: 100%; object-fit: contain; padding: 3px; }
-  .home-startseite .pe-titel { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
-  .home-startseite .pe-verein { font-weight: 700; color: var(--home-ink); text-decoration: none; font-size: 1.03rem; overflow-wrap: anywhere; }
-  .home-startseite .pe-verein:hover { color: var(--home-akzent); }
-  .home-startseite .pe-chip {
-    align-self: flex-start; font-size: 0.72rem; font-weight: 600; padding: 0.12rem 0.55rem;
-    border: 1px solid var(--home-line); border-radius: 999px; color: var(--home-muted); background: var(--home-bg);
-  }
-  .home-startseite .pe-meta { margin: 0.9rem 0 0; color: var(--home-muted); font-size: 0.9rem; }
-  .home-startseite .pe-sponsor {
-    display: flex; align-items: baseline; gap: 0.35rem; margin-top: 0.85rem; padding-top: 0.7rem;
-    border-top: 1px solid var(--home-line); font-size: 0.82rem;
-    color: var(--home-muted); text-decoration: none; min-width: 0; overflow-wrap: anywhere;
-  }
-  .home-startseite .pe-sponsor strong { color: var(--home-ink); overflow-wrap: anywhere; }
-  .home-startseite .pe-sponsor:hover strong { text-decoration: underline; }
+    <section class="section wrap" id="mitglieder" aria-labelledby="members-title">
+        <div class="section-head">
+            <p class="kicker" th:text="#{index.members.kicker}">Der Dreiklang</p>
+            <h2 id="members-title" th:text="#{index.members.title}">Ein Engagement. Drei, die etwas davon haben.</h2>
+            <p class="lead" th:text="#{index.members.intro}">Ein Engagement bringt dem Verein, dem Sponsor und den Mitgliedern einen nachvollziehbaren Nutzen.</p>
+        </div>
+        <div class="grid-three">
+            <article class="benefit-card">
+                <h3 th:text="#{index.members.clubTitle}">Der Verein</h3>
+                <p th:text="#{index.members.clubText}">Partner, die zu Sport und Gesundheit passen, und weniger Aufwand bei der Suche.</p>
+            </article>
+            <article class="benefit-card">
+                <h3 th:text="#{index.members.sponsorTitle}">Der Sponsor</h3>
+                <p th:text="#{index.members.sponsorText}">Begegnungen vor Ort, Kontakte nur mit Einwilligung und nachvollziehbare Wirkung.</p>
+            </article>
+            <article class="benefit-card">
+                <h3 th:text="#{index.members.memberTitle}">Die Mitglieder</h3>
+                <p th:text="#{index.members.memberText}">Erfahren, was die Partnerschaft ihres Vereins ihnen bringt und wo sie einen Vorteil nutzen können.</p>
+            </article>
+        </div>
+        <p class="neutral-note" th:text="#{index.members.partnerNote}">Vorteile werden neutral als Angebote der Versicherungspartnerin angezeigt; die Darstellung legt der Verein fest.</p>
+    </section>
 
-  /* ===== Für wen — drei Akteure ===== */
-  .home-startseite .home-akteure-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
-  .home-startseite .home-akteur {
-    background: var(--home-surface); border: 1px solid var(--home-line);
-    border-radius: var(--dash-radius); padding: 1.25rem 1.3rem;
-  }
-  .home-startseite .home-akteur h3 {
-    margin: 0 0 0.4rem; font-family: var(--dash-font-head); font-size: 1.1rem; color: var(--home-ink);
-  }
-  .home-startseite .home-akteur p { margin: 0; color: var(--home-muted); font-size: 0.92rem; line-height: 1.5; }
-  @media (max-width: 880px) { .home-startseite .home-akteure-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 520px) { .home-startseite .home-akteure-grid { grid-template-columns: 1fr; } }
+    <section class="band band-pilot" id="pilot" aria-labelledby="pilot-title">
+        <div class="wrap pilot-grid">
+            <div>
+                <p class="kicker" th:text="#{index.pilot.kicker}">Pilot in ausgewählten Regionen</p>
+                <h2 id="pilot-title" th:text="#{index.pilot.title}">Gemeinsam Schritt für Schritt starten.</h2>
+                <p class="lead" th:text="#{index.pilot.text}">Wir starten regional. Nach der Prüfung erfahrt ihr, ob eure Region bereits dabei ist; andernfalls melden wir uns zum späteren Start.</p>
+                <a class="btn btn-primary" href="#anmelden" th:text="#{index.pilot.cta}">Pilotplatz anfragen</a>
+            </div>
+            <aside class="region-example">
+                <p class="sample-label" th:text="#{index.example}">Beispiel</p>
+                <strong th:text="#{index.pilot.regionExample}">So kann Sponsorplatz in eurer Region aussehen.</strong>
+            </aside>
+        </div>
+    </section>
 
-  /* ===== CTA-Band ===== */
-  .home-startseite .home-cta-band {
-    max-width: 820px; margin: 3.5rem auto 0; padding: 2.5rem 2rem; text-align: center;
-    background: var(--home-surface); border: 1px solid var(--home-line); border-radius: var(--dash-radius);
-  }
-  .home-startseite .home-cta-band h2 {
-    margin: 0 0 0.75rem; font-family: var(--dash-font-head); font-size: 1.85rem; color: var(--home-ink); line-height: 1.2;
-  }
-  .home-startseite .home-cta-buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: center; }
-  .home-startseite .home-cta-pilot { margin: 1.5rem 0 0; font-size: 0.85rem; color: var(--home-muted); }
-  .home-startseite .home-cta-pilot a { color: var(--home-akzent); font-weight: 600; }
-  @media (max-width: 640px) {
-    .home-startseiten-layout .public-topbar { padding: 0.75rem 1rem; }
-    .home-startseiten-layout .public-topbar-inner { flex-wrap: wrap; gap: 0.5rem; }
-    .home-startseiten-layout .public-nav {
-      width: 100%; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem 0.75rem;
-    }
-    .home-startseiten-layout .public-nav a { display: inline-flex; align-items: center; min-height: 44px; }
-    .home-startseiten-layout .public-footer nav { flex-wrap: wrap; gap: 0.25rem 0.75rem; }
-    .home-startseiten-layout .public-footer .lang-switch {
-      flex-wrap: wrap; gap: 0.25rem 0.5rem; margin-left: 0; padding-left: 0; border-left: 0;
-    }
-  }
-</style>
+    <section class="section wrap" id="datenschutz" aria-labelledby="privacy-title">
+        <div class="section-head">
+            <p class="kicker" th:text="#{index.privacy.kicker}">Geprüft und geschützt</p>
+            <h2 id="privacy-title" th:text="#{index.privacy.title}">Nur Sport und Gesundheit. Eure Daten bleiben eure Daten.</h2>
+        </div>
+        <div class="grid-two">
+            <article class="benefit-card">
+                <h3 th:text="#{index.privacy.reviewTitle}">Jede Organisation wird geprüft</h3>
+                <p th:text="#{index.privacy.reviewText}">Vor der Sichtbarkeit prüfen wir den Bezug zu Sport oder Gesundheit, den Schweiz-Bezug und die Plausibilität der Angaben.</p>
+            </article>
+            <article class="benefit-card">
+                <h3 th:text="#{index.privacy.dataTitle}">Eure Daten</h3>
+                <ul class="check-list">
+                    <li th:text="#{index.privacy.data1}">Anmelde- und Plattformdaten bleiben in der Schweiz.</li>
+                    <li th:text="#{index.privacy.data2}">Kontakte entstehen nur mit gespeicherter Einwilligung.</li>
+                    <li th:text="#{index.privacy.data3}">Andere Organisationen sehen keine persönlichen Kontakte.</li>
+                    <li th:text="#{index.privacy.data4}">Ihr könnt Auskunft, Export oder Löschung verlangen.</li>
+                </ul>
+            </article>
+        </div>
+        <a class="arrowlink" th:href="@{/datenschutz}" th:text="#{index.privacy.cta}">Datenschutzerklärung</a>
+    </section>
 
-<th:block th:replace="~{fragments/sentry-browser :: sentry-script}"></th:block>
+    <section class="band band-signup" id="anmelden" aria-labelledby="signup-title">
+        <div class="wrap signup-layout">
+            <div>
+                <p class="kicker" th:text="#{index.signup.kicker}">Pilot-Anmeldung</p>
+                <h2 id="signup-title" th:text="#{index.signup.title}">Jetzt Pilotplatz anfragen.</h2>
+                <p class="lead" th:text="#{index.signup.intro}">Füllt die Pflichtangaben aus. Alles Weitere ist freiwillig.</p>
+                <p class="muted" th:text="#{index.signup.nextStep}">Wir prüfen eure Angaben. Eine Organisation wird erst nach der Prüfung sichtbar.</p>
+            </div>
+            <form class="signup-form" th:action="@{/pilot}" method="post">
+                <div class="role-picker" th:aria-label="#{index.signup.roleLabel}" aria-label="Anmelderolle">
+                    <a href="/?rolle=verein#anmelden" th:classappend="${rolle == 'verein'} ? ' selected'"
+                       th:aria-current="${rolle == 'verein'} ? 'page'" th:text="#{index.signup.clubRole}">Wir sind ein Verein</a>
+                    <a href="/?rolle=sponsor#anmelden" th:classappend="${rolle == 'sponsor'} ? ' selected'"
+                       th:aria-current="${rolle == 'sponsor'} ? 'page'" th:text="#{index.signup.sponsorRole}">Wir sind ein Sponsor</a>
+                </div>
+                <input type="hidden" name="rolle" th:value="${rolle == 'sponsor' ? 'SPONSOR' : 'VEREIN'}">
+                <label for="organisation" th:text="#{index.signup.organisation}">Name der Organisation</label>
+                <input id="organisation" name="organisationsName" type="text" maxlength="150" required
+                       th:value="${name}" th:placeholder="#{index.signup.organisationPlaceholder}" placeholder="Name">
+                <div th:if="${rolle == 'verein'}">
+                    <label for="bereich" th:text="#{index.signup.area}">Sportart oder Gesundheitsbereich</label>
+                    <select id="bereich" name="bereich" required>
+                        <option value="" th:text="#{index.signup.choose}">Bitte wählen</option>
+                        <option value="BALLSPORT" th:text="#{pilot.bereich.BALLSPORT}">Ballsport</option>
+                        <option value="TURNEN_GYMNASTIK" th:text="#{pilot.bereich.TURNEN_GYMNASTIK}">Turnen und Gymnastik</option>
+                        <option value="LAUFEN_LEICHTATHLETIK" th:text="#{pilot.bereich.LAUFEN_LEICHTATHLETIK}">Laufen und Leichtathletik</option>
+                        <option value="VELO_BIKE" th:text="#{pilot.bereich.VELO_BIKE}">Velo und Bike</option>
+                        <option value="WASSERSPORT" th:text="#{pilot.bereich.WASSERSPORT}">Wassersport</option>
+                        <option value="WINTERSPORT" th:text="#{pilot.bereich.WINTERSPORT}">Wintersport</option>
+                        <option value="KAMPFSPORT" th:text="#{pilot.bereich.KAMPFSPORT}">Kampfsport</option>
+                        <option value="TANZ" th:text="#{pilot.bereich.TANZ}">Tanz</option>
+                        <option value="FITNESS_BEWEGUNG" th:text="#{pilot.bereich.FITNESS_BEWEGUNG}">Fitness und Bewegung</option>
+                        <option value="GESUNDHEIT_PRAEVENTION" th:text="#{pilot.bereich.GESUNDHEIT_PRAEVENTION}">Gesundheit und Prävention</option>
+                        <option value="ANDERES" th:text="#{pilot.bereich.ANDERES}">Anderes</option>
+                    </select>
+                </div>
+                <div th:if="${rolle == 'sponsor'}">
+                    <label for="sponsor-art" th:text="#{index.signup.sponsorType}">Sponsor-Art</label>
+                    <select id="sponsor-art" name="sponsorArt" required>
+                        <option value="" th:text="#{index.signup.choose}">Bitte wählen</option>
+                        <option value="AGENTUR" th:text="#{pilot.sponsorArt.AGENTUR}">Agentur einer Marke</option>
+                        <option value="LOKALER_PARTNER" th:text="#{pilot.sponsorArt.LOKALER_PARTNER}">Lokaler Partner</option>
+                        <option value="MARKE" th:text="#{pilot.sponsorArt.MARKE}">Marke</option>
+                    </select>
+                </div>
+                <div class="form-pair">
+                    <div>
+                        <label for="plz" th:text="#{index.signup.postcode}">PLZ</label>
+                        <input id="plz" name="plz" inputmode="numeric" autocomplete="postal-code" maxlength="4" required>
+                    </div>
+                    <div>
+                        <label for="ort" th:text="#{index.signup.town}">Ort</label>
+                        <input id="ort" name="ort" autocomplete="address-level2" maxlength="100" required>
+                    </div>
+                </div>
+                <details class="optional-fields">
+                    <summary th:text="#{index.signup.optionalTitle}">Weitere Angaben (freiwillig)</summary>
+                    <label for="paketname" th:text="#{pilot.paketname}">Name des Pakets</label>
+                    <input id="paketname" name="paketname" type="text" maxlength="120">
+                    <p class="optional-heading" th:text="#{pilot.gegenleistungen}">Gewünschte Gegenleistungen</p>
+                    <p class="optional-subheading" th:text="#{index.signup.activeBenefits}">Aktiv</p>
+                    <div class="choice-grid">
+                        <label><input type="checkbox" name="gegenleistungen" value="stand"><span th:text="#{pilot.gegenleistung.stand}">Standaktion</span></label>
+                        <label><input type="checkbox" name="gegenleistungen" value="newsletter"><span th:text="#{pilot.gegenleistung.newsletter}">Newsletter</span></label>
+                        <label><input type="checkbox" name="gegenleistungen" value="schnuppertraining"><span th:text="#{pilot.gegenleistung.schnuppertraining}">Schnuppertraining</span></label>
+                        <label><input type="checkbox" name="gegenleistungen" value="qr-wettbewerb"><span th:text="#{pilot.gegenleistung.qr}">Wettbewerb mit QR-Code</span></label>
+                        <label><input type="checkbox" name="gegenleistungen" value="kurzauftritt"><span th:text="#{pilot.gegenleistung.kurzauftritt}">Kurzauftritt</span></label>
+                        <label><input type="checkbox" name="gegenleistungen" value="mitgliedervorteil"><span th:text="#{pilot.gegenleistung.mitgliedervorteil}">Mitgliedervorteil</span></label>
+                    </div>
+                    <p class="optional-subheading" th:text="#{index.signup.passiveBenefits}">Passiv</p>
+                    <div class="choice-grid">
+                        <label><input type="checkbox" name="gegenleistungen" value="trikot"><span th:text="#{pilot.gegenleistung.trikot}">Logo auf dem Trikot</span></label>
+                        <label><input type="checkbox" name="gegenleistungen" value="bande"><span th:text="#{pilot.gegenleistung.bande}">Hallenbande oder Banner</span></label>
+                        <label><input type="checkbox" name="gegenleistungen" value="website"><span th:text="#{pilot.gegenleistung.website}">Website und Social Media</span></label>
+                        <label><input type="checkbox" name="gegenleistungen" value="mitgliederversammlung"><span th:text="#{pilot.gegenleistung.mitgliederversammlung}">Dank an der Mitgliederversammlung</span></label>
+                    </div>
+                    <label for="mitgliederzahl" th:text="#{pilot.mitgliederzahl}">Anzahl Mitglieder (freiwillig)</label>
+                    <input id="mitgliederzahl" name="mitgliederzahl" inputmode="numeric">
+                    <label for="naechsterAnlass" th:text="#{pilot.naechsterAnlass}">Nächster Anlass (freiwillig)</label>
+                    <input id="naechsterAnlass" name="naechsterAnlass" type="text" maxlength="200">
+                    <p class="optional-heading" th:text="#{pilot.interessen}">Interessen (freiwillig)</p>
+                    <div class="choice-grid">
+                        <label><input type="checkbox" name="interessen" value="standaktionen"><span th:text="#{pilot.interesse.standaktionen}">Standaktionen</span></label>
+                        <label><input type="checkbox" name="interessen" value="qr-kampagnen"><span th:text="#{pilot.interesse.qr}">QR-Kampagnen</span></label>
+                        <label><input type="checkbox" name="interessen" value="newsletter"><span th:text="#{pilot.interesse.newsletter}">Newsletter</span></label>
+                        <label><input type="checkbox" name="interessen" value="sichtbarkeit"><span th:text="#{pilot.interesse.sichtbarkeit}">Sichtbarkeit</span></label>
+                        <label><input type="checkbox" name="interessen" value="vorteile"><span th:text="#{pilot.interesse.vorteile}">Vorteile</span></label>
+                        <label><input type="checkbox" name="interessen" value="gemeinsame-pakete"><span th:text="#{pilot.interesse.gemeinsam}">Gemeinsame Pakete</span></label>
+                    </div>
+                    <label for="zielgruppe" th:text="#{pilot.zielgruppe}">Wen möchtet ihr erreichen?</label>
+                    <input id="zielgruppe" name="zielgruppe" type="text" maxlength="200">
+                    <label for="marktgebiet" th:text="#{pilot.marktgebiet}">Marktgebiet</label>
+                    <input id="marktgebiet" name="marktgebiet" type="text" maxlength="150">
+                    <label for="programme" th:text="#{pilot.programme}">Programme</label>
+                    <input id="programme" name="programme" type="text" maxlength="300">
+                    <label for="uid" th:text="#{pilot.uid}">UID-Nummer</label>
+                    <input id="uid" name="uid" type="text" maxlength="20">
+                </details>
+                <div class="form-pair">
+                    <div>
+                        <label for="vorname" th:text="#{index.signup.firstName}">Vorname</label>
+                        <input id="vorname" name="vorname" autocomplete="given-name" maxlength="80" required>
+                    </div>
+                    <div>
+                        <label for="nachname" th:text="#{index.signup.lastName}">Nachname</label>
+                        <input id="nachname" name="nachname" autocomplete="family-name" maxlength="80" required>
+                    </div>
+                </div>
+                <label for="funktion" th:text="#{pilot.funktion}">Funktion (freiwillig)</label>
+                <input id="funktion" name="funktion" type="text" maxlength="100">
+                <label for="email" th:text="#{index.signup.email}">E-Mail</label>
+                <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
+                <label for="telefon" th:text="#{pilot.telefon}">Telefon (freiwillig)</label>
+                <input id="telefon" name="telefon" type="tel" maxlength="40">
+                <div class="consent-row">
+                    <input id="einwilligung" name="einwilligung" type="checkbox" value="true" required>
+                    <label for="einwilligung" th:text="${rolle == 'verein'} ? #{index.signup.consentClub} : #{index.signup.consentSponsor}">
+                        Ich darf unsere Organisation anmelden und habe die Datenschutzerklärung gelesen.
+                    </label>
+                </div>
+                <a class="consent-link" th:href="@{/datenschutz}" th:text="#{index.signup.privacyLink}">Datenschutzerklärung lesen</a>
+                <p class="form-note" th:text="#{index.signup.consentNote}">Wir nutzen eure Angaben für die Pilot-Anmeldung und die Prüfung.</p>
+                <div class="consent-row">
+                    <input id="updates" name="updates" type="checkbox" value="true">
+                    <label for="updates" th:text="#{pilot.updates}">Haltet uns über den Pilot auf dem Laufenden (freiwillig).</label>
+                </div>
+                <div class="honeypot" aria-hidden="true">
+                    <label for="homepage" th:text="#{index.signup.leaveBlank}">Bitte leer lassen</label>
+                    <input id="homepage" name="homepage" type="text" tabindex="-1" autocomplete="off">
+                </div>
+                <button class="btn btn-primary" type="submit" th:text="#{index.signup.submit}">Pilotplatz anfragen</button>
+            </form>
+        </div>
+    </section>
+
+    <section class="section wrap faq" id="fragen" aria-labelledby="faq-title">
+        <div class="section-head">
+            <p class="kicker" th:text="#{index.faq.kicker}">Gut zu wissen</p>
+            <h2 id="faq-title" th:text="#{index.faq.title}">Häufige Fragen</h2>
+        </div>
+        <div class="faq-list">
+            <details><summary th:text="#{index.faq.q1}">Was kostet Sponsorplatz?</summary><p th:text="#{index.faq.a1}">Für Vereine ist Sponsorplatz kostenlos.</p></details>
+            <details><summary th:text="#{index.faq.q2}">Ist die Plattform schon fertig?</summary><p th:text="#{index.faq.a2}">Die Funktionen werden schrittweise freigeschaltet.</p></details>
+            <details><summary th:text="#{index.faq.q3}">Welche Organisationen können mitmachen?</summary><p th:text="#{index.faq.a3}">Vereine aus Sport und Gesundheit sowie passende Sponsoren mit Bezug zur Schweiz.</p></details>
+            <details><summary th:text="#{index.faq.q4}">Was wird bei der Anmeldung geprüft?</summary><p th:text="#{index.faq.a4}">Bezug zu Sport oder Gesundheit, Bezug zur Schweiz und Plausibilität der Angaben.</p></details>
+            <details><summary th:text="#{index.faq.q5}">Gehen wir mit der Anmeldung eine Verpflichtung ein?</summary><p th:text="#{index.faq.a5}">Nein. Ein Engagement entsteht erst, wenn ein Verein einer Anfrage zustimmt.</p></details>
+            <details><summary th:text="#{index.faq.q6}">Wem gehören Kontakte aus Anlässen?</summary><p th:text="#{index.faq.a6}">Kontakte gehören der Organisation, die sie mit Einwilligung erfasst.</p></details>
+        </div>
+    </section>
+
+    <section class="band band-last" id="los" aria-labelledby="last-title">
+        <div class="wrap last-call">
+            <h2 id="last-title" th:text="#{index.last.title}">Anpfiff für den Pilot.</h2>
+            <p class="lead" th:text="#{index.last.text}">Ein Verein beschreibt sein Angebot, ein Sponsor findet passende Begegnungen, Mitglieder erfahren den Nutzen.</p>
+            <div class="hero-actions">
+                <a class="btn btn-primary" href="/?rolle=verein#anmelden" th:text="#{index.last.clubCta}">Verein anmelden</a>
+                <a class="btn btn-outline-sponsor" href="/?rolle=sponsor#anmelden" th:text="#{index.last.sponsorCta}">Sponsor anmelden</a>
+            </div>
+        </div>
+    </section>
+
+    <section class="section wrap privacy-statement" id="datenschutzerklaerung" aria-labelledby="statement-title">
+        <div class="section-head">
+            <p class="kicker" th:text="#{index.statement.kicker}">Datenschutz</p>
+            <h2 id="statement-title" th:text="#{index.statement.title}">Hinweise zur Pilot-Anmeldung</h2>
+            <p class="muted" th:text="#{index.statement.date}">Die aktuelle Datenschutzerklärung findet ihr auf der Datenschutzseite.</p>
+        </div>
+        <div class="legal-copy">
+            <h3 th:text="#{index.statement.responsibleTitle}">Verantwortlich</h3>
+            <p th:text="#{index.statement.responsible}">Die verantwortliche Stelle und Kontaktangaben stehen in der Datenschutzerklärung.</p>
+            <h3 th:text="#{index.statement.dataTitle}">Welche Daten und wofür</h3>
+            <p th:text="#{index.statement.dataText}">Pflichtangaben dienen der Pilot-Anmeldung, Prüfung und Kontaktaufnahme. Freiwillige Angaben bleiben freiwillig.</p>
+            <h3 th:text="#{index.statement.storageTitle}">Speicherung und Rechte</h3>
+            <p th:text="#{index.statement.storageText}">Daten werden in der Schweiz gespeichert. Ihr könnt Auskunft, Export oder Löschung verlangen.</p>
+            <p><a th:href="@{/datenschutz}" th:text="#{index.statement.link}">Vollständige Datenschutzerklärung lesen</a></p>
+        </div>
+    </section>
+</main>
+<footer th:replace="~{fragments/oeffentlich :: fuss}"></footer>
+<script th:src="@{/js/startseite.js}" defer></script>
 </body>
-
 </html>
