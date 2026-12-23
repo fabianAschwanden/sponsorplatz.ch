@@ -325,9 +325,36 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("A11Y-25: /admin/pilot-anfragen am Desktop in hellem und dunklem Farbschema ist zugänglich")
+    void pilotAnfragenDesktopHellUndDunkel() {
+        pruefeAuthSeiteMitFarbschema("/admin/pilot-anfragen", ColorScheme.LIGHT);
+        pruefeAuthSeiteMitFarbschema("/admin/pilot-anfragen", ColorScheme.DARK);
+    }
+
+    @Test
+    @DisplayName("A11Y-26: /admin/pilot-anfragen am Handy im hellen Farbschema ist zugänglich")
+    void pilotAnfragenHandyHell() {
+        pruefeAuthSeiteAmHandy("/admin/pilot-anfragen", ColorScheme.LIGHT);
+    }
+
+    @Test
+    @DisplayName("A11Y-27: /admin/pilot-anfragen am Handy im dunklen Farbschema ist zugänglich")
+    void pilotAnfragenHandyDunkel() {
+        pruefeAuthSeiteAmHandy("/admin/pilot-anfragen", ColorScheme.DARK);
+    }
+
+    @Test
     @DisplayName("A11Y-11: /vertraege-rechnungen (auth) hat keine kritischen WCAG-Verstösse")
     void vertraegeRechnungen() {
         pruefeAuthSeite("/vertraege-rechnungen");
+    }
+
+    private void pruefeAuthSeiteMitFarbschema(String pfad, ColorScheme farbschema) {
+        try (BrowserContext farbContext = browser.newContext(new Browser.NewContextOptions()
+                .setColorScheme(farbschema))) {
+            farbContext.addCookies(authContext.cookies());
+            pruefeMitContext(pfad, farbContext);
+        }
     }
 
     private void pruefeSeite(String pfad) {

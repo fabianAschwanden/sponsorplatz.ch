@@ -50,6 +50,8 @@ public final class AuditAktion {
     public static final String REGION_PLZ_GEAENDERT = "REGION_PLZ_GEAENDERT";
     public static final String REGION_STUFE_FREIGESCHALTET = "REGION_STUFE_FREIGESCHALTET";
     public static final String REGION_STUFE_ABGESCHALTET = "REGION_STUFE_ABGESCHALTET";
+    public static final String PILOT_ANFRAGE_ZUGESAGT = "PILOT_ANFRAGE_ZUGESAGT";
+    public static final String PILOT_ANFRAGE_ABGELEHNT = "PILOT_ANFRAGE_ABGELEHNT";
 
     private AuditAktion() {}
 }

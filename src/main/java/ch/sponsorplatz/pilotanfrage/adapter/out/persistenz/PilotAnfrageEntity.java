@@ -3,7 +3,9 @@ package ch.sponsorplatz.pilotanfrage.adapter.out.persistenz;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrage;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageBereich;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageRolle;
+import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageStatus;
 import ch.sponsorplatz.pilotanfrage.domain.PilotSponsorArt;
+import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageVerwaltungView;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -93,6 +95,12 @@ public class PilotAnfrageEntity {
     @Column(name = "status", nullable = false, length = 20)
     private String status = "NEU";
 
+    @Column(name = "ablehnungsgrund", length = 1000)
+    private String ablehnungsgrund;
+
+    @Column(name = "organisation_id")
+    private UUID organisationId;
+
     @Column(name = "eingereicht_am", nullable = false)
     private Instant eingereichtAm;
 
@@ -138,6 +146,21 @@ public class PilotAnfrageEntity {
 
     public UUID getId() { return id; }
     public void setEinwilligungId(UUID einwilligungId) { this.einwilligungId = einwilligungId; }
+
+    public PilotAnfrageVerwaltungView verwaltungsView() {
+        PilotAnfrage anfrage = new PilotAnfrage(
+                rolle, organisationsName, bereich, sponsorArt, plz, ort, vorname, nachname, email,
+                paketname, gegenleistungen, mitgliederzahl, naechsterAnlass, interessen, zielgruppe,
+                marktgebiet, programme, uid, funktion, telefon, updates, eingereichtAm, aktualisiertAm);
+        return new PilotAnfrageVerwaltungView(
+                id, anfrage, PilotAnfrageStatus.valueOf(status), ablehnungsgrund, organisationId);
+    }
+
+    public void speichereEntscheid(PilotAnfrageStatus neuerStatus, String grund, UUID neueOrganisationId) {
+        status = neuerStatus.name();
+        ablehnungsgrund = grund;
+        organisationId = neueOrganisationId;
+    }
 
     private String leerZuNull(String wert) {
         return wert == null || wert.isBlank() ? null : wert;

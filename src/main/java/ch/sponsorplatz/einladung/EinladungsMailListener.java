@@ -36,8 +36,7 @@ public class EinladungsMailListener {
         try {
             sendeMail(event);
         } catch (RuntimeException ex) {
-            log.warn("Einladungs-Mail an {} konnte nicht gesendet werden: {}",
-                    event.empfaengerEmail(), ex.getMessage());
+            log.warn("Einladungs-Mail {} konnte nicht gesendet werden.", event.einladungId());
         }
     }
 

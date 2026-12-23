@@ -2,6 +2,14 @@ package ch.sponsorplatz.pilotanfrage.application;
 
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageBereich;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageRolle;
+import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageStatus;
+import ch.sponsorplatz.benutzer.AppUser;
+import ch.sponsorplatz.benutzer.AppUserRepository;
+import ch.sponsorplatz.benutzer.PlatformRolle;
+import ch.sponsorplatz.einladung.EinladungRepository;
+import ch.sponsorplatz.organisation.OrgStatus;
+import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageVerwaltungService;
+import ch.sponsorplatz.region.application.RegionService;
 import ch.sponsorplatz.shared.config.BetriebsUmgebung;
 import ch.sponsorplatz.shared.config.Formular;
 import ch.sponsorplatz.shared.config.FormularDrosselungService;
@@ -26,6 +34,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.sql.Timestamp;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -33,6 +42,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @ActiveProfiles("prod")
@@ -53,11 +66,15 @@ class PilotAnfragePostgresIT {
     }
 
     @Autowired private PilotAnfrageService pilotAnfrageService;
+    @Autowired private PilotAnfrageVerwaltungService verwaltungService;
     @Autowired private FormularDrosselungService drosselung;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private PlatformTransactionManager transactionManager;
+    @Autowired private AppUserRepository appUserRepository;
+    @Autowired private EinladungRepository einladungRepository;
     @Autowired private MutableClock clock;
     @MockitoBean private MailVersand mailVersand;
+    @MockitoBean private RegionService regionService;
 
     @BeforeEach
     void setzeDatenbankUndUhrZurueck() {
@@ -66,6 +83,7 @@ class PilotAnfragePostgresIT {
         jdbc.update("delete from formular_drosselung");
         clock.setInstant(START);
         reset(mailVersand);
+        reset(regionService);
     }
 
     @Test
@@ -136,11 +154,125 @@ class PilotAnfragePostgresIT {
         }
     }
 
+    @Test
+    void zusageLegtGepruefteOrganisationEigentuemerEinladungUndAuditAnUndIstEinmalig() {
+        UUID anfrageId = neuePilotAnfrage("Zugang Verein", "zugang-" + UUID.randomUUID() + "@example.test");
+        UUID adminId = neuerAdmin();
+        String email = jdbc.queryForObject(
+                "select email from pilot_anfrage where id = ?", String.class, anfrageId);
+        when(regionService.istFreigeschaltet(
+                ch.sponsorplatz.region.domain.Stufe.ANGEBOT_UND_VORTEILE, "8000")).thenReturn(true);
+
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+        transaction.executeWithoutResult(status -> {
+            assertThat(verwaltungService.sageZu(anfrageId, adminId)).isTrue();
+            verifyNoInteractions(mailVersand);
+        });
+
+        assertThat(jdbc.queryForObject(
+                "select status from pilot_anfrage where id = ?", String.class, anfrageId))
+                .isEqualTo(PilotAnfrageStatus.ZUGESAGT.name());
+        UUID organisationId = jdbc.queryForObject(
+                "select organisation_id from pilot_anfrage where id = ?", UUID.class, anfrageId);
+        assertThat(jdbc.queryForObject(
+                "select status from organisation where id = ?", String.class, organisationId))
+                .isEqualTo(OrgStatus.VERIFIED.name());
+        assertThat(jdbc.queryForObject(
+                "select zefix_uid from organisation where id = ?", String.class, organisationId))
+                .isEqualTo("CHE-123.456.789");
+        assertThat(jdbc.queryForObject(
+                "select rolle from einladung where org_id = ? and email = ?", String.class,
+                organisationId, email)).isEqualTo("ORG_OWNER");
+        var einladung = einladungRepository.findByOrgIdAndEmail(organisationId, email).orElseThrow();
+        String alterToken = einladung.getToken();
+        assertThat(einladung.getGueltigBis()).isEqualTo(START.plusSeconds(7 * 24 * 60 * 60));
+        assertThat(jdbc.queryForObject(
+                "select count(*) from audit_log where ziel_id = ? and benutzer_id = ? "
+                        + "and aktion = 'PILOT_ANFRAGE_ZUGESAGT' and zeitpunkt is not null",
+                Integer.class, anfrageId, adminId)).isEqualTo(1);
+        verify(mailVersand).sendeHtml(eq(email), anyString(), anyString());
+
+        clock.setInstant(START.plusSeconds(2 * 24 * 60 * 60));
+        verwaltungService.erneuereEinladung(anfrageId, adminId);
+        var erneuerteEinladung = einladungRepository.findByOrgIdAndEmail(organisationId, email).orElseThrow();
+        assertThat(erneuerteEinladung.getToken()).isNotEqualTo(alterToken);
+        assertThat(erneuerteEinladung.getGueltigBis()).isEqualTo(START.plusSeconds(9 * 24 * 60 * 60));
+        assertThat(einladungRepository.findByToken(alterToken)).isEmpty();
+
+        assertThatThrownBy(() -> verwaltungService.sageZu(anfrageId, adminId))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from organisation where id = ?", Integer.class, organisationId)).isEqualTo(1);
+    }
+
+    @Test
+    void nichtFreigeschalteteRegionWirdVorgemerktUndPerMailGemeldet() {
+        String email = "vorgemerkt-" + UUID.randomUUID() + "@example.test";
+        UUID anfrageId = neuePilotAnfrage("Vorgemerkter Verein", email);
+        UUID adminId = neuerAdmin();
+        when(regionService.istFreigeschaltet(
+                ch.sponsorplatz.region.domain.Stufe.ANGEBOT_UND_VORTEILE, "8000")).thenReturn(false);
+
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+        transaction.executeWithoutResult(status -> {
+            assertThat(verwaltungService.sageZu(anfrageId, adminId)).isFalse();
+            verifyNoInteractions(mailVersand);
+        });
+
+        assertThat(jdbc.queryForObject(
+                "select status from pilot_anfrage where id = ?", String.class, anfrageId))
+                .isEqualTo(PilotAnfrageStatus.VORGEMERKT.name());
+        assertThat(jdbc.queryForObject(
+                "select count(*) from organisation where name = 'Vorgemerkter Verein'", Integer.class)).isZero();
+        verify(mailVersand).sendeHtml(eq(email), anyString(), anyString());
+    }
+
+    @Test
+    void fehlgeschlageneEinladungRolltOrganisationUndZusageZurueck() {
+        UUID anfrageId = neuePilotAnfrage("Transaktion Verein", "ungueltige-email");
+        UUID adminId = neuerAdmin();
+        when(regionService.istFreigeschaltet(
+                ch.sponsorplatz.region.domain.Stufe.ANGEBOT_UND_VORTEILE, "8000")).thenReturn(true);
+
+        assertThatThrownBy(() -> verwaltungService.sageZu(anfrageId, adminId))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(jdbc.queryForObject(
+                "select status from pilot_anfrage where id = ?", String.class, anfrageId))
+                .isEqualTo(PilotAnfrageStatus.NEU.name());
+        assertThat(jdbc.queryForObject(
+                "select count(*) from organisation where name = 'Transaktion Verein'", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject(
+                "select count(*) from audit_log where ziel_id = ?", Integer.class, anfrageId)).isZero();
+        verifyNoInteractions(mailVersand);
+    }
+
     private PilotAnfrageEingabe eingabe(String email, String organisationsName) {
         return new PilotAnfrageEingabe(
                 PilotAnfrageRolle.VEREIN, organisationsName, PilotAnfrageBereich.BALLSPORT, null,
                 "8000", "Beispielort", "Beispiel", "Kontakt", email,
                 "", "", "", "", "", "", "", "", "", "", "", false);
+    }
+
+    private UUID neuePilotAnfrage(String name, String email) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                insert into pilot_anfrage
+                    (id, rolle, organisations_name, bereich, plz, ort, vorname, nachname, email, uid,
+                     updates, status, eingereicht_am, aktualisiert_am)
+                values (?, 'VEREIN', ?, 'BALLSPORT', '8000', 'Beispielort', 'Beispiel', 'Kontakt',
+                        ?, 'CHE-123.456.789', false, 'NEU', ?, ?)
+                """, id, name, email, Timestamp.from(START), Timestamp.from(START));
+        return id;
+    }
+
+    private UUID neuerAdmin() {
+        AppUser admin = new AppUser();
+        admin.setEmail("pilot-admin-" + UUID.randomUUID() + "@example.test");
+        admin.setAnzeigename("Plattform-Admin");
+        admin.setPasswortHash("test-hash");
+        admin.setPlatformRolle(PlatformRolle.PLATFORM_ADMIN);
+        return appUserRepository.saveAndFlush(admin).getId();
     }
 
     @TestConfiguration(proxyBeanMethods = false)

@@ -16,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.Instant;
+import java.time.Clock;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.UUID;
@@ -43,7 +44,7 @@ class EinladungsServiceTest {
     @BeforeEach
     void setUp() {
         service = new EinladungsService(einladungRepository, appUserRepository,
-                organisationRepository, mitgliedschaftService, eventPublisher);
+                organisationRepository, mitgliedschaftService, eventPublisher, Clock.systemUTC());
 
         testOrg = new Organisation();
         testOrg.setId(UUID.randomUUID());
@@ -204,6 +205,57 @@ class EinladungsServiceTest {
                 testOrg.getId(), "neu@example.ch", Rolle.ORG_EDITOR, testUser.getId()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("gültige Einladung");
+    }
+
+    @Test
+    void erneutesSendenErsetztTokenUndSetztSiebenTageFrist() {
+        Instant jetzt = Instant.parse("2026-12-01T10:00:00Z");
+        service = new EinladungsService(einladungRepository, appUserRepository,
+                organisationRepository, mitgliedschaftService, eventPublisher,
+                java.time.Clock.fixed(jetzt, java.time.ZoneOffset.UTC));
+        UUID einladungId = UUID.randomUUID();
+        Einladung vorhandene = new Einladung();
+        vorhandene.setId(einladungId);
+        vorhandene.setOrg(testOrg);
+        vorhandene.setEmail("neu@example.ch");
+        vorhandene.setRolle(Rolle.ORG_OWNER);
+        vorhandene.setEingeladenVon(testUser);
+        vorhandene.setToken("alter-token");
+        vorhandene.setGueltigBis(jetzt.plus(1, ChronoUnit.DAYS));
+        when(organisationRepository.findById(testOrg.getId())).thenReturn(Optional.of(testOrg));
+        when(appUserRepository.findById(testUser.getId())).thenReturn(Optional.of(testUser));
+        when(einladungRepository.findByOrgIdAndEmail(testOrg.getId(), "neu@example.ch"))
+                .thenReturn(Optional.of(vorhandene));
+        when(einladungRepository.save(vorhandene)).thenReturn(vorhandene);
+
+        service.sendeErneut(testOrg.getId(), "NEU@example.ch", testUser.getId());
+
+        assertThat(vorhandene.getToken()).isNotEqualTo("alter-token");
+        assertThat(vorhandene.getGueltigBis()).isEqualTo(jetzt.plus(7, ChronoUnit.DAYS));
+        ArgumentCaptor<EinladungErstelltEvent> event =
+                ArgumentCaptor.forClass(EinladungErstelltEvent.class);
+        verify(eventPublisher).publishEvent(event.capture());
+        assertThat(event.getValue().einladungId()).isEqualTo(einladungId);
+        assertThat(event.getValue().token()).isEqualTo(vorhandene.getToken());
+    }
+
+    @Test
+    void neueEinladungLaeuftMitClockNachSiebenTagenAb() {
+        Instant jetzt = Instant.parse("2026-12-01T10:00:00Z");
+        service = new EinladungsService(einladungRepository, appUserRepository,
+                organisationRepository, mitgliedschaftService, eventPublisher,
+                java.time.Clock.fixed(jetzt, java.time.ZoneOffset.UTC));
+        when(organisationRepository.findById(testOrg.getId())).thenReturn(Optional.of(testOrg));
+        when(appUserRepository.findById(testUser.getId())).thenReturn(Optional.of(testUser));
+        when(einladungRepository.findByOrgIdAndEmail(testOrg.getId(), "neu@example.ch"))
+                .thenReturn(Optional.empty());
+        when(einladungRepository.save(any(Einladung.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.erstelleEinladung(testOrg.getId(), "neu@example.ch", Rolle.ORG_OWNER, testUser.getId());
+
+        ArgumentCaptor<Einladung> captor = ArgumentCaptor.forClass(Einladung.class);
+        verify(einladungRepository).save(captor.capture());
+        assertThat(captor.getValue().getGueltigBis()).isEqualTo(jetzt.plus(7, ChronoUnit.DAYS));
     }
 
     /** EINL-10: erstelleEinladung mit ungültigem E-Mail-Format → IllegalArgumentException + KEIN Event. */

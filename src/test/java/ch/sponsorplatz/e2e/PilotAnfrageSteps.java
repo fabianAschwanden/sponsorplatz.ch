@@ -238,7 +238,7 @@ public class PilotAnfrageSteps {
     public void verwaltungsMeldungEnthaeltNurNoetigeAngaben() {
         assertThat(mailVersand.nachrichten()).hasSize(1);
         String mail = mailVersand.nachrichten().getFirst().inhalt();
-        assertThat(mail).contains("Rolle: Verein", "Bereich: Ballsport", "PLZ-Kreis: 80", "/admin/pilotanfragen");
+        assertThat(mail).contains("Rolle: Verein", "Bereich: Ballsport", "PLZ-Kreis: 80", "/admin/pilot-anfragen");
         assertThat(mail).doesNotContain(
                 "Beispielverein", "Beispielperson", ctx.<String>daten("pilotEmail"), "kontakt@beispiel.test");
     }

@@ -1,5 +1,6 @@
 package ch.sponsorplatz.einladung;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
@@ -53,17 +54,20 @@ public class EinladungsService implements ch.sponsorplatz.organisation.MitgliedE
     private final OrganisationRepository organisationRepository;
     private final MitgliedschaftService mitgliedschaftService;
     private final ApplicationEventPublisher eventPublisher;
+    private final Clock clock;
 
     public EinladungsService(EinladungRepository einladungRepository,
             AppUserRepository appUserRepository,
             OrganisationRepository organisationRepository,
             MitgliedschaftService mitgliedschaftService,
-            ApplicationEventPublisher eventPublisher) {
+            ApplicationEventPublisher eventPublisher,
+            Clock clock) {
         this.einladungRepository = einladungRepository;
         this.appUserRepository = appUserRepository;
         this.organisationRepository = organisationRepository;
         this.mitgliedschaftService = mitgliedschaftService;
         this.eventPublisher = eventPublisher;
+        this.clock = clock;
     }
 
     /**
@@ -92,8 +96,9 @@ public class EinladungsService implements ch.sponsorplatz.organisation.MitgliedE
         // erlauben,
         // gültige weiterhin blocken (sonst könnte ein Editor unbegrenzt Mails
         // triggern).
+        Instant jetzt = clock.instant();
         einladungRepository.findByOrgIdAndEmail(orgId, normalisiert).ifPresent(existing -> {
-            if (Instant.now().isAfter(existing.getGueltigBis())) {
+            if (!jetzt.isBefore(existing.getGueltigBis())) {
                 einladungRepository.delete(existing);
             } else {
                 throw new IllegalArgumentException("Es existiert bereits eine gültige Einladung für diese E-Mail");
@@ -108,12 +113,34 @@ public class EinladungsService implements ch.sponsorplatz.organisation.MitgliedE
         einladung.setRolle(rolle);
         einladung.setToken(token);
         einladung.setEingeladenVon(eingeladenVon);
-        einladung.setGueltigBis(Instant.now().plus(TOKEN_GUELTIG_TAGE, ChronoUnit.DAYS));
+        einladung.setGueltigBis(jetzt.plus(TOKEN_GUELTIG_TAGE, ChronoUnit.DAYS));
 
-        einladungRepository.save(einladung);
+        Einladung gespeichert = einladungRepository.save(einladung);
 
         eventPublisher.publishEvent(new EinladungErstelltEvent(
-                token, normalisiert, org.getName(), eingeladenVon.getAnzeigename(), rolle));
+                gespeichert.getId(), token, normalisiert, org.getName(), eingeladenVon.getAnzeigename(), rolle));
+    }
+
+    public void sendeErneut(UUID orgId, String email, UUID eingeladenVonId) {
+        String normalisiert = normalisiereUndPruefeEmail(email);
+        Organisation org = organisationRepository.findById(orgId)
+                .orElseThrow(() -> new IllegalArgumentException("Organisation nicht gefunden"));
+        AppUser eingeladenVon = appUserRepository.findById(eingeladenVonId)
+                .orElseThrow(() -> new IllegalArgumentException("Einladender User nicht gefunden"));
+        Einladung einladung = einladungRepository.findByOrgIdAndEmail(orgId, normalisiert)
+                .orElseThrow(() -> new IllegalArgumentException("Einladung wurde nicht gefunden."));
+        if (einladung.getAngenommenAm() != null) {
+            throw new IllegalStateException("Die Einladung wurde bereits angenommen.");
+        }
+
+        String token = TokenGenerator.generiere();
+        einladung.setToken(token);
+        einladung.setGueltigBis(clock.instant().plus(TOKEN_GUELTIG_TAGE, ChronoUnit.DAYS));
+        einladung.setEingeladenVon(eingeladenVon);
+        Einladung gespeichert = einladungRepository.save(einladung);
+        eventPublisher.publishEvent(new EinladungErstelltEvent(
+                gespeichert.getId(), token, normalisiert, org.getName(), eingeladenVon.getAnzeigename(),
+                einladung.getRolle()));
     }
 
     /**
@@ -141,7 +168,7 @@ public class EinladungsService implements ch.sponsorplatz.organisation.MitgliedE
             return java.util.List.of();
         }
         String normalisiert = email.trim().toLowerCase();
-        Instant jetzt = Instant.now();
+        Instant jetzt = clock.instant();
         return einladungRepository
                 .findByEmailAndAngenommenAmIsNullOrderByCreatedAtDesc(normalisiert)
                 .stream()
@@ -179,7 +206,7 @@ public class EinladungsService implements ch.sponsorplatz.organisation.MitgliedE
                 einladung.getRolle(),
                 einladung.getEingeladenVon().getId());
 
-        einladung.setAngenommenAm(Instant.now());
+        einladung.setAngenommenAm(clock.instant());
         einladungRepository.save(einladung);
     }
 
@@ -191,10 +218,21 @@ public class EinladungsService implements ch.sponsorplatz.organisation.MitgliedE
     private Einladung pruefeUndLade(String token) {
         Einladung einladung = einladungRepository.findByToken(token)
                 .orElseThrow(() -> new IllegalArgumentException("Einladungs-Token ist ungültig"));
-        if (Instant.now().isAfter(einladung.getGueltigBis())) {
+        if (!clock.instant().isBefore(einladung.getGueltigBis())) {
             throw new IllegalStateException("Einladungs-Token ist abgelaufen");
         }
         return einladung;
+    }
+
+    private String normalisiereUndPruefeEmail(String email) {
+        if (email == null || email.isBlank()) {
+            throw new IllegalArgumentException("E-Mail darf nicht leer sein");
+        }
+        String normalisiert = email.trim().toLowerCase();
+        if (!EMAIL_PATTERN.matcher(normalisiert).matches()) {
+            throw new IllegalArgumentException("E-Mail-Format ist ungültig: " + email);
+        }
+        return normalisiert;
     }
 
 }
