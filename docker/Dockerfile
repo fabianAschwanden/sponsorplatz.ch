@@ -20,7 +20,7 @@ FROM eclipse-temurin:25-jre-jammy AS runtime
 # Runtime-Pakete:
 #  - postgresql-client-17 für BackupService (pg_dump). Offizielles PostgreSQL-
 #    APT-Repo, weil Ubuntu Jammy nur Postgres 14 als Default hat und der Server
-#    in cloud-free Postgres 17 ist (matched version vermeidet pg_dump-Warnungen).
+#    auf der VPS Postgres 17 ist (gleiche Version vermeidet pg_dump-Warnungen).
 #  - fontconfig + Fonts: das jre-jammy-Image bringt KEINE Fonts mit. Die
 #    Swiss-QR-Bill (net.codecrete.qrbill, PNGCanvas) rendert Text über Java2D/AWT
 #    und wirft ohne installierte Schrift einen InternalError → bisher rohe 500
