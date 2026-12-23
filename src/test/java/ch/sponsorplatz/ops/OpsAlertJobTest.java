@@ -17,7 +17,6 @@ import org.mockito.quality.Strictness;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.contains;
@@ -106,7 +105,6 @@ class OpsAlertJobTest {
                 new DbPool(1, 2, 8, 0),
                 new DbSize(true, 1024 * 1024),
                 new Jvm("Test", "21", "VM", "1.0"),
-                Map.of(),
                 List.of(),
                 errorTotal,
                 LocalDateTime.now()
