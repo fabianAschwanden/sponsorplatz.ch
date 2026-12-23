@@ -14,11 +14,11 @@ zu Spec-Update und ArchUnit-Regel.
 | View | Beschreibung |
 |---|---|
 | **C1 — SystemContext** | Wer interagiert mit Sponsorplatz, welche externen Systeme sind angebunden |
-| **C2 — Container** | Web-Anwendung + PostgreSQL + Datenflüsse zu Entra/Datatrans/SMTP/OCI |
+| **C2 — Container** | Web-Anwendung + PostgreSQL + Datenflüsse zu Entra/Datatrans/SMTP |
 | **C3 — Komponenten (Web)** | Feature-Folder als Komponenten — direkte Spiegelung der Paket-Struktur |
 
 Tiefere Sichten (C4-Code-Ebene, Deployment-Diagramme) werden bewusst nicht
-modelliert — sie wären Doppelung des Codes selbst und der OCI-Cloud-Configs.
+modelliert — sie wären Doppelung des Codes selbst und der Betriebskonfiguration.
 
 ## Workflow
 

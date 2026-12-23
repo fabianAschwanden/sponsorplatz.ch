@@ -72,7 +72,7 @@ Sechs Hauptakteure interagieren mit der Plattform:
 
 ## 3. Globale Plattform-Rollen
 
-Werden über **OIDC-Gruppen** im Identity Provider (OCI IAM Domains) gepflegt — analog zur heutigen `ROLE_ADMIN/EDITOR/VIEWER`-Logik. Mapping in `SecurityConfig`.
+Werden über **OIDC-Gruppen** im Identity Provider gepflegt — analog zur heutigen `ROLE_ADMIN/EDITOR/VIEWER`-Logik. Mapping in `SecurityConfig`.
 
 ### 3.1 `PLATFORM_ADMIN`
 
