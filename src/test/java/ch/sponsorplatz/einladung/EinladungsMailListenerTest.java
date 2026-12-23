@@ -60,6 +60,7 @@ class EinladungsMailListenerTest {
 
     private EinladungErstelltEvent neuerEvent() {
         return new EinladungErstelltEvent(
+                java.util.UUID.randomUUID(),
                 "fc-token-1234567890abcdef1234567890abcdef1234567890abcdef1234567890",
                 "neu@example.ch",
                 "FC Beispiel",

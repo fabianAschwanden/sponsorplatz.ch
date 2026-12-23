@@ -49,7 +49,7 @@ public class PilotBenachrichtigungAdapter implements PilotBenachrichtigungPort {
                 Bereich: %s
                 PLZ-Kreis: %s
 
-                Liste: %s/admin/pilotanfragen
+                Liste: %s/admin/pilot-anfragen
                 """.formatted(anfrageId, rolleText(rolle), bereichText(rolle, bereich, sponsorArt), plzKreis, basisUrl);
         try {
             mailVersand.sendePlain(empfaenger, "Neue Pilot-Anfrage #" + anfrageId, text);

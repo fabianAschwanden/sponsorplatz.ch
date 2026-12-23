@@ -2,6 +2,8 @@ package ch.sponsorplatz.einladung;
 
 import ch.sponsorplatz.organisation.Rolle;
 
+import java.util.UUID;
+
 /**
  * Domain-Event: eine Einladung wurde erfolgreich in der DB persistiert.
  *
@@ -17,6 +19,7 @@ import ch.sponsorplatz.organisation.Rolle;
  * </ul>
  */
 public record EinladungErstelltEvent(
+        UUID einladungId,
         String token,
         String empfaengerEmail,
         String orgName,

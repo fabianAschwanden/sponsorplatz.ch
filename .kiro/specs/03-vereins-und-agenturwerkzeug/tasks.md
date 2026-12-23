@@ -22,7 +22,7 @@ Nachweis wie in Spec 01, `tasks.md`.
   - Ablehnungsgrund, Protokoll, nichts Ungeprüftes ist sichtbar; Mail mit dem Ergebnis.
   - _Anforderungen: 2.1, 2.2, 2.3, 2.4, 2.5, 15.1_
 
-- [ ] 2.7 Zugang nach der Zusage [Backend] [Frontend]
+- [x] 2.7 Zugang nach der Zusage [Backend] [Frontend]
   - Zusage legt die Organisation an und lädt die Kontaktperson ein; Vormerken, wenn die Region nicht im Pilot
     ist.
   - _Anforderungen: 3.1, 3.2, 3.3_

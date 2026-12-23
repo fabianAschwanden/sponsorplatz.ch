@@ -242,6 +242,17 @@ public class OrganisationService {
         return gespeichert;
     }
 
+    public Organisation erstelleFuerPilotzugang(OrganisationFormDto dto, String uid, Instant verifiziertAm) {
+        Organisation org = new Organisation();
+        wendeFormDatenAn(org, dto);
+        org.setZefixUid(leereAlsNull(uid));
+        org.setStatus(OrgStatus.VERIFIED);
+        org.setVerifiziertAm(verifiziertAm);
+        Organisation gespeichert = repository.save(org);
+        eventPublisher.publishEvent(new OrgStatusGewechseltEvent(gespeichert));
+        return gespeichert;
+    }
+
     /** View-Variante — Controller braucht keine Entity (ARCH-02). */
     public OrganisationView erstelleAlsView(OrganisationFormDto dto) {
         return OrganisationView.von(erstelle(dto));

@@ -1,16 +1,21 @@
 package ch.sponsorplatz.pilotanfrage.adapter.out.persistenz;
 
 import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageAblage;
+import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageVerwaltungAblage;
+import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageVerwaltungView;
 import ch.sponsorplatz.pilotanfrage.domain.Einwilligung;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrage;
+import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageStatus;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public class PilotAnfrageJpaAdapter implements PilotAnfrageAblage {
+public class PilotAnfrageJpaAdapter implements PilotAnfrageAblage, PilotAnfrageVerwaltungAblage {
 
     private final PilotAnfrageRepository anfragen;
     private final EinwilligungRepository einwilligungen;
@@ -35,5 +40,27 @@ public class PilotAnfrageJpaAdapter implements PilotAnfrageAblage {
         entity.setEinwilligungId(gespeicherteEinwilligung.getId());
         anfragen.saveAndFlush(entity);
         return entity.getId();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PilotAnfrageVerwaltungView> findeAlle(PilotAnfrageStatus status) {
+        List<PilotAnfrageEntity> entities = status == null
+                ? anfragen.findAllByOrderByEingereichtAmAsc()
+                : anfragen.findByStatusOrderByEingereichtAmAsc(status.name());
+        return entities.stream().map(PilotAnfrageEntity::verwaltungsView).toList();
+    }
+
+    @Override
+    public Optional<PilotAnfrageVerwaltungView> findeNachIdFuerUpdate(UUID id) {
+        return anfragen.findeNachIdFuerUpdate(id).map(PilotAnfrageEntity::verwaltungsView);
+    }
+
+    @Override
+    public void speichereEntscheid(
+            UUID id, PilotAnfrageStatus status, String grund, UUID organisationId) {
+        PilotAnfrageEntity entity = anfragen.findeNachIdFuerUpdate(id)
+                .orElseThrow(() -> new IllegalArgumentException("Pilot-Anfrage wurde nicht gefunden."));
+        entity.speichereEntscheid(status, grund, organisationId);
     }
 }

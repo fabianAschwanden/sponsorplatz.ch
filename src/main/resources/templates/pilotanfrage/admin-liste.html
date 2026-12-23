@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="de-CH"
+      xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="#{admin.pilotanfragen.titel} + ' — Sponsorplatz'">Pilot-Anfragen — Sponsorplatz</title>
+    <link rel="stylesheet" th:href="@{/css/main.css}">
+    <th:block th:replace="~{fragments/styles :: styles}"></th:block>
+    <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
+</head>
+<body class="app-body">
+
+<div class="app-layout">
+    <aside th:replace="~{fragments/sidebar :: app-sidebar('admin', null)}"></aside>
+
+    <main class="app-main">
+        <header class="app-page-head">
+            <div>
+                <p class="app-page-rubrik" th:text="#{admin.rubrik}">Plattform-Admin</p>
+                <h1 th:text="#{admin.pilotanfragen.titel}">Pilot-Anfragen</h1>
+            </div>
+        </header>
+
+        <div th:if="${fehlermeldung != null}" class="app-meldung fehler" th:text="${fehlermeldung}"></div>
+        <div th:if="${erfolgsMeldung != null}" class="app-meldung erfolg" th:text="${erfolgsMeldung}"></div>
+
+        <form method="get" th:action="@{/admin/pilot-anfragen}" class="app-card"
+              style="display:flex; align-items:end; gap:0.75rem; margin-bottom:1rem;">
+            <label for="statusFilter" th:text="#{admin.pilotanfragen.filter}">Status filtern</label>
+            <select id="statusFilter" name="status">
+                <option value="" th:selected="${statusFilter == ''}" th:text="#{admin.pilotanfragen.alle}">
+                    Alle
+                </option>
+                <option th:each="status : ${statuswerte}" th:value="${status.name()}"
+                        th:selected="${statusFilter == status.name()}" th:text="${status.name()}">NEU</option>
+            </select>
+            <button type="submit" class="app-btn" th:text="#{admin.pilotanfragen.filtern}">Filtern</button>
+        </form>
+
+        <div th:if="${#lists.isEmpty(anfragen)}" class="app-empty"
+             th:text="#{admin.pilotanfragen.leer}">Keine Pilot-Anfragen gefunden.</div>
+
+        <section th:each="eintrag : ${anfragen}" class="app-card" style="margin-bottom:1rem;">
+            <header style="display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; flex-wrap:wrap;">
+                <div>
+                    <h2 style="font-family:var(--dash-font-head); font-size:1.25rem; margin:0 0 0.4rem;"
+                        th:text="${eintrag.anfrage.organisationsName}">Organisationsname</h2>
+                    <span class="app-chip" th:text="${eintrag.anfrage.rolle}">VEREIN</span>
+                    <span class="app-status" th:text="${eintrag.status}">NEU</span>
+                </div>
+                <time class="app-muted" th:datetime="${eintrag.anfrage.eingereichtAm}"
+                      th:text="${#temporals.format(eintrag.anfrage.eingereichtAm, 'dd.MM.yyyy HH:mm')}">
+                    01.01.2026
+                </time>
+            </header>
+
+            <dl class="app-datenliste">
+                <dt th:text="#{admin.pilotanfragen.kontakt}">Kontaktperson</dt>
+                <dd th:text="${eintrag.anfrage.vorname + ' ' + eintrag.anfrage.nachname}">Vorname Nachname</dd>
+                <dt th:text="#{admin.pilotanfragen.email}">E-Mail</dt>
+                <dd><a th:href="'mailto:' + ${eintrag.anfrage.email}" th:text="${eintrag.anfrage.email}"></a></dd>
+                <dt th:text="#{admin.pilotanfragen.ort}">PLZ / Ort</dt>
+                <dd th:text="${eintrag.anfrage.plz + ' ' + eintrag.anfrage.ort}">8000 Zürich</dd>
+                <th:block th:if="${eintrag.anfrage.bereich != null}">
+                    <dt th:text="#{admin.pilotanfragen.bereich}">Bereich</dt>
+                    <dd th:text="${eintrag.anfrage.bereich}">BALLSPORT</dd>
+                </th:block>
+                <th:block th:if="${eintrag.anfrage.sponsorArt != null}">
+                    <dt th:text="#{admin.pilotanfragen.sponsorArt}">Sponsor-Art</dt>
+                    <dd th:text="${eintrag.anfrage.sponsorArt}">AGENTUR</dd>
+                </th:block>
+                <th:block th:if="${eintrag.anfrage.uid}">
+                    <dt th:text="#{admin.pilotanfragen.uid}">UID</dt>
+                    <dd th:text="${eintrag.anfrage.uid}"></dd>
+                </th:block>
+                <th:block th:if="${eintrag.anfrage.telefon}">
+                    <dt th:text="#{admin.pilotanfragen.telefon}">Telefon</dt>
+                    <dd th:text="${eintrag.anfrage.telefon}"></dd>
+                </th:block>
+                <th:block th:if="${eintrag.anfrage.funktion}">
+                    <dt th:text="#{admin.pilotanfragen.funktion}">Funktion</dt>
+                    <dd th:text="${eintrag.anfrage.funktion}"></dd>
+                </th:block>
+                <th:block th:if="${eintrag.anfrage.paketname}">
+                    <dt th:text="#{admin.pilotanfragen.paket}">Probepaket</dt>
+                    <dd th:text="${eintrag.anfrage.paketname}"></dd>
+                </th:block>
+                <th:block th:if="${eintrag.anfrage.gegenleistungen}">
+                    <dt th:text="#{admin.pilotanfragen.gegenleistungen}">Gegenleistungen</dt>
+                    <dd th:text="${eintrag.anfrage.gegenleistungen}"></dd>
+                </th:block>
+                <th:block th:if="${eintrag.anfrage.mitgliederzahl}">
+                    <dt th:text="#{admin.pilotanfragen.mitgliederzahl}">Mitgliederzahl</dt>
+                    <dd th:text="${eintrag.anfrage.mitgliederzahl}"></dd>
+                </th:block>
+                <th:block th:if="${eintrag.anfrage.naechsterAnlass}">
+                    <dt th:text="#{admin.pilotanfragen.anlass}">Nächster Anlass</dt>
+                    <dd th:text="${eintrag.anfrage.naechsterAnlass}"></dd>
+                </th:block>
+                <th:block th:if="${eintrag.anfrage.interessen}">
+                    <dt th:text="#{admin.pilotanfragen.interessen}">Interessen</dt>
+                    <dd th:text="${eintrag.anfrage.interessen}"></dd>
+                </th:block>
+                <th:block th:if="${eintrag.anfrage.zielgruppe}">
+                    <dt th:text="#{admin.pilotanfragen.zielgruppe}">Zielgruppe</dt>
+                    <dd th:text="${eintrag.anfrage.zielgruppe}"></dd>
+                </th:block>
+                <th:block th:if="${eintrag.anfrage.marktgebiet}">
+                    <dt th:text="#{admin.pilotanfragen.marktgebiet}">Marktgebiet</dt>
+                    <dd th:text="${eintrag.anfrage.marktgebiet}"></dd>
+                </th:block>
+                <th:block th:if="${eintrag.anfrage.programme}">
+                    <dt th:text="#{admin.pilotanfragen.programme}">Programme</dt>
+                    <dd th:text="${eintrag.anfrage.programme}"></dd>
+                </th:block>
+                <th:block th:if="${eintrag.ablehnungsgrund}">
+                    <dt th:text="#{admin.pilotanfragen.ablehnungsgrund}">Absagegrund</dt>
+                    <dd th:text="${eintrag.ablehnungsgrund}"></dd>
+                </th:block>
+            </dl>
+
+            <div th:if="${eintrag.status.name() == 'NEU' || eintrag.status.name() == 'VORGEMERKT'}"
+                 style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+                <form th:action="@{/admin/pilot-anfragen/{id}/zusage(id=${eintrag.id})}" method="post">
+                    <button type="submit" class="app-btn" th:text="#{admin.pilotanfragen.zusage}">Zusagen</button>
+                </form>
+                <form th:action="@{/admin/pilot-anfragen/{id}/absage(id=${eintrag.id})}" method="post"
+                      style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:end;">
+                    <label>
+                        <span class="sr-only" th:text="#{admin.pilotanfragen.ablehnungsgrund}">Absagegrund</span>
+                        <input type="text" name="grund" required maxlength="1000"
+                               th:placeholder="#{admin.pilotanfragen.ablehnungsgrund}"
+                               placeholder="Grund für die Absage">
+                    </label>
+                    <button type="submit" class="app-btn app-btn-danger"
+                            th:text="#{admin.pilotanfragen.absage}">Absagen</button>
+                </form>
+            </div>
+            <form th:if="${eintrag.status.name() == 'ZUGESAGT'}"
+                  th:action="@{/admin/pilot-anfragen/{id}/einladung-erneuern(id=${eintrag.id})}" method="post">
+                <button type="submit" class="app-btn" th:text="#{admin.pilotanfragen.einladung.erneuern}">
+                    Einladung erneut senden
+                </button>
+            </form>
+        </section>
+    </main>
+</div>
+
+<th:block th:replace="~{fragments/sentry-browser :: sentry-script}"></th:block>
+</body>
+</html>
