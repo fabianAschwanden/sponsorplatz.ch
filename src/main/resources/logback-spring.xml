@@ -24,7 +24,7 @@
     </appender>
 
     <!--
-        JSON-Appender für prod/cloud-free: strukturierte Logs mit logstash-encoder.
+        JSON-Appender für prod: strukturierte Logs mit logstash-encoder.
         Trace-ID aus MDC wird automatisch als Feld mitgeliefert.
     -->
     <appender name="JSON_CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
@@ -50,8 +50,8 @@
         <logger name="ch.sponsorplatz" level="DEBUG"/>
     </springProfile>
 
-    <!-- Prod/Cloud-free: JSON-Ausgabe für Log-Aggregation -->
-    <springProfile name="prod,cloud-free">
+    <!-- Prod: JSON-Ausgabe für Log-Aggregation -->
+    <springProfile name="prod">
         <root level="INFO">
             <appender-ref ref="JSON_CONSOLE"/>
             <appender-ref ref="RECENT_ERRORS"/>
