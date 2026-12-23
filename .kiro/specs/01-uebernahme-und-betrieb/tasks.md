@@ -84,7 +84,7 @@ Aufgabe liefert für ihre Anforderungen den Nachweis nach `tech.md` und hakt ihr
   - _Anforderungen: 7.2, 7.3, 7.4_
   - _Abhängig von: 1.10_
 
-- [ ] 1.12 Überwachung [Infra] [Fabian]
+- [x] 1.12 Überwachung [Infra] [Fabian]
   - Container läuft, Seite von aussen erreichbar, Alter des jüngsten Dumps.
   - _Anforderungen: 9.1_
   - _Abhängig von: 1.10_
