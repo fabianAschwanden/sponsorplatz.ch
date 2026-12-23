@@ -1,11 +1,12 @@
 # Sponsoring-Plattform — Konzept v3 (Kollaborative Plattform)
 
-**Version:** 3.3 — **AKTUELL** (Stand der Umsetzung)
+**Version:** 3.3 — Hintergrunddokument (Stand der Umsetzung)
 **Datum:** 30.04.2026 / Schärfung 05.05.2026 / Umsetzungs-Sync 26.05.2026
 **Autor:** Fabian Aschwanden
 **Codebasis:** `~/git/sponsorplatz`
 **Modell:** Mehrere **Sport- und Health-Vereine**, gemeinsame Datenbasis, keine strikte Mandantentrennung
-**Live-Umgebungen:** `sponsorplatz.for-better.biz` (OCI Always-Free) + `sponsorplatz.for-the.biz` (Azure Sweden Central, Warm-DR)
+**Betriebsstand:** Die frühere Multi-Cloud-Infrastruktur wurde mit Spec 01, Aufgabe 2.1,
+zurückgebaut. Massgeblich ist [`docs/betrieb/README.md`](betrieb/README.md).
 
 > **Schlüssel-Entscheidung 1 (v3.0):** Diese Plattform ist **kein Multi-Tenant-SaaS**. Mehrere Vereine arbeiten gemeinsam in einer geteilten Datenbasis. Es gibt **keine Datentrennung zwischen Vereinen** — alle Vereinsmitglieder sehen alle Vereins-, Projekt- und Sponsoren-Daten. Beschränkt werden nur **Edit-Rechte** (ein Vereinsmitglied kann nur seine eigenen Vereins-Daten ändern).
 >
@@ -15,7 +16,7 @@
 >
 > Sport, Bewegung, Reha, Behindertensport, Seniorensport, Prävention, Mental Health, Ernährung, Wellness, Selbsthilfe, Patientenorganisation.
 >
-> **Schlüssel-Entscheidung 3 (v3.3, 26.05.2026):** Phasen 0–13 sind umgesetzt. Sponsorplatz läuft als eigenständige Greenfield-App (keine Migration aus einer Vorgängeranwendung). Multi-Cloud-Warm-DR mit OCI + Azure ist live. Phase 14 (Produktivschaltung sponsorplatz.ch) ist der letzte Schritt vor dem Pilot.
+> **Schlüssel-Entscheidung 3 (v3.3, 26.05.2026):** Phasen 0–13 sind umgesetzt. Sponsorplatz läuft als eigenständige Greenfield-App (keine Migration aus einer Vorgängeranwendung). Die frühere Multi-Cloud-Infrastruktur wurde mit Spec 01, Aufgabe 2.1, zurückgebaut.
 
 ---
 
@@ -38,7 +39,7 @@
 
 ## 1. Management Summary
 
-Sponsorplatz ist eine produktive Greenfield-Plattform für Schweizer **Sport- und Gesundheits-Vereine**, die Sponsoring kollaborativ pflegen und einen öffentlichen Marktplatz nutzen. Stand 26.05.2026: Phasen 0–13 sind umgesetzt, beide Cloud-Zonen (OCI Always-Free + Azure Sweden Central als Warm-DR) sind live, Phase 14 (DNS-Umstellung auf sponsorplatz.ch + Pilot-Welle) ist der letzte Schritt vor dem ersten echten Pilot-Verein.
+Sponsorplatz ist eine Greenfield-Plattform für Schweizer **Sport- und Gesundheits-Vereine**, die Sponsoring kollaborativ pflegen und einen öffentlichen Marktplatz nutzen. Dieses Dokument hält den Stand vom 26.05.2026 fest; die damaligen Infrastrukturangaben sind überholt. Die frühere Multi-Cloud-Infrastruktur wurde mit Spec 01, Aufgabe 2.1, zurückgebaut.
 
 **Plattform-Bausteine (alle umgesetzt):**
 
@@ -47,11 +48,10 @@ Sponsorplatz ist eine produktive Greenfield-Plattform für Schweizer **Sport- un
 3. **Sponsor-Stammdaten werden geteilt** — alle Vereine sehen alle Sponsoren (Wikipedia-Modell). Notizen, Beteiligungen und Kommunikation bleiben pro Verein zugeordnet, sind aber lesbar.
 4. **`SponsoringPaket` & `SponsoringAnfrage`** für strukturierte Pakete und Self-Service-Anfragen mit Threaded-Konversation.
 5. **Public-Marktplatz** für veröffentlichte Projekte (`sichtbarkeit = OEFFENTLICH`) mit Postgres-tsvector-Volltextsuche + Filter.
-6. **`MedienAsset`** für Cover-Bilder, Galerien, Pitch-Decks (lokales Volume + OCI Object Storage + Azure Blob).
+6. **`MedienAsset`** für Cover-Bilder, Galerien, Pitch-Decks (lokales Volume).
 7. **Vertrag + Rechnung + QR-Bill** komplette Abrechnungs-Kette nach Anfrage-Annahme.
 8. **Auth + OIDC Multi-Provider** Form-Login + Google/Entra/SwissID/edu-ID, 2FA-TOTP mit Admin-Reset, Domain-Whitelist, RP-initiated Logout.
-9. **DSG-Compliance + Backup/Restore** Impressum, Datenschutz, AGB, Audit-Log mit Cloud-Marker, DB + Files-Backup mit Cross-Cloud-Restore.
-10. **Multi-Cloud Warm-DR** Azure als zweite Zone, manueller DNS-Switch im Notfall (Slices 5–7 für automatischen Failover noch offen).
+9. **DSG-Compliance + Backup/Restore** Impressum, Datenschutz, AGB, Audit-Log, DB- und Datei-Backup.
 
 **Was diese Vereinfachung bringt:**
 
@@ -90,15 +90,15 @@ Sponsorplatz ist eine produktive Greenfield-Plattform für Schweizer **Sport- un
 - **Backend:** Spring Boot 3.5.x, Java 25 LTS, Spring Security 6 (Form-Login + OAuth2-Client), Spring Data JPA, Postgres 17 (prod) / H2 (dev), Flyway V1–V46
 - **Frontend:** Thymeleaf (kein SPA), eigenes CSS (Dashboard-Stil), kein Bootstrap (intern bewusste Entscheidung — light footprint)
 - **Auth-Providers:** OIDC für Entra ID / Google / SwissID / Switch edu-ID + 2FA-TOTP (`dev.samstevens.totp`)
-- **Cloud-Storage:** Local-Volume (dev) / OCI Object Storage (prod) / Azure Blob Storage (DR)
-- **Integration:** Zefix-Client (Schweizer UID), `OciStorageService`/`AzureBlobStorageService`, Sentry (Browser + Java), MailService (Mailgun-konfigurierbar)
-- **Build/Deploy:** Maven 3.9, Docker multi-stage (`eclipse-temurin:21-jre-jammy`), GitHub Actions CI/CD, Terraform für OCI + Azure, Caddy-Reverse-Proxy mit Let's Encrypt
+- **Dateispeicher:** Lokales Volume
+- **Integration:** Zefix-Client (Schweizer UID), Sentry (Browser + Java), MailService
+- **Build/Deploy:** Maven 3.9, Docker multi-stage, GitHub Actions; aktueller Betriebsweg unter [`docs/betrieb/README.md`](betrieb/README.md)
 
 **Rollen-Modell:**
 - **Plattform-Rollen** (`PlatformRolle`): `PLATFORM_ADMIN`, `PLATFORM_MODERATOR`, `PLATFORM_SUPPORT`
 - **Org-Rollen** (`Rolle` via `Mitgliedschaft`): `ORG_OWNER`, `ORG_EDITOR`, `ORG_VIEWER` (keine `SPONSOR_KONTAKT` mehr — Sponsor-Org-Mitglieder nutzen direkt `ORG_OWNER`/`ORG_EDITOR` ihrer Sponsor-Org)
 
-**Kernfeatures (live in beiden Cloud-Zonen):**
+**Kernfeatures des damaligen Umsetzungsstands:**
 - Organisationen-CRUD inkl. Org-Hierarchie + Filter (Typ/Status/Branche/Suche)
 - Self-Registrierung Verein + Sponsor + Mitglieder-Einladung mit Mail-Verifizierung
 - Marktplatz (`/marktplatz`) öffentlich mit tsvector-Suche, Branche-/Region-Filter, SEO (Slug, Sitemap, Schema.org, OG-Tags)
@@ -334,7 +334,7 @@ UNIQUE `(user_subject, organisation_id, rolle)`.
 | `breite_px`, `hoehe_px`, `dauer_sek`, `alt_text`, `sortierung` | |
 | `created_at`, `created_by` | Audit |
 
-Nutzt das bestehende `FileStorage`-Interface (Local/OCI Object Storage).
+Medien-Dateien werden im lokalen Volume gespeichert.
 
 #### `nachricht` (Konversation auf Anfragen)
 
@@ -418,7 +418,7 @@ Bestehende Routen (`/sponsoren`, `/projekte`, `/saisons`, …) bleiben — Lese-
 | Bestehend | Neue Verwendung |
 |---|---|
 | `MailService` + `EmailVorlage` | Anfrage-Benachrichtigungen, Sponsor-Onboarding-Mails |
-| `FileStorage` (OCI Object Storage) | Backend für `medien_asset` |
+| Lokaler Dateispeicher | Backend für `medien_asset` |
 | `CleanupOrchestrationService` (Zefix) | Verein-Auto-Verifizierung bei Selbstregistrierung |
 | `SerienbriefService` | Vertragsgenerator (Phase 5) |
 | `DiffReportService` | bleibt, ggf. Sponsor-übergreifend |
@@ -449,35 +449,13 @@ Sponsorplatz hat **zwei Login-Pfade nebeneinander**, beide landen am gleichen `A
 
 Vollständige Spec: [`docs/bestand/specs/AUTH_SSO_OIDC.md`](bestand/specs/AUTH_SSO_OIDC.md), [`docs/bestand/specs/AUTH_2FA_TOTP.md`](bestand/specs/AUTH_2FA_TOTP.md).
 
-### 7.5 Multi-Cloud Warm-DR (umgesetzt)
+### 7.5 Frühere Multi-Cloud-Infrastruktur
 
-Heute laufen zwei unabhängige Cloud-Zonen mit eigener CD-Pipeline:
-
-```
-                     GitHub Actions CI
-                            │
-                ┌───────────┴───────────┐
-                ▼                       ▼
-         CD Staging-Free            CD Azure-Staging
-                │                       │
-                ▼                       ▼
-       OCI Always-Free-VM      Azure Sweden Central
-       (sponsorplatz.            (sponsorplatz.
-        for-better.biz)           for-the.biz)
-                │                       │
-                ▼                       ▼
-       Postgres Docker        Postgres Flexible Server
-       OCI Object Storage     Azure Blob Storage
-```
-
-**Designprinzipien:**
-- Beide Zonen sind eigenständig vollständig — kein Shared-Storage, kein Shared-DB
-- DR-Modus heute manuell: DB + Files mit `BackupService` von OCI nach Azure restored, DNS-Switch via Cloudflare wäre Notfallhandgriff
-- Image-Pipeline: OCI nutzt GHCR (nach OCIR-Block durch Free Tier), Azure nutzt eigenes ACR mit Service-Principal-AcrPush + VM-MSI-AcrPull
-- `umgebung`-Marker (Audit-Log + Sentry-Tag) — jedes Ereignis hat seine Cloud-Quelle, damit nach DB-Sync klar bleibt wo's entstand
-- Helper-Skript `infra/scripts/patch-vm-compose-envs.sh` synct nachträglich Sentry/Google/API-Key-Env-Refs in laufende VMs (Indent-auto-detect, Backup+Rollback)
-
-**Noch offen** (Phase 15.3 Slices 5–7): automatischer DNS-Failover via Cloudflare, kontinuierliche Cross-Replication, beidseitiger Smoke. Vollständige Architektur-Entscheidung: [`docs/bestand/adr/0009-multi-cloud-azure-als-dr-zone.md`](bestand/adr/0009-multi-cloud-azure-als-dr-zone.md).
+Die Cloud-Infrastruktur und ihre Betriebsdefinitionen wurden mit Spec 01, Aufgabe 2.1,
+zurückgebaut. Dieses frühere Design ist nicht der aktuelle Betriebsweg; die historische
+Entscheidungsgrundlage bleibt unter
+[`docs/bestand/adr/0009-multi-cloud-azure-als-dr-zone.md`](bestand/adr/0009-multi-cloud-azure-als-dr-zone.md)
+erhalten.
 
 ---
 
@@ -628,7 +606,7 @@ Komplett umgesetzt. Sponsorplatz hat den Funktionsumfang den der ursprüngliche 
 
 - 15.1 echte Zahlungs-Provider-Integration: 📋 geplant
 - 15.2 Mahnwesen: 📋 geplant
-- 15.3 **Multi-Cloud Azure** — Slices 1–4 ✅ (App + Terraform + CD live), Slices 5–7 offen (DNS-Failover, Cross-Replication, beidseitiger Smoke)
+- 15.3 Frühere Cloud-Infrastruktur: zurückgebaut mit Spec 01, Aufgabe 2.1
 - 15.4 **Datei-Backup + Restore** ✅ ZIP-basiert, provider-agnostisch
 - **`umgebung`-Marker** ✅ Cross-Cloud-Sync-Schutz im Audit-Log + Sentry-Tag
 
@@ -655,13 +633,12 @@ Komplett umgesetzt. Sponsorplatz hat den Funktionsumfang den der ursprüngliche 
 | DSG-Konformität bei geteilten Sponsoren-Daten | hoch | DSG-Pages (Impressum/Datenschutz/AGB) ✅, Audit-Log mit Datenexport pro User ✅, Sentry ohne PII ✅ |
 | Henne-Ei: zu wenige Vereine/Sponsoren beim Launch | hoch | Pilot-Welle 1 mit 5 ausgewählten Vereinen, Sponsor-Wave folgt |
 | OIDC-IdP-Konfigurationsfehler beim Provider-Kunden | mittel | Multi-Provider-Setup mit Domain-Whitelist + JIT-Provisioning + Account-Takeover-Schutz |
-| Cloud-Single-Point-of-Failure (OCI-VM) | mittel | Warm-DR via Azure-Zone live, DNS-Failover manuell (automatisiert in 15.3) |
 | GitHub-Actions-Outage blockt CD | niedrig | manueller Deploy via `IMAGE_URL`-Pin in `.env` + `force-recreate` dokumentiert (Rollback-Pfad) |
 
 ### Annahmen
 
 - Spring Boot bleibt 3.5.x; Java 25 LTS ist gesetzt.
-- OCI Always-Free + Azure als Warm-DR — kostenlos im Pilot.
+- Der Betriebsweg richtet sich nach der aktuellen Betriebsdokumentation.
 - TDD + ArchUnit-Pflicht bleiben — keine Architektur-Entscheidung ohne Test.
 - **Vereine akzeptieren das offene Modell** — wird im Pilot validiert (Phase 14.3).
 
@@ -676,14 +653,14 @@ Komplett umgesetzt. Sponsorplatz hat den Funktionsumfang den der ursprüngliche 
 3. **Domainname & Branding:** sponsorplatz.ch (Pilot-Aliases: `*.for-better.biz` / `*.for-the.biz`), eigene Brand-Identity (`/`-Hero), CSS-Theme dashboard-orientiert ohne Bootstrap.
 4. **Verein-Verifizierung:** Zefix-Auto-Check + manueller Fallback durch Plattform-Admin — beide live.
 5. **Branchen-Fokus:** strikt Sport/Gesundheit (`Branche`-Enum hartcodiert), andere Typen werden bei der Verifizierung abgelehnt.
-6. **Multi-Cloud:** Azure als zweite Zone — Warm-DR, kein Active-Active. ADR-0009 dokumentiert die Entscheidung.
+6. **Frühere Multi-Cloud-Entscheidung:** Die Infrastrukturdefinitionen wurden mit Spec 01, Aufgabe 2.1, zurückgebaut; die historische Entscheidung steht in ADR-0009.
 
 ### Noch offen
 
 1. **Sensitive Felder in Sponsor-Daten:** aktuell alles offen für eingeloggte User. Wenn Pilot-Feedback "zu offen" sagt → `notiz_visibility`-Flag pro Notiz (kleiner Backlog-Slice).
 2. **Sponsoren-Org-Verlinkung:** automatisch per E-Mail-Domain-Match oder manuell? Heute manuell, kein dringender Bedarf.
 3. **Geschäftsmodell:** MVP/Pilot kostenlos, Provisions-Modell erst nach Zahlungs-Provider-Integration (Phase 15.1).
-4. **DR-Aktivierung:** ab wann automatischer DNS-Failover (Cloudflare-Health-Check) statt manueller Switch? Heute reicht der manuelle Pfad für die Pilot-Phase.
+4. **Frühere DR-Planung:** Mit dem Rückbau der Cloud-Infrastruktur gegenstandslos.
 5. **PLATFORM_ADMIN-2FA-Pflicht:** erzwungen sobald erste echte Admin-Accounts angelegt werden (out of pilot, in 13.2 Slice C Teil 2 dokumentiert).
 
 ---
@@ -719,9 +696,7 @@ Das Konzept ist eine kuratierte Zusammenfassung. Maßgeblich für Umsetzung + En
 |---|---|
 | `CLAUDE.md` | Maßgeblich für KI-Assistenten + neue Devs: Stack, Phasen-Status, TDD-Pflicht, ARCH-Regeln |
 | `.instructions.md` | Clean-Code-Konventionen (deutsche Domain-Sprache, Guard-Clauses, View-DTO-Pflicht) |
-| `infra/README.md` | Infrastruktur-Übersicht (OCI + Azure) |
-| `infra/staging-free/README.md` | OCI-Setup, REST-API-Aktivierung, Google-OIDC-Aktivierung, Rollback-Pfad |
-| `infra/envs/azure-staging/README.md` | Azure-Setup, Querverweis auf OCI für gemeinsame Operationen |
+| [`docs/betrieb/README.md`](betrieb/README.md) | Aktueller Betriebs- und Deploy-Weg |
 
 **Historisch** (nicht mehr maßgeblich, nur als Begründung der Entscheidungen):
 - `00_Konzept.md` (Greenfield-Variante), `00_Konzept_v2_*` (Multi-Tenant-Variante) — beide überholt, v3 (dieses Dokument) hat gewonnen.

@@ -74,8 +74,8 @@ Jede Iteration liefert lauffähigen, getesteten Code. Master/Main bleibt jederze
 
 ### Pre-Flight-4: Staging-Environment validieren
 
-- OCI-Staging muss aktuell und funktionsfähig sein (`infra/envs/staging`).
-- Smoke-Test der bestehenden App auf Staging — wenn sie dort läuft, läuft auch jede neue Migration sauber.
+- Die frühere Cloud-Staging-Umgebung wurde mit Spec 01, Aufgabe 2.1, zurückgebaut.
+- Der aktuelle Betriebsweg steht unter [`docs/betrieb/README.md`](betrieb/README.md).
 
 ### Pre-Flight-5: Backup-Strategie für Production-DB
 
@@ -261,7 +261,7 @@ Jede Iteration liefert lauffähigen, getesteten Code. Master/Main bleibt jederze
 
 ### Iteration 1.1 — Local-Identity-Schema & Dual-Auth (3 Tage)
 
-**Hintergrund:** OCI IAM Domains unterstützen Self-Reg nur eingeschränkt. Wir bauen ein lokales User-Schema **zusätzlich** zu OIDC. SCA-Mitarbeiter behalten OIDC-Login.
+**Hintergrund:** Der frühere Identity Provider unterstützte Self-Reg nur eingeschränkt. Wir bauen ein lokales User-Schema **zusätzlich** zu OIDC. SCA-Mitarbeiter behalten OIDC-Login.
 
 **Spec-Update:** `docs/bestand/specs/AUTHENTIFIZIERUNG.md` — Beide Auth-Pfade dokumentieren.
 
@@ -434,12 +434,12 @@ Analog zu 1.2, aber für `typ=UNTERNEHMEN` (oder STIFTUNG/ANDERE).
 
 **Implementation (green):**
 - Entity, Repository, Service
-- Bestehender `FileStorage` (Local/OCI Object Storage) wird Backend
+- Der lokale Dateispeicher wird Backend
 - Validierung: MIME-Whitelist (JPG/PNG/WebP/PDF), Größenlimit (10 MB Bild, 25 MB PDF)
 - `service/medien/Thumbnailator` für Auto-Thumbnails (Phase optional)
 - Flyway `V14__medien_asset.sql`
 
-**DoD:** Datei-Upload funktioniert, Datei landet in Object Storage, Metadaten in DB.
+**DoD:** Datei-Upload funktioniert, Datei landet im lokalen Volume, Metadaten in DB.
 
 ### Iteration 2.5 — Cover-Bild & Galerie & Pitch-Deck im Projekt-Wizard (3 Tage)
 
@@ -748,16 +748,14 @@ Nach jeder Iteration:
 
 ### 10.2 CI/CD
 
-- GitHub Actions Pipeline bleibt bestehen — Tests + Docker-Build + OCIR-Push
+- GitHub Actions Pipeline für Tests, Docker-Build und den dokumentierten Deploy-Weg
 - Pro Phase einmal: Pipeline reviewen, ggf. neue Workflow-Schritte (z.B. JS-Build wenn HTMX/Alpine.js dazukommt)
 
-### 10.3 Infrastruktur (Terraform)
+### 10.3 Infrastrukturdefinitionen
 
-- Phase 0: keine Änderungen
-- Phase 1: SMTP-Konfiguration für Self-Reg-Mails (falls noch nicht vollständig)
-- Phase 2: Object-Storage-Bucket für Medien-Assets (existiert evtl. schon)
-- Phase 3: ggf. CDN vor OCI Object Storage für Bilder
-- Phase 5: Stripe/Datatrans-Webhook-Endpunkte
+Die früheren Infrastrukturdefinitionen wurden mit Spec 01, Aufgabe 2.1, zurückgebaut. Für den
+aktuellen Betrieb gilt [`docs/betrieb/README.md`](betrieb/README.md); dieser frühere
+Infrastrukturplan wird nicht weitergeführt.
 
 ### 10.4 DSG, AGB, Datenschutz
 
@@ -781,7 +779,7 @@ Nach jeder Iteration:
 
 ### 10.7 Performance-Monitoring
 
-- OCI Logging + Micrometer + Prometheus (existiert in der bestehenden App)
+- Logging + Micrometer + Prometheus (existiert in der bestehenden App)
 - Pro Phase: Dashboards prüfen, neue Metriken ergänzen (z.B. Anzahl Anfragen, Conversion-Rate)
 
 ---
@@ -796,7 +794,7 @@ Nach jeder Iteration:
 
 ### 11.2 Wenn OIDC-Self-Reg sich als zu sperrig erweist
 
-**Plan B:** Externes Keycloak vor OCI IAM stellen. Mehraufwand: ~2 Wochen.
+**Plan B:** Externes Keycloak vor den Identity Provider stellen. Mehraufwand: ~2 Wochen.
 
 ### 11.3 Wenn Phase 3 SEO-Performance enttäuscht
 
