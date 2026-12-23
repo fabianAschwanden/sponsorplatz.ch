@@ -95,22 +95,6 @@
             </div>
         </section>
 
-        <!-- ── Object Storage ────────────────────────────────────────── -->
-        <section class="app-card" th:if="${not #maps.isEmpty(snapshot.buckets)}">
-            <h2>Object Storage</h2>
-            <div class="ops-grid">
-                <div class="ops-metric" th:each="entry : ${snapshot.buckets}">
-                    <span class="ops-metric-sub" th:text="'Bucket: ' + ${entry.key}">bucket</span>
-                    <span class="ops-metric-value" th:if="${entry.value.verfuegbar}"
-                          th:text="${entry.value.anzahl} + ' Objekte'">—</span>
-                    <span class="ops-metric-value" th:unless="${entry.value.verfuegbar}" style="color:#94a3b8;">—</span>
-                    <span class="ops-metric-sub" th:if="${entry.value.verfuegbar}"
-                          th:text="${#numbers.formatDecimal(entry.value.mb, 1, 1)} + ' MB total'">—</span>
-                    <span class="ops-metric-sub" th:unless="${entry.value.verfuegbar}">nicht verfügbar (lokal oder API-Fehler)</span>
-                </div>
-            </div>
-        </section>
-
         <!-- ── Recent Errors ─────────────────────────────────────────── -->
         <section class="app-card">
             <h2>Letzte Errors

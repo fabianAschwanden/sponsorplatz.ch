@@ -22,8 +22,6 @@ import java.nio.file.StandardCopyOption;
  * Speichert unter dem konfigurierten Basis-Pfad (default: ./uploads/).
  *
  * <p>Aktiv, wenn {@code sponsorplatz.storage.provider} fehlt oder {@code lokal} ist.
- * Für OCI-Deployments gilt {@code sponsorplatz.storage.provider=oci} → siehe
- * {@link OciStorageService}.
  */
 @Service
 @ConditionalOnProperty(name = "sponsorplatz.storage.provider", havingValue = "lokal", matchIfMissing = true)

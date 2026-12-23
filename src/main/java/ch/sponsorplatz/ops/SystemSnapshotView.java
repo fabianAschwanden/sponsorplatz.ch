@@ -1,15 +1,13 @@
 package ch.sponsorplatz.ops;
 
-import ch.sponsorplatz.ops.BucketStatsService.BucketStats;
 import ch.sponsorplatz.ops.RecentErrorsAppender.RecentError;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Aggregierter Snapshot des Laufzeit-Status für das Ops-Dashboard
- * (Heap, CPU, Uptime, DB-Pool, JVM, DB-Grösse, Bucket-Stats, ErrorEvents).
+ * (Heap, CPU, Uptime, DB-Pool, JVM, DB-Grösse, ErrorEvents).
  *
  * <p>Wird sowohl per HTML-Render als auch per JSON-Endpoint
  * ({@code /admin/system/data}) ausgeliefert.
@@ -22,7 +20,6 @@ public record SystemSnapshotView(
         DbPool dbPool,
         DbSize dbSize,
         Jvm jvm,
-        Map<String, BucketStats> buckets,
         List<RecentError> recentErrors,
         int errorAnzahlTotal,
         LocalDateTime zeitstempel

@@ -27,17 +27,14 @@
         <testcontainers.version>1.20.4</testcontainers.version>
         <cucumber.version>7.21.1</cucumber.version>
         <playwright.version>1.49.0</playwright.version>
-        <oci-sdk.version>3.89.1</oci-sdk.version>
-        <azure-storage-blob.version>12.29.0</azure-storage-blob.version>
-        <azure-identity.version>1.14.2</azure-identity.version>
         <samstevens-totp.version>1.7.1</samstevens-totp.version>
 
         <!-- Die früheren manuellen Security-Overrides (tomcat/spring-framework/
              spring-security/thymeleaf/postgresql/netty) sind mit Spring Boot 3.5.15
              entfallen: dessen BOM managed durchweg gleich hohe oder höhere
              Versionen (tomcat 10.1.55, thymeleaf 3.1.5, postgresql 42.7.11,
-             spring-framework 6.2.19, spring-security 6.5.11, netty 4.1.135 — auch
-             das transitive Azure-netty). Trivy-Scan im CI bleibt der Wächter:
+             spring-framework 6.2.19, spring-security 6.5.11 und netty 4.1.135).
+             Trivy-Scan im CI bleibt der Wächter:
              taucht ein neues CVE auf, wieder gezielt pinnen. -->
     </properties>
 
@@ -190,30 +187,6 @@
             <groupId>org.mapstruct</groupId>
             <artifactId>mapstruct</artifactId>
             <version>${mapstruct.version}</version>
-        </dependency>
-
-        <!-- OCI Object Storage (nur bei sponsorplatz.storage.provider=oci aktiv) -->
-        <dependency>
-            <groupId>com.oracle.oci.sdk</groupId>
-            <artifactId>oci-java-sdk-objectstorage</artifactId>
-            <version>${oci-sdk.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>com.oracle.oci.sdk</groupId>
-            <artifactId>oci-java-sdk-common-httpclient-jersey3</artifactId>
-            <version>${oci-sdk.version}</version>
-        </dependency>
-
-        <!-- Azure Blob Storage (nur bei sponsorplatz.storage.provider=azure aktiv) -->
-        <dependency>
-            <groupId>com.azure</groupId>
-            <artifactId>azure-storage-blob</artifactId>
-            <version>${azure-storage-blob.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>com.azure</groupId>
-            <artifactId>azure-identity</artifactId>
-            <version>${azure-identity.version}</version>
         </dependency>
 
         <!-- TOTP (RFC 6238) für 2-Faktor-Authentifizierung (Phase 13.2) -->

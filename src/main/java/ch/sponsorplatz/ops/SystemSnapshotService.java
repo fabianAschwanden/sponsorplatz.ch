@@ -19,16 +19,13 @@ public class SystemSnapshotService {
 
     private final MeterRegistry registry;
     private final DatabaseStatsService databaseStats;
-    private final BucketStatsService bucketStats;
     private final RecentErrorsService recentErrors;
 
     public SystemSnapshotService(MeterRegistry registry,
                                  DatabaseStatsService databaseStats,
-                                 BucketStatsService bucketStats,
                                  RecentErrorsService recentErrors) {
         this.registry = registry;
         this.databaseStats = databaseStats;
-        this.bucketStats = bucketStats;
         this.recentErrors = recentErrors;
     }
 
@@ -41,7 +38,6 @@ public class SystemSnapshotService {
                 dbPool(),
                 dbSize(),
                 jvm(),
-                bucketStats.alleStats(),
                 recentErrors.letzteErrors(recentErrorsLimit),
                 recentErrors.anzahl(),
                 LocalDateTime.now()
