@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="de-CH" th:lang="${#locale.toLanguageTag()}" th:inline="text"
+      xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title th:text="#{vorteilsseite.title}">Deine Vorteile im Verein · Sponsorplatz Gesundheit</title>
+    <meta name="description" th:content="#{vorteilsseite.metaDescription}"
+          content="Beispiel einer Vorteilsseite mit den Vorteilen für Vereinsmitglieder.">
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
+    <script defer th:src="@{/js/farbschema.js}"></script>
+    <link rel="stylesheet" th:href="@{/css/hallenboden.css}">
+    <link rel="stylesheet" th:href="@{/css/vorteilsseite.css}">
+    <script defer th:src="@{/js/vorteilsseite.js}"></script>
+</head>
+<body>
+
+<div id="vorteilsseite-texte" hidden
+     th:attr="data-status-ja=#{vorteilsseite.js.statusYes},
+              data-status-nein=#{vorteilsseite.js.statusNo},
+              data-error-vorname=#{vorteilsseite.js.errorFirstName},
+              data-error-nachname=#{vorteilsseite.js.errorLastName},
+              data-error-telefon=#{vorteilsseite.js.errorPhone},
+              data-error-email=#{vorteilsseite.js.errorEmail},
+              data-error-einwilligung=#{vorteilsseite.js.errorConsent},
+              data-success-prefix=#{vorteilsseite.js.successPrefix},
+              data-success-suffix=#{vorteilsseite.js.successSuffix},
+              data-name-label=#{vorteilsseite.js.nameLabel},
+              data-email-label=#{vorteilsseite.js.emailLabel},
+              data-phone-label=#{vorteilsseite.js.phoneLabel},
+              data-reference-label=#{vorteilsseite.js.referenceLabel},
+              data-club-name=#{vorteilsseite.js.clubName},
+              data-copy-fail=#{vorteilsseite.js.copyFailure},
+              data-copy-link=#{vorteilsseite.js.copyLink},
+              data-share-title=#{vorteilsseite.js.shareTitle},
+              data-share-text=#{vorteilsseite.js.shareText}"></div>
+
+<a class="skip" href="#inhalt">[[#{vorteilsseite.text.001}]]</a>
+
+<header class="site-header" id="top">
+  <div class="wrap header-inner">
+    <a class="brand" href="/" th:aria-label="#{vorteilsseite.aria.logo}"
+       aria-label="Sponsorplatz Gesundheit, zur Hauptseite">
+      <svg class="mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M1 15.5 23 12.5" style="stroke:var(--verein)" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M6.5 1 9.5 23" style="stroke:var(--sponsor)" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M19 1 14.5 23" style="stroke:var(--mitglieder)" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="12" cy="11" r="7" fill="none" style="stroke:var(--ink)" stroke-width="2"/>
+        <circle cx="12" cy="11" r="1.8" style="fill:var(--ink)"/>
+      </svg>
+      <span class="wordmark"><span class="wm-main">[[#{vorteilsseite.text.002}]]</span><span class="wm-sub">[[#{vorteilsseite.text.003}]]</span></span>
+    </a>
+    <span class="badge-pilot">[[#{vorteilsseite.text.004}]]</span>
+    <button class="theme-btn nur-js" id="theme-toggle" type="button" data-state="auto"
+            th:title="#{vorteilsseite.title.theme}" title="Farbschema: Automatisch">
+      <svg class="ico t-ico t-auto" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/></svg>
+      <svg class="ico t-ico t-light" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.5"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.6 1.6M14.4 14.4 16 16M4 16l1.6-1.6M14.4 5.6 16 4"/></svg>
+      <svg class="ico t-ico t-dark" viewBox="0 0 20 20" aria-hidden="true"><path d="M16.5 12.5A7 7 0 0 1 7.5 3.5a7 7 0 1 0 9 9z"/></svg>
+      <span class="t-text">[[#{vorteilsseite.text.005}]] </span><span class="t-text" id="theme-state">[[#{vorteilsseite.text.006}]]</span>
+    </button>
+  </div>
+</header>
+
+<main id="inhalt" tabindex="-1">
+
+<!-- ================= Hero mit Kunden-Weiche (UC-K1, REQ-K3) ================= -->
+<section class="hero" aria-labelledby="hero-titel">
+  <div class="wrap grid hero-grid">
+    <div class="c7">
+      <p class="kicker">[[#{vorteilsseite.text.007}]]</p>
+      <h1 id="hero-titel">[[#{vorteilsseite.text.008}]]</h1>
+      <p class="lead">[[#{vorteilsseite.text.009}]]</p>
+
+      <div class="weiche nur-js" id="weiche">
+        <fieldset>
+          <legend class="legend-small">[[#{vorteilsseite.text.010}]]</legend>
+          <div class="seg">
+            <div class="seg-opt"><input type="radio" id="w-ja" name="kunde" value="ja" autocomplete="off"><label for="w-ja">[[#{vorteilsseite.text.011}]]</label></div>
+            <div class="seg-opt"><input type="radio" id="w-nein" name="kunde" value="nein" autocomplete="off"><label for="w-nein">[[#{vorteilsseite.text.012}]]</label></div>
+          </div>
+        </fieldset>
+        <p class="ss-micro">[[#{vorteilsseite.text.013}]]</p>
+        <p class="vh" id="weiche-status" aria-live="polite"></p>
+        <div class="ss-links">
+          <a class="arrowlink" href="#vorteile">[[#{vorteilsseite.text.014}]] <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h13M11 5l5 5-5 5"/></svg></a>
+          <a class="textbtn" href="#weitergeben">[[#{vorteilsseite.text.015}]]</a>
+        </div>
+      </div>
+      <p class="info-zeile ohne-js">[[#{vorteilsseite.text.016}]]</p>
+    </div>
+
+    <div class="c5">
+      <div class="hero-visual" aria-hidden="true">
+        <svg class="hero-lines" viewBox="0 0 500 520" preserveAspectRatio="none" focusable="false">
+          <path d="M0 400 L500 130" style="stroke:var(--mitglieder)"/>
+          <path d="M70 0 L340 520" style="stroke:var(--sponsor)"/>
+          <path class="line-m" d="M500 440 L150 0" style="stroke:var(--verein)"/>
+        </svg>
+        <div class="schild">
+          <span class="etikett">[[#{vorteilsseite.text.004}]]</span>
+          <div class="schild-inner">
+            <div class="schild-klein">[[#{vorteilsseite.text.017}]]</div>
+            <div class="schild-gross">[[#{vorteilsseite.text.018}]]</div>
+            <div class="schild-linie"><span style="background:var(--verein)"></span><span style="background:var(--sponsor)"></span><span style="background:var(--mitglieder)"></span></div>
+            <p class="schild-zeile">[[#{vorteilsseite.text.019}]]</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= Vorteilskarte (Signature, UC-K1, REQ-K2) ================= -->
+<section class="band-mitglieder" id="karte" aria-labelledby="vk-titel">
+  <div class="wrap grid">
+    <div class="c5 schritt fokusziel" id="schritt" tabindex="-1">
+      <div data-nur="offen">
+        <p class="schritt-label">[[#{vorteilsseite.text.020}]]</p>
+        <h2>[[#{vorteilsseite.text.021}]]</h2>
+        <p>[[#{vorteilsseite.text.022}]]</p>
+      </div>
+      <div data-nur="ja">
+        <p class="schritt-label">[[#{vorteilsseite.text.020}]]<span class="ohne-js"> [[#{vorteilsseite.text.023}]]</span></p>
+        <h2>[[#{vorteilsseite.text.024}]]</h2>
+        <p>[[#{vorteilsseite.text.025}]]</p>
+        <a class="btn btn-dunkel" href="#einloesen">[[#{vorteilsseite.text.026}]]</a>
+      </div>
+      <div data-nur="nein">
+        <p class="schritt-label">[[#{vorteilsseite.text.020}]]<span class="ohne-js"> [[#{vorteilsseite.text.027}]]</span></p>
+        <h2>[[#{vorteilsseite.text.028}]]</h2>
+        <p>[[#{vorteilsseite.text.029}]]</p>
+        <a class="btn btn-dunkel" href="#beratung">[[#{vorteilsseite.text.030}]]</a>
+      </div>
+    </div>
+
+    <div class="c7">
+      <article class="vk">
+        <span class="etikett">[[#{vorteilsseite.text.004}]]</span>
+        <h2 id="vk-titel">[[#{vorteilsseite.text.031}]]</h2>
+        <ul class="vk-list" id="vk-list">
+          <li class="vk-zusatz"><a class="vk-zeile" href="#v-rahmen"><span class="vk-label"><b>[[#{vorteilsseite.text.032}]]</b><span class="gl-meta">[[#{vorteilsseite.text.033}]]</span></span><span class="tag vk-tag">[[#{vorteilsseite.text.034}]]</span></a></li>
+          <li class="vk-zusatz"><a class="vk-zeile" href="#v-beitrag"><span class="vk-label"><b>[[#{vorteilsseite.text.035}]]</b><span class="gl-meta">[[#{vorteilsseite.text.036}]]</span></span><span class="tag vk-tag">[[#{vorteilsseite.text.034}]]</span></a></li>
+          <li class="vk-zusatz"><a class="vk-zeile" href="#v-partner"><span class="vk-label"><b>[[#{vorteilsseite.text.037}]]</b><span class="gl-meta">[[#{vorteilsseite.text.038}]]</span></span><span class="tag vk-tag">[[#{vorteilsseite.text.034}]]</span></a></li>
+          <li class="vk-alle"><a class="vk-zeile" href="#v-aktion"><span class="vk-label"><b>[[#{vorteilsseite.text.039}]]</b><span class="gl-meta">[[#{vorteilsseite.text.040}]]</span></span><span class="tag vk-tag">[[#{vorteilsseite.text.041}]]</span></a></li>
+          <li class="vk-alle"><a class="vk-zeile" href="#v-anlass"><span class="vk-label"><b>[[#{vorteilsseite.text.042}]]</b><span class="gl-meta">[[#{vorteilsseite.text.043}]]</span></span><span class="tag vk-tag">[[#{vorteilsseite.text.041}]]</span></a></li>
+        </ul>
+        <p class="vk-stand" data-nur="offen">[[#{vorteilsseite.text.044}]]</p>
+        <p class="vk-stand" data-nur="ja">[[#{vorteilsseite.text.045}]] <a href="#beratung">[[#{vorteilsseite.text.046}]]</a></p>
+        <p class="vk-stand" data-nur="nein">[[#{vorteilsseite.text.047}]]</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<div class="pilotleiste">
+  <div class="wrap">
+    <ul th:aria-label="#{vorteilsseite.aria.pageSummary}" aria-label="Diese Seite auf einen Blick">
+      <li>[[#{vorteilsseite.text.048}]]</li>
+      <li>[[#{vorteilsseite.text.049}]]</li>
+      <li>[[#{vorteilsseite.text.050}]]</li>
+      <li>[[#{vorteilsseite.text.051}]]</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ================= Vorteile im Detail (UC-K1, UC-K4, REQ-K2) ================= -->
+<section class="section" id="vorteile" aria-labelledby="vorteile-titel">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="kicker">[[#{vorteilsseite.text.052}]]</p>
+      <h2 id="vorteile-titel">[[#{vorteilsseite.text.053}]]</h2>
+      <p class="lead">[[#{vorteilsseite.text.054}]]</p>
+    </div>
+
+    <div class="vorteile">
+      <article class="vorteil" id="v-rahmen" style="--kante: var(--sponsor)">
+        <div class="vorteil-kopf"><span class="typ">[[#{vorteilsseite.text.055}]]</span><span class="typ">[[#{vorteilsseite.text.056}]]</span></div>
+        <h3>[[#{vorteilsseite.text.057}]]</h3>
+        <p>[[#{vorteilsseite.text.058}]]</p>
+        <p class="fuer-dich" data-nur="ja"><b>[[#{vorteilsseite.text.059}]]</b>[[#{vorteilsseite.text.060}]] <a href="#einloesen">[[#{vorteilsseite.text.061}]]</a></p>
+        <p class="fuer-dich" data-nur="nein"><b>[[#{vorteilsseite.text.059}]]</b>[[#{vorteilsseite.text.062}]] <a href="#beratung">[[#{vorteilsseite.text.063}]]</a></p>
+      </article>
+
+      <article class="vorteil" id="v-beitrag" style="--kante: var(--sponsor)">
+        <div class="vorteil-kopf"><span class="typ">[[#{vorteilsseite.text.064}]]</span><span class="typ">[[#{vorteilsseite.text.056}]]</span></div>
+        <h3>[[#{vorteilsseite.text.065}]]</h3>
+        <p>[[#{vorteilsseite.text.066}]]</p>
+        <p class="fuer-dich" data-nur="ja"><b>[[#{vorteilsseite.text.059}]]</b>[[#{vorteilsseite.text.067}]] <a href="#einloesen">[[#{vorteilsseite.text.068}]]</a></p>
+        <p class="fuer-dich" data-nur="nein"><b>[[#{vorteilsseite.text.059}]]</b>[[#{vorteilsseite.text.069}]] <a href="#beratung">[[#{vorteilsseite.text.063}]]</a></p>
+      </article>
+
+      <article class="vorteil" id="v-partner" style="--kante: var(--sponsor)">
+        <div class="vorteil-kopf"><span class="typ">[[#{vorteilsseite.text.070}]]</span><span class="typ">[[#{vorteilsseite.text.056}]]</span><span class="etikett">[[#{vorteilsseite.text.071}]]</span></div>
+        <h3>[[#{vorteilsseite.text.072}]]</h3>
+        <p>[[#{vorteilsseite.text.073}]]</p>
+        <p class="fuer-dich" data-nur="nein"><b>[[#{vorteilsseite.text.059}]]</b>[[#{vorteilsseite.text.074}]]</p>
+      </article>
+
+      <article class="vorteil" id="v-aktion" style="--kante: var(--verein)">
+        <div class="vorteil-kopf"><span class="typ">[[#{vorteilsseite.text.075}]]</span><span class="typ">[[#{vorteilsseite.text.041}]]</span><span class="etikett">[[#{vorteilsseite.text.076}]]</span></div>
+        <h3>[[#{vorteilsseite.text.077}]]</h3>
+        <p>[[#{vorteilsseite.text.078}]]</p>
+      </article>
+
+      <article class="vorteil" id="v-anlass" style="--kante: var(--verein)">
+        <div class="vorteil-kopf"><span class="typ">[[#{vorteilsseite.text.079}]]</span><span class="typ">[[#{vorteilsseite.text.041}]]</span><span class="etikett">[[#{vorteilsseite.text.080}]]</span></div>
+        <h3>[[#{vorteilsseite.text.081}]]</h3>
+        <p>[[#{vorteilsseite.text.082}]]</p>
+        <a class="quelle" href="#anlass">[[#{vorteilsseite.text.083}]]</a>
+      </article>
+    </div>
+    <p class="fussnote">[[#{vorteilsseite.text.084}]]</p>
+  </div>
+</section>
+
+<!-- ================= Zwei Wege (solange nichts gewählt ist; ohne JavaScript die Navigation) ================= -->
+<section class="section bleibt" id="weg" data-nur="offen" aria-labelledby="weg-titel" style="padding-top:0">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="kicker">[[#{vorteilsseite.text.085}]]</p>
+      <h2 id="weg-titel">[[#{vorteilsseite.text.086}]]</h2>
+    </div>
+    <div class="tueren" style="margin-top:0">
+      <div class="tuer tuer-mitglied">
+        <h3>[[#{vorteilsseite.text.087}]]</h3>
+        <p>[[#{vorteilsseite.text.088}]]</p>
+        <a class="btn btn-dunkel" href="#einloesen">[[#{vorteilsseite.text.089}]]</a>
+      </div>
+      <div class="tuer tuer-umriss">
+        <h3>[[#{vorteilsseite.text.090}]]</h3>
+        <p>[[#{vorteilsseite.text.091}]]</p>
+        <a class="btn btn-outline" href="#beratung">[[#{vorteilsseite.text.030}]]</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= Einlösen und Empfehlen (UC-K2, UC-K6) ================= -->
+<section class="section" id="einloesen" data-nur="ja" aria-labelledby="einloesen-titel">
+  <div class="wrap">
+    <div class="trenner" aria-hidden="true" style="margin-bottom:calc(var(--section) * 0.62)"></div>
+    <div class="section-head">
+      <p class="kicker">[[#{vorteilsseite.text.056}]]</p>
+      <h2 id="einloesen-titel" class="fokusziel" tabindex="-1">[[#{vorteilsseite.text.092}]]</h2>
+      <p class="lead">[[#{vorteilsseite.text.093}]] <a href="#beratung">[[#{vorteilsseite.text.094}]]</a></p>
+    </div>
+    <ol class="timeline drei">
+      <li data-seite="du"><span class="t-nr" aria-hidden="true">[[#{vorteilsseite.text.095}]]</span><span class="t-wer">[[#{vorteilsseite.text.096}]]</span><h3>[[#{vorteilsseite.text.060}]]</h3><p>[[#{vorteilsseite.text.097}]]</p></li>
+      <li data-seite="versicherung"><span class="t-nr" aria-hidden="true">[[#{vorteilsseite.text.098}]]</span><span class="t-wer">[[#{vorteilsseite.text.099}]]</span><h3>[[#{vorteilsseite.text.100}]]</h3><p>[[#{vorteilsseite.text.101}]]</p></li>
+      <li data-seite="du"><span class="t-nr" aria-hidden="true">[[#{vorteilsseite.text.102}]]</span><span class="t-wer">[[#{vorteilsseite.text.096}]]</span><h3>[[#{vorteilsseite.text.103}]]</h3><p>[[#{vorteilsseite.text.104}]]</p></li>
+    </ol>
+    <p class="fussnote">[[#{vorteilsseite.text.105}]]</p>
+
+    <div class="empfehlen" id="empfehlen">
+      <h3>[[#{vorteilsseite.text.106}]]</h3>
+      <p>[[#{vorteilsseite.text.107}]]</p>
+      <div class="knoepfe nur-js">
+        <button type="button" class="btn btn-mitglieder" data-teilen hidden>[[#{vorteilsseite.text.108}]]</button>
+        <button type="button" class="btn btn-outline" id="e-kopieren">[[#{vorteilsseite.text.109}]]</button>
+      </div>
+      <div class="copy-fallback" id="e-fallback" hidden>
+        <label for="e-feld" class="small"><b>[[#{vorteilsseite.text.110}]]</b></label>
+        <input class="eingabe" type="text" id="e-feld" readonly>
+      </div>
+      <p class="small muted">[[#{vorteilsseite.text.111}]]</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= Beratung anfragen (UC-K3, REQ-K4): Prototyp, übermittelt nichts ================= -->
+<section class="section" id="beratung" aria-labelledby="beratung-titel">
+  <div class="wrap">
+    <div class="trenner" aria-hidden="true" style="margin-bottom:calc(var(--section) * 0.62)"></div>
+    <div class="grid">
+      <div class="c5">
+        <p class="kicker">[[#{vorteilsseite.text.112}]]</p>
+        <h2 id="beratung-titel" class="fokusziel" tabindex="-1">[[#{vorteilsseite.text.113}]]</h2>
+        <p class="lead" style="margin-top:14px">[[#{vorteilsseite.text.114}]]</p>
+        <div class="nicht">
+          <h3>[[#{vorteilsseite.text.115}]]</h3>
+          <ul class="ds-liste">
+            <li>[[#{vorteilsseite.text.116}]]</li>
+            <li>[[#{vorteilsseite.text.117}]]</li>
+            <li>[[#{vorteilsseite.text.118}]]</li>
+          </ul>
+        </div>
+        <ul class="ds-punkte" style="margin-top:22px">
+          <li><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="2"/><path d="M6.5 10l2.5 2.5 4.5-5"/></svg><span><strong>[[#{vorteilsseite.text.119}]]</strong> [[#{vorteilsseite.text.120}]]</span></li>
+          <li><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3"/><path d="M4 17c.8-3 3.2-4.5 6-4.5s5.2 1.5 6 4.5M3 3l14 14"/></svg><span><strong>[[#{vorteilsseite.text.121}]]</strong> [[#{vorteilsseite.text.122}]]</span></li>
+          <li><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3h3l1.5 4-2 1.5a9 9 0 0 0 4 4l1.5-2 4 1.5v3a1.5 1.5 0 0 1-1.6 1.5A14 14 0 0 1 3.5 4.6 1.5 1.5 0 0 1 5 3z"/></svg><span><strong>[[#{vorteilsseite.text.123}]]</strong> [[#{vorteilsseite.text.124}]]&nbsp;[[#{vorteilsseite.text.125}]]&nbsp;[[#{vorteilsseite.text.126}]]&nbsp;[[#{vorteilsseite.text.127}]]</span></li>
+        </ul>
+      </div>
+
+      <div class="c7">
+        <div class="form-card">
+          <noscript><p class="noscript-hinweis">[[#{vorteilsseite.text.128}]]</p></noscript>
+          <!-- Textfelder und Einwilligung ohne name-Attribut, kein action; der Absenden-Knopf ist ohne JavaScript deaktiviert: Es gelangt nichts in die Adresse oder an den Server. -->
+          <form id="anfrage" class="signup" novalidate>
+            <div class="error-summary" id="b-fehler" tabindex="-1" hidden>
+              <p>[[#{vorteilsseite.text.129}]]</p>
+              <ul id="b-fehler-liste"></ul>
+            </div>
+            <div class="field" style="margin-top:0">
+              <label for="b-vorname">[[#{vorteilsseite.text.130}]]</label>
+              <input class="eingabe" type="text" id="b-vorname" autocomplete="given-name" maxlength="60" aria-describedby="err-b-vorname">
+              <p class="error" id="err-b-vorname" hidden></p>
+            </div>
+            <div class="field">
+              <label for="b-nachname">[[#{vorteilsseite.text.131}]]</label>
+              <input class="eingabe" type="text" id="b-nachname" autocomplete="family-name" maxlength="60" aria-describedby="err-b-nachname">
+              <p class="error" id="err-b-nachname" hidden></p>
+            </div>
+            <fieldset class="field">
+              <legend class="group-legend">[[#{vorteilsseite.text.132}]]</legend>
+              <div class="seg">
+                <div class="seg-opt"><input type="radio" id="b-weg-tel" name="kontaktweg" value="telefon" checked autocomplete="off"><label for="b-weg-tel">[[#{vorteilsseite.text.133}]]</label></div>
+                <div class="seg-opt"><input type="radio" id="b-weg-mail" name="kontaktweg" value="email" autocomplete="off"><label for="b-weg-mail">[[#{vorteilsseite.text.134}]]</label></div>
+              </div>
+            </fieldset>
+            <div class="field" id="b-feld-telefon">
+              <label for="b-telefon">[[#{vorteilsseite.text.135}]]</label>
+              <input class="eingabe" type="tel" id="b-telefon" autocomplete="tel" maxlength="30"
+                     th:placeholder="#{vorteilsseite.placeholder.telephone}"
+                     placeholder="z. B. 079 123 45 67" aria-describedby="b-kontakt-hilfe err-b-telefon">
+              <p class="error" id="err-b-telefon" hidden></p>
+            </div>
+            <div class="field" id="b-feld-email" hidden>
+              <label for="b-email">[[#{vorteilsseite.text.136}]]</label>
+              <input class="eingabe" type="email" id="b-email" autocomplete="email" maxlength="254"
+                     th:placeholder="#{vorteilsseite.placeholder.email}"
+                     placeholder="z. B. name@beispiel.ch" aria-describedby="b-kontakt-hilfe err-b-email">
+              <p class="error" id="err-b-email" hidden></p>
+            </div>
+            <p class="help" id="b-kontakt-hilfe" style="margin-top:6px">[[#{vorteilsseite.text.137}]]</p>
+            <div class="field">
+              <span class="group-legend">[[#{vorteilsseite.text.138}]]</span>
+              <p class="feld-fest">[[#{vorteilsseite.text.139}]]</p>
+              <p class="help">[[#{vorteilsseite.text.140}]]</p>
+            </div>
+            <div class="check-row">
+              <input type="checkbox" id="b-einwilligung" autocomplete="off" aria-describedby="b-einwilligung-hilfe err-b-einwilligung">
+              <label for="b-einwilligung">[[#{vorteilsseite.text.141}]]</label>
+              <p class="error" id="err-b-einwilligung" hidden></p>
+              <p class="help" id="b-einwilligung-hilfe">[[#{vorteilsseite.text.142}]] <a href="#hinweis">[[#{vorteilsseite.text.143}]]</a></p>
+            </div>
+            <div class="step-actions">
+              <button type="submit" class="btn btn-mitglieder" id="b-senden" disabled>[[#{vorteilsseite.text.030}]]</button>
+            </div>
+            <p class="step-micro">[[#{vorteilsseite.text.144}]]</p>
+          </form>
+
+          <div class="success" id="b-erfolg" hidden>
+            <h3 id="b-erfolg-titel" tabindex="-1"></h3>
+            <p class="info-zeile s-vorschau">[[#{vorteilsseite.text.145}]]</p>
+            <div class="zusammenfassung s-vorschau" id="b-zusammenfassung"></div>
+            <p class="s-weiter">[[#{vorteilsseite.text.146}]]</p>
+            <ol>
+              <li>[[#{vorteilsseite.text.147}]]</li>
+              <li>[[#{vorteilsseite.text.148}]]</li>
+              <li>[[#{vorteilsseite.text.149}]]</li>
+            </ol>
+            <p style="margin-top:14px"><button type="button" class="textbtn" id="b-verwerfen">[[#{vorteilsseite.text.150}]]</button></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="wrap" aria-hidden="true"><div class="trenner"></div></div>
+
+<!-- ================= Am Anlass (UC-K5, REQ-K5) ================= -->
+<section class="section" id="anlass" aria-labelledby="anlass-titel">
+  <div class="wrap grid">
+    <div class="c7">
+      <p class="kicker">[[#{vorteilsseite.text.151}]]</p>
+      <h2 id="anlass-titel">[[#{vorteilsseite.text.152}]]</h2>
+      <p class="lead" style="margin-top:16px">[[#{vorteilsseite.text.153}]]</p>
+      <ul class="anlass-liste">
+        <li><strong>[[#{vorteilsseite.text.154}]]</strong> [[#{vorteilsseite.text.155}]]</li>
+        <li><strong>[[#{vorteilsseite.text.156}]]</strong> [[#{vorteilsseite.text.157}]]</li>
+        <li><strong>[[#{vorteilsseite.text.158}]]</strong> [[#{vorteilsseite.text.159}]]</li>
+      </ul>
+      <p><button type="button" class="btn-demo" aria-disabled="true" style="margin-top:18px">[[#{vorteilsseite.text.160}]] <small>[[#{vorteilsseite.text.161}]]</small></button></p>
+      <p class="caption">[[#{vorteilsseite.text.162}]]</p>
+    </div>
+    <div class="c5 schild-wrap">
+      <figure style="margin:0;width:100%">
+        <div class="schild">
+          <span class="etikett">[[#{vorteilsseite.text.080}]]</span>
+          <div class="schild-inner">
+            <div class="schild-klein">[[#{vorteilsseite.text.163}]]</div>
+            <div class="schild-gross">[[#{vorteilsseite.text.018}]]</div>
+            <div class="schild-linie" aria-hidden="true"><span style="background:var(--verein)"></span><span style="background:var(--sponsor)"></span><span style="background:var(--mitglieder)"></span></div>
+            <p class="schild-zeile">[[#{vorteilsseite.text.164}]]&nbsp;[[#{vorteilsseite.text.165}]]&nbsp;[[#{vorteilsseite.text.166}]]</p>
+          </div>
+        </div>
+        <figcaption class="caption">[[#{vorteilsseite.text.167}]]</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<div class="wrap" aria-hidden="true"><div class="trenner"></div></div>
+
+<!-- ================= Aktuell (UC-K7, REQ-K6) ================= -->
+<section class="section" id="aktuell" aria-labelledby="aktuell-titel">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="kicker">[[#{vorteilsseite.text.168}]]</p>
+      <h2 id="aktuell-titel">[[#{vorteilsseite.text.169}]]</h2>
+    </div>
+    <span class="etikett">[[#{vorteilsseite.text.170}]]</span>
+    <ul class="beitraege">
+      <li class="beitrag">
+        <svg viewBox="0 0 300 96" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 70 L300 40" style="stroke:var(--verein)"/><path d="M60 0 L110 96" style="stroke:var(--sponsor)"/><path d="M300 86 L190 0" style="stroke:var(--mitglieder)"/></svg>
+        <div><h3>[[#{vorteilsseite.text.171}]]</h3><p>[[#{vorteilsseite.text.172}]]</p></div>
+      </li>
+      <li class="beitrag">
+        <svg viewBox="0 0 300 96" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 28 L300 28" style="stroke:var(--mitglieder)"/><path d="M0 60 C 110 60, 170 28, 300 28" style="stroke:var(--verein)"/><path d="M220 0 L250 96" style="stroke:var(--sponsor)"/></svg>
+        <div><h3>[[#{vorteilsseite.text.173}]]</h3><p>[[#{vorteilsseite.text.174}]]</p></div>
+      </li>
+      <li class="beitrag">
+        <svg viewBox="0 0 300 96" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M150 0 L150 96" style="stroke:var(--sponsor)"/><path d="M0 16 L300 80" style="stroke:var(--mitglieder)"/><path d="M0 80 L300 60" style="stroke:var(--verein)"/></svg>
+        <div><h3>[[#{vorteilsseite.text.175}]]</h3><p>[[#{vorteilsseite.text.176}]]</p></div>
+      </li>
+    </ul>
+    <p class="caption">[[#{vorteilsseite.text.177}]]</p>
+  </div>
+</section>
+
+<!-- ================= Weitergeben: Teilen-Kit für Vorstand und Delegierte (UC-K8, REQ-K7) ================= -->
+<section class="section" id="weitergeben" aria-labelledby="kit-titel" style="padding-top:0">
+  <div class="wrap">
+    <details class="kit" id="kit">
+      <summary><h2 id="kit-titel">[[#{vorteilsseite.text.178}]]</h2><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="pm-v" d="M10 3v14"/></svg></summary>
+      <div class="kit-inhalt">
+        <p class="lead">[[#{vorteilsseite.text.179}]]</p>
+        <p class="info-zeile">[[#{vorteilsseite.text.180}]]</p>
+        <div class="kit-grid">
+          <div>
+            <div class="kit-teil">
+              <h3>[[#{vorteilsseite.text.181}]]</h3>
+              <div class="field"><label for="k-link">[[#{vorteilsseite.text.182}]]</label><input class="eingabe" type="text" id="k-link" readonly th:value="@{/kunde/}" value="/kunde/"></div>
+              <div class="knoepfe nur-js">
+                <button type="button" class="btn btn-mitglieder" data-kopiere="k-link"
+                        th:attr="data-ok=#{vorteilsseite.action.copyLink}"
+                        data-ok="Link kopiert. Ab in den Vereins-Chat.">[[#{vorteilsseite.text.109}]]</button>
+                <button type="button" class="btn btn-outline" data-teilen hidden>[[#{vorteilsseite.text.108}]]</button>
+              </div>
+            </div>
+            <div class="kit-teil">
+              <h3>[[#{vorteilsseite.text.183}]]</h3>
+              <div class="field"><label for="k-chat">[[#{vorteilsseite.text.184}]]</label><textarea class="eingabe" id="k-chat" rows="3" readonly>[[#{vorteilsseite.text.185}]]</textarea></div>
+              <div class="knoepfe nur-js"><button type="button" class="btn btn-outline" data-kopiere="k-chat"
+                  th:attr="data-ok=#{vorteilsseite.action.copiedText}" data-ok="Text kopiert.">[[#{vorteilsseite.text.186}]]</button></div>
+            </div>
+            <div class="kit-teil">
+              <h3>[[#{vorteilsseite.text.187}]]</h3>
+              <div class="field"><label for="k-betreff">[[#{vorteilsseite.text.188}]]</label><textarea class="eingabe" id="k-betreff" rows="2" readonly>[[#{vorteilsseite.text.189}]]</textarea></div>
+              <div class="field"><label for="k-mail">[[#{vorteilsseite.text.190}]]</label><textarea class="eingabe" id="k-mail" rows="16" readonly>[[#{vorteilsseite.text.191}]]</textarea></div>
+              <div class="knoepfe nur-js">
+                <button type="button" class="btn btn-outline" data-kopiere="k-mail"
+                        th:attr="data-ok=#{vorteilsseite.action.copiedText}"
+                        data-ok="Text kopiert.">[[#{vorteilsseite.text.186}]]</button>
+                <a class="btn btn-outline" id="k-mailto" href="mailto:">[[#{vorteilsseite.text.192}]]</a>
+              </div>
+            </div>
+          </div>
+          <div class="kit-teil">
+            <h3>[[#{vorteilsseite.text.193}]]</h3>
+            <p style="margin-top:8px">[[#{vorteilsseite.text.194}]]</p>
+            <div class="plakat" id="plakat" style="margin-top:22px">
+              <span class="etikett">[[#{vorteilsseite.text.004}]]</span>
+              <p class="plakat-klein">[[#{vorteilsseite.text.195}]]</p>
+              <p class="plakat-gross">[[#{vorteilsseite.text.196}]]</p>
+              <svg class="qr" viewBox="0 0 37 37" role="img" th:aria-label="#{vorteilsseite.aria.qr}" aria-label="QR-Code zur Vorteilsseite" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#FFFFFF"/><path d="M4 4h7v1h-7zM13 4h1v1h-1zM17 4h3v1h-3zM21 4h4v1h-4zM26 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM13 5h8v1h-8zM22 5h1v1h-1zM24 5h1v1h-1zM26 5h1v1h-1zM32 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM17 6h1v1h-1zM19 6h1v1h-1zM22 6h2v1h-2zM26 6h1v1h-1zM28 6h3v1h-3zM32 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h4v1h-4zM18 7h2v1h-2zM21 7h2v1h-2zM26 7h1v1h-1zM28 7h3v1h-3zM32 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h2v1h-2zM19 8h6v1h-6zM26 8h1v1h-1zM28 8h3v1h-3zM32 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h3v1h-3zM21 9h1v1h-1zM26 9h1v1h-1zM32 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h7v1h-7zM12 11h1v1h-1zM14 11h2v1h-2zM18 11h1v1h-1zM20 11h1v1h-1zM23 11h2v1h-2zM4 12h1v1h-1zM6 12h5v1h-5zM14 12h1v1h-1zM16 12h1v1h-1zM20 12h2v1h-2zM23 12h1v1h-1zM26 12h5v1h-5zM4 13h5v1h-5zM11 13h4v1h-4zM16 13h4v1h-4zM21 13h3v1h-3zM26 13h3v1h-3zM32 13h1v1h-1zM4 14h2v1h-2zM7 14h1v1h-1zM9 14h3v1h-3zM15 14h1v1h-1zM17 14h6v1h-6zM25 14h1v1h-1zM5 15h1v1h-1zM7 15h1v1h-1zM9 15h1v1h-1zM12 15h1v1h-1zM16 15h2v1h-2zM19 15h1v1h-1zM23 15h1v1h-1zM26 15h2v1h-2zM29 15h1v1h-1zM31 15h1v1h-1zM4 16h1v1h-1zM10 16h1v1h-1zM13 16h4v1h-4zM18 16h2v1h-2zM21 16h1v1h-1zM23 16h2v1h-2zM29 16h2v1h-2zM7 17h1v1h-1zM11 17h1v1h-1zM16 17h1v1h-1zM19 17h2v1h-2zM23 17h6v1h-6zM32 17h1v1h-1zM5 18h2v1h-2zM8 18h1v1h-1zM10 18h2v1h-2zM14 18h3v1h-3zM26 18h2v1h-2zM29 18h2v1h-2zM4 19h1v1h-1zM7 19h1v1h-1zM13 19h3v1h-3zM18 19h1v1h-1zM20 19h1v1h-1zM24 19h1v1h-1zM26 19h2v1h-2zM31 19h1v1h-1zM7 20h1v1h-1zM9 20h4v1h-4zM14 20h1v1h-1zM20 20h2v1h-2zM24 20h1v1h-1zM29 20h2v1h-2zM4 21h1v1h-1zM6 21h1v1h-1zM8 21h2v1h-2zM13 21h7v1h-7zM21 21h4v1h-4zM26 21h3v1h-3zM30 21h1v1h-1zM32 21h1v1h-1zM4 22h1v1h-1zM6 22h2v1h-2zM9 22h4v1h-4zM17 22h5v1h-5zM24 22h2v1h-2zM28 22h1v1h-1zM30 22h1v1h-1zM4 23h1v1h-1zM6 23h2v1h-2zM9 23h1v1h-1zM11 23h1v1h-1zM14 23h4v1h-4zM19 23h1v1h-1zM22 23h1v1h-1zM25 23h2v1h-2zM28 23h1v1h-1zM31 23h1v1h-1zM4 24h1v1h-1zM8 24h3v1h-3zM12 24h1v1h-1zM14 24h2v1h-2zM18 24h2v1h-2zM21 24h1v1h-1zM24 24h5v1h-5zM30 24h3v1h-3zM12 25h5v1h-5zM19 25h2v1h-2zM22 25h1v1h-1zM24 25h1v1h-1zM28 25h5v1h-5zM4 26h7v1h-7zM15 26h2v1h-2zM23 26h2v1h-2zM26 26h1v1h-1zM28 26h3v1h-3zM4 27h1v1h-1zM10 27h1v1h-1zM12 27h2v1h-2zM18 27h1v1h-1zM20 27h1v1h-1zM22 27h3v1h-3zM28 27h1v1h-1zM31 27h2v1h-2zM4 28h1v1h-1zM6 28h3v1h-3zM10 28h1v1h-1zM12 28h2v1h-2zM16 28h1v1h-1zM21 28h1v1h-1zM24 28h5v1h-5zM30 28h1v1h-1zM32 28h1v1h-1zM4 29h1v1h-1zM6 29h3v1h-3zM10 29h1v1h-1zM12 29h1v1h-1zM14 29h1v1h-1zM16 29h1v1h-1zM18 29h2v1h-2zM22 29h1v1h-1zM27 29h1v1h-1zM29 29h2v1h-2zM4 30h1v1h-1zM6 30h3v1h-3zM10 30h1v1h-1zM12 30h1v1h-1zM14 30h1v1h-1zM16 30h2v1h-2zM19 30h2v1h-2zM23 30h2v1h-2zM26 30h6v1h-6zM4 31h1v1h-1zM10 31h1v1h-1zM13 31h1v1h-1zM15 31h1v1h-1zM20 31h1v1h-1zM24 31h2v1h-2zM27 31h1v1h-1zM29 31h2v1h-2zM31 31h1v1h-1zM4 32h7v1h-7zM12 32h4v1h-4zM17 32h1v1h-1zM21 32h3v1h-3zM25 32h1v1h-1zM28 32h3v1h-3z" fill="#000000"/></svg>
+              <p class="plakat-zeile">[[#{vorteilsseite.text.197}]]</p>
+              <p class="plakat-url">[[#{vorteilsseite.text.198}]]</p>
+            </div>
+            <div class="knoepfe nur-js"><button type="button" class="btn btn-outline" id="k-drucken">[[#{vorteilsseite.text.199}]]</button></div>
+            <p class="small muted" style="margin-top:10px">[[#{vorteilsseite.text.200}]]</p>
+          </div>
+        </div>
+        <p class="small muted" style="margin-top:24px">[[#{vorteilsseite.text.201}]]</p>
+        <p style="margin-top:14px"><a class="arrowlink" href="/?rolle=verein#anmelden">[[#{vorteilsseite.text.202}]] <svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h13M11 5l5 5-5 5"/></svg></a></p>
+      </div>
+    </details>
+    <p class="vh" id="kopier-status" aria-live="polite"></p>
+  </div>
+</section>
+
+<!-- ================= Fragen ================= -->
+<section class="section faq" id="fragen" aria-labelledby="fragen-titel" style="padding-top:0">
+  <div class="wrap grid">
+    <div class="c4"><h2 id="fragen-titel">[[#{vorteilsseite.text.203}]]</h2></div>
+    <div class="c8">
+      <details open><summary>[[#{vorteilsseite.text.204}]]<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="pm-v" d="M10 3v14"/></svg></summary><p>[[#{vorteilsseite.text.205}]]</p></details>
+      <details><summary>[[#{vorteilsseite.text.206}]]<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="pm-v" d="M10 3v14"/></svg></summary><p>[[#{vorteilsseite.text.207}]]</p></details>
+      <details><summary>[[#{vorteilsseite.text.208}]]<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="pm-v" d="M10 3v14"/></svg></summary><p>[[#{vorteilsseite.text.209}]]</p></details>
+      <details><summary>[[#{vorteilsseite.text.210}]]<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="pm-v" d="M10 3v14"/></svg></summary><p>[[#{vorteilsseite.text.211}]]</p></details>
+      <details><summary>[[#{vorteilsseite.text.212}]]<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="pm-v" d="M10 3v14"/></svg></summary><p>[[#{vorteilsseite.text.213}]]</p></details>
+      <details><summary>[[#{vorteilsseite.text.214}]]<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="pm-v" d="M10 3v14"/></svg></summary><p>[[#{vorteilsseite.text.215}]]</p></details>
+      <details><summary>[[#{vorteilsseite.text.216}]]<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="pm-v" d="M10 3v14"/></svg></summary><p>[[#{vorteilsseite.text.217}]]</p></details>
+      <details><summary>[[#{vorteilsseite.text.218}]]<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="pm-v" d="M10 3v14"/></svg></summary><p>[[#{vorteilsseite.text.219}]]</p></details>
+      <details><summary>[[#{vorteilsseite.text.220}]]<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="pm-v" d="M10 3v14"/></svg></summary><p>[[#{vorteilsseite.text.221}]]</p></details>
+      <details><summary>[[#{vorteilsseite.text.222}]]<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="pm-v" d="M10 3v14"/></svg></summary><p>[[#{vorteilsseite.text.223}]]</p></details>
+      <details><summary>[[#{vorteilsseite.text.224}]]<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="pm-v" d="M10 3v14"/></svg></summary><p>[[#{vorteilsseite.text.225}]]</p></details>
+      <details><summary>[[#{vorteilsseite.text.226}]]<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="pm-v" d="M10 3v14"/></svg></summary><p>[[#{vorteilsseite.text.227}]] <a href="/impressum">[[#{vorteilsseite.text.228}]]</a>[[#{vorteilsseite.text.229}]]</p></details>
+      <details><summary>[[#{vorteilsseite.text.230}]]<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="pm-v" d="M10 3v14"/></svg></summary><p>[[#{vorteilsseite.text.231}]]</p></details>
+      <details><summary>[[#{vorteilsseite.text.232}]]<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14"/><path class="pm-v" d="M10 3v14"/></svg></summary><p>[[#{vorteilsseite.text.233}]] <a href="/?rolle=verein#anmelden">[[#{vorteilsseite.text.234}]]</a></p></details>
+    </div>
+  </div>
+</section>
+
+<!-- ================= Datenschutz-Hinweis ================= -->
+<section class="section hinweis" id="hinweis" aria-labelledby="hinweis-titel">
+  <div class="wrap">
+    <h2 id="hinweis-titel">[[#{vorteilsseite.text.235}]]</h2>
+    <p>[[#{vorteilsseite.text.236}]] <span class="num">[[#{vorteilsseite.text.237}]]</span>[[#{vorteilsseite.text.238}]]</p>
+    <p>[[#{vorteilsseite.text.239}]]</p>
+    <p>[[#{vorteilsseite.text.240}]] <a href="/datenschutz">[[#{vorteilsseite.text.241}]]</a> [[#{vorteilsseite.text.242}]]</p>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-top">
+      <a class="brand" href="/" th:aria-label="#{vorteilsseite.aria.logo}"
+         aria-label="Sponsorplatz Gesundheit, zur Hauptseite">
+        <svg class="mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M1 15.5 23 12.5" style="stroke:var(--verein)" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M6.5 1 9.5 23" style="stroke:var(--sponsor)" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M19 1 14.5 23" style="stroke:var(--mitglieder)" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="12" cy="11" r="7" fill="none" style="stroke:var(--ink)" stroke-width="2"/>
+          <circle cx="12" cy="11" r="1.8" style="fill:var(--ink)"/>
+        </svg>
+        <span class="wordmark"><span class="wm-main" style="font-size:1.2rem">[[#{vorteilsseite.text.002}]]</span><span class="wm-sub">[[#{vorteilsseite.text.003}]]</span></span>
+      </a>
+      <p>[[#{vorteilsseite.text.243}]]</p>
+    </div>
+    <ul class="footer-links">
+      <li><a href="/">[[#{vorteilsseite.text.244}]]</a></li>
+      <li><a href="/datenschutz">[[#{vorteilsseite.text.241}]]</a></li>
+      <li><a href="/impressum">[[#{vorteilsseite.text.228}]]</a></li>
+      <li><a href="#top">[[#{vorteilsseite.text.245}]]</a></li>
+    </ul>
+    <p class="kleintext">[[#{vorteilsseite.text.246}]]</p>
+  </div>
+</footer>
+
+<div class="mobile-cta nur-js" id="mobile-cta">
+  <button type="button" class="btn btn-mitglieder" data-nur="offen" data-waehle="ja">[[#{vorteilsseite.text.247}]]</button>
+  <button type="button" class="btn btn-outline" data-nur="offen" data-waehle="nein">[[#{vorteilsseite.text.248}]]</button>
+  <a class="btn btn-mitglieder" data-nur="ja" href="#einloesen">[[#{vorteilsseite.text.026}]]</a>
+  <a class="btn btn-mitglieder" data-nur="nein" href="#beratung">[[#{vorteilsseite.text.030}]]</a>
+</div>
+
+<div id="druck" aria-hidden="true"></div>
+
+</body>
+</html>

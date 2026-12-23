@@ -157,6 +157,26 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("A11Y-25: /kunde/ hat keine kritischen WCAG-Verstösse")
+    void vorteilsseite() {
+        pruefeSeite("/kunde/");
+    }
+
+    @Test
+    @DisplayName("A11Y-26: /kunde/ ist am Handy in hell und dunkel zugänglich")
+    void vorteilsseiteHandyHellUndDunkel() {
+        pruefeOeffentlicheSeiteAmHandy("/kunde/", ColorScheme.LIGHT);
+        pruefeOeffentlicheSeiteAmHandy("/kunde/", ColorScheme.DARK);
+    }
+
+    @Test
+    @DisplayName("A11Y-27: /kunde/ zeigt Kartenfarben in hell und dunkel")
+    void vorteilsseiteFarbenHellUndDunkel() {
+        pruefeFarbigeKarten("/kunde/", ColorScheme.LIGHT, ".vk", ".form-card");
+        pruefeFarbigeKarten("/kunde/", ColorScheme.DARK, ".vk", ".form-card");
+    }
+
+    @Test
     @DisplayName("A11Y-21: Home / hat in hellem und dunklem Farbschema sichtbare Karten und neutrale Rubrik")
     void homeFarbenHellUndDunkel() {
         pruefeHomeFarben(ColorScheme.LIGHT);

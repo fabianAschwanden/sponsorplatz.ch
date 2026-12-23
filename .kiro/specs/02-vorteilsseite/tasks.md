@@ -4,7 +4,7 @@ Nachweis wie in Spec 01, `tasks.md`. Die Aufgabe 4.8 des Plans ist geteilt: 4.8a
 (Kontakt mit Einwilligung, Spec 04).
 
 ## Welle 2 — Webseite in die Plattform (Anteil dieser Spec)
-- [ ] 2.9 Vorteilsseite als Template [Frontend]
+- [x] 2.9 Vorteilsseite als Template [Frontend]
   - Unter `/kunde` und `/kunde/`, Inhalt unverändert; Template im Ordner `vorteilsseite/`.
   - _Anforderungen: 10.1, 10.2, 10.3, 10.4_
   - _Abhängig von: Spec 03: 2.3_

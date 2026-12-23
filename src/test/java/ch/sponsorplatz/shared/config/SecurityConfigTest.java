@@ -7,6 +7,7 @@ import ch.sponsorplatz.organisation.AccessControl;
 import ch.sponsorplatz.benutzer.AppUserService;
 import ch.sponsorplatz.organisation.OrganisationService;
 import ch.sponsorplatz.benutzer.SponsorplatzUserDetailsService;
+import ch.sponsorplatz.vorteilsseite.adapter.in.web.VorteilsseiteController;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -16,6 +17,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -24,7 +26,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Tests für Security-Konfiguration (SEC-01..06).
  */
-@WebMvcTest(controllers = {RegistrierungController.class, LoginController.class, OrganisationController.class})
+@WebMvcTest(controllers = {RegistrierungController.class, LoginController.class, OrganisationController.class,
+        VorteilsseiteController.class})
 @Import(SecurityConfig.class)
 @ActiveProfiles("dev")
 class SecurityConfigTest {
@@ -64,6 +67,23 @@ class SecurityConfigTest {
     @Test
     void organisationenListeErfordertLogin() throws Exception {
         mockMvc.perform(get("/organisationen"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/login"));
+    }
+
+    @Test
+    void beispielVorteilsseiteIstNurUnterDenBeidenOeffentlichenAdressenErreichbar() throws Exception {
+        for (String pfad : new String[]{"/kunde", "/kunde/"}) {
+            String html = mockMvc.perform(get(pfad))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("X-Robots-Tag", "noindex, nofollow"))
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(html).contains("Beispiel", "name=\"robots\" content=\"noindex, nofollow\"",
+                    "/css/vorteilsseite.css", "/js/vorteilsseite.js")
+                    .doesNotContain("https://", "http://");
+        }
+
+        mockMvc.perform(get("/kunde/privat"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("**/login"));
     }
