@@ -1,0 +1,133 @@
+# Rollback auf der Infomaniak-VPS, von Hand ausgelöst (Spec 01, Aufgabe 1.10 «Rollback-Probe»; Requirement 6).
+# Setzt alle Dienste der App auf die Images des vorherigen Deploys zurück («rollback» des Servers)
+# und prüft danach von aussen wie der Deploy. Die Datenbank bleibt, wie sie ist: Migrationen sind nur additiv.
+# Zurück auf den aktuellen Stand kommt man mit dem Workflow «Infomaniak Deploy».
+#
+# Das Repo ist öffentlich, die Logs dieses Workflows sind es auch: keine Serverdetails, keine Werte von
+# Geheimnissen, keine Logs der Anwendung, nur Namen und Zählungen.
+name: Infomaniak Rollback
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # dieselbe Gruppe wie der Deploy: nie gleichzeitig
+  group: infomaniak-deploy-sponsorplatz
+  cancel-in-progress: false
+
+env:
+  APP: sponsorplatz
+  HOST_APP: sponsorplatz.apps.urinet.ch
+
+jobs:
+  rollback:
+    name: Rollback
+    if: vars.INFOMANIAK_HOST != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: SSH vorbereiten
+        env:
+          SSH_KEY: ${{ secrets.INFOMANIAK_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.INFOMANIAK_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Andere Apps der VPS vor dem Rollback
+        env:
+          ANDERE_APPS: ${{ vars.INFOMANIAK_ANDERE_APPS_HEALTH }}
+        run: |
+          fehler=0; nr=0
+          for url in $ANDERE_APPS; do
+            nr=$((nr + 1))
+            if curl -fsS -o /dev/null --max-time 15 "$url"; then echo "ok: App $nr"; else echo "::error::App $nr ist nicht gesund"; fehler=1; fi
+          done
+          if [ "$fehler" -ne 0 ]; then echo "::error::Eine andere App ist schon vorher nicht gesund; kein Rollback, Fabian prüft die VPS."; fi
+          exit "$fehler"
+
+      - name: Rollback
+        env:
+          HOST: ${{ vars.INFOMANIAK_HOST }}
+        run: |
+          umask 077
+          rc=0
+          ssh -i ~/.ssh/deploy -o BatchMode=yes -o StrictHostKeyChecking=yes "deploy@$HOST" "rollback $APP" > rollback.log 2>&1 || rc=$?
+          if grep -q "^kein $APP:previous vorhanden" rollback.log; then
+            echo "::error::Kein Vorgänger vorhanden, nichts geändert."
+          elif [ "$rc" -ne 0 ]; then
+            echo "::error::Rollback fehlgeschlagen (Exit $rc). Fabian prüft die VPS."
+          else
+            echo "Rollback ausgeführt; Container: $(grep -c "Container $APP-" rollback.log || true) Meldungen."
+          fi
+          rm -f rollback.log
+          exit "$rc"
+
+      - name: Prüfpfad von aussen
+        run: |
+          for _ in $(seq 1 40); do
+            if [ "$(curl -s -o /dev/null --max-time 15 -w '%{http_code}' "https://$HOST_APP/livez")" = 200 ]; then
+              echo "ok: /livez → 200"; exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::/livez liefert nach 400 Sekunden nicht 200"
+          exit 1
+
+      - name: Container gesund
+        env:
+          HOST: ${{ vars.INFOMANIAK_HOST }}
+        run: |
+          umask 077
+          for _ in $(seq 1 20); do
+            ssh -i ~/.ssh/deploy -o BatchMode=yes "deploy@$HOST" "status $APP" > status.txt 2>/dev/null || true
+            gesund=$(grep -cE "^$APP-(app|db)-[0-9]+ .*\(healthy\)" status.txt || true)
+            if [ "$gesund" -eq 2 ]; then break; fi
+            sleep 15
+          done
+          abbruch=$(grep -cE 'OutOfMemoryError|terminated by signal 9|oom-kill' status.txt || true)
+          rm -f status.txt
+          echo "Gesunde Container: $gesund von 2; Abbruchmeldungen im Log: $abbruch"
+          if [ "$gesund" -ne 2 ] || [ "$abbruch" -ne 0 ]; then
+            echo "::error::Container nach dem Rollback nicht gesund. Mit dem Workflow «Infomaniak Deploy» den aktuellen Stand wieder ausrollen."
+            exit 1
+          fi
+
+      - name: Schutz von aussen
+        env:
+          SITE_MODE: ${{ vars.SITE_MODE }}
+          PREVIEW_USER: ${{ vars.PREVIEW_USER }}
+          PREVIEW_PASSWORD: ${{ secrets.PREVIEW_PASSWORD }}
+        run: |
+          fehler=0
+          code() { curl -s -o /dev/null --max-time 15 -w '%{http_code}' "$@"; }
+          erwarte() { ist=$(code "${@:3}"); if [ "$ist" = "$1" ]; then echo "ok: $2 → $ist"; else echo "::error::$2 → $ist, erwartet $1"; fehler=1; fi; }
+          if [ "${SITE_MODE:-vorschau}" = vorschau ]; then
+            zugang=$(mktemp); printf 'user = "%s:%s"\n' "$PREVIEW_USER" "$PREVIEW_PASSWORD" > "$zugang"
+            erwarte 401 "/ ohne Zugang" "https://$HOST_APP/"
+            erwarte 200 "/ mit Zugang" -K "$zugang" "https://$HOST_APP/"
+            rm -f "$zugang"
+          else
+            erwarte 200 "/" "https://$HOST_APP/"
+          fi
+          exit "$fehler"
+
+      - name: Andere Apps der VPS nach dem Rollback
+        env:
+          ANDERE_APPS: ${{ vars.INFOMANIAK_ANDERE_APPS_HEALTH }}
+        run: |
+          fehler=0; nr=0
+          for url in $ANDERE_APPS; do
+            nr=$((nr + 1))
+            if curl -fsS -o /dev/null --max-time 15 "$url"; then echo "ok: App $nr"; else echo "::error::App $nr ist nach dem Rollback nicht gesund"; fehler=1; fi
+          done
+          exit "$fehler"
+
+      - name: Aufräumen
+        if: always()
+        run: rm -rf ~/.ssh/deploy rollback.log status.txt
