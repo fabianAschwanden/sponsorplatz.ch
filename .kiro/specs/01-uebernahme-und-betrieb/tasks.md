@@ -74,7 +74,7 @@ Aufgabe liefert für ihre Anforderungen den Nachweis nach `tech.md` und hakt ihr
 
 - [x] 1.9 Deploy-Key, Variablen, Secrets, Postfach [Fabian]
 
-- [ ] 1.10 Erster Deploy, Rollback-Probe, Messung [Infra] [Fabian]
+- [x] 1.10 Erster Deploy, Rollback-Probe, Messung [Infra] [Fabian]
   - Erster Deploy auf die Vorschau-Adresse, zweiter Deploy mit Rollback-Probe, Speicher im Betrieb messen,
     andere Apps prüfen.
   - _Anforderungen: 5.5, 6.6_

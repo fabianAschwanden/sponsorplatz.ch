@@ -16,6 +16,7 @@ RUN mvn -B -q clean package -DskipTests
 # ------------------ Runtime Stage ------------------
 FROM eclipse-temurin:25-jre-jammy AS runtime
 
+
 # Runtime-Pakete:
 #  - postgresql-client-17 für BackupService (pg_dump). Offizielles PostgreSQL-
 #    APT-Repo, weil Ubuntu Jammy nur Postgres 14 als Default hat und der Server
@@ -89,4 +90,8 @@ EXPOSE 8080
 # Spring Boot setzt das normalerweise selbst, hier explizit als Absicherung gegen
 # „Can't connect to X11 window server"-InternalError beim Java2D-Font-Init.
 ENV JAVA_OPTS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -Djava.awt.headless=true"
+# Commit des Stands; /livez gibt ihn als X-App-Version aus (Deploy und Rollback prüfen ihn von aussen).
+# Zuletzt, damit die Schichten davor im Cache bleiben.
+ARG APP_VERSION=unbekannt
+ENV APP_VERSION=${APP_VERSION}
 ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]
