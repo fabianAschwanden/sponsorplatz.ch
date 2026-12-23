@@ -30,7 +30,6 @@ workspace "Sponsorplatz" "Schweizer Sponsoring-Plattform für Sport und Gesundhe
         datatrans  = softwareSystem "Datatrans" "Online-Payment-Provider (Phase 9.2)" "External,Backlog"
         smtp       = softwareSystem "SMTP-Server" "Mail-Versand (MailHog dev, prod-SMTP)" "External"
         zefix      = softwareSystem "Zefix" "Schweizer Handelsregister (Stub)" "External,Backlog"
-        sentry     = softwareSystem "Sentry / GlitchTip" "Error-Tracking mit Umgebungs-Tag (DSG-konform)" "External"
 
         // -------------------------------------------------------------------
         // Hauptsystem: Sponsorplatz
@@ -75,7 +74,6 @@ workspace "Sponsorplatz" "Schweizer Sponsoring-Plattform für Sport und Gesundhe
         sponsorplatz -> datatrans "Online-Zahlungen + Webhook" "REST"
         sponsorplatz -> smtp      "Mail-Versand" "SMTP/STARTTLS"
         sponsorplatz -> zefix     "Verein-/Sponsor-Verifikation" "REST"
-        sponsorplatz -> sentry    "Error-Events" "HTTPS"
 
         // -------------------------------------------------------------------
         // Beziehungen — Container-Ebene
@@ -85,7 +83,6 @@ workspace "Sponsorplatz" "Schweizer Sponsoring-Plattform für Sport und Gesundhe
         web      -> datatrans "Zahlung initiieren + Webhook empfangen"
         web      -> smtp      "Spring-Mail JavaMailSender"
         web      -> zefix     "ZefixService (heute Stub, Phase X echte API)"
-        web      -> sentry    "BeforeSend-Filter (DSG)"
 
         // -------------------------------------------------------------------
         // Beziehungen — Komponenten-Ebene

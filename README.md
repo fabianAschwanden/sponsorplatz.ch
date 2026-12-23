@@ -38,7 +38,7 @@ unser Vertrauens-Versprechen an die Sponsoren-Seite.
 | Build / Container | Maven 3.9+ · Docker Multi-Stage (`eclipse-temurin:21-jre-jammy`) |
 | CI/CD | GitHub Actions |
 | Dateispeicher | Lokales Volume |
-| Error-Tracking | Sentry (Browser + Java, off-by-default ohne DSN) |
+| Fehlerprotokoll | Lokales Log und Ops-Dashboard |
 
 Architektur statisch durchgesetzt: **13 ArchUnit-Regeln** (ARCH-01..13), **~700 Tests**,
 Feature-Folder-Topologie ohne Cycles.
@@ -99,7 +99,7 @@ Stand 26.05.2026. Detaillierte Plan-/Slice-Sicht in [`docs/bestand/specs/ROADMAP
 | Phase | Inhalt | Status |
 |---|---|:---:|
 | 0–9 | Fundament: Org/Mitglied/AccessControl, Self-Reg, Projekte+Pakete, Marktplatz, Anfragen, Vertrag/Rechnung, Mehrsprachigkeit | ✅ |
-| 10 | Production-Readiness: Monitoring, Sentry, DSG-Pages, Security-Hardening (10.4 → Phase 14) | ✅ |
+| 10 | Production-Readiness: Monitoring, DSG-Pages, Security-Hardening (10.4 → Phase 14) | ✅ |
 | 11 + 12 | Backup/Restore, Ops-Dashboard, Customizable Task-Engine | ✅ |
 | 13 | Pre-Pilot-Hardening: A11y-auth-Smoke, 2FA-TOTP (+ Admin-Reset), OIDC Multi-Provider | ✅ |
 | **14** | **Produktivschaltung sponsorplatz.ch** — HTTPS, prod-SMTP, SPF/DKIM/DMARC, DNS, Pilot-Welle | 🔜 |

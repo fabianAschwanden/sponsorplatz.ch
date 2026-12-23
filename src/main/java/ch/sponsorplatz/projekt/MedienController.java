@@ -58,7 +58,7 @@ public class MedienController {
         }
 
         // Orphaned MedienAsset (DB-Record vorhanden, Storage-Objekt fehlt) →
-        // 404 statt 500. Vermeidet Sentry-Flood durch broken-image-Loads.
+        // 404 statt 500 für verwaiste Medien-Assets.
         Resource resource;
         try {
             resource = storageService.ladeAlsResource(snap.storagePfad());

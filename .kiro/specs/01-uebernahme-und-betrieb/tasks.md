@@ -95,7 +95,7 @@ Aufgabe liefert für ihre Anforderungen den Nachweis nach `tech.md` und hakt ihr
   - _Abhängig von: 1.11_
 
 ## Welle 2 — Webseite in die Plattform (Anteil dieser Spec)
-- [ ] 2.1 Rückbau [Backend]
+- [x] 2.1 Rückbau [Backend]
   - Je ein PR: Speicher- und Sicherungs-Adapter anderer Cloud-Anbieter, Infrastruktur-Definitionen,
     Cloud-Profile, ungenutzte Abhängigkeiten, eingebundene Skripte des externen Fehlermeldedienstes. Die lokale
     Schrift liefert Spec 03: 2.3.

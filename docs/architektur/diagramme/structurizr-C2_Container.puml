@@ -37,12 +37,6 @@ skinparam rectangle<<SMTPServer>> {
   BorderColor #6b6b6b
   shadowing false
 }
-skinparam rectangle<<SentryGlitchTip>> {
-  BackgroundColor #999999
-  FontColor #ffffff
-  BorderColor #6b6b6b
-  shadowing false
-}
 skinparam rectangle<<Sponsorplatz.WebAnwendung>> {
   BackgroundColor #438dd5
   FontColor #ffffff
@@ -65,7 +59,6 @@ rectangle "==Microsoft Entra ID\n<size:10>[Software System]</size>\n\nOIDC Ident
 rectangle "==Datatrans\n<size:10>[Software System]</size>\n\nOnline-Payment-Provider (Phase 9.2)" <<Datatrans>> as Datatrans
 rectangle "==SMTP-Server\n<size:10>[Software System]</size>\n\nMail-Versand (MailHog dev, prod-SMTP)" <<SMTPServer>> as SMTPServer
 rectangle "==Zefix\n<size:10>[Software System]</size>\n\nSchweizer Handelsregister (Stub)" <<Zefix>> as Zefix
-rectangle "==Sentry / GlitchTip\n<size:10>[Software System]</size>\n\nError-Tracking mit Umgebungs-Tag (DSG-konform)" <<SentryGlitchTip>> as SentryGlitchTip
 
 rectangle "Sponsorplatz\n<size:10>[Software System]</size>" <<Sponsorplatz>> {
   rectangle "==Web-Anwendung\n<size:10>[Container: Java 25]</size>\n\nSpring Boot 3.5 + Thymeleaf, server-rendered HTML" <<Sponsorplatz.WebAnwendung>> as Sponsorplatz.WebAnwendung
@@ -77,5 +70,4 @@ Sponsorplatz.WebAnwendung .[#707070,thickness=2].> MicrosoftEntraID : "<color:#7
 Sponsorplatz.WebAnwendung .[#707070,thickness=2].> Datatrans : "<color:#707070>Zahlung initiieren + Webhook empfangen"
 Sponsorplatz.WebAnwendung .[#707070,thickness=2].> SMTPServer : "<color:#707070>Spring-Mail JavaMailSender"
 Sponsorplatz.WebAnwendung .[#707070,thickness=2].> Zefix : "<color:#707070>ZefixService (heute Stub, Phase X echte API)"
-Sponsorplatz.WebAnwendung .[#707070,thickness=2].> SentryGlitchTip : "<color:#707070>BeforeSend-Filter (DSG)"
 @enduml

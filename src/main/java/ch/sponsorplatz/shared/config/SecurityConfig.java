@@ -203,11 +203,11 @@ public class SecurityConfig {
                     h.permissionsPolicyHeader(p -> p.policy("camera=(), microphone=(), geolocation=(), payment=()"));
                     h.contentSecurityPolicy(csp -> csp.policyDirectives(
                             "default-src 'self'; " +
-                            "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://browser.sentry-cdn.com; " +
+                            "script-src 'self' 'unsafe-inline' 'unsafe-eval'; " +
                             "style-src 'self' 'unsafe-inline'; " +
                             "img-src 'self' data:; " +
                             "font-src 'self'; " +
-                            "connect-src 'self' https://*.ingest.sentry.io; " +
+                            "connect-src 'self'; " +
                             "frame-src 'self'; " +
                             "frame-ancestors 'self'"
                     ));
@@ -316,11 +316,11 @@ public class SecurityConfig {
                     h.permissionsPolicyHeader(p -> p.policy("camera=(), microphone=(), geolocation=(), payment=()"));
                     h.contentSecurityPolicy(csp -> csp.policyDirectives(
                             "default-src 'self'; " +
-                            "script-src 'self' 'unsafe-inline' https://browser.sentry-cdn.com; " +
+                            "script-src 'self' 'unsafe-inline'; " +
                             "style-src 'self' 'unsafe-inline'; " +
                             "img-src 'self' data:; " +
                             "font-src 'self'; " +
-                            "connect-src 'self' https://*.ingest.sentry.io; " +
+                            "connect-src 'self'; " +
                             "frame-ancestors 'none'"
                     ));
                 })
