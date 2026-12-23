@@ -110,7 +110,7 @@ jobs:
           version() { sed -n 's/^FROM [^:]*:\([^@ ]*\)@sha256:.*/\1/p' "$1" | head -n1; }
           db_tag="db-$(version deploy/infomaniak/db/Dockerfile)-$kurz"
           # Tests liefen in der CI für diesen Stand (Schritt oben); das Dockerfile baut ohne Tests
-          docker build -q -f docker/Dockerfile -t "$APP:$kurz" .
+          docker build -q -f docker/Dockerfile --build-arg "APP_VERSION=$kurz" -t "$APP:$kurz" .
           docker build -q -t "$APP:$db_tag" deploy/infomaniak/db
           echo "tags=$APP:$kurz $APP:$db_tag" >> "$GITHUB_OUTPUT"
 
@@ -195,13 +195,18 @@ jobs:
       - name: Prüfpfad von aussen
         run: |
           # Beim ersten Deploy holt der Reverse-Proxy das Zertifikat erst mit der ersten Anfrage
+          # Erst wenn /livez 200 liefert und den neuen Stand meldet, läuft der Deploy
+          erwartet=${GITHUB_SHA::7}
           for _ in $(seq 1 40); do
-            if [ "$(curl -s -o /dev/null --max-time 15 -w '%{http_code}' "https://$HOST_APP/livez")" = 200 ]; then
-              echo "ok: /livez → 200"; exit 0
+            kopf=$(curl -s -D - -o /dev/null --max-time 15 "https://$HOST_APP/livez" || true)
+            code=$(printf '%s' "$kopf" | sed -n 's/^HTTP\/[0-9.]* \([0-9]*\).*/\1/p' | tail -n1)
+            ist=$(printf '%s' "$kopf" | tr -d '\r' | sed -n 's/^[Xx]-[Aa]pp-[Vv]ersion: *//p' | tail -n1)
+            if [ "$code" = 200 ] && [ "$ist" = "$erwartet" ]; then
+              echo "ok: /livez → 200, Version $ist"; exit 0
             fi
             sleep 10
           done
-          echo "::error::/livez liefert nach 400 Sekunden nicht 200"
+          echo "::error::/livez liefert nach 400 Sekunden nicht 200 mit Version $erwartet (zuletzt: ${code:-–}, ${ist:-ohne Version})"
           exit 1
 
       - name: Container gesund
