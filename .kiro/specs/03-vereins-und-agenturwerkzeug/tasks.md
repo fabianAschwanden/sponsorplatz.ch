@@ -7,7 +7,7 @@ Nachweis wie in Spec 01, `tasks.md`.
   - Gemeinsames Stylesheet, Schrift lokal, Fragment mit Kopf, Fuss und Farbschema.
   - _Anforderungen: 16.3_
 
-- [ ] 2.4 Startseite als Template [Frontend] [Fabian]
+- [x] 2.4 Startseite als Template [Frontend] [Fabian]
   - Texte zur Reihenfolge der Freischaltung angepasst; Tests des Bestands zur Startseite nachgezogen.
   - _Anforderungen: 16.1, 16.2, 16.4, 16.5_
   - _Abhängig von: 2.3_

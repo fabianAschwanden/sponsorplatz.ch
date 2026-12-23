@@ -190,6 +190,23 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("Die Erklärungsboxen lassen sich mit der Tastatur öffnen")
+    void erklaerungsboxenSindMitDerTastaturBedienbar() {
+        try (Page page = context.newPage()) {
+            for (String pfad : List.of("/", "/sponsoren")) {
+                page.navigate("http://localhost:" + port + pfad);
+                var details = page.locator(".explanation").first();
+                var summary = details.locator("summary");
+
+                assertThat((Boolean) details.evaluate("element => element.open")).isFalse();
+                summary.focus();
+                page.keyboard().press("Enter");
+                assertThat((Boolean) details.evaluate("element => element.open")).isTrue();
+            }
+        }
+    }
+
+    @Test
     @DisplayName("A11Y-02: /login hat keine kritischen WCAG-Verstösse")
     void login() {
         pruefeSeite("/login");

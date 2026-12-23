@@ -62,6 +62,38 @@
         </ul>
     </section>
 
+    <section class="section wrap explanations" id="erklaerungen" aria-labelledby="explanations-title">
+        <h2 id="explanations-title" th:text="#{index.explanations.title}">Neu hier?</h2>
+        <div class="explanation-list">
+            <details class="explanation">
+                <summary th:text="#{index.explanations.platform.question}">Was ist Sponsorplatz?</summary>
+                <p th:text="#{index.explanations.platform.answer}">Sponsorplatz ist der Treffpunkt für Vereine aus Sport und Gesundheit und Sponsoren aus der Region. Vereine beschreiben ihre Angebote, Sponsoren finden passende Pakete.</p>
+            </details>
+            <details class="explanation">
+                <summary th:text="#{index.explanations.package.question}">Was ist ein Sponsoring-Paket?</summary>
+                <p th:text="#{index.explanations.package.answer}">Ein Paket bündelt Gegenleistungen eines Vereins und nennt einen Preis. Aktive Gegenleistungen bringen Begegnungen mit Mitgliedern, passive sorgen für Sichtbarkeit; der Baukasten unten zeigt ein Beispiel.</p>
+            </details>
+            <details class="explanation">
+                <summary th:text="#{index.explanations.flow.question}">Wie läuft es ab?</summary>
+                <p th:text="#{index.explanations.flow.answer}">Ihr meldet eure Organisation an, die zuerst geprüft wird. Danach erstellt ihr Profil und Pakete; Sponsoren können anfragen und ihr entscheidet.</p>
+            </details>
+            <details class="explanation">
+                <summary th:text="#{index.explanations.cost.question}">Was kostet es?</summary>
+                <p th:text="#{index.explanations.cost.answer}">Für Vereine ist die Nutzung während der Pilotphase kostenlos. Sollte später ein kostenpflichtiges Modell eingeführt werden, werden bestehende Nutzende mindestens 30 Tage vorher informiert.</p>
+            </details>
+            <details class="explanation">
+                <summary th:text="#{index.explanations.review.question}">Wer prüft die Anmeldungen und warum?</summary>
+                <p th:text="#{index.explanations.review.answer}">Jede Organisation wird darauf geprüft, ob sie zu Sport oder Gesundheit gehört, einen Bezug zur Schweiz hat und plausible Angaben macht. Erst danach ist sie für andere sichtbar.</p>
+            </details>
+            <details class="explanation">
+                <summary th:text="#{index.explanations.data.question}">Was passiert mit unseren Daten?</summary>
+                <p><span th:text="#{index.explanations.data.intro}">Bei der Anmeldung macht ihr Angaben zu eurer Organisation und Kontaktperson.</span>
+                    <a th:href="@{/datenschutz}" th:text="#{index.explanations.data.link}">In der Datenschutzerklärung steht, wie wir damit umgehen.</a>
+                </p>
+            </details>
+        </div>
+    </section>
+
     <section class="band band-club" id="baukasten" aria-labelledby="builder-title">
         <div class="wrap builder-grid">
             <div>
