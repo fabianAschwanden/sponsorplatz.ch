@@ -120,6 +120,7 @@ public class SecurityConfig {
                         // Öffentlich für anonyme Besucher: Home, Sponsor-Seite, Pilot-/Kontakt-Formular + Auth-Flows.
                         // Marktplatz, Vereine, Marken-Landing, Org-Listing, Sponsor-Self-Reg
                         // erfordern jetzt Login — die /kontakt-Seite ist der einzige Anfrage-Funnel.
+                        .requestMatchers("/kunde", "/kunde/", "/css/vorteilsseite.css", "/js/vorteilsseite.js").permitAll()
                         .requestMatchers("/", "/sponsoren", "/css/**", "/fonts/**", "/images/**", "/js/**", "/favicon.ico", "/sitemap.xml").permitAll()
                         .requestMatchers("/plz/**").permitAll()
                         .requestMatchers("/impressum", "/datenschutz", "/agb").permitAll()
@@ -233,6 +234,7 @@ public class SecurityConfig {
                         // Öffentlich für anonyme Besucher: Home, Sponsor-Seite, Pilot-/Kontakt-Formular + Auth-Flows.
                         // Marktplatz, Vereine, Marken-Landing, Org-Listing, Sponsor-Self-Reg
                         // erfordern jetzt Login — die /kontakt-Seite ist der einzige Anfrage-Funnel.
+                        .requestMatchers("/kunde", "/kunde/", "/css/vorteilsseite.css", "/js/vorteilsseite.js").permitAll()
                         .requestMatchers("/", "/sponsoren", "/css/**", "/fonts/**", "/images/**", "/js/**", "/favicon.ico", "/sitemap.xml").permitAll()
                         .requestMatchers("/plz/**").permitAll()
                         .requestMatchers("/impressum", "/datenschutz", "/agb").permitAll()
