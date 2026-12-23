@@ -8,6 +8,23 @@
         <h1 id="sponsors-title" th:text="#{index.sponsors.title}">Findet passende Vereinspakete.</h1>
         <p class="lead" th:text="#{index.sponsors.intro}">Sucht nach Region und Angebot. Fragt Vereine gezielt an.</p>
     </div>
+    <div class="explanations sponsor-explanations" id="sponsor-erklaerungen">
+        <h2 th:text="#{index.explanations.title}">Neu hier?</h2>
+        <div class="explanation-list">
+            <details class="explanation">
+                <summary th:text="#{index.explanations.sponsors.find.question}">Was finde ich hier?</summary>
+                <p th:text="#{index.explanations.sponsors.find.answer}">Vereine aus Sport und Gesundheit beschreiben hier ihre Sponsoring-Angebote. Sobald die Suche freigeschaltet ist, könnt ihr Pakete nach Region und Angebot finden.</p>
+            </details>
+            <details class="explanation">
+                <summary th:text="#{index.explanations.sponsors.ask.question}">Wie frage ich an?</summary>
+                <p th:text="#{index.explanations.sponsors.ask.answer}">Wenn die Suche freigeschaltet ist, könnt ihr zu einem Paket eine Anfrage an den Verein senden. Der Verein entscheidet, ob er sie annimmt.</p>
+            </details>
+            <details class="explanation">
+                <summary th:text="#{index.explanations.sponsors.active.question}">Was bedeutet «aktiv» und «passiv»?</summary>
+                <p th:text="#{index.explanations.sponsors.active.answer}">Aktive Gegenleistungen bringen euch mit Vereinsmitgliedern in Kontakt, etwa bei einer Standaktion. Passive Gegenleistungen wie ein Logo auf einem Trikot schaffen Sichtbarkeit.</p>
+            </details>
+        </div>
+    </div>
     <div class="search-demo">
         <p class="sample-label" th:text="#{index.exampleSearch}">Beispielsuche</p>
         <label for="demo-search" th:text="#{index.sponsors.searchLabel}">Suchbegriff</label>

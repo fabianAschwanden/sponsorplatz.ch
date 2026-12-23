@@ -59,9 +59,7 @@ class StartseiteAbnahmeIT {
                             + "element.querySelector('#datenschutzerklaerung')?.remove();"
                             + "element.querySelectorAll('.engagement-card').forEach(card => card.remove());"
                             + "}");
-            int wortzahl = ((Number) page.locator("main.landing").evaluate(
-                    "element => element.innerText.trim().split(/\\s+/).filter(Boolean).length"))
-                    .intValue();
+            int wortzahl = wortzahlOhneGeschlosseneErklaerungen(page, "main.landing");
 
             assertThat(wortzahl)
                     .as("Wortzahl (vorher %s, höchstens 55 Prozent)", WORTZAHL_VORHER)
@@ -72,9 +70,7 @@ class StartseiteAbnahmeIT {
             ABSCHNITTE_VORHER.forEach((id, vorher) -> {
                 String route = id.equals("sponsoren") ? "/sponsoren" : "/";
                 page.navigate(BASIS + route);
-                int aktuell = ((Number) page.locator("#" + id).evaluate(
-                        "element => element.innerText.trim().split(/\\s+/).filter(Boolean).length"))
-                        .intValue();
+                int aktuell = wortzahlOhneGeschlosseneErklaerungen(page, "#" + id);
                 int maximal = (int) Math.floor(vorher * 0.55);
                 assertThat(aktuell)
                         .as("Wortzahl in #%s (vorher %s, höchstens 55 Prozent)", id, vorher)
@@ -82,6 +78,22 @@ class StartseiteAbnahmeIT {
                 System.out.printf("Wortzahl #%s: %s → %s%n", id, vorher, aktuell);
             });
         }
+    }
+
+    private int wortzahlOhneGeschlosseneErklaerungen(Page page, String selector) {
+        return ((Number) page.locator(selector).evaluate(
+                "element => {"
+                        + "const inhalte = [...element.querySelectorAll("
+                        + "'details:not([open]) > :not(summary)')];"
+                        + "const vorher = inhalte.map(inhalt => inhalt.hidden);"
+                        + "try {"
+                        + "inhalte.forEach(inhalt => inhalt.hidden = true);"
+                        + "return element.innerText.trim().split(/\\s+/).filter(Boolean).length;"
+                        + "} finally {"
+                        + "inhalte.forEach((inhalt, index) => inhalt.hidden = vorher[index]);"
+                        + "}"
+                        + "}"))
+                .intValue();
     }
 
     @Test

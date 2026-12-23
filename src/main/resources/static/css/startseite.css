@@ -164,6 +164,54 @@
   color: var(--verein);
 }
 
+.explanations {
+  display: grid;
+  gap: 20px;
+}
+
+.explanation-list {
+  display: grid;
+  gap: 10px;
+}
+
+.explanation {
+  min-width: 0;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.explanation summary {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  cursor: pointer;
+  font-weight: 700;
+  list-style: none;
+}
+
+.explanation summary::-webkit-details-marker {
+  display: none;
+}
+
+.explanation summary::after {
+  flex: none;
+  color: var(--verein);
+  content: "+";
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.explanation[open] summary::after {
+  content: "−";
+}
+
+.explanation > p {
+  margin-top: 12px;
+}
+
 .band {
   padding-block: clamp(44px, 8vw, 88px);
   background: var(--surface-2);
@@ -595,6 +643,10 @@
   padding: 5px 8px;
   font-size: .9rem;
   font-weight: 700;
+}
+
+.sponsor-explanations {
+  margin-block: 28px;
 }
 
 @media (max-width: 760px) {

@@ -82,6 +82,39 @@ class HomeControllerTest {
     }
 
     @Test
+    void startseiteZeigtSechsGeschlosseneErklaerungenMitDatenschutzlink() throws Exception {
+        ohneEngagements();
+
+        String html = mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String erklaerungen = abschnitt(html, "<section class=\"section wrap explanations\"",
+                "</section>");
+
+        assertThat(html.indexOf("id=\"vereine\"")).isLessThan(html.indexOf("id=\"erklaerungen\""));
+        assertThat(html.indexOf("id=\"erklaerungen\"")).isLessThan(html.indexOf("id=\"baukasten\""));
+        assertThat(erklaerungen).contains("Neu hier?", "Was ist Sponsorplatz?",
+                        "Was ist ein Sponsoring-Paket?", "Wie läuft es ab?", "Was kostet es?",
+                        "Wer prüft die Anmeldungen und warum?", "Was passiert mit unseren Daten?",
+                        "href=\"/datenschutz\"")
+                .doesNotContain(" open", " open=");
+        assertThat(Pattern.compile("<details\\b").matcher(erklaerungen).results().count()).isEqualTo(6);
+    }
+
+    @Test
+    void sponsorenSeiteZeigtDreiGeschlosseneErklaerungen() throws Exception {
+        String html = mockMvc.perform(get("/sponsoren"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("Was finde ich hier?", "Wie frage ich an?",
+                        "Was bedeutet «aktiv» und «passiv»?")
+                .doesNotContain(" open", " open=");
+        assertThat(Pattern.compile("<details class=\"explanation\">").matcher(html).results().count())
+                .isEqualTo(3);
+    }
+
+    @Test
     void sponsorrolleWirdAusDerUrlImPilotformularVorgewaehlt() throws Exception {
         ohneEngagements();
 
@@ -99,7 +132,14 @@ class HomeControllerTest {
 
         mockMvc.perform(get("/").param("lang", "fr"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("De bons partenariats")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("De bons partenariats")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Nouveau ici ?")));
+        mockMvc.perform(get("/").param("lang", "it"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("È la prima volta qui?")));
+        mockMvc.perform(get("/").param("lang", "en"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("New here?")));
     }
 
     @Test
