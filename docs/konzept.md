@@ -7,6 +7,8 @@
 **Modell:** Mehrere **Sport- und Health-Vereine**, gemeinsame Datenbasis, keine strikte Mandantentrennung
 **Betriebsstand:** Die frühere Multi-Cloud-Infrastruktur wurde mit Spec 01, Aufgabe 2.1,
 zurückgebaut. Massgeblich ist [`docs/betrieb/README.md`](betrieb/README.md).
+Der externe Fehlermeldedienst wurde ebenfalls mit Spec 01, Aufgabe 2.1, Teil D entfernt;
+die späteren Verweise auf Sentry beschreiben den früheren Stand.
 
 > **Schlüssel-Entscheidung 1 (v3.0):** Diese Plattform ist **kein Multi-Tenant-SaaS**. Mehrere Vereine arbeiten gemeinsam in einer geteilten Datenbasis. Es gibt **keine Datentrennung zwischen Vereinen** — alle Vereinsmitglieder sehen alle Vereins-, Projekt- und Sponsoren-Daten. Beschränkt werden nur **Edit-Rechte** (ein Vereinsmitglied kann nur seine eigenen Vereins-Daten ändern).
 >

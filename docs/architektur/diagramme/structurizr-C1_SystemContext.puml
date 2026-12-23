@@ -55,12 +55,6 @@ skinparam rectangle<<SMTPServer>> {
   BorderColor #6b6b6b
   shadowing false
 }
-skinparam rectangle<<SentryGlitchTip>> {
-  BackgroundColor #999999
-  FontColor #ffffff
-  BorderColor #6b6b6b
-  shadowing false
-}
 skinparam person<<SponsorUser>> {
   BackgroundColor #e07a5f
   FontColor #ffffff
@@ -88,7 +82,6 @@ skinparam rectangle<<Zefix>> {
 
 person "==Verein-Mitglied\n<size:10>[Person]</size>\n\nPflegt Vereinsprofil, Projekte, Anfragen" <<VereinMitglied>> as VereinMitglied
 rectangle "==Zefix\n<size:10>[Software System]</size>\n\nSchweizer Handelsregister (Stub)" <<Zefix>> as Zefix
-rectangle "==Sentry / GlitchTip\n<size:10>[Software System]</size>\n\nError-Tracking mit Umgebungs-Tag (DSG-konform)" <<SentryGlitchTip>> as SentryGlitchTip
 rectangle "==Sponsorplatz\n<size:10>[Software System]</size>\n\nKuratierte Health-Sponsoring-Plattform — strikt fokussiert, breit gefasst" <<Sponsorplatz>> as Sponsorplatz
 person "==Sponsor-User\n<size:10>[Person]</size>\n\nStellt Sponsoring-Anfragen, scannt QR-Bill" <<SponsorUser>> as SponsorUser
 person "==CSS Sponsoring-Team\n<size:10>[Person]</size>\n\nKuratiert Vereine, sponsert zentral" <<CSSSponsoringTeam>> as CSSSponsoringTeam
@@ -109,5 +102,4 @@ Sponsorplatz .[#707070,thickness=2].> MicrosoftEntraID : "<color:#707070>SSO-Aut
 Sponsorplatz .[#707070,thickness=2].> Datatrans : "<color:#707070>Online-Zahlungen + Webhook\n<color:#707070><size:8>[REST]</size>"
 Sponsorplatz .[#707070,thickness=2].> SMTPServer : "<color:#707070>Mail-Versand\n<color:#707070><size:8>[SMTP/STARTTLS]</size>"
 Sponsorplatz .[#707070,thickness=2].> Zefix : "<color:#707070>Verein-/Sponsor-Verifikation\n<color:#707070><size:8>[REST]</size>"
-Sponsorplatz .[#707070,thickness=2].> SentryGlitchTip : "<color:#707070>Error-Events\n<color:#707070><size:8>[HTTPS]</size>"
 @enduml

@@ -102,8 +102,7 @@ class MedienControllerTest {
 
     /**
      * MA-09: Orphaned MedienAsset — DB-Snapshot existiert, Storage-Objekt fehlt.
-     * Controller darf nicht 500 werfen, sondern 404 zurückgeben, damit broken-
-     * image-Loads nicht das Sentry-Dashboard fluten.
+     * Controller darf nicht 500 werfen, sondern 404 zurückgeben.
      */
     @Test
     void ausliefernOrphanGibt404StattRuntime() throws Exception {

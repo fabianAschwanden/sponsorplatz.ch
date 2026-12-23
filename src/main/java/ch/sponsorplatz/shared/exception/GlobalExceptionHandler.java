@@ -17,7 +17,7 @@ import org.springframework.web.servlet.ModelAndView;
  *   - IllegalArgumentException → 400
  *   - IllegalStateException    → 409
  *   - AccessDeniedException    → 403
- *   - alles andere             → 500 (mit vollem Stacktrace ins Log/Sentry)
+ *   - alles andere             → 500 (mit vollem Stacktrace ins lokale Log)
  */
 @ControllerAdvice
 public class GlobalExceptionHandler {
@@ -53,7 +53,7 @@ public class GlobalExceptionHandler {
      * Auffangnetz für alles Unerwartete (z.B. {@code Error}-Subtypen aus dem
      * AWT/Java2D-Font-Subsystem, die bisher als roher 500 ohne Kontext
      * durchschlugen). Wir loggen den <strong>vollen Stacktrace</strong> — der
-     * landet im Ops-RecentErrors-Dashboard und in Sentry — und rendern eine
+     * landet im lokalen Log und im Ops-RecentErrors-Dashboard — und rendern eine
      * saubere 500-Seite statt eines generischen JSON-Fehlers.
      *
      * <p>Bewusst auf {@link Throwable} (nicht nur Exception), damit auch

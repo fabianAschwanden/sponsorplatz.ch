@@ -24,7 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
  * <li>SEC-HDR-02: Referrer-Policy: strict-origin-when-cross-origin</li>
  * <li>SEC-HDR-03: Permissions-Policy (keine Kamera/Mikrofon/Geo/Payment)</li>
  * <li>SEC-HDR-04: Content-Security-Policy vorhanden</li>
- * <li>SEC-HDR-05: CSP enthält script-src mit sentry-cdn</li>
+ * <li>SEC-HDR-05: CSP erlaubt nur eigene Skripte und Verbindungen</li>
  * </ul>
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
@@ -69,8 +69,8 @@ class SecurityHeadersTest {
     }
 
     @Test
-    @DisplayName("SEC-HDR-05: CSP erlaubt Sentry-CDN für Script-Loading")
-    void cspEnthaeltSentryCdn() throws Exception {
+    @DisplayName("SEC-HDR-05: CSP erlaubt keine externen Skript- oder Verbindungsziele")
+    void cspErlaubtKeineExternenDienste() throws Exception {
         String csp = mockMvc.perform(get("/impressum"))
                 .andExpect(status().isOk())
                 .andReturn()
@@ -79,7 +79,8 @@ class SecurityHeadersTest {
 
         org.assertj.core.api.Assertions.assertThat(csp)
                 .contains("script-src")
-                .contains("https://browser.sentry-cdn.com")
+                .contains("connect-src 'self'")
+                .doesNotContain("https://browser.sentry-cdn.com", "https://*.ingest.sentry.io")
                 .contains("default-src 'self'");
     }
 }
