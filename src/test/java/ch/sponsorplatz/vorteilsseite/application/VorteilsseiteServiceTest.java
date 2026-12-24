@@ -35,11 +35,16 @@ class VorteilsseiteServiceTest {
     private final VorteilsseiteRechtePort rechte = mock(VorteilsseiteRechtePort.class);
     private final VorteilsseiteVerbindungPort verbindungen = mock(VorteilsseiteVerbindungPort.class);
     private final VorteilsseiteProtokollPort protokoll = mock(VorteilsseiteProtokollPort.class);
+    private final VorteilsseiteBasisAdressePort basisAdresse = () -> "https://public.example";
+    private final VorteilsseiteQrCodePort qrCode = mock(VorteilsseiteQrCodePort.class);
+    private final VorteilsseitePdfPort pdf = mock(VorteilsseitePdfPort.class);
     private final VorteilsseiteService service =
-            new VorteilsseiteService(ablage, rechte, verbindungen, protokoll, CLOCK);
+            new VorteilsseiteService(ablage, rechte, verbindungen, protokoll, basisAdresse, qrCode, pdf, CLOCK);
 
     @BeforeEach
     void baueAblage() {
+        when(qrCode.erzeugeDataUrl(org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn("data:image/png;base64,QR");
         when(ablage.findeNachKurzlink(KURZLINK)).thenReturn(Optional.of(daten(
                 VorteilsseiteStatus.FREIGEGEBEN, true, FREIGABE, FREIGABE, true, true)));
     }
@@ -105,6 +110,57 @@ class VorteilsseiteServiceTest {
         assertThat(vorschau.vorschau()).isTrue();
         assertThat(vorschau.partnerinAnzeige()).isEqualTo("Versicherungspartnerin");
         assertThatThrownBy(() -> service.findeVorschau("verein-muster", KURZLINK))
+                .isInstanceOf(VorteilsseiteZugriffVerweigertException.class);
+    }
+
+    @Test
+    void erstelltTeilenKitMitKonfigurierterAdresseUndPartnernamenNachFreigabe() {
+        VorteilsseiteDaten seite = daten(
+                VorteilsseiteStatus.FREIGEGEBEN, true, FREIGABE, FREIGABE, true, true);
+        when(ablage.findeNachKurzlink(KURZLINK)).thenReturn(Optional.of(seite));
+        when(rechte.kannOrganisationBearbeiten(seite.seite().vereinId())).thenReturn(true);
+
+        VorteilsseiteTeilenKitView kit = service.teilenKit("verein-muster", KURZLINK);
+
+        assertThat(kit.adresse()).isEqualTo("https://public.example/v/" + KURZLINK);
+        assertThat(kit.vereinName()).isEqualTo("Beispielverein");
+        assertThat(kit.partnerinAnzeige()).isEqualTo("Muster Partnerin");
+        assertThat(kit.linkBeschreibung()).contains("Beispielverein", "Muster Partnerin", kit.adresse());
+        assertThat(kit.chatText()).contains("Beispielverein", "Muster Partnerin", kit.adresse());
+        assertThat(kit.mailText()).contains("Beispielverein", "Muster Partnerin", kit.adresse());
+        assertThat(kit.mailtoAdresse())
+                .startsWith("mailto:?subject=")
+                .contains("%20", "%0A")
+                .doesNotContain("+");
+        assertThat(kit.adresse()).doesNotContain("?");
+        assertThat(List.of(kit.linkBeschreibung(), kit.chatText(), kit.mailBetreff(),
+                kit.mailText(), kit.mailtoAdresse()))
+                .allSatisfy(text -> assertThat(text).doesNotContain("person@example.test", "Vorname Nachname"));
+        assertThat(kit.nichtVerteilen()).isFalse();
+    }
+
+    @Test
+    void kennzeichnetEntwurfUndVerwendetNeutralePartnerinOhneFreigabe() {
+        VorteilsseiteDaten seite = daten(
+                VorteilsseiteStatus.ENTWURF, true, null, null, true, true);
+        when(ablage.findeNachKurzlink(KURZLINK)).thenReturn(Optional.of(seite));
+        when(rechte.kannOrganisationBearbeiten(seite.seite().partnerId())).thenReturn(true);
+
+        VorteilsseiteTeilenKitView kit = service.teilenKit("partner-muster", KURZLINK);
+
+        assertThat(kit.nichtVerteilen()).isTrue();
+        assertThat(kit.verteilHinweis()).contains("Noch nicht verteilen", "nicht freigegeben");
+        assertThat(kit.partnerinAnzeige()).isEqualTo("Versicherungspartnerin");
+        assertThat(kit.mailText()).contains("Beispielverein", "Versicherungspartnerin");
+    }
+
+    @Test
+    void verweigertTeilenKitOhneBearbeitungsrecht() {
+        VorteilsseiteDaten seite = daten(
+                VorteilsseiteStatus.FREIGEGEBEN, false, FREIGABE, FREIGABE, true, true);
+        when(ablage.findeNachKurzlink(KURZLINK)).thenReturn(Optional.of(seite));
+
+        assertThatThrownBy(() -> service.teilenKit("verein-muster", KURZLINK))
                 .isInstanceOf(VorteilsseiteZugriffVerweigertException.class);
     }
 

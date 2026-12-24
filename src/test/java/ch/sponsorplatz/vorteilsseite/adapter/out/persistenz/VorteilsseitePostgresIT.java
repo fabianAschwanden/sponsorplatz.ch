@@ -13,6 +13,14 @@ import ch.sponsorplatz.vorteilsseite.domain.VorteilArt;
 import ch.sponsorplatz.vorteilsseite.domain.VorteilZielgruppe;
 import ch.sponsorplatz.vorteilsseite.domain.Vorteilsseite;
 import ch.sponsorplatz.vorteilsseite.domain.VorteilsseiteStatus;
+import com.google.zxing.BinaryBitmap;
+import com.google.zxing.MultiFormatReader;
+import com.google.zxing.client.j2se.BufferedImageLuminanceSource;
+import com.google.zxing.common.HybridBinarizer;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,7 +33,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-
+import java.io.ByteArrayInputStream;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -210,6 +218,66 @@ class VorteilsseitePostgresIT {
                 """, vertragId, anfrageId, vereinId, partnerId);
 
         assertThat(verbindungen.istVerbunden(partnerId, vereinId)).isTrue();
+    }
+
+    @Test
+    void teilenKitIstBerechtigungsgeschuetztUndLiefertEntwurfshinweisAuchImPdf() throws Exception {
+        Vorteilsseite seite = neueSeite("abc2355d", VorteilsseiteStatus.ENTWURF);
+        ablage.speichere(seite);
+        String partnerSlug = jdbc.queryForObject(
+                "select slug from organisation where id = ?", String.class, seite.partnerId());
+        legeBenutzerAn("partner@example.test");
+        when(rechte.kannOrganisationBearbeiten(seite.partnerId())).thenReturn(true);
+
+        var kitAntwort = mockMvc.perform(get(
+                        "/organisationen/{slug}/vorteilsseite/{kurzlink}/teilen",
+                        partnerSlug, seite.kurzlink().wert())
+                        .with(user("partner@example.test")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "Noch nicht verteilen")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "Versicherungspartnerin")))
+                .andReturn();
+        assertThat(kitAntwort.getResponse().getContentAsString())
+                .contains("vorteilsseite-teilen.js", "mailto:?subject=", "%0A", seite.kurzlink().wert());
+
+        byte[] pdfBytes = mockMvc.perform(get(
+                        "/organisationen/{slug}/vorteilsseite/{kurzlink}/teilen/plakat.pdf",
+                        partnerSlug, seite.kurzlink().wert())
+                        .with(user("partner@example.test")))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("application/pdf"))
+                .andExpect(header().string("Content-Disposition",
+                        org.hamcrest.Matchers.containsString("vorteilsseite-" + seite.kurzlink().wert() + ".pdf")))
+                .andReturn()
+                .getResponse()
+                .getContentAsByteArray();
+        assertThat(pdfBytes).isNotEmpty();
+        try (PDDocument pdf = PDDocument.load(new ByteArrayInputStream(pdfBytes))) {
+            String text = new PDFTextStripper().getText(pdf).replaceAll("\\s+", " ");
+            assertThat(text).contains(
+                    "Beispielverein", "Versicherungspartnerin", "/v/" + seite.kurzlink().wert(),
+                    "Entwurf", "Noch nicht verteilen", "nicht freigegeben");
+            boolean qrCodeGefunden = false;
+            for (COSName name : pdf.getPage(0).getResources().getXObjectNames()) {
+                if (pdf.getPage(0).getResources().getXObject(name) instanceof PDImageXObject bild) {
+                    var bitmap = new BinaryBitmap(new HybridBinarizer(
+                            new BufferedImageLuminanceSource(bild.getImage())));
+                    assertThat(new MultiFormatReader().decode(bitmap).getText())
+                            .isEqualTo("http://localhost:8080/v/" + seite.kurzlink().wert());
+                    qrCodeGefunden = true;
+                }
+            }
+            assertThat(qrCodeGefunden).isTrue();
+        }
+
+        when(rechte.kannOrganisationBearbeiten(seite.partnerId())).thenReturn(false);
+        mockMvc.perform(get(
+                        "/organisationen/{slug}/vorteilsseite/{kurzlink}/teilen",
+                        partnerSlug, seite.kurzlink().wert())
+                        .with(user("partner@example.test")))
+                .andExpect(status().isForbidden());
     }
 
     @Test

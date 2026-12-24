@@ -31,6 +31,12 @@
                 slug=${organisationsSlug},kurzlink=${vorteilsseitePflege.kurzlink})}"
                th:text="#{vorteilsseite.pflege.uebersicht.vorschau}">Vorschau</a>
         </p>
+        <p>
+            <a class="app-btn app-btn-secondary"
+               th:href="@{/organisationen/{slug}/vorteilsseite/{kurzlink}/teilen(
+                    slug=${organisationsSlug},kurzlink=${vorteilsseitePflege.kurzlink})}"
+               th:text="#{vorteilsseite.teilen.oeffnen}">Teilen-Kit öffnen</a>
+        </p>
 
         <section class="app-card">
             <h2 th:text="#{vorteilsseite.pflege.freigaben}">Freigaben</h2>

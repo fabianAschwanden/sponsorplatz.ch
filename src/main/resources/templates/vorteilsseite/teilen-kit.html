@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="de-CH" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{vorteilsseite.teilen.titel}">Teilen-Kit</title>
+    <th:block th:replace="~{fragments/styles :: styles}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/vorteilsseite-pflege.css}">
+    <link rel="stylesheet" th:href="@{/css/vorteilsseite-teilen.css}">
+</head>
+<body class="app-body">
+<div class="app-layout projekt-detail-layout">
+    <aside th:replace="~{fragments/sidebar :: app-sidebar('organisationen', null)}"></aside>
+    <main class="app-main">
+        <header class="app-page-head">
+            <h1 th:text="#{vorteilsseite.teilen.titel}">Teilen-Kit</h1>
+            <p th:text="#{vorteilsseite.teilen.einleitung}">
+                Teile die Vorteilsseite mit fertigen Texten und einem Plakat.
+            </p>
+        </header>
+
+        <p th:if="${vorteilsseiteTeilenKit.nichtVerteilen}" class="app-alert app-alert-error" role="alert"
+           th:text="#{vorteilsseite.teilen.nichtFreigegeben}">
+            Noch nicht verteilen – die Seite ist noch nicht freigegeben.
+        </p>
+
+        <section class="app-card">
+            <h2 th:text="#{vorteilsseite.teilen.link}">Link</h2>
+            <p th:text="${vorteilsseiteTeilenKit.linkBeschreibung}">
+                Vorteilsseite des Vereins: https://example.test/v/abcdefgh
+            </p>
+            <label for="vorteilsseite-link" th:text="#{vorteilsseite.teilen.adresse}">Adresse der Vorteilsseite</label>
+            <div class="vorteilsseite-teilen-link">
+                <input id="vorteilsseite-link" type="url" readonly
+                       th:value="${vorteilsseiteTeilenKit.adresse}">
+                <button type="button" class="app-btn app-btn-secondary"
+                        data-copy-target="vorteilsseite-link"
+                        th:attr="data-copied-message=#{vorteilsseite.teilen.kopiert},
+                                 data-copy-fallback-message=#{vorteilsseite.teilen.markiert}"
+                        th:text="#{vorteilsseite.teilen.kopieren}">Kopieren</button>
+            </div>
+            <p class="app-help" role="status" aria-live="polite" data-copy-status></p>
+        </section>
+
+        <section class="app-card">
+            <h2 th:text="#{vorteilsseite.teilen.chat}">Text für den Vereins-Chat</h2>
+            <label for="vorteilsseite-chat" th:text="#{vorteilsseite.teilen.text}">Text</label>
+            <textarea id="vorteilsseite-chat" rows="4" readonly
+                      th:text="${vorteilsseiteTeilenKit.chatText}"></textarea>
+        </section>
+
+        <section class="app-card">
+            <h2 th:text="#{vorteilsseite.teilen.mail}">Mail-Vorlage</h2>
+            <label for="vorteilsseite-mail-betreff" th:text="#{vorteilsseite.teilen.betreff}">Betreff</label>
+            <input id="vorteilsseite-mail-betreff" type="text" readonly
+                   th:value="${vorteilsseiteTeilenKit.mailBetreff}">
+            <label for="vorteilsseite-mail-text" th:text="#{vorteilsseite.teilen.text}">Text</label>
+            <textarea id="vorteilsseite-mail-text" rows="8" readonly
+                      th:text="${vorteilsseiteTeilenKit.mailText}"></textarea>
+            <a class="app-btn app-btn-secondary" th:href="${vorteilsseiteTeilenKit.mailtoAdresse}"
+               th:text="#{vorteilsseite.teilen.mailOeffnen}">Mail öffnen</a>
+        </section>
+
+        <section class="app-card">
+            <h2 th:text="#{vorteilsseite.teilen.plakat}">A4-Plakat</h2>
+            <p th:text="#{vorteilsseite.teilen.plakatHinweis}">
+                Das Plakat enthält einen QR-Code und die Adresse der Vorteilsseite.
+            </p>
+            <a class="app-btn"
+               th:href="@{/organisationen/{slug}/vorteilsseite/{kurzlink}/teilen/plakat.pdf(
+                    slug=${organisationsSlug},kurzlink=${vorteilsseiteTeilenKit.kurzlink})}"
+               th:text="#{vorteilsseite.teilen.plakatHerunterladen}">Plakat als PDF herunterladen</a>
+        </section>
+    </main>
+</div>
+<script th:src="@{/js/vorteilsseite-teilen.js}" defer></script>
+</body>
+</html>
