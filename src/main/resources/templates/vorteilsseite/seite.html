@@ -8,6 +8,7 @@
     <title th:text="#{vorteilsseite.datenbank.titel}">Vorteilsseite · Sponsorplatz</title>
     <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
     <script defer th:src="@{/js/farbschema.js}"></script>
+    <script defer th:src="@{/js/vorteilsseite-weiche.js}"></script>
     <link rel="stylesheet" th:href="@{/css/hallenboden.css}">
     <link rel="stylesheet" th:href="@{/css/vorteilsseite-datenbank.css}">
 </head>
@@ -39,12 +40,35 @@
         </p>
     </section>
 
+    <section class="wrap vorteilsseite-abschnitt" aria-labelledby="vorteilsseite-weiche-titel">
+        <h2 id="vorteilsseite-weiche-titel" th:text="#{vorteilsseite.datenbank.weiche.titel}">
+            Wo bist du versichert?
+        </h2>
+        <fieldset class="vorteilsseite-weiche" id="vorteilsseite-weiche" hidden>
+            <legend th:text="#{vorteilsseite.datenbank.weiche.waehle}">Wähle den passenden Weg</legend>
+            <div class="vorteilsseite-weiche-optionen">
+                <button type="button" data-weg-waehlen="partnerin" aria-pressed="false"
+                        th:text="#{vorteilsseite.text.011}">Ich bin bei der Partnerin versichert</button>
+                <button type="button" data-weg-waehlen="anderswo" aria-pressed="false"
+                        th:text="#{vorteilsseite.text.012}">Ich bin anderswo versichert</button>
+            </div>
+            <p th:text="#{vorteilsseite.text.013}">
+                Nur zur Anzeige. Wir prüfen deine Wahl nicht und speichern sie nicht.
+            </p>
+        </fieldset>
+        <p class="vorteilsseite-pruefungshinweis"
+           th:text="#{vorteilsseite.datenbank.einloesen.pruefung}">
+            Diese Seite prüft deinen Versicherungsstatus nicht. Das macht die Versicherung.
+        </p>
+    </section>
+
     <section class="wrap vorteilsseite-abschnitt" aria-labelledby="vorteile-uebersicht">
         <h2 id="vorteile-uebersicht" th:text="#{vorteilsseite.datenbank.uebersicht}">Übersicht</h2>
         <p th:if="${#lists.isEmpty(vorteilsseite.vorteile)}"
            th:text="#{vorteilsseite.datenbank.keineVorteile}">Aktuell sind keine Vorteile aufgeführt.</p>
         <ul class="vorteilsseite-uebersicht">
-            <li th:each="vorteil : ${vorteilsseite.vorteile}">
+            <li th:each="vorteil : ${vorteilsseite.vorteile}"
+                th:attr="data-zielgruppe=${vorteil.zielgruppe}">
                 <a th:href="|#${vorteil.anker}|" th:text="${vorteil.titel}">Vorteil</a>
             </li>
         </ul>
@@ -54,7 +78,8 @@
         <h2 id="vorteile-details" th:text="#{vorteilsseite.datenbank.details}">Details</h2>
         <div class="vorteilsseite-karten">
             <article class="vorteil-karte" th:each="vorteil : ${vorteilsseite.vorteile}"
-                     th:id="${vorteil.anker}">
+                     th:id="${vorteil.anker}"
+                     th:attr="data-zielgruppe=${vorteil.zielgruppe}">
                 <p class="kicker"
                    th:text="${#messages.msg('vorteilsseite.datenbank.art.' + vorteil.art)}">Art</p>
                 <h3 th:text="${vorteil.titel}">Vorteil</h3>
@@ -64,17 +89,29 @@
                     Für alle
                 </p>
                 <dl>
-                    <div>
+                    <div data-weg-hinweis="partnerin">
                         <dt th:text="#{vorteilsseite.datenbank.beiPartnerin}">Bei der Partnerin</dt>
                         <dd th:text="${vorteil.hinweisPartnerin}">Hinweis</dd>
                     </div>
-                    <div>
+                    <div data-weg-hinweis="anderswo">
                         <dt th:text="#{vorteilsseite.datenbank.anderswo}">Anderswo</dt>
                         <dd th:text="${vorteil.hinweisAnderswo}">Hinweis</dd>
                     </div>
                 </dl>
             </article>
         </div>
+    </section>
+
+    <section class="wrap vorteilsseite-abschnitt vorteilsseite-einloesen"
+             aria-labelledby="vorteilsseite-einloesen-titel"
+             data-weg-nur="partnerin"
+             th:if="${!#lists.isEmpty(vorteilsseite.einloesenSchritte)}">
+        <h2 id="vorteilsseite-einloesen-titel" th:text="#{vorteilsseite.datenbank.einloesen.titel}">
+            So löst du deine Vorteile ein
+        </h2>
+        <ol>
+            <li th:each="schritt : ${vorteilsseite.einloesenSchritte}" th:text="${schritt}">Schritt</li>
+        </ol>
     </section>
 </main>
 

@@ -54,6 +54,20 @@ class VorteilsseiteServiceTest {
     }
 
     @Test
+    void wandeltEinloesenSchritteInZeilenUmUndLaesstLeereSchritteWeg() {
+        when(ablage.findeNachKurzlink(KURZLINK)).thenReturn(Optional.of(daten(
+                VorteilsseiteStatus.FREIGEGEBEN, false, FREIGABE, FREIGABE, true, true,
+                "  Erster Schritt  \r\n\r\nZweiter Schritt\n ")));
+
+        assertThat(service.findeOeffentlicheSeite(KURZLINK).orElseThrow().einloesenSchritte())
+                .containsExactly("Erster Schritt", "Zweiter Schritt");
+
+        when(ablage.findeNachKurzlink(KURZLINK)).thenReturn(Optional.of(daten(
+                VorteilsseiteStatus.FREIGEGEBEN, false, FREIGABE, FREIGABE, true, true, " \n ")));
+        assertThat(service.findeOeffentlicheSeite(KURZLINK).orElseThrow().einloesenSchritte()).isEmpty();
+    }
+
+    @Test
     void nenntPartnerinNurBeiFreigabeUndEinstellung() {
         VorteilsseiteView view = service.findeOeffentlicheSeite(KURZLINK).orElseThrow();
 
@@ -96,6 +110,18 @@ class VorteilsseiteServiceTest {
             Instant freigabePartner,
             boolean vereinSichtbar,
             boolean partnerSichtbar) {
+        return daten(status, partnerinMitNamen, freigabeVerein, freigabePartner,
+                vereinSichtbar, partnerSichtbar, "Schritte");
+    }
+
+    private VorteilsseiteDaten daten(
+            VorteilsseiteStatus status,
+            boolean partnerinMitNamen,
+            Instant freigabeVerein,
+            Instant freigabePartner,
+            boolean vereinSichtbar,
+            boolean partnerSichtbar,
+            String einloesenSchritte) {
         UUID seiteId = UUID.randomUUID();
         UUID vereinId = UUID.randomUUID();
         UUID partnerId = UUID.randomUUID();
@@ -111,7 +137,7 @@ class VorteilsseiteServiceTest {
                         null, 2));
         Vorteilsseite seite = new Vorteilsseite(
                 seiteId, vereinId, partnerId, new Kurzlink(KURZLINK), partnerinMitNamen,
-                status, freigabeVerein, freigabePartner, "Schritte", vorteile);
+                status, freigabeVerein, freigabePartner, einloesenSchritte, vorteile);
         return new VorteilsseiteDaten(
                 seite, "Beispielverein", "verein-muster", vereinSichtbar,
                 "Muster Partnerin", "partner-muster", partnerSichtbar);

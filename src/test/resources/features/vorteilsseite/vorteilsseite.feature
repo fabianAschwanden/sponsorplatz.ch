@@ -46,3 +46,21 @@ Funktionalität: Beispiel-Vorteilsseite als Template
     Angenommen eine freigegebene Vorteilsseite mit Kurzlink "jkm23456" besteht
     Wenn ich die dynamische Vorteilsseite "jkm23456" öffne
     Dann zeigt die Seite keine abgelaufenen Vorteile
+
+  @req-1.3 @req-3.1 @req-3.2 @req-4.1 @req-4.2
+  Szenario: Die öffentliche Seite enthält beide Wege und die gespeicherte Einlöse-Anleitung
+    Angenommen eine freigegebene Vorteilsseite mit Kurzlink "uvw23456" besteht
+    Wenn ich die dynamische Vorteilsseite "uvw23456" öffne
+    Dann zeigt die Vorteilsseite beide Wege und die Einlöse-Schritte aus der Datenbank
+
+  @req-3.3
+  Szenario: Die Vorwahl ändert die Serverantwort nicht
+    Angenommen eine freigegebene Vorteilsseite mit Kurzlink "abc2345d" besteht
+    Wenn ich die dynamische Vorteilsseite "abc2345d" öffne
+    Dann bleibt die Serverantwort mit einer Vorwahl identisch
+
+  @req-4.1
+  Szenario: Ohne gespeicherte Einlöse-Schritte entfällt der Abschnitt
+    Angenommen eine freigegebene Vorteilsseite ohne Einlöse-Schritte mit Kurzlink "xyz23456" besteht
+    Wenn ich die dynamische Vorteilsseite "xyz23456" öffne
+    Dann fehlt der Einlösen-Abschnitt ohne gespeicherte Schritte

@@ -15,7 +15,7 @@ Nachweis wie in Spec 01, `tasks.md`. Die Aufgabe 4.8 des Plans ist geteilt: 4.8a
   - _Anforderungen: 1.1, 1.2, 1.4, 2.1, 2.2, 2.3, 2.4_
   - _Abhängig von: 2.9_
 
-- [ ] 4.6 Weiche und Einlösen aus der Datenbank [Frontend]
+- [x] 4.6 Weiche und Einlösen aus der Datenbank [Frontend]
   - Ohne JavaScript beide Wege.
   - _Anforderungen: 1.3, 3.1, 3.2, 3.3, 4.1, 4.2_
   - _Abhängig von: 4.5_

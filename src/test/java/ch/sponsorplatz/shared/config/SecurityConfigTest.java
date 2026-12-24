@@ -103,7 +103,8 @@ class SecurityConfigTest {
     void freigegebeneVorteilsseiteIstOeffentlichUndNoindex() throws Exception {
         when(vorteilsseiteService.findeOeffentlicheSeite("abc23456"))
                 .thenReturn(Optional.of(new VorteilsseiteView(
-                        "Beispielverein", "Versicherungspartnerin", "abc23456", 0, List.of(), false)));
+                        "Beispielverein", "Versicherungspartnerin", "abc23456", 0,
+                        List.of(), List.of(), false)));
 
         String html = mockMvc.perform(get("/v/abc23456"))
                 .andExpect(status().isOk())
@@ -134,7 +135,8 @@ class SecurityConfigTest {
     void vorschauIstAngemeldetErreichbarUndNoindex() throws Exception {
         when(vorteilsseiteService.findeVorschau("verein-muster", "abc23456"))
                 .thenReturn(Optional.of(new VorteilsseiteView(
-                        "Beispielverein", "Versicherungspartnerin", "abc23456", 0, List.of(), true)));
+                        "Beispielverein", "Versicherungspartnerin", "abc23456", 0,
+                        List.of(), List.of(), true)));
 
         mockMvc.perform(get("/organisationen/verein-muster/vorteilsseite/abc23456/vorschau"))
                 .andExpect(status().isOk())

@@ -7,10 +7,12 @@ public record VorteilsseiteView(
         String partnerinAnzeige,
         String kurzlink,
         long anzahlFuerAlle,
+        List<String> einloesenSchritte,
         List<VorteilView> vorteile,
         boolean vorschau) {
 
     public VorteilsseiteView {
+        einloesenSchritte = List.copyOf(einloesenSchritte);
         vorteile = List.copyOf(vorteile);
     }
 }

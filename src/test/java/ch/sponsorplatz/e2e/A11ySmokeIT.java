@@ -27,6 +27,7 @@ import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.options.ColorScheme;
+import com.microsoft.playwright.options.LoadState;
 import com.microsoft.playwright.options.ScreenshotType;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -44,6 +45,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -221,11 +223,79 @@ class A11ySmokeIT {
     @Test
     @DisplayName("A11Y-29: Dynamische Vorteilsseite ist auf Handy und Desktop hell und dunkel zugänglich")
     void dynamischeVorteilsseiteHandyUndDesktopHellUndDunkel() {
-        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
-            pruefeOeffentlicheSeiteAmHandy(dynamischeVorteilsseitePfad, farbschema);
-            pruefeOeffentlicheSeiteAmDesktop(dynamischeVorteilsseitePfad, farbschema);
-            pruefeFarbigeKarten(dynamischeVorteilsseitePfad, farbschema,
-                    ".vorteilsseite-uebersicht a", ".vorteil-karte");
+        for (String vorwahl : List.of("ja", "nein")) {
+            String pfad = dynamischeVorteilsseitePfad + "?kunde=" + vorwahl;
+            for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+                pruefeOeffentlicheSeiteAmHandy(pfad, farbschema);
+                pruefeOeffentlicheSeiteAmDesktop(pfad, farbschema);
+                pruefeFarbigeKarten(pfad, farbschema,
+                        ".vorteilsseite-uebersicht a", ".vorteil-karte");
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Die Weiche filtert im Browser ohne Netzwerk, Cookie oder Web Storage")
+    void weicheBleibtImBrowser() {
+        try (BrowserContext weichenContext = browser.newContext();
+             Page page = weichenContext.newPage()) {
+            page.navigate("http://localhost:" + port + dynamischeVorteilsseitePfad);
+            page.waitForLoadState(LoadState.NETWORKIDLE);
+            List<String> anfragen = new ArrayList<>();
+            page.onRequest(anfrage -> anfragen.add(anfrage.method() + " " + anfrage.url()));
+            List<String> cookiesVorher = weichenContext.cookies().stream()
+                    .map(cookie -> cookie.name + "=" + cookie.value)
+                    .toList();
+
+            page.locator("[data-weg-waehlen='partnerin']").click();
+            assertThat(page.locator("[data-weg-waehlen='partnerin']").getAttribute("aria-pressed"))
+                    .isEqualTo("true");
+            pruefeSichtbarkeit(page, "[data-weg-hinweis='partnerin']", true);
+            pruefeSichtbarkeit(page, "[data-weg-hinweis='anderswo']", false);
+            assertThat(page.locator("article[data-zielgruppe='VERSICHERTE']").isVisible()).isTrue();
+            assertThat(page.locator("li[data-zielgruppe='VERSICHERTE']").isVisible()).isTrue();
+            assertThat(page.locator("[data-weg-nur='partnerin']").isVisible()).isTrue();
+
+            page.locator("[data-weg-waehlen='anderswo']").click();
+            assertThat(page.locator("[data-weg-waehlen='anderswo']").getAttribute("aria-pressed"))
+                    .isEqualTo("true");
+            pruefeSichtbarkeit(page, "[data-weg-hinweis='partnerin']", false);
+            assertThat(page.locator("article[data-zielgruppe='ALLE'] "
+                    + "[data-weg-hinweis='anderswo']").isVisible()).isTrue();
+            assertThat(page.locator("article[data-zielgruppe='VERSICHERTE'] "
+                    + "[data-weg-hinweis='anderswo']").isVisible()).isFalse();
+            assertThat(page.locator("article[data-zielgruppe='VERSICHERTE']").isVisible()).isFalse();
+            assertThat(page.locator("li[data-zielgruppe='VERSICHERTE']").isVisible()).isFalse();
+            assertThat(page.locator("[data-weg-nur='partnerin']").isVisible()).isFalse();
+            assertThat(anfragen).isEmpty();
+            assertThat(weichenContext.cookies().stream()
+                    .map(cookie -> cookie.name + "=" + cookie.value).toList()).isEqualTo(cookiesVorher);
+            assertThat((Boolean) page.evaluate(
+                    "() => localStorage.length === 0 && sessionStorage.length === 0")).isTrue();
+        }
+    }
+
+    @Test
+    @DisplayName("Die Vorwahl wird entfernt und die Seite bleibt ohne JavaScript vollständig")
+    void vorwahlUndProgressiveErweiterung() {
+        try (BrowserContext contextMitVorwahl = browser.newContext();
+             Page pageMitVorwahl = contextMitVorwahl.newPage()) {
+            pageMitVorwahl.navigate("http://localhost:" + port + dynamischeVorteilsseitePfad + "?kunde=nein");
+            assertThat(pageMitVorwahl.url()).endsWith(dynamischeVorteilsseitePfad);
+            assertThat(pageMitVorwahl.locator("[data-weg-waehlen='anderswo']")
+                    .getAttribute("aria-pressed")).isEqualTo("true");
+            pruefeSichtbarkeit(pageMitVorwahl, "[data-weg-nur='partnerin']", false);
+        }
+
+        try (BrowserContext ohneJavaScript = browser.newContext(
+                     new Browser.NewContextOptions().setJavaScriptEnabled(false));
+             Page pageOhneJavaScript = ohneJavaScript.newPage()) {
+            pageOhneJavaScript.navigate("http://localhost:" + port + dynamischeVorteilsseitePfad);
+            assertThat(pageOhneJavaScript.locator("#vorteilsseite-weiche").isVisible()).isFalse();
+            pruefeSichtbarkeit(pageOhneJavaScript, "[data-weg-hinweis='partnerin']", true);
+            pruefeSichtbarkeit(pageOhneJavaScript, "[data-weg-hinweis='anderswo']", true);
+            assertThat(pageOhneJavaScript.locator("article[data-zielgruppe='VERSICHERTE']").isVisible()).isTrue();
+            pruefeSichtbarkeit(pageOhneJavaScript, "[data-weg-nur='partnerin']", true);
         }
     }
 
@@ -495,7 +565,8 @@ class A11ySmokeIT {
         Kurzlink kurzlink = Kurzlink.neu();
         vorteilsseiten.speichere(new Vorteilsseite(
                 seiteId, gespeicherterVerein.getId(), gespeicherterPartner.getId(), kurzlink,
-                false, VorteilsseiteStatus.FREIGEGEBEN, freigabe, freigabe, null,
+                false, VorteilsseiteStatus.FREIGEGEBEN, freigabe, freigabe,
+                "Erster Einlöseschritt\nZweiter Einlöseschritt",
                 List.of(
                         new Vorteil(UUID.randomUUID(), seiteId, VorteilArt.AKTION, "Beispielvorteil eins",
                                 "Ein Beispieltext.", VorteilZielgruppe.ALLE,
@@ -545,6 +616,12 @@ class A11ySmokeIT {
 
     private void pruefeSeite(String pfad) {
         pruefeMitContext(pfad, context);
+    }
+
+    private void pruefeSichtbarkeit(Page page, String selector, boolean sichtbar) {
+        List<com.microsoft.playwright.Locator> elemente = page.locator(selector).all();
+        assertThat(elemente).isNotEmpty()
+                .allSatisfy(element -> assertThat(element.isVisible()).isEqualTo(sichtbar));
     }
 
     private void pruefeAuthSeite(String pfad) {
