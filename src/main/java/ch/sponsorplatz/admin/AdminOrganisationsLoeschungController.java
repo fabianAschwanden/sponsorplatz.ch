@@ -1,5 +1,6 @@
 package ch.sponsorplatz.admin;
 
+import ch.sponsorplatz.organisation.OrganisationsLoeschauftragBereitsBearbeitetException;
 import ch.sponsorplatz.organisation.OrganisationsLoeschauftragService;
 import ch.sponsorplatz.shared.config.ModelAttributeNames;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -34,7 +35,12 @@ public class AdminOrganisationsLoeschungController {
 
     @PostMapping("/{id}/ausfuehren")
     public String ausfuehren(@PathVariable UUID id, RedirectAttributes redirect) {
-        loeschauftragService.fuehreAus(id);
+        try {
+            loeschauftragService.fuehreAus(id);
+        } catch (OrganisationsLoeschauftragBereitsBearbeitetException e) {
+            redirect.addFlashAttribute("fehlermeldungKey", "admin.orgLoeschung.bereitsBearbeitet");
+            return "redirect:/admin/organisations-loeschungen";
+        }
         redirect.addFlashAttribute(ModelAttributeNames.ERFOLGS_MELDUNG,
                 "Die Organisationsdaten wurden gelöscht und pseudonymisiert.");
         return "redirect:/admin/organisations-loeschungen";

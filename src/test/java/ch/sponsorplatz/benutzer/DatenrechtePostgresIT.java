@@ -10,11 +10,15 @@ import ch.sponsorplatz.organisation.OrganisationRepository;
 import ch.sponsorplatz.organisation.OrganisationsLoeschauftragService;
 import ch.sponsorplatz.organisation.Rolle;
 import ch.sponsorplatz.shared.config.BetriebsUmgebung;
+import ch.sponsorplatz.benutzer.application.KontoLoeschungBestaetigungException;
+import ch.sponsorplatz.benutzer.application.KontoLoeschungLetzteEigentuemerschaftException;
+import ch.sponsorplatz.benutzer.oidc.SponsorplatzOidcUserService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -23,6 +27,7 @@ import org.springframework.test.context.TestPropertySource;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 @SpringBootTest
 @ActiveProfiles("prod")
@@ -49,6 +54,8 @@ class DatenrechtePostgresIT {
     @Autowired private MitgliedschaftService mitgliedschaften;
     @Autowired private DatenExportService datenExport;
     @Autowired private OrganisationsLoeschauftragService organisationsLoeschung;
+    @Autowired private KontoLoeschungService kontoLoeschung;
+    @Autowired private PasswordEncoder passwortEncoder;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ObjectMapper objectMapper;
 
@@ -63,6 +70,59 @@ class DatenrechtePostgresIT {
         assertThat(json.path("nachrichten")).isEmpty();
         assertThat(json.path("einwilligungen")).isEmpty();
         assertThat(json.toString()).doesNotContain("passwortHash", "hash-fuer-tests");
+    }
+
+    @Test
+    void loeschtPasswortkontoNachBestaetigungMitPasswort() {
+        AppUser user = neuerBenutzer();
+        user.setPasswortHash(passwortEncoder.encode("passwort-fuer-tests"));
+        benutzer.saveAndFlush(user);
+
+        kontoLoeschung.loescheKonto(user.getId(), "passwort-fuer-tests", null);
+
+        AppUser geloescht = benutzer.findById(user.getId()).orElseThrow();
+        assertThat(geloescht.isAktiv()).isFalse();
+        assertThat(geloescht.getAnzeigename()).isEqualTo("Gelöschte Person");
+    }
+
+    @Test
+    void loeschtOidcOnlyKontoNachBestaetigungMitEmailOhneGrossKleinschreibung() {
+        AppUser user = neuerBenutzer();
+        user.setPasswortHash(SponsorplatzOidcUserService.OIDC_ONLY_PASSWORT_MARKER);
+        benutzer.saveAndFlush(user);
+
+        kontoLoeschung.loescheKonto(user.getId(), null, user.getEmail().toUpperCase(java.util.Locale.ROOT));
+
+        assertThat(benutzer.findById(user.getId()).orElseThrow().isAktiv()).isFalse();
+    }
+
+    @Test
+    void oidcOnlyKontoLehntFalscheEmailBestaetigungAb() {
+        AppUser user = neuerBenutzer();
+        user.setPasswortHash(SponsorplatzOidcUserService.OIDC_ONLY_PASSWORT_MARKER);
+        benutzer.saveAndFlush(user);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> kontoLoeschung.loescheKonto(user.getId(), null, "falsch@e2e.test"))
+                .isInstanceOf(KontoLoeschungBestaetigungException.class);
+        assertThat(benutzer.findById(user.getId()).orElseThrow().isAktiv()).isTrue();
+    }
+
+    @Test
+    void letzteEigentuemerschaftLehntLoeschungMitOrganisationshinweisAb() {
+        AppUser owner = neuerBenutzer();
+        owner.setPasswortHash(passwortEncoder.encode("passwort-fuer-tests"));
+        benutzer.saveAndFlush(owner);
+        Organisation verein = neueOrganisation();
+        mitgliedschaften.fuegeHinzu(verein.getId(), owner.getId(), Rolle.ORG_OWNER, null);
+
+        KontoLoeschungLetzteEigentuemerschaftException ausnahme = catchThrowableOfType(
+                () -> kontoLoeschung.loescheKonto(owner.getId(), "passwort-fuer-tests", null),
+                KontoLoeschungLetzteEigentuemerschaftException.class);
+
+        assertThat(ausnahme.organisationen()).containsExactly(
+                new KontoLoeschungLetzteEigentuemerschaftException.OrganisationHinweis(
+                        verein.getName(), verein.getSlug()));
     }
 
     @Test

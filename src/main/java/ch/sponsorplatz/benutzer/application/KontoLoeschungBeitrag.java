@@ -1,4 +1,4 @@
-package ch.sponsorplatz.benutzer;
+package ch.sponsorplatz.benutzer.application;
 
 import java.util.UUID;
 

@@ -3,17 +3,8 @@ package ch.sponsorplatz.benutzer;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class KontoLoeschungRegelTest {
-
-    @Test
-    void letzteEigentuemerschaftVerhindertLoeschungMitNaechstemSchritt() {
-        assertThatThrownBy(() -> KontoLoeschungRegel.pruefeLetzteEigentuemerschaft(true))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Eigentümerschaft")
-                .hasMessageContaining("Löschung der Organisation");
-    }
 
     @Test
     void pseudonymisiertNameUndEmailUnabhaengigVonGrossschreibung() {

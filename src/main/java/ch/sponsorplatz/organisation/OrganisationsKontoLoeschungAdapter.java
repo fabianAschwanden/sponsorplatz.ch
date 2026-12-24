@@ -1,7 +1,7 @@
 package ch.sponsorplatz.organisation;
 
-import ch.sponsorplatz.benutzer.KontoLoeschungBeitrag;
-import ch.sponsorplatz.benutzer.KontoLoeschungRegel;
+import ch.sponsorplatz.benutzer.application.KontoLoeschungBeitrag;
+import ch.sponsorplatz.benutzer.application.KontoLoeschungLetzteEigentuemerschaftException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,10 +19,15 @@ public class OrganisationsKontoLoeschungAdapter implements KontoLoeschungBeitrag
     @Override
     @Transactional(readOnly = true)
     public void pruefe(UUID userId) {
-        boolean letzteEigentuemerschaft = mitgliedschaften.findByUserId(userId).stream()
-                .anyMatch(m -> m.getRolle() == Rolle.ORG_OWNER
-                        && mitgliedschaften.countByOrgIdAndRolle(m.getOrg().getId(), Rolle.ORG_OWNER) == 1);
-        KontoLoeschungRegel.pruefeLetzteEigentuemerschaft(letzteEigentuemerschaft);
+        var organisationen = mitgliedschaften.findByUserId(userId).stream()
+                .filter(m -> m.getRolle() == Rolle.ORG_OWNER
+                        && mitgliedschaften.countByOrgIdAndRolle(m.getOrg().getId(), Rolle.ORG_OWNER) == 1)
+                .map(m -> new KontoLoeschungLetzteEigentuemerschaftException.OrganisationHinweis(
+                        m.getOrg().getName(), m.getOrg().getSlug()))
+                .toList();
+        if (!organisationen.isEmpty()) {
+            throw new KontoLoeschungLetzteEigentuemerschaftException(organisationen);
+        }
     }
 
     @Override

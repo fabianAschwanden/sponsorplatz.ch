@@ -43,10 +43,16 @@ public class OrganisationsLoeschauftragController {
                             Authentication auth,
                             RedirectAttributes redirect) {
         if (!bestaetigung) {
-            throw new IllegalArgumentException("Bitte bestätige den Löschauftrag.");
+            redirect.addFlashAttribute("fehlermeldungKey", "orgLoeschung.bestaetigungErforderlich");
+            return "redirect:/organisationen/" + slug + "/loeschauftrag";
         }
         UUID userId = appUserService.findeIdNachEmail(auth.getName());
-        loeschauftragService.fordereAn(slug, userId);
+        try {
+            loeschauftragService.fordereAn(slug, userId);
+        } catch (OrganisationsLoeschauftragBereitsOffenException e) {
+            redirect.addFlashAttribute("fehlermeldungKey", "orgLoeschung.bereitsOffen");
+            return "redirect:/organisationen/" + slug + "/loeschauftrag";
+        }
         redirect.addFlashAttribute(ModelAttributeNames.ERFOLGS_MELDUNG,
                 "Der Löschauftrag wurde an die Verwaltung übermittelt.");
         return "redirect:/organisationen/" + slug;

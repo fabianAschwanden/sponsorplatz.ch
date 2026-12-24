@@ -1,5 +1,8 @@
 package ch.sponsorplatz.benutzer;
 
+import ch.sponsorplatz.benutzer.application.KontoLoeschungBeitrag;
+import ch.sponsorplatz.benutzer.application.KontoLoeschungBestaetigungException;
+import ch.sponsorplatz.benutzer.oidc.SponsorplatzOidcUserService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.core.session.SessionInformation;
@@ -39,10 +42,18 @@ public class KontoLoeschungService {
     }
 
     public void loescheKonto(UUID userId, String passwort) {
+        loescheKonto(userId, passwort, null);
+    }
+
+    public void loescheKonto(UUID userId, String passwort, String emailBestaetigung) {
         AppUser user = benutzer.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("Konto nicht gefunden."));
-        if (passwort == null || !passwortEncoder.matches(passwort, user.getPasswortHash())) {
-            throw new IllegalArgumentException("Das aktuelle Passwort ist falsch.");
+        if (istOidcKonto(user)) {
+            if (emailBestaetigung == null || !emailBestaetigung.trim().equalsIgnoreCase(user.getEmail())) {
+                throw new KontoLoeschungBestaetigungException();
+            }
+        } else if (passwort == null || !passwortEncoder.matches(passwort, user.getPasswortHash())) {
+            throw new KontoLoeschungBestaetigungException();
         }
 
         for (KontoLoeschungBeitrag beitrag : beitraege) {
@@ -80,6 +91,16 @@ public class KontoLoeschungService {
         user.setPositionTitel(null);
         user.setPlatformRolle(null);
         benutzer.save(user);
+    }
+
+    public boolean istOidcKonto(UUID userId) {
+        AppUser user = benutzer.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("Konto nicht gefunden."));
+        return istOidcKonto(user);
+    }
+
+    private boolean istOidcKonto(AppUser user) {
+        return SponsorplatzOidcUserService.OIDC_ONLY_PASSWORT_MARKER.equals(user.getPasswortHash());
     }
 
     private void beendeSitzungen(String email) {

@@ -1,6 +1,6 @@
 package ch.sponsorplatz.projekt;
 
-import ch.sponsorplatz.benutzer.KontoLoeschungBeitrag;
+import ch.sponsorplatz.benutzer.application.KontoLoeschungBeitrag;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 

@@ -55,7 +55,7 @@ public class OrganisationsLoeschauftragService {
         pruefeEigentum(organisation.getId(), userId);
         if (auftraege.existsByOrganisationIdAndStatus(
                 organisation.getId(), OrganisationsLoeschauftragStatus.OFFEN)) {
-            throw new IllegalStateException("Für diese Organisation liegt bereits ein offener Löschauftrag vor.");
+            throw new OrganisationsLoeschauftragBereitsOffenException();
         }
         auftraege.save(new OrganisationsLoeschauftrag(organisation.getId(), Instant.now(clock)));
     }
@@ -78,7 +78,7 @@ public class OrganisationsLoeschauftragService {
         OrganisationsLoeschauftrag auftrag = auftraege.findeNachIdFuerUpdate(auftragId)
                 .orElseThrow(() -> new NotFoundException("Löschauftrag nicht gefunden."));
         if (auftrag.getStatus() != OrganisationsLoeschauftragStatus.OFFEN) {
-            throw new IllegalStateException("Dieser Löschauftrag wurde bereits bearbeitet.");
+            throw new OrganisationsLoeschauftragBereitsBearbeitetException();
         }
         Organisation organisation = organisationen.findeNachIdFuerUpdate(auftrag.getOrganisationId())
                 .orElseThrow(() -> new NotFoundException("Organisation nicht gefunden."));

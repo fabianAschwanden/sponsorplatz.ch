@@ -19,6 +19,8 @@
         <nav style="display:flex; gap:0.75rem; margin-bottom:2rem; flex-wrap:wrap;">
             <a th:href="@{/admin/organisationen}" class="app-btn app-btn-ghost" th:text="#{admin.nav.organisationen}">Organisationen</a>
         </nav>
+        <div th:if="${fehlermeldungKey != null}" class="app-meldung fehler" role="alert"
+             th:text="#{${fehlermeldungKey}}"></div>
         <div th:if="${erfolgsMeldung != null}" class="app-meldung erfolg" th:text="${erfolgsMeldung}"></div>
         <p th:if="${#lists.isEmpty(loeschauftraege)}" class="app-muted" th:text="#{admin.orgLoeschung.keine}">Keine offenen Löschaufträge.</p>
         <section th:each="auftrag : ${loeschauftraege}" class="app-card">

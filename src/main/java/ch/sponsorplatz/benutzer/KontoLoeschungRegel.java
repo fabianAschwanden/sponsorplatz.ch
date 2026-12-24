@@ -9,13 +9,6 @@ public final class KontoLoeschungRegel {
     private KontoLoeschungRegel() {
     }
 
-    public static void pruefeLetzteEigentuemerschaft(boolean istLetzteEigentuemerschaft) {
-        if (istLetzteEigentuemerschaft) {
-            throw new IllegalStateException(
-                    "Übertrage zuerst die Eigentümerschaft oder verlange die Löschung der Organisation.");
-        }
-    }
-
     public static String pseudonymisiere(String text, String name, String email) {
         if (text == null) {
             return null;

@@ -16,6 +16,8 @@
                 <h1 th:text="#{orgLoeschung.titel}">Organisationslöschung verlangen</h1>
             </div>
         </header>
+        <div th:if="${fehlermeldungKey != null}" class="app-card" style="border-left:4px solid #dc2626;"
+             role="alert" th:text="#{${fehlermeldungKey}}"></div>
         <section class="app-card">
             <p th:text="#{orgLoeschung.hinweis}">Der Auftrag geht an die Plattform-Verwaltung. Die Organisation wird nicht sofort gelöscht.</p>
             <h2 th:text="#{orgLoeschung.engagements}">Engagements</h2>
