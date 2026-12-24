@@ -11,19 +11,16 @@ import java.time.Period;
 public class LeadAufbewahrungService {
 
     private final LeadAblage ablage;
-    private final LeadFunktionPort funktion;
     private final LeadProtokollPort protokoll;
     private final LeadZeitPort zeit;
     private final Period frist;
 
     public LeadAufbewahrungService(
             LeadAblage ablage,
-            LeadFunktionPort funktion,
             LeadProtokollPort protokoll,
             LeadZeitPort zeit,
             Period frist) {
         this.ablage = ablage;
-        this.funktion = funktion;
         this.protokoll = protokoll;
         this.zeit = zeit;
         this.frist = frist;
@@ -31,9 +28,6 @@ public class LeadAufbewahrungService {
 
     @Transactional
     public int bereinigeAbgelaufeneKontakte() {
-        if (!funktion.istAktiv()) {
-            return 0;
-        }
         int anzahl = ablage.loescheNeueKontakteVor(LeadAufbewahrung.stichtag(zeit.jetzt(), frist));
         protokoll.abgelaufeneKontakteGeloescht(anzahl);
         return anzahl;
