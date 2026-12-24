@@ -100,6 +100,22 @@ class SecurityConfigTest {
     }
 
     @Test
+    void kundeVerwendetDieDatenbankseiteWennDieBeispielseiteVorhandenIst() throws Exception {
+        when(vorteilsseiteService.findeOeffentlicheBeispielseite())
+                .thenReturn(Optional.of(new VorteilsseiteView(
+                        "Turnverein Musterdorf", "Versicherungspartnerin", "muster22", 0,
+                        List.of(), List.of(), false, true)));
+
+        String html = mockMvc.perform(get("/kunde/"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Robots-Tag", "noindex, nofollow"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("Turnverein Musterdorf", "/css/vorteilsseite-datenbank.css", "Beispiel")
+                .doesNotContain("/css/vorteilsseite.css");
+    }
+
+    @Test
     void freigegebeneVorteilsseiteIstOeffentlichUndNoindex() throws Exception {
         when(vorteilsseiteService.findeOeffentlicheSeite("abc23456"))
                 .thenReturn(Optional.of(new VorteilsseiteView(

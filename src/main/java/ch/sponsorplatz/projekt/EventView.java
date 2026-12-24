@@ -17,8 +17,15 @@ public record EventView(
         LocalDate datumEnde,
         Integer kapazitaet,
         String orgName,
-        String orgSlug
+        String orgSlug,
+        boolean beispiel
 ) {
+    public EventView(
+            UUID id, String name, String slug, String beschreibung, String ort, LocalDate datum,
+            LocalDate datumEnde, Integer kapazitaet, String orgName, String orgSlug) {
+        this(id, name, slug, beschreibung, ort, datum, datumEnde, kapazitaet, orgName, orgSlug, false);
+    }
+
     public static EventView von(Event event) {
         return new EventView(
                 event.getId(),
@@ -30,7 +37,8 @@ public record EventView(
                 event.getDatumEnde(),
                 event.getKapazitaet(),
                 event.getOrg().getName(),
-                event.getOrg().getSlug()
+                event.getOrg().getSlug(),
+                event.getOrg().isBeispiel()
         );
     }
 

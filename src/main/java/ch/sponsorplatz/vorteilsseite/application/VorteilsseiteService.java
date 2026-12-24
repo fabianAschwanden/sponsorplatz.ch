@@ -25,6 +25,8 @@ import java.util.UUID;
 @Service
 public class VorteilsseiteService {
 
+    public static final String BEISPIEL_KURZLINK = "muster22";
+
     private static final ZoneId ZEITZONE = ZoneId.of("Europe/Zurich");
     private static final String NEUTRALE_PARTNERIN = "Versicherungspartnerin";
 
@@ -62,6 +64,11 @@ public class VorteilsseiteService {
                 .filter(daten -> daten.seite().status() == VorteilsseiteStatus.FREIGEGEBEN)
                 .filter(daten -> daten.vereinOeffentlichSichtbar() && daten.partnerOeffentlichSichtbar())
                 .map(daten -> alsView(daten, false));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<VorteilsseiteView> findeOeffentlicheBeispielseite() {
+        return findeOeffentlicheSeite(BEISPIEL_KURZLINK);
     }
 
     @Transactional(readOnly = true)
@@ -392,7 +399,7 @@ public class VorteilsseiteService {
         return new VorteilsseiteView(
                 daten.vereinName(), partnerinAnzeige, daten.seite().kurzlink().wert(),
                 anzahlFuerAlle, einloesenSchritte(daten.seite().einloesenSchritte()),
-                vorteile, vorschau);
+                vorteile, vorschau, daten.vereinBeispiel());
     }
 
     private VorteilsseitePflegeView alsPflegeView(VorteilsseiteDaten daten, boolean istPartner) {

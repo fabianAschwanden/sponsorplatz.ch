@@ -1,6 +1,7 @@
 package ch.sponsorplatz.e2e;
 
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteAblage;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteService;
 import ch.sponsorplatz.vorteilsseite.domain.Kurzlink;
 import ch.sponsorplatz.vorteilsseite.domain.Vorteil;
 import ch.sponsorplatz.vorteilsseite.domain.VorteilArt;
@@ -68,6 +69,51 @@ public class VorteilsseiteSteps {
     @Angenommen("ich öffne die Beispiel-Vorteilsseite {string}")
     public void vorteilsseiteOeffnen(String pfad) throws Exception {
         antwort = mockMvc.perform(get(pfad)).andExpect(status().isOk()).andReturn();
+    }
+
+    @Wenn("ich die Beispiel-Vorteilsseite {string} öffne")
+    public void beispielVorteilsseiteOeffnen(String pfad) throws Exception {
+        vorteilsseiteOeffnen(pfad);
+    }
+
+    @Angenommen("die freigegebene Vorteilsseite des Turnvereins Musterdorf besteht")
+    public void musterdorfDemoVorteilsseiteAnlegen() {
+        UUID vereinId = UUID.randomUUID();
+        UUID partnerId = UUID.randomUUID();
+        UUID seiteId = UUID.randomUUID();
+        jdbc.update("""
+                insert into organisation (id, typ, name, slug, status, branche, beispiel)
+                values (?, 'VEREIN', 'Turnverein Musterdorf', ?, 'VERIFIED', 'SPORT', true)
+                """, vereinId, "turnverein-musterdorf-" + vereinId);
+        jdbc.update("""
+                insert into organisation (id, typ, name, slug, status, sponsor_branche, beispiel)
+                values (?, 'UNTERNEHMEN', 'Muster Agentur', ?, 'VERIFIED', 'ANDERE', true)
+                """, partnerId, "muster-agentur-" + partnerId);
+        Instant freigabe = Instant.now(clock);
+        List<Vorteil> beispiele = List.of(
+                beispielVorteil(seiteId, VorteilArt.RAHMENVERTRAG, "Gemeinsam bewegen", 0),
+                beispielVorteil(seiteId, VorteilArt.GUTHABEN_BEITRAG, "Unterstützung für den Vereinsbeitrag", 1),
+                beispielVorteil(seiteId, VorteilArt.PARTNERBETRIEBE, "Angebote bei Partnerbetrieben", 2),
+                beispielVorteil(seiteId, VorteilArt.AKTION, "Gemeinsam aktiv", 3),
+                beispielVorteil(seiteId, VorteilArt.ANLASS, "Begegnung am Turnfest", 4));
+        ablage.speichere(new Vorteilsseite(
+                seiteId, vereinId, partnerId, new Kurzlink(VorteilsseiteService.BEISPIEL_KURZLINK), false,
+                VorteilsseiteStatus.FREIGEGEBEN, freigabe, freigabe,
+                "Lies die Hinweise und melde dich beim Verein.", beispiele));
+    }
+
+    @Dann("zeigt die Datenbankseite den Turnverein als Beispiel")
+    public void datenbankSeiteIstAlsBeispielMarkiert() throws Exception {
+        assertThat(html()).contains(
+                "Turnverein Musterdorf", "data-weg-waehlen=\"partnerin\"",
+                "name=\"robots\" content=\"noindex, nofollow\"");
+        assertThat(html().split("class=\"beispiel-badge\"").length - 1).isEqualTo(6);
+        assertThat(html()).doesNotContain("Muster Agentur");
+    }
+
+    @Dann("ist der Bereich zum Weitergeben geöffnet")
+    public void weitergebenBereichIstOffen() throws Exception {
+        assertThat(html()).contains("id=\"kit\" open", "Für den Vereinsvorstand");
     }
 
     @Dann("ist die Beispielseite ohne Anmeldung erreichbar")
@@ -182,6 +228,11 @@ public class VorteilsseiteSteps {
                 .contains("Diese Seite prüft deinen Versicherungsstatus nicht. Das macht die Versicherung.");
     }
 
+    @Dann("trägt die Seite kein Beispiel-Badge")
+    public void echteSeiteHatKeinBeispielBadge() {
+        assertThat(dynamischeSeite).doesNotContain("class=\"beispiel-badge\"");
+    }
+
     private void legeVorteilsseiteAn(String kurzlink, boolean partnerinMitNamen) {
         legeVorteilsseiteAn(kurzlink, partnerinMitNamen, "Erster Einlöseschritt\nZweiter Einlöseschritt");
     }
@@ -214,6 +265,11 @@ public class VorteilsseiteSteps {
         ablage.speichere(new Vorteilsseite(
                 seiteId, vereinId, partnerId, new Kurzlink(kurzlink), partnerinMitNamen,
                 VorteilsseiteStatus.FREIGEGEBEN, freigabe, freigabe, einloesenSchritte, vorteile));
+    }
+
+    private Vorteil beispielVorteil(UUID seiteId, VorteilArt art, String titel, int position) {
+        return new Vorteil(UUID.randomUUID(), seiteId, art, titel, "Ein fiktiver Beispieltext.",
+                VorteilZielgruppe.ALLE, "Hinweis bei der Partnerin", "Hinweis für anderswo", null, position);
     }
 
     private void formularHatKeineSpeicherAdresse() throws Exception {

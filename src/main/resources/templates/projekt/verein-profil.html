@@ -40,6 +40,7 @@
     <!-- Health-Hero mit Branche-Chip -->
     <div class="verein-hero" style="margin-bottom:2rem;">
         <h1 th:text="${org.name()}">Vereinsname</h1>
+        <span class="beispiel-badge" th:if="${org.beispiel()}" th:text="#{demo.beispiel}">Beispiel</span>
         <div th:if="${org.branche()}" style="margin-top:0.5rem;">
             <a class="health-hero-chip"
                th:href="@{/marktplatz(branche=${org.branche().name()})}"

@@ -5,6 +5,7 @@ import ch.sponsorplatz.organisation.MitgliedschaftRepository;
 import ch.sponsorplatz.organisation.OrgTyp;
 import ch.sponsorplatz.organisation.Organisation;
 import ch.sponsorplatz.organisation.OrganisationRepository;
+import ch.sponsorplatz.benutzer.AppUserRepository;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketAnwendung;
 import ch.sponsorplatz.projekt.AssetTyp;
 import ch.sponsorplatz.projekt.EntityTyp;
@@ -14,6 +15,14 @@ import ch.sponsorplatz.projekt.ProjektRepository;
 import ch.sponsorplatz.projekt.SponsoringPaket;
 import ch.sponsorplatz.projekt.SponsoringPaketRepository;
 import ch.sponsorplatz.shared.config.BetriebsUmgebung;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteAblage;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteDaten;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteService;
+import ch.sponsorplatz.vorteilsseite.domain.VorteilArt;
+import ch.sponsorplatz.vorteilsseite.domain.VorteilsseiteStatus;
+import ch.sponsorplatz.projekt.EventRepository;
+import ch.sponsorplatz.sponsorart.application.SponsorArtAnwendung;
+import ch.sponsorplatz.sponsorart.domain.SponsorArt;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +33,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.test.context.support.WithUserDetails;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -69,10 +80,16 @@ class DemoSeedIT {
     private OrganisationRepository organisationen;
 
     @Autowired
+    private AppUserRepository benutzer;
+
+    @Autowired
     private DemoSeedRunner seed;
 
     @Autowired
     private ProjektRepository projekte;
+
+    @Autowired
+    private EventRepository events;
 
     @Autowired
     private MitgliedschaftRepository mitgliedschaften;
@@ -85,6 +102,15 @@ class DemoSeedIT {
 
     @Autowired
     private MedienAssetRepository medienAssets;
+
+    @Autowired
+    private VorteilsseiteAblage vorteilsseiten;
+
+    @Autowired
+    private SponsorArtAnwendung sponsorArten;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @Autowired
     private MockMvc mockMvc;
@@ -102,19 +128,147 @@ class DemoSeedIT {
                 .get().extracting(Organisation::getName).isEqualTo("Apotheke am Platz");
         assertThat(organisationen.findBySlug("bio-muster-foods"))
                 .get().extracting(Organisation::getName).isEqualTo("Bio Muster Foods");
-        assertThat(pakete.findAll()).hasSize(10).allSatisfy(paket ->
+        assertThat(pakete.findAll()).hasSize(12).allSatisfy(paket ->
                 assertThat(gegenleistungAnwendung.findeNachPaket(paket.getId()))
                         .hasSizeBetween(1, 3));
+    }
+
+    @Test
+    @DisplayName("Turnverein Musterdorf hat eine freigegebene Vorteilsseite mit Anlass und Beispielmarkierung")
+    void musterdorfDemoDatenSindVollstaendig() throws Exception {
+        Organisation verein = organisationen.findBySlug("turnverein-musterdorf").orElseThrow();
+        Organisation agentur = organisationen.findBySlug("muster-agentur").orElseThrow();
+        Organisation marke = organisationen.findBySlug("beispielmarke").orElseThrow();
+        Projekt projekt = projekte.findBySlug("turnfest-musterdorf").orElseThrow();
+        var event = events.findBySlug("turnfest-musterdorf").orElseThrow();
+        VorteilsseiteDaten seite = vorteilsseiten.findeNachKurzlink(VorteilsseiteService.BEISPIEL_KURZLINK)
+                .orElseThrow();
+
+        assertThat(verein.getName()).isEqualTo("Turnverein Musterdorf");
+        assertThat(verein.isBeispiel()).isTrue();
+        assertThat(agentur.isBeispiel()).isTrue();
+        var profil = sponsorArten.profil(
+                agentur.getSlug(), benutzer.findByEmail("demo@sponsorplatz.ch").orElseThrow().getId());
+        assertThat(profil.art()).isEqualTo(SponsorArt.AGENTUR);
+        assertThat(profil.markeId()).isEqualTo(marke.getId());
+        assertThat(projekt.getOrg().getId()).isEqualTo(verein.getId());
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*)
+                  FROM sponsoring_anfrage
+                 WHERE anfragender_org_id = ? AND empfaenger_org_id = ? AND status = 'ANGENOMMEN'
+                """, Long.class, agentur.getId(), verein.getId())).isEqualTo(1);
+        assertThat(pakete.findByProjektIdOrderBySortierungAsc(projekt.getId()))
+                .hasSize(2)
+                .allSatisfy(paket -> assertThat(gegenleistungAnwendung.uebersicht(paket.getId()).aktivierbar())
+                        .isTrue());
+        assertThat(gegenleistungAnwendung.findeNachPaket(
+                pakete.findByProjektIdOrderBySortierungAsc(projekt.getId()).getFirst().getId()))
+                .extracting(gegenleistung -> gegenleistung.aktiv())
+                .contains(true, false);
+        assertThat(event.getDatum()).isAfter(java.time.LocalDate.now());
+        assertThat(event.getOrt()).isEqualTo("Musterdorf");
+        assertThat(seite.seite().status()).isEqualTo(VorteilsseiteStatus.FREIGEGEBEN);
+        assertThat(seite.seite().partnerinMitNamen()).isFalse();
+        assertThat(seite.seite().freigabeVereinAm()).isNotNull();
+        assertThat(seite.seite().freigabePartnerAm()).isNotNull();
+        assertThat(seite.seite().vorteile()).extracting(vorteil -> vorteil.art())
+                .containsExactlyInAnyOrder(VorteilArt.values());
+
+        String html = mockMvc.perform(get("/kunde/?kunde=ja"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Robots-Tag", "noindex, nofollow"))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(html).contains("Turnverein Musterdorf", "class=\"beispiel-badge\"",
+                "data-weg-waehlen=\"partnerin\"", "/js/vorteilsseite-weiche.js")
+                .doesNotContain("Muster Agentur", "/css/vorteilsseite.css");
+        String teilenHtml = mockMvc.perform(get("/kunde/?fuer=vorstand"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(teilenHtml).contains("Turnverein Musterdorf", "id=\"kit\" open");
+    }
+
+    @Test
+    @WithUserDetails("demo@sponsorplatz.ch")
+    @DisplayName("Vereinsprofil und Marktplatz kennzeichnen Demo-Daten")
+    void oeffentlicheAnsichtenKennzeichnenDemoDaten() throws Exception {
+        String profil = mockMvc.perform(get("/vereine/turnverein-musterdorf"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(profil).contains("Turnverein Musterdorf", "class=\"beispiel-badge\"");
+    }
+
+    @Test
+    @WithUserDetails("demo@sponsorplatz.ch")
+    @DisplayName("Der Marktplatz kennzeichnet Demo-Projekte")
+    void marktplatzKennzeichnetDemoProjekte() throws Exception {
+        String html = mockMvc.perform(get("/marktplatz"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(html).contains("Turnfest im Musterdorf", "class=\"beispiel-badge\"");
     }
 
     @Test
     @DisplayName("Ein zweiter Lauf legt nichts doppelt an")
     void seedIstWiederholbar() {
         long vorher = medienAssets.count();
+        long organisationsVorher = organisationen.count();
+        long projekteVorher = projekte.count();
+        long paketeVorher = pakete.count();
+        long anlaesseVorher = events.count();
+        long anfragenVorher = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sponsoring_anfrage", Long.class);
+        long gegenleistungenVorher = jdbc.queryForObject("SELECT COUNT(*) FROM gegenleistung", Long.class);
+        long vorteileVorher = jdbc.queryForObject("SELECT COUNT(*) FROM vorteil", Long.class);
 
         seed.run();
 
         assertThat(medienAssets.count()).isEqualTo(vorher);
+        assertThat(organisationen.count()).isEqualTo(organisationsVorher);
+        assertThat(projekte.count()).isEqualTo(projekteVorher);
+        assertThat(pakete.count()).isEqualTo(paketeVorher);
+        assertThat(events.count()).isEqualTo(anlaesseVorher);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sponsoring_anfrage", Long.class))
+                .isEqualTo(anfragenVorher);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM gegenleistung", Long.class))
+                .isEqualTo(gegenleistungenVorher);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM vorteil", Long.class)).isEqualTo(vorteileVorher);
+    }
+
+    @Test
+    @DisplayName("Der Seed ergänzt fehlende Gegenleistungen, den Beispielanlass und die Vorteilsseite idempotent")
+    void seedErgaenztBestehendeDemodaten() {
+        Projekt projekt = projekte.findBySlug("turnfest-musterdorf").orElseThrow();
+        SponsoringPaket paket = pakete.findByProjektIdOrderBySortierungAsc(projekt.getId()).getFirst();
+        Projekt bestaendesProjekt = projekte.findBySlug("sommerfest-2026").orElseThrow();
+        SponsoringPaket bestehendesPaket =
+                pakete.findByProjektIdOrderBySortierungAsc(bestaendesProjekt.getId()).getFirst();
+        jdbc.update("DELETE FROM gegenleistung WHERE paket_id = ?", paket.getId());
+        jdbc.update("DELETE FROM gegenleistung WHERE paket_id = ?", bestehendesPaket.getId());
+        jdbc.update("""
+                DELETE FROM vorteil
+                 WHERE vorteilsseite_id = (SELECT id FROM vorteilsseite WHERE kurzlink = ?)
+                """, VorteilsseiteService.BEISPIEL_KURZLINK);
+        jdbc.update("DELETE FROM vorteilsseite WHERE kurzlink = ?", VorteilsseiteService.BEISPIEL_KURZLINK);
+        jdbc.update("DELETE FROM event WHERE slug = ?", "turnfest-musterdorf");
+
+        seed.run();
+        assertThat(gegenleistungAnwendung.findeNachPaket(paket.getId())).isNotEmpty();
+        assertThat(gegenleistungAnwendung.findeNachPaket(bestehendesPaket.getId())).isNotEmpty();
+        assertThat(events.findBySlug("turnfest-musterdorf")).isPresent();
+        assertThat(vorteilsseiten.findeNachKurzlink(VorteilsseiteService.BEISPIEL_KURZLINK)).isPresent();
+        long vorteileNachErgaenzung = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM vorteil WHERE vorteilsseite_id = "
+                        + "(SELECT id FROM vorteilsseite WHERE kurzlink = ?)",
+                Long.class, VorteilsseiteService.BEISPIEL_KURZLINK);
+        long anlaesseNachErgaenzung = events.count();
+
+        seed.run();
+
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM vorteil WHERE vorteilsseite_id = "
+                        + "(SELECT id FROM vorteilsseite WHERE kurzlink = ?)",
+                Long.class, VorteilsseiteService.BEISPIEL_KURZLINK)).isEqualTo(vorteileNachErgaenzung);
+        assertThat(events.count()).isEqualTo(anlaesseNachErgaenzung);
     }
 
     @Test

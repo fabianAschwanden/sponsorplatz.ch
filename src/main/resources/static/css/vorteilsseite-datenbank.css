@@ -18,6 +18,17 @@
   font-weight: 700;
 }
 
+.beispiel-badge {
+  display: inline-flex;
+  width: fit-content;
+  padding: 6px 12px;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
 .vorteilsseite-anzahl {
   display: flex;
   align-items: baseline;

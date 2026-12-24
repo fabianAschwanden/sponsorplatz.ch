@@ -13,6 +13,15 @@ import ch.sponsorplatz.projekt.*;
 import ch.sponsorplatz.sponsorart.application.SponsorArtAnwendung;
 import ch.sponsorplatz.sponsorart.domain.SponsorArt;
 import ch.sponsorplatz.sponsorart.domain.MarkenProgramm;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteAblage;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteDaten;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteService;
+import ch.sponsorplatz.vorteilsseite.domain.Kurzlink;
+import ch.sponsorplatz.vorteilsseite.domain.Vorteil;
+import ch.sponsorplatz.vorteilsseite.domain.VorteilArt;
+import ch.sponsorplatz.vorteilsseite.domain.VorteilZielgruppe;
+import ch.sponsorplatz.vorteilsseite.domain.Vorteilsseite;
+import ch.sponsorplatz.vorteilsseite.domain.VorteilsseiteStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
@@ -28,6 +37,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -43,6 +53,14 @@ public class DemoSeedRunner implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DemoSeedRunner.class);
     private static final String IDEMPOTENZ_SLUG = "fc-beispiel-zuerich";
+    private static final String MUSTERDORF_SLUG = "turnverein-musterdorf";
+    private static final String MUSTER_AGENTUR_SLUG = "muster-agentur";
+    private static final String MUSTERDORF_PROJEKT_SLUG = "turnfest-musterdorf";
+    private static final String MUSTERDORF_EVENT_SLUG = "turnfest-musterdorf";
+    private static final List<String> DEMO_ORGANISATIONS_SLUGS = List.of(
+            "fc-beispiel-zuerich", "rehafit-bern", "mindbalance-luzern", "vitafresh-basel",
+            "selbsthilfe-aargau", "muster-versicherung", "apotheke-am-platz", "bio-muster-foods",
+            "beispielmarke", "toppharm-apotheken", "biosuisse-foods");
     static final List<DemoOrganisationUmbenennung> DEMO_ORGANISATIONS_UMBENENNUNGEN = List.of(
             new DemoOrganisationUmbenennung("toppharm-apotheken", "Apotheke am Platz", "apotheke-am-platz"),
             new DemoOrganisationUmbenennung("biosuisse-foods", "Bio Muster Foods", "bio-muster-foods")
@@ -80,6 +98,8 @@ public class DemoSeedRunner implements CommandLineRunner {
     private final MedienAssetService medienAssetService;
     private final PasswordEncoder encoder;
     private final SponsorArtAnwendung sponsorArtAnwendung;
+    private final EventRepository eventRepository;
+    private final VorteilsseiteAblage vorteilsseiteAblage;
 
     public DemoSeedRunner(AppUserRepository userRepository,
                           OrganisationRepository orgRepository,
@@ -90,7 +110,9 @@ public class DemoSeedRunner implements CommandLineRunner {
                           GegenleistungPaketAnwendung gegenleistungAnwendung,
                           MedienAssetService medienAssetService,
                           PasswordEncoder encoder,
-                          SponsorArtAnwendung sponsorArtAnwendung) {
+                          SponsorArtAnwendung sponsorArtAnwendung,
+                          EventRepository eventRepository,
+                          VorteilsseiteAblage vorteilsseiteAblage) {
         this.userRepository = userRepository;
         this.orgRepository = orgRepository;
         this.mitgliedschaftRepository = mitgliedschaftRepository;
@@ -101,6 +123,8 @@ public class DemoSeedRunner implements CommandLineRunner {
         this.medienAssetService = medienAssetService;
         this.encoder = encoder;
         this.sponsorArtAnwendung = sponsorArtAnwendung;
+        this.eventRepository = eventRepository;
+        this.vorteilsseiteAblage = vorteilsseiteAblage;
     }
 
     @Override
@@ -111,8 +135,11 @@ public class DemoSeedRunner implements CommandLineRunner {
             log.info("DEMO-Seed: Daten existieren bereits (Slug {} vorhanden) — übersprungen.", IDEMPOTENZ_SLUG);
         }
 
+        markiereBekannteDemoOrganisationen();
         benenneDemoOrganisationenUm();
         erstelleDemoSponsorArten();
+        erstelleDemoVorteilsseite();
+        ergaenzeFehlendeDemoGegenleistungen();
         erstelleDemoBilder();
     }
 
@@ -125,6 +152,7 @@ public class DemoSeedRunner implements CommandLineRunner {
         Organisation marke = orgRepository.findBySlug("beispielmarke")
                 .orElseGet(() -> erstelleSponsor("Beispielmarke", "beispielmarke", SponsorBranche.ANDERE,
                         "Neutrale Beispielmarke mit Programmen für den Demo-Betrieb."));
+        markiereAlsBeispiel(marke);
         sponsorArtAnwendung.speichereProfil(
                 marke.getSlug(), SponsorArt.MARKE, null, java.util.Set.of(), demoAdmin.getId());
         sponsorArtAnwendung.setzePilotZugang(marke.getId(), true, demoAdmin.getId());
@@ -151,6 +179,12 @@ public class DemoSeedRunner implements CommandLineRunner {
                 .orElseThrow(() -> new IllegalStateException("Demo-Agentur fehlt."));
         Organisation lokalerPartner = orgRepository.findBySlug("apotheke-am-platz")
                 .orElseThrow(() -> new IllegalStateException("Demo-Partner fehlt."));
+        Optional<Organisation> musterAgentur = orgRepository.findBySlug(MUSTER_AGENTUR_SLUG);
+        if (musterAgentur.isEmpty()) {
+            musterAgentur = Optional.of(erstelleSponsor(
+                    "Muster Agentur", MUSTER_AGENTUR_SLUG, SponsorBranche.ANDERE,
+                    "Fiktive Agentur für Beispielprojekte."));
+        }
         List<ch.sponsorplatz.sponsorart.application.SponsorRegionPort.RegionDaten> regionen =
                 sponsorArtAnwendung.regionen();
         if (regionen.isEmpty()) {
@@ -166,12 +200,258 @@ public class DemoSeedRunner implements CommandLineRunner {
                 agentur.getSlug(), java.util.Set.copyOf(programmIds), demoAdmin.getId());
         sponsorArtAnwendung.speichereTeilnahmen(
                 lokalerPartner.getSlug(), java.util.Set.copyOf(programmIds), demoAdmin.getId());
+        musterAgentur.filter(Organisation::isBeispiel).ifPresent(organisation -> {
+            sponsorArtAnwendung.speichereProfil(
+                    organisation.getSlug(), SponsorArt.AGENTUR, marke.getId(),
+                    java.util.Set.of(regionen.getFirst().id()), demoAdmin.getId());
+            sponsorArtAnwendung.speichereTeilnahmen(
+                    organisation.getSlug(), java.util.Set.copyOf(programmIds), demoAdmin.getId());
+            erstelleMitgliedschaftWennFehlt(demoAdmin, organisation);
+        });
+    }
+
+    private void markiereBekannteDemoOrganisationen() {
+        for (String slug : DEMO_ORGANISATIONS_SLUGS) {
+            orgRepository.findBySlug(slug).ifPresent(this::markiereAlsBeispiel);
+        }
+    }
+
+    private void markiereAlsBeispiel(Organisation organisation) {
+        if (!organisation.isBeispiel()) {
+            organisation.setBeispiel(true);
+            orgRepository.save(organisation);
+        }
+    }
+
+    private void erstelleDemoVorteilsseite() {
+        AppUser demoAdmin = userRepository.findByEmail("demo@sponsorplatz.ch").orElse(null);
+        if (demoAdmin == null) {
+            log.warn("DEMO-Vorteilsseite übersprungen: Demo-Verwaltung fehlt.");
+            return;
+        }
+        Optional<Organisation> vorhandenerVerein = orgRepository.findBySlug(MUSTERDORF_SLUG);
+        if (vorhandenerVerein.isPresent() && !vorhandenerVerein.get().isBeispiel()) {
+            log.warn("DEMO-Vorteilsseite übersprungen: Der vorgesehene Verein ist nicht als Beispiel markiert.");
+            return;
+        }
+        Organisation verein = vorhandenerVerein.orElseGet(() -> erstelleVerein(
+                "Turnverein Musterdorf", MUSTERDORF_SLUG, Branche.SPORT,
+                "Fiktiver Verein für Turnen und gemeinschaftliche Bewegung."));
+        Optional<Organisation> partner = orgRepository.findBySlug(MUSTER_AGENTUR_SLUG)
+                .filter(Organisation::isBeispiel);
+        if (partner.isEmpty()) {
+            log.warn("DEMO-Vorteilsseite übersprungen: Die Beispiel-Agentur fehlt.");
+            return;
+        }
+        Optional<VorteilsseiteDaten> belegterKurzlink =
+                vorteilsseiteAblage.findeNachKurzlink(VorteilsseiteService.BEISPIEL_KURZLINK);
+        if (belegterKurzlink
+                .filter(daten -> daten.seite().vereinId().equals(verein.getId()))
+                .isPresent()) {
+            return;
+        }
+        if (belegterKurzlink.isPresent()) {
+            log.warn("DEMO-Vorteilsseite übersprungen: Der vorgesehene Kurzlink ist bereits belegt.");
+            return;
+        }
+
+        erstelleMitgliedschaftWennFehlt(demoAdmin, verein);
+        Optional<Projekt> projekt = erstelleMusterDorfProjekt(verein);
+        if (projekt.isEmpty() || !erstelleMusterDorfEvent(verein)) {
+            return;
+        }
+        erstelleMusterDorfVerbindung(partner.get(), verein, projekt.get());
+        Instant freigabe = Instant.now();
+        UUID seiteId = UUID.randomUUID();
+        List<Vorteil> vorteile = beispielVorteile(seiteId);
+        Vorteilsseite entwurf = new Vorteilsseite(
+                seiteId, verein.getId(), partner.get().getId(),
+                new Kurzlink(VorteilsseiteService.BEISPIEL_KURZLINK), false,
+                VorteilsseiteStatus.ENTWURF, null, null,
+                "Wähle einen Vorteil aus und lies die Hinweise dazu.\n"
+                        + "Melde dich bei der im Vorteil genannten Stelle.\n"
+                        + "Zeige bei Bedarf die Informationen auf dieser Seite vor.",
+                vorteile);
+        Vorteilsseite freigegeben = entwurf.erteileFreigabe(true, freigabe).erteileFreigabe(false, freigabe);
+        vorteilsseiteAblage.speichere(freigegeben);
+    }
+
+    private List<Vorteil> beispielVorteile(UUID seiteId) {
+        return List.of(
+                vorteil(seiteId, VorteilArt.RAHMENVERTRAG, "Gemeinsam in Bewegung",
+                        "Ein Rahmen für gemeinsame Angebote rund um Bewegung im Vereinsalltag.",
+                        VorteilZielgruppe.ALLE, "Frage nach den aktuellen Möglichkeiten.",
+                        "Die Informationen gelten für alle Vereinsmitglieder."),
+                vorteil(seiteId, VorteilArt.GUTHABEN_BEITRAG, "Unterstützung für den Vereinsbeitrag",
+                        "Ein Beispielangebot, das den Zugang zum Verein erleichtern kann.",
+                        VorteilZielgruppe.VERSICHERTE, "Lies die Teilnahmehinweise vor der Anfrage.",
+                        "Erkundige dich beim Verein nach weiteren Möglichkeiten."),
+                vorteil(seiteId, VorteilArt.PARTNERBETRIEBE, "Angebote bei Partnerbetrieben",
+                        "Entdecke Angebote bei den Partnerbetrieben des Vereins.",
+                        VorteilZielgruppe.ALLE, "Nenne bei der Kontaktaufnahme den Verein.",
+                        "Frage den Betrieb direkt nach dem Angebot."),
+                vorteil(seiteId, VorteilArt.AKTION, "Gemeinsam aktiv",
+                        "Der Verein lädt zu gemeinsamen Bewegungsangeboten ein.",
+                        VorteilZielgruppe.ALLE, "Melde dich über die im Verein genannten Wege an.",
+                        "Die Aktion steht auch ohne Partnerstatus offen."),
+                vorteil(seiteId, VorteilArt.ANLASS, "Begegnung am Turnfest",
+                        "Lerne den Verein und seine Angebote am Turnfest kennen.",
+                        VorteilZielgruppe.ALLE, "Informiere dich beim Verein über die Teilnahme.",
+                        "Besuche den Anlass und komm mit dem Verein ins Gespräch."));
+    }
+
+    private Vorteil vorteil(
+            UUID seiteId, VorteilArt art, String titel, String kurztext, VorteilZielgruppe zielgruppe,
+            String hinweisPartnerin, String hinweisAnderswo) {
+        return new Vorteil(UUID.randomUUID(), seiteId, art, titel, kurztext, zielgruppe,
+                hinweisPartnerin, hinweisAnderswo, null, art.ordinal());
+    }
+
+    private Optional<Projekt> erstelleMusterDorfProjekt(Organisation verein) {
+        Optional<Projekt> vorhandenesProjekt = projektRepository.findBySlug(MUSTERDORF_PROJEKT_SLUG);
+        if (vorhandenesProjekt.isPresent()
+                && !vorhandenesProjekt.get().getOrg().getId().equals(verein.getId())) {
+            log.warn("DEMO-Projekt übersprungen: Der vorgesehene Projekt-Slug gehört nicht zum Beispielverein.");
+            return Optional.empty();
+        }
+        Projekt projekt = vorhandenesProjekt.orElseGet(() -> erstelleProjekt(
+                        verein, "Turnfest im Musterdorf", MUSTERDORF_PROJEKT_SLUG, "Turnen",
+                        "Musterdorf", "Ein fiktiver Anlass für Bewegung und Begegnung im Verein.",
+                        LocalDate.now().plusMonths(3), LocalDate.now().plusMonths(3).plusDays(1)));
+        List<SponsoringPaket> vorhandenePakete =
+                paketRepository.findByProjektIdOrderBySortierungAsc(projekt.getId());
+        if (vorhandenePakete.stream().noneMatch(paket -> paket.getName().equals("Begegnung ermöglichen"))) {
+            erstelleDemoPaket(projekt, "Begegnung ermöglichen", 0);
+        }
+        if (vorhandenePakete.stream().noneMatch(paket -> paket.getName().equals("Gemeinsam bewegen"))) {
+            erstelleDemoPaket(projekt, "Gemeinsam bewegen", 1);
+        }
+        return Optional.of(projekt);
+    }
+
+    private void erstelleDemoPaket(Projekt projekt, String name, int nummer) {
+        SponsoringPaket paket = new SponsoringPaket();
+        paket.setProjekt(projekt);
+        paket.setName(name);
+        paket.setBeschreibung("Fiktives Beispielpaket mit Begegnungen im Vereinsumfeld.");
+        paket.setPreisChf(new BigDecimal("750.00"));
+        paket.setSortierung(nummer);
+        paket.setAktiv(true);
+        SponsoringPaket gespeichert = paketRepository.save(paket);
+        gegenleistungAnwendung.speichere(gespeichert.getId(), musterDorfGegenleistungen(nummer));
+    }
+
+    private boolean erstelleMusterDorfEvent(Organisation verein) {
+        Optional<Event> vorhandenesEvent = eventRepository.findBySlug(MUSTERDORF_EVENT_SLUG);
+        if (vorhandenesEvent.isPresent()) {
+            if (!vorhandenesEvent.get().getOrg().getId().equals(verein.getId())) {
+                log.warn("DEMO-Anlass übersprungen: Der vorgesehene Anlass-Slug gehört nicht zum Beispielverein.");
+                return false;
+            }
+            return true;
+        }
+        Event event = new Event();
+        event.setOrg(verein);
+        event.setName("Turnfest im Musterdorf");
+        event.setSlug(MUSTERDORF_EVENT_SLUG);
+        event.setBeschreibung("Fiktives Vereinsfest für Bewegung und Begegnung.");
+        event.setOrt("Musterdorf");
+        event.setDatum(LocalDate.now().plusMonths(3));
+        event.setDatumEnde(event.getDatum().plusDays(1));
+        eventRepository.save(event);
+        return true;
+    }
+
+    private void erstelleMusterDorfVerbindung(Organisation partner, Organisation verein, Projekt projekt) {
+        boolean bereitsVerbunden = anfrageRepository
+                .findByAnfragenderOrgIdAndStatusOrderByCreatedAtDesc(
+                        partner.getId(), AnfrageStatus.ANGENOMMEN, List.of(OrgStatus.VERIFIED, OrgStatus.ACTIVE))
+                .stream()
+                .anyMatch(anfrage -> anfrage.getEmpfaengerOrg().getId().equals(verein.getId()));
+        if (bereitsVerbunden) {
+            return;
+        }
+
+        SponsoringPaket paket = paketRepository.findByProjektIdOrderBySortierungAsc(projekt.getId()).stream()
+                .filter(paketKandidat -> paketKandidat.getName().equals("Gemeinsam bewegen"))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("Demo-Paket für die Muster-Verbindung fehlt."));
+        SponsoringAnfrage anfrage = new SponsoringAnfrage();
+        anfrage.setPaket(paket);
+        anfrage.setAnfragenderOrg(partner);
+        anfrage.setEmpfaengerOrg(verein);
+        anfrage.setStatus(AnfrageStatus.ANGENOMMEN);
+        anfrage.setNachricht("Fiktive Zusammenarbeit rund um den Vereinsanlass.");
+        anfrage.setAntwort("Die Partnerschaft ist bestätigt.");
+        anfrage.setBeantwortetAm(Instant.now());
+        anfrageRepository.save(anfrage);
+    }
+
+    private void ergaenzeFehlendeDemoGegenleistungen() {
+        for (int i = 0; i < PROJEKT_BILDER.size(); i++) {
+            Projekt projekt = projektRepository.findBySlug(PROJEKT_BILDER.get(i)).orElse(null);
+            if (projekt == null || !projekt.getOrg().isBeispiel()) {
+                continue;
+            }
+            for (SponsoringPaket paket : paketRepository.findByProjektIdOrderBySortierungAsc(projekt.getId())) {
+                ergaenzeGegenleistungen(paket, i);
+            }
+        }
+        projektRepository.findBySlug(MUSTERDORF_PROJEKT_SLUG)
+                .filter(projekt -> projekt.getOrg().isBeispiel())
+                .ifPresent(projekt -> {
+                    List<SponsoringPaket> pakete =
+                            paketRepository.findByProjektIdOrderBySortierungAsc(projekt.getId());
+                    for (int i = 0; i < pakete.size(); i++) {
+                        ergaenzeGegenleistungen(pakete.get(i), musterDorfGegenleistungen(i));
+                    }
+                });
+    }
+
+    private void ergaenzeGegenleistungen(SponsoringPaket paket, int nummer) {
+        ergaenzeGegenleistungen(paket, gegenleistungBeispiele(nummer));
+    }
+
+    private void ergaenzeGegenleistungen(SponsoringPaket paket, List<GegenleistungEingabe> beispiele) {
+        List<ch.sponsorplatz.gegenleistung.application.GegenleistungView> vorhanden =
+                gegenleistungAnwendung.findeNachPaket(paket.getId());
+        List<String> vorhandeneCodes = vorhanden.stream()
+                .map(ch.sponsorplatz.gegenleistung.application.GegenleistungView::typCode)
+                .toList();
+        List<GegenleistungEingabe> zusammen = new ArrayList<>(vorhanden.stream()
+                .map(g -> new GegenleistungEingabe(
+                        g.typCode(), g.reichweitePersonen(), g.reichweiteText(), g.verfuegbarkeit()))
+                .toList());
+        beispiele.stream()
+                .filter(g -> !vorhandeneCodes.contains(g.typCode()))
+                .forEach(zusammen::add);
+        if (zusammen.size() != vorhanden.size()) {
+            gegenleistungAnwendung.speichere(paket.getId(), zusammen);
+        }
+    }
+
+    private List<GegenleistungEingabe> musterDorfGegenleistungen(int nummer) {
+        return nummer == 0
+                ? List.of(
+                        new GegenleistungEingabe("stand", 40, "Besuchende vor Ort", "Am Turnfest"),
+                        new GegenleistungEingabe("bande", 80, "Besuchende am Platz", "Während des Anlasses"))
+                : List.of(
+                        new GegenleistungEingabe("schnuppertraining", 20, "Interessierte", "Nach Vereinbarung"),
+                        new GegenleistungEingabe("website", 300, "Besuchende der Vereinsseite", "Während der Saison"));
+    }
+
+    private void erstelleMitgliedschaftWennFehlt(AppUser user, Organisation organisation) {
+        if (user.getId() != null
+                && !mitgliedschaftRepository.existsByUserIdAndOrgId(user.getId(), organisation.getId())) {
+            erstelleMitgliedschaft(user, organisation, Rolle.ORG_OWNER);
+        }
     }
 
     private void benenneDemoOrganisationenUm() {
         for (DemoOrganisationUmbenennung umbenennung : DEMO_ORGANISATIONS_UMBENENNUNGEN) {
             var organisation = orgRepository.findBySlug(umbenennung.alterSlug());
-            if (organisation.isEmpty() || orgRepository.existsBySlug(umbenennung.neuerSlug())) {
+            if (organisation.isEmpty() || !organisation.get().isBeispiel()
+                    || orgRepository.existsBySlug(umbenennung.neuerSlug())) {
                 continue;
             }
 
@@ -276,14 +556,22 @@ public class DemoSeedRunner implements CommandLineRunner {
     private void erstelleDemoBilder() {
         for (String slug : PROJEKT_BILDER) {
             projektRepository.findBySlug(slug).ifPresentOrElse(
-                    projekt -> erstelleBildWennFehlt("projekte", slug, ".jpg", EntityTyp.PROJEKT,
-                            projekt.getId(), AssetTyp.COVER),
+                    projekt -> {
+                        if (projekt.getOrg().isBeispiel()) {
+                            erstelleBildWennFehlt("projekte", slug, ".jpg", EntityTyp.PROJEKT,
+                                    projekt.getId(), AssetTyp.COVER);
+                        }
+                    },
                     () -> log.warn("DEMO-Bild übersprungen: Projekt-Slug {} fehlt.", slug));
         }
         for (String slug : ORGANISATIONS_BILDER) {
             orgRepository.findBySlug(slug).ifPresentOrElse(
-                    organisation -> erstelleBildWennFehlt("organisationen", slug, ".svg", EntityTyp.ORGANISATION,
-                            organisation.getId(), AssetTyp.LOGO),
+                    organisation -> {
+                        if (organisation.isBeispiel()) {
+                            erstelleBildWennFehlt("organisationen", slug, ".svg", EntityTyp.ORGANISATION,
+                                    organisation.getId(), AssetTyp.LOGO);
+                        }
+                    },
                     () -> log.warn("DEMO-Bild übersprungen: Organisations-Slug {} fehlt.", slug));
         }
     }
@@ -340,6 +628,7 @@ public class DemoSeedRunner implements CommandLineRunner {
         org.setBranche(branche);
         org.setBeschreibung(beschreibung);
         org.setStatus(OrgStatus.VERIFIED);
+        org.setBeispiel(true);
         return orgRepository.save(org);
     }
 
@@ -353,6 +642,7 @@ public class DemoSeedRunner implements CommandLineRunner {
         org.setSponsorBranche(sponsorBranche);
         org.setBeschreibung(beschreibung);
         org.setStatus(OrgStatus.VERIFIED);
+        org.setBeispiel(true);
         return orgRepository.save(org);
     }
 
@@ -388,7 +678,12 @@ public class DemoSeedRunner implements CommandLineRunner {
         paket.setPreisChf(new BigDecimal("5000.00"));
         paket.setAktiv(true);
         SponsoringPaket gespeichert = paketRepository.save(paket);
-        List<GegenleistungEingabe> beispiele = switch (nummer % 3) {
+        gegenleistungAnwendung.speichere(gespeichert.getId(), gegenleistungBeispiele(nummer));
+        return gespeichert;
+    }
+
+    private List<GegenleistungEingabe> gegenleistungBeispiele(int nummer) {
+        return switch (nummer % 3) {
             case 0 -> List.of(
                     new GegenleistungEingabe("stand", 500, "Gäste am Anlass", "1 Standaktion pro Anlass"));
             case 1 -> List.of(
@@ -399,8 +694,6 @@ public class DemoSeedRunner implements CommandLineRunner {
                     new GegenleistungEingabe("mitgliedervorteil", 200, "Mitglieder", "Während der Saison"),
                     new GegenleistungEingabe("website", 1000, "Website-Aufrufe", "Ganzjährig"));
         };
-        gegenleistungAnwendung.speichere(gespeichert.getId(), beispiele);
-        return gespeichert;
     }
 
     private void erstelleAnfrage(SponsoringPaket paket, Organisation anfragender, Organisation empfaenger,

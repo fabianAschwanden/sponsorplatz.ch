@@ -1,0 +1,2 @@
+ALTER TABLE organisation
+    ADD COLUMN beispiel BOOLEAN NOT NULL DEFAULT FALSE;
