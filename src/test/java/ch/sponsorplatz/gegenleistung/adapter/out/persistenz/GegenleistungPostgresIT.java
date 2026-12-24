@@ -1,10 +1,17 @@
 package ch.sponsorplatz.gegenleistung.adapter.out.persistenz;
 
+import ch.sponsorplatz.gegenleistung.application.AktivierbarkeitsFilter;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungEingabe;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketAnwendung;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungView;
 import ch.sponsorplatz.gegenleistung.domain.GegenleistungPaket;
+import ch.sponsorplatz.projekt.SponsoringPaket;
 import ch.sponsorplatz.shared.config.BetriebsUmgebung;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,6 +21,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -37,6 +45,8 @@ class GegenleistungPostgresIT {
 
     @Autowired private JdbcTemplate jdbc;
     @Autowired private GegenleistungPaketAnwendung anwendung;
+    @Autowired private AktivierbarkeitsFilter aktivierbarkeitsFilter;
+    @Autowired private EntityManager entityManager;
 
     @BeforeEach
     void bereinigeDaten() {
@@ -93,7 +103,7 @@ class GegenleistungPostgresIT {
     }
 
     @Test
-    void sammelabfrageStimmtMitDerDomainRegelFuerDieselbenPaketeUeberein() {
+    void criteriaFilterStimmtMitDerDomainRegelFuerDieselbenPaketeUeberein() {
         UUID aktivierbar = legePaketAn();
         UUID passiv = legePaketAn();
         anwendung.speichere(aktivierbar,
@@ -102,7 +112,12 @@ class GegenleistungPostgresIT {
                 List.of(new GegenleistungEingabe("bande", 50, null, "Saison")));
 
         List<UUID> paketIds = List.of(aktivierbar, passiv);
-        Set<UUID> abfrage = anwendung.findeAktivierbarePaketIds(paketIds);
+        CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+        CriteriaQuery<UUID> query = cb.createQuery(UUID.class);
+        Root<SponsoringPaket> paket = query.from(SponsoringPaket.class);
+        Predicate filter = aktivierbarkeitsFilter.hatAktiveGegenleistung(paket.get("id"), query, cb);
+        Set<UUID> abfrage = new HashSet<>(entityManager.createQuery(
+                query.select(paket.get("id")).where(filter)).getResultList());
         Set<UUID> domain = paketIds.stream()
                 .filter(paketId -> GegenleistungPaket.berechneAktivierbarkeit(
                         anwendung.findeNachPaket(paketId).stream().map(GegenleistungView::aktiv).toList())

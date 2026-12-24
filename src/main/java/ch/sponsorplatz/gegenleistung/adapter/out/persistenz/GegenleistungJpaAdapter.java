@@ -1,21 +1,27 @@
 package ch.sponsorplatz.gegenleistung.adapter.out.persistenz;
 
+import ch.sponsorplatz.gegenleistung.application.AktivierbarkeitsFilter;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungAblage;
 import ch.sponsorplatz.gegenleistung.domain.Gegenleistung;
 import ch.sponsorplatz.gegenleistung.domain.GegenleistungPaket;
 import ch.sponsorplatz.gegenleistung.domain.GegenleistungTyp;
+import jakarta.persistence.criteria.CommonAbstractCriteria;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Repository
-public class GegenleistungJpaAdapter implements GegenleistungAblage {
+public class GegenleistungJpaAdapter implements GegenleistungAblage, AktivierbarkeitsFilter {
 
     private final GegenleistungRepository gegenleistungen;
     private final GegenleistungTypRepository typen;
@@ -54,13 +60,16 @@ public class GegenleistungJpaAdapter implements GegenleistungAblage {
     }
 
     @Override
-    @Transactional(readOnly = true)
-    public Set<UUID> findeAktivierbarePaketIds(List<UUID> paketIds) {
-        if (paketIds == null || paketIds.isEmpty()) {
-            return Set.of();
-        }
+    public Predicate hatAktiveGegenleistung(
+            Expression<UUID> paketId, CommonAbstractCriteria abfrage, CriteriaBuilder cb) {
+        Subquery<Integer> aktiveGegenleistung = abfrage.subquery(Integer.class);
+        Root<GegenleistungEntity> gegenleistung = aktiveGegenleistung.from(GegenleistungEntity.class);
+        aktiveGegenleistung.select(cb.literal(1))
+                .where(
+                        cb.equal(gegenleistung.get("paketId"), paketId),
+                        cb.isTrue(gegenleistung.join("typ").get("aktiv")));
         // Entspricht der Domain-Regel GegenleistungPaket.berechneAktivierbarkeit: mindestens eine aktive Leistung.
-        return Set.copyOf(gegenleistungen.findeAktivierbarePaketIds(paketIds));
+        return cb.exists(aktiveGegenleistung);
     }
 
     @Override

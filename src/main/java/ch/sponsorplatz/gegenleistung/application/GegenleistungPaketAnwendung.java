@@ -4,7 +4,6 @@ import ch.sponsorplatz.gegenleistung.domain.GegenleistungCode;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -16,8 +15,6 @@ public interface GegenleistungPaketAnwendung {
     List<GegenleistungView> findeNachPaket(UUID paketId);
 
     Map<UUID, List<GegenleistungView>> findeAktiveNachPaketen(List<UUID> paketIds);
-
-    Set<UUID> findeAktivierbarePaketIds(List<UUID> paketIds);
 
     void speichere(UUID paketId, List<GegenleistungEingabe> eingaben);
 

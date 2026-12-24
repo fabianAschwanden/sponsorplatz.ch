@@ -1,5 +1,6 @@
 package ch.sponsorplatz.projekt;
 
+import ch.sponsorplatz.gegenleistung.application.AktivierbarkeitsFilter;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketAnwendung;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungView;
 import ch.sponsorplatz.organisation.MitgliedschaftRepository;
@@ -20,7 +21,6 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -33,7 +33,6 @@ import java.util.stream.Collectors;
 public class PaketsucheService {
 
     private static final int SEITENGROESSE = 20;
-    private static final int AKTIVIERBARKEIT_BATCHGROESSE = 1_000;
     private static final int MAX_SEITE = 10_000;
     private static final Set<Rolle> SPONSORROLLEN = Set.of(Rolle.ORG_OWNER, Rolle.ORG_EDITOR, Rolle.ORG_VIEWER);
 
@@ -41,6 +40,7 @@ public class PaketsucheService {
     private final MitgliedschaftRepository mitgliedschaften;
     private final StufenPruefung stufenPruefung;
     private final GegenleistungPaketAnwendung gegenleistungen;
+    private final AktivierbarkeitsFilter aktivierbarkeitsFilter;
     private final SuchbegriffParser parser;
 
     public PaketsucheService(
@@ -48,11 +48,13 @@ public class PaketsucheService {
             MitgliedschaftRepository mitgliedschaften,
             StufenPruefung stufenPruefung,
             GegenleistungPaketAnwendung gegenleistungen,
+            AktivierbarkeitsFilter aktivierbarkeitsFilter,
             SuchbegriffParser parser) {
         this.pakete = pakete;
         this.mitgliedschaften = mitgliedschaften;
         this.stufenPruefung = stufenPruefung;
         this.gegenleistungen = gegenleistungen;
+        this.aktivierbarkeitsFilter = aktivierbarkeitsFilter;
         this.parser = parser;
     }
 
@@ -79,24 +81,18 @@ public class PaketsucheService {
         VereinsSportart effektiveSportart = sportart != null ? sportart : erkennung.sportart();
 
         Specification<SponsoringPaket> spezifikation = PaketsucheSpezifikation.mitFiltern(
+                        aktivierbarkeitsFilter,
                         bereiche,
                         postleitzahlen,
                         effektiveSportart,
+                        nurAktivierbare,
                         erkennung.freitext());
 
-        List<SponsoringPaket> paketTreffer;
-        long anzahlTreffer;
-        if (nurAktivierbare) {
-            Suchergebnis suchergebnis = findeAktivierbareTreffer(spezifikation, seite);
-            paketTreffer = suchergebnis.treffer();
-            anzahlTreffer = suchergebnis.anzahlTreffer();
-        } else {
-            Page<SponsoringPaket> paketSeite = pakete.findAll(
-                    spezifikation,
-                    PageRequest.of(seite, SEITENGROESSE, Sort.by(Sort.Direction.DESC, "createdAt")));
-            paketTreffer = paketSeite.getContent();
-            anzahlTreffer = paketSeite.getTotalElements();
-        }
+        Page<SponsoringPaket> paketSeite = pakete.findAll(
+                spezifikation,
+                PageRequest.of(seite, SEITENGROESSE, Sort.by(Sort.Direction.DESC, "createdAt")));
+        List<SponsoringPaket> paketTreffer = paketSeite.getContent();
+        long anzahlTreffer = paketSeite.getTotalElements();
 
         List<UUID> paketIds = paketTreffer.stream().map(SponsoringPaket::getId).toList();
         Map<UUID, List<GegenleistungView>> aktiveGegenleistungen = gegenleistungen.findeAktiveNachPaketen(paketIds);
@@ -119,38 +115,6 @@ public class PaketsucheService {
                 seite,
                 anzahlSeiten,
                 anzahlTreffer);
-    }
-
-    private Suchergebnis findeAktivierbareTreffer(
-            Specification<SponsoringPaket> spezifikation, int seite) {
-        PageRequest ersteAnfrage = PageRequest.of(
-                0, AKTIVIERBARKEIT_BATCHGROESSE, Sort.by(Sort.Direction.DESC, "createdAt"));
-        Page<SponsoringPaket> kandidaten = pakete.findAll(spezifikation, ersteAnfrage);
-        List<SponsoringPaket> treffer = new ArrayList<>(SEITENGROESSE);
-        long versatz = (long) seite * SEITENGROESSE;
-        long anzahlTreffer = 0;
-
-        for (int kandidatSeite = 0; kandidatSeite < kandidaten.getTotalPages(); kandidatSeite++) {
-            if (kandidatSeite > 0) {
-                kandidaten = pakete.findAll(
-                        spezifikation,
-                        PageRequest.of(kandidatSeite, AKTIVIERBARKEIT_BATCHGROESSE,
-                                Sort.by(Sort.Direction.DESC, "createdAt")));
-            }
-            List<SponsoringPaket> paketKandidaten = kandidaten.getContent();
-            Set<UUID> aktivierbare = gegenleistungen.findeAktivierbarePaketIds(
-                    paketKandidaten.stream().map(SponsoringPaket::getId).toList());
-            for (SponsoringPaket kandidat : paketKandidaten) {
-                if (!aktivierbare.contains(kandidat.getId())) {
-                    continue;
-                }
-                if (anzahlTreffer >= versatz && treffer.size() < SEITENGROESSE) {
-                    treffer.add(kandidat);
-                }
-                anzahlTreffer++;
-            }
-        }
-        return new Suchergebnis(treffer, anzahlTreffer);
     }
 
     private void pruefeSponsorzugriff(String email) {
@@ -233,8 +197,5 @@ public class PaketsucheService {
                         filter.art() == SuchbegriffParser.Art.ORT ? filter.wert() : null,
                         erkennung.suchbegriffOhne(filter)))
                 .toList();
-    }
-
-    private record Suchergebnis(List<SponsoringPaket> treffer, long anzahlTreffer) {
     }
 }

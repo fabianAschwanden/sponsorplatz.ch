@@ -1,5 +1,6 @@
 package ch.sponsorplatz.projekt;
 
+import ch.sponsorplatz.gegenleistung.application.AktivierbarkeitsFilter;
 import ch.sponsorplatz.organisation.OrgStatus;
 import ch.sponsorplatz.organisation.OrgTyp;
 import ch.sponsorplatz.organisation.VereinsSportart;
@@ -22,9 +23,11 @@ final class PaketsucheSpezifikation {
     }
 
     static Specification<SponsoringPaket> mitFiltern(
+            AktivierbarkeitsFilter aktivierbarkeitsFilter,
             List<PlzBereich> plzBereiche,
             Collection<String> postleitzahlen,
             VereinsSportart sportart,
+            boolean nurAktivierbare,
             String freitext) {
         return (paket, abfrage, cb) -> {
             Join<SponsoringPaket, Projekt> projekt = paket.join("projekt", JoinType.INNER);
@@ -54,6 +57,10 @@ final class PaketsucheSpezifikation {
             }
             if (sportart != null) {
                 bedingungen.add(cb.equal(verein.get("sportart"), sportart));
+            }
+            if (nurAktivierbare) {
+                bedingungen.add(aktivierbarkeitsFilter.hatAktiveGegenleistung(
+                        paket.get("id"), abfrage, cb));
             }
             if (freitext != null && !freitext.isBlank()) {
                 for (String wort : freitext.split("\\s+")) {
