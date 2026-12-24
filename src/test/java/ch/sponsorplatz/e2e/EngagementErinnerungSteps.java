@@ -84,9 +84,14 @@ public class EngagementErinnerungSteps {
         mails.leere();
     }
 
-    @Wenn("der nächste Mail-Versand fehlschlägt")
+    @Wenn("der Mail-Versand an alle Empfänger fehlschlägt")
     public void fehlerBeimNaechstenMailVersand() {
-        mails.fehlerBeiNaechsterPlainMail();
+        mails.aktivierePlainMailFehler();
+    }
+
+    @Wenn("der Mail-Versand wieder funktioniert")
+    public void mailVersandFunktioniertWieder() {
+        mails.deaktivierePlainMailFehler();
     }
 
     @Wenn("die tägliche Erinnerung läuft")

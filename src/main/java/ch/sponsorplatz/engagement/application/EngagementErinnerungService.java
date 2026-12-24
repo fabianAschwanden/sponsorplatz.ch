@@ -69,18 +69,33 @@ public class EngagementErinnerungService {
             return;
         }
 
+        int gesendeteMails = 0;
+        int fehlgeschlageneMails = 0;
         try {
             for (ErinnerungEmpfaenger empfaenger
                     : empfaengerPort.findeBearbeitungsberechtigte(engagement.sponsorId())) {
-                mailPort.sendeErinnerung(engagement, empfaenger, link);
+                try {
+                    mailPort.sendeErinnerung(engagement, empfaenger, link);
+                    gesendeteMails++;
+                } catch (RuntimeException ignored) {
+                    fehlgeschlageneMails++;
+                }
+            }
+            if (fehlgeschlageneMails > 0) {
+                log.warn("Bei der Erinnerungsmail für Engagement {} schlugen {} Empfänger fehl.",
+                        engagement.engagementId(), fehlgeschlageneMails);
+            }
+            if (gesendeteMails == 0) {
+                ablage.loeseMailReservierung(engagement.engagementId(), token);
+                return;
             }
             if (!ablage.markiereMailGesendet(engagement.engagementId(), token, clock.instant())) {
                 throw new IllegalStateException("Der Mail-Versandanspruch ist nicht mehr gültig.");
             }
         } catch (RuntimeException ex) {
             ablage.loeseMailReservierung(engagement.engagementId(), token);
-            log.error("Erinnerungsmail für Engagement {} fehlgeschlagen; Versand wird erneut versucht.",
-                    engagement.engagementId());
+            log.error("Erinnerungsmail für Engagement {} nach {} angenommenen Mails fehlgeschlagen.",
+                    engagement.engagementId(), gesendeteMails);
         }
     }
 

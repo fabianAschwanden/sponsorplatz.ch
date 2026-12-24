@@ -25,7 +25,12 @@ class EngagementErinnerungServiceTest {
     private static final LocalDate HEUTE = LocalDate.of(2026, 12, 24);
     private static final UUID ENGAGEMENT_ID = UUID.randomUUID();
     private static final UUID SPONSOR_ID = UUID.randomUUID();
-    private static final UUID USER_ID = UUID.randomUUID();
+    private static final ErinnerungEmpfaenger ERSTER = new ErinnerungEmpfaenger(
+            UUID.randomUUID(), "erster@example.test", "de_CH");
+    private static final ErinnerungEmpfaenger ZWEITER = new ErinnerungEmpfaenger(
+            UUID.randomUUID(), "zweiter@example.test", "fr_CH");
+    private static final ErinnerungEmpfaenger DRITTER = new ErinnerungEmpfaenger(
+            UUID.randomUUID(), "dritter@example.test", "it_CH");
 
     private EngagementErinnerungAblage ablage;
     private EngagementErinnerungEmpfaengerPort empfaengerPort;
@@ -42,7 +47,7 @@ class EngagementErinnerungServiceTest {
                 Clock.fixed(JETZT, ZoneOffset.UTC),
                 new EngagementErinnerungEinstellungen(90, "https://beispiel.test/"));
         when(empfaengerPort.findeBearbeitungsberechtigte(SPONSOR_ID))
-                .thenReturn(List.of(new ErinnerungEmpfaenger(USER_ID, "editor@example.test", "de_CH")));
+                .thenReturn(List.of(ERSTER));
         when(ablage.reserviereMailVersand(eq(ENGAGEMENT_ID), any(UUID.class), eq(JETZT), any(Instant.class)))
                 .thenAnswer(invocation -> Optional.of(invocation.getArgument(1)));
         when(ablage.markiereMailGesendet(eq(ENGAGEMENT_ID), any(UUID.class), eq(JETZT))).thenReturn(true);
@@ -61,21 +66,44 @@ class EngagementErinnerungServiceTest {
                 offen, "https://beispiel.test/organisationen/sponsor/engagements/" + ENGAGEMENT_ID, JETZT);
         verify(mailPort).sendeErinnerung(
                 offen,
-                new ErinnerungEmpfaenger(USER_ID, "editor@example.test", "de_CH"),
+                ERSTER,
                 "https://beispiel.test/organisationen/sponsor/engagements/" + ENGAGEMENT_ID);
         verify(ablage).markiereMailGesendet(eq(ENGAGEMENT_ID), any(UUID.class), eq(JETZT));
         verify(empfaengerPort).findeBearbeitungsberechtigte(SPONSOR_ID);
     }
 
     @Test
-    void behaeltBenachrichtigungUndVersuchtFehlgeschlageneMailErneut() {
+    void faehrtBeiFehlerEinesEmpfaengersMitDenUebrigenFortUndMarkiertVersand() {
+        EngagementErinnerung offen = erinnerung(false, false);
+        EngagementErinnerung erledigt = erinnerung(true, true);
+        when(empfaengerPort.findeBearbeitungsberechtigte(SPONSOR_ID))
+                .thenReturn(List.of(ERSTER, ZWEITER, DRITTER));
+        when(ablage.findeFaellige(HEUTE, HEUTE.plusDays(90))).thenReturn(List.of(offen), List.of(erledigt));
+        doThrow(new MailSendException("Testfehler"))
+                .when(mailPort).sendeErinnerung(eq(offen), eq(ZWEITER), any());
+
+        service.sendeFaelligeErinnerungen();
+        service.sendeFaelligeErinnerungen();
+
+        verify(mailPort).sendeErinnerung(offen, ERSTER,
+                "https://beispiel.test/organisationen/sponsor/engagements/" + ENGAGEMENT_ID);
+        verify(mailPort).sendeErinnerung(offen, ZWEITER,
+                "https://beispiel.test/organisationen/sponsor/engagements/" + ENGAGEMENT_ID);
+        verify(mailPort).sendeErinnerung(offen, DRITTER,
+                "https://beispiel.test/organisationen/sponsor/engagements/" + ENGAGEMENT_ID);
+        verify(ablage).markiereMailGesendet(eq(ENGAGEMENT_ID), any(UUID.class), eq(JETZT));
+        verify(ablage, org.mockito.Mockito.never()).loeseMailReservierung(any(), any());
+        verify(mailPort, org.mockito.Mockito.times(3)).sendeErinnerung(any(), any(), any());
+    }
+
+    @Test
+    void versuchtBeimNaechstenLaufErneutWennAlleMailsFehlschlagen() {
         EngagementErinnerung offen = erinnerung(false, false);
         EngagementErinnerung mailOffen = erinnerung(true, false);
+        when(empfaengerPort.findeBearbeitungsberechtigte(SPONSOR_ID))
+                .thenReturn(List.of(ERSTER, ZWEITER, DRITTER));
         when(ablage.findeFaellige(HEUTE, HEUTE.plusDays(90))).thenReturn(List.of(offen), List.of(mailOffen));
-        when(ablage.reserviereMailVersand(eq(ENGAGEMENT_ID), any(UUID.class), eq(JETZT), any(Instant.class)))
-                .thenAnswer(invocation -> Optional.of(invocation.getArgument(1)));
         doThrow(new MailSendException("Testfehler"))
-                .doNothing()
                 .when(mailPort).sendeErinnerung(any(), any(), any());
 
         service.sendeFaelligeErinnerungen();
@@ -83,8 +111,9 @@ class EngagementErinnerungServiceTest {
 
         verify(ablage).benachrichtigeEinmal(
                 offen, "https://beispiel.test/organisationen/sponsor/engagements/" + ENGAGEMENT_ID, JETZT);
-        verify(ablage).loeseMailReservierung(eq(ENGAGEMENT_ID), any(UUID.class));
-        verify(mailPort, org.mockito.Mockito.times(2)).sendeErinnerung(any(), any(), any());
+        verify(ablage, org.mockito.Mockito.never()).markiereMailGesendet(any(), any(), any());
+        verify(ablage, org.mockito.Mockito.times(2)).loeseMailReservierung(eq(ENGAGEMENT_ID), any(UUID.class));
+        verify(mailPort, org.mockito.Mockito.times(6)).sendeErinnerung(any(), any(), any());
     }
 
     private static EngagementErinnerung erinnerung(boolean benachrichtigt, boolean mailGesendet) {

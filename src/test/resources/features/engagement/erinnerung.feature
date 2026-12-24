@@ -18,8 +18,9 @@ Funktionalität: Erinnerung vor dem Ablauf
     Und das Engagement endet in 90 Tagen und ein Vereinsmitglied kann es bearbeiten
     Wenn der Verein die Paket-Anfrage annimmt
     Und die Mail-Erfassung geleert wird
-    Und der nächste Mail-Versand fehlschlägt
+    Und der Mail-Versand an alle Empfänger fehlschlägt
     Und die tägliche Erinnerung läuft
     Dann bleibt eine Plattform-Benachrichtigung und es ist keine E-Mail versandt
+    Wenn der Mail-Versand wieder funktioniert
     Wenn die tägliche Erinnerung erneut läuft
     Dann ist die Plattform-Benachrichtigung einmal vorhanden und eine E-Mail versandt

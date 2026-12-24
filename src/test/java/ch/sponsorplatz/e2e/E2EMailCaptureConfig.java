@@ -22,11 +22,11 @@ public class E2EMailCaptureConfig {
 
     public static class CapturingMailVersand implements MailVersand {
         private final List<Nachricht> nachrichten = new CopyOnWriteArrayList<>();
-        private final AtomicBoolean fehlerNaechstePlainMail = new AtomicBoolean();
+        private final AtomicBoolean plainMailFehlerAktiv = new AtomicBoolean();
 
         @Override
         public void sendePlain(String to, String subject, String body) {
-            if (fehlerNaechstePlainMail.compareAndSet(true, false)) {
+            if (plainMailFehlerAktiv.get()) {
                 throw new MailSendException("Testversand fehlgeschlagen.");
             }
             nachrichten.add(new Nachricht(to, subject, body));
@@ -75,8 +75,12 @@ public class E2EMailCaptureConfig {
             nachrichten.clear();
         }
 
-        public void fehlerBeiNaechsterPlainMail() {
-            fehlerNaechstePlainMail.set(true);
+        public void aktivierePlainMailFehler() {
+            plainMailFehlerAktiv.set(true);
+        }
+
+        public void deaktivierePlainMailFehler() {
+            plainMailFehlerAktiv.set(false);
         }
 
         public List<Nachricht> nachrichten() {
