@@ -2,10 +2,10 @@ package ch.sponsorplatz.anfrage;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.MailException;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-
-import org.springframework.mail.MailException;
 
 import ch.sponsorplatz.shared.mail.MailVersand;
 
@@ -22,9 +22,13 @@ public class BenachrichtigungsService {
     private static final Logger log = LoggerFactory.getLogger(BenachrichtigungsService.class);
 
     private final MailVersand mailService;
+    private final String basisUrl;
 
-    public BenachrichtigungsService(MailVersand mailService) {
+    public BenachrichtigungsService(
+            MailVersand mailService,
+            @Value("${sponsorplatz.basis-url:http://localhost:8080}") String basisUrl) {
         this.mailService = mailService;
+        this.basisUrl = basisUrl;
     }
 
     @Async
@@ -44,9 +48,9 @@ public class BenachrichtigungsService {
 
         try {
             mailService.sendePlain(empfaengerEmail, "Neue Sponsoring-Anfrage auf Sponsorplatz", body);
-            log.info("Benachrichtigung gesendet an {}", empfaengerEmail);
+            log.info("Benachrichtigung für Anfrage {} gesendet", anfrage.getId());
         } catch (MailException ex) {
-            log.error("Fehler beim Senden der Benachrichtigung an {}: {}", empfaengerEmail, ex.getMessage());
+            log.error("Fehler beim Senden der Benachrichtigung für Anfrage {}", anfrage.getId());
         }
     }
 
@@ -58,15 +62,15 @@ public class BenachrichtigungsService {
 
         String body = String.format(
                 "Hallo,%n%nIhre Sponsoring-Anfrage wurde beantwortet.%n%n" +
-                        "Status: %s%nAntwort: %s%n%n" +
+                        "Status: %s%n" +
+                        "Melden Sie sich an und öffnen Sie Ihre Anfragen: %s/anfragen%n%n" +
                         "Freundliche Grüsse%nSponsorplatz",
-                anfrage.getStatus().name(),
-                anfrage.getAntwort() != null ? anfrage.getAntwort() : "—");
+                anfrage.getStatus().name(), basisUrl);
 
         try {
             mailService.sendePlain(empfaengerEmail, "Antwort auf Ihre Sponsoring-Anfrage — Sponsorplatz", body);
         } catch (MailException ex) {
-            log.error("Fehler beim Senden der Antwort-Benachrichtigung: {}", ex.getMessage());
+            log.error("Fehler beim Senden der Antwort-Benachrichtigung für Anfrage {}", anfrage.getId());
         }
     }
 }

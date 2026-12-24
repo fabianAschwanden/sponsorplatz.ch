@@ -1,5 +1,6 @@
 package ch.sponsorplatz.anfrage;
 
+import ch.sponsorplatz.organisation.OrgTyp;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -9,11 +10,35 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 public interface VertragRepository extends JpaRepository<Vertrag, UUID> {
 
     Optional<Vertrag> findByAnfrageId(UUID anfrageId);
+
+    @Query("""
+            select distinct v.sponsorOrg.id
+              from Vertrag v
+             where v.org.id = :vereinId
+               and v.sponsorOrg is not null
+               and v.status in :stati
+            """)
+    Set<UUID> findeVerbundeneSponsorIds(
+            @Param("vereinId") UUID vereinId,
+            @Param("stati") Collection<VertragsStatus> stati);
+
+    @Query("""
+            select distinct v.org.id
+              from Vertrag v
+             where v.sponsorOrg.id = :sponsorId
+               and v.org.typ = :vereinTyp
+               and v.status in :stati
+            """)
+    Set<UUID> findeVerbundeneVereinIds(
+            @Param("sponsorId") UUID sponsorId,
+            @Param("stati") Collection<VertragsStatus> stati,
+            @Param("vereinTyp") OrgTyp vereinTyp);
 
     /**
      * Renewal-Pipeline (CRM): unterzeichnete Verträge eines Sponsors mit

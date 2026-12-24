@@ -8,7 +8,7 @@
     <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
 </head>
 <body class="app-body">
-<div class="app-layout">
+<div class="app-layout projekt-detail-layout">
 
     <aside th:replace="~{fragments/sidebar :: app-sidebar('anfragen', ${anzahlOffeneAnfragen})}"></aside>
 
@@ -30,23 +30,32 @@
             </p>
         </section>
 
-        <form th:action="@{/anfragen/kontakt-erstellen}" method="post"
-              th:object="${kontaktForm}" class="app-form" style="max-width: 720px; margin-top: 1rem;">
-
+        <form th:action="@{/anfragen/neu-kontakt}" method="get"
+              class="app-form" style="max-width: 720px; margin-top: 1rem;">
             <div class="app-form-group">
-                <label for="anfragenderOrgId">Anfrage stellen als (Verein) *</label>
-                <select id="anfragenderOrgId" th:field="*{anfragenderOrgId}" required class="app-input">
-                    <option value="" disabled selected>— Bitte wählen —</option>
+                <label for="anfragenderOrgId" th:text="#{anfrageKontakt.verein}">Anfrage stellen als Verein *</label>
+                <select id="anfragenderOrgId" name="anfragenderOrgId" required class="app-input">
+                    <option value="" disabled th:selected="${ausgewaehlteVereinsOrgId == null}"
+                            th:text="#{anfrageKontakt.vereinWaehlen}">— Verein wählen —</option>
                     <option th:each="o : ${meineOrgs}"
                             th:value="${o.id}"
+                            th:selected="${o.id == ausgewaehlteVereinsOrgId}"
                             th:text="${o.name}">Vereinsname</option>
                 </select>
-                <p class="app-meldung fehler" th:if="${#fields.hasErrors('anfragenderOrgId')}" th:errors="*{anfragenderOrgId}"></p>
-                <p class="app-muted" style="font-size:0.85rem; margin:0.25rem 0 0;">
-                    Nur Vereins-Orgs (Typ VEREIN) können hier wählen — Sponsoren-Orgs sind ausgeblendet.
-                </p>
+                <button type="submit" class="app-btn" th:text="#{anfrageKontakt.vereinAnzeigen}">Verbundene Sponsoren anzeigen</button>
             </div>
+        </form>
 
+        <p class="app-muted" style="max-width:720px;"
+           th:if="${ausgewaehlteVereinsOrgId == null}"
+           th:text="#{anfrageKontakt.vereinHinweis}">Wählt zuerst einen Verein aus, um die verbundenen Sponsoren zu sehen.</p>
+        <p class="app-muted" style="max-width:720px;"
+           th:if="${ausgewaehlteVereinsOrgId != null and sponsoren.isEmpty()}"
+           th:text="#{anfrageKontakt.keineVerbundenenSponsoren}">Für diesen Verein sind keine verbundenen Sponsoren verfügbar.</p>
+
+        <form th:if="${!sponsoren.isEmpty()}" th:action="@{/anfragen/kontakt-erstellen}" method="post"
+              th:object="${kontaktForm}" class="app-form" style="max-width: 720px; margin-top: 1rem;">
+            <input type="hidden" name="anfragenderOrgId" th:value="${kontaktForm.anfragenderOrgId}">
             <div class="app-form-group">
                 <label for="empfaengerOrgId">Sponsor *</label>
                 <select id="empfaengerOrgId" th:field="*{empfaengerOrgId}" required class="app-input">
@@ -56,10 +65,6 @@
                             th:text="${s.name + (s.sponsorBranche != null ? ' (' + s.sponsorBranche.anzeige + ')' : '')}">Sponsor</option>
                 </select>
                 <p class="app-meldung fehler" th:if="${#fields.hasErrors('empfaengerOrgId')}" th:errors="*{empfaengerOrgId}"></p>
-                <p class="app-muted" style="font-size:0.85rem; margin:0.25rem 0 0;"
-                   th:if="${sponsoren.isEmpty()}">
-                    Noch keine verifizierten Sponsoren auf der Plattform.
-                </p>
             </div>
 
             <div class="app-form-group">

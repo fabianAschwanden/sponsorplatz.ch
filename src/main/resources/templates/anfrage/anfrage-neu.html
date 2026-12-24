@@ -8,7 +8,7 @@
     <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
 </head>
 <body class="app-body">
-<div class="app-layout">
+<div class="app-layout projekt-detail-layout">
 
     <aside th:replace="~{fragments/sidebar :: app-sidebar('anfragen', ${anzahlOffeneAnfragen})}"></aside>
 
@@ -41,6 +41,22 @@
                           class="app-muted"></span>
                 </dd>
             </dl>
+            <p th:if="${paketBeschreibung != null and !paketBeschreibung.isBlank()}"
+               th:text="${paketBeschreibung}"></p>
+            <div th:if="${!paketUebersicht.gegenleistungen.isEmpty()}">
+                <h3 th:text="#{anfrageNeu.gegenleistungen}">Gegenleistungen</h3>
+                <ul>
+                    <li th:each="gegenleistung : ${paketUebersicht.gegenleistungen}">
+                        <strong th:text="#{${gegenleistung.namensSchluessel}}">Gegenleistungstyp</strong>
+                        <span th:if="${gegenleistung.reichweitePersonen != null}"
+                              th:text="#{anfrageNeu.reichweitePersonen(${gegenleistung.reichweitePersonen})}">Reichweite</span>
+                        <span th:if="${gegenleistung.reichweiteText != null and !gegenleistung.reichweiteText.isBlank()}"
+                              th:text="${gegenleistung.reichweiteText}">Reichweitentext</span>
+                        <span th:if="${gegenleistung.verfuegbarkeit != null and !gegenleistung.verfuegbarkeit.isBlank()}"
+                              th:text="#{anfrageNeu.verfuegbarkeit(${gegenleistung.verfuegbarkeit})}">Verfügbarkeit</span>
+                    </li>
+                </ul>
+            </div>
         </section>
 
         <form th:action="@{/anfragen/erstellen}" method="post"
@@ -69,13 +85,14 @@
             </div>
 
             <div class="app-form-group">
-                <label for="kontaktName" th:text="#{anfrageNeu.feld.kontaktName}">Kontaktname</label>
-                <input type="text" id="kontaktName" th:field="*{kontaktName}" maxlength="255">
+                <label for="kontaktName" th:text="#{anfrageNeu.feld.kontaktName}">Kontaktname *</label>
+                <input type="text" id="kontaktName" th:field="*{kontaktName}" maxlength="255" required>
+                <p class="app-meldung fehler" th:if="${#fields.hasErrors('kontaktName')}" th:errors="*{kontaktName}"></p>
             </div>
 
             <div class="app-form-group">
-                <label for="kontaktEmail" th:text="#{anfrageNeu.feld.kontaktEmail}">Kontakt-E-Mail</label>
-                <input type="email" id="kontaktEmail" th:field="*{kontaktEmail}" maxlength="255">
+                <label for="kontaktEmail" th:text="#{anfrageNeu.feld.kontaktEmail}">Kontakt-E-Mail *</label>
+                <input type="email" id="kontaktEmail" th:field="*{kontaktEmail}" maxlength="255" required>
                 <p class="app-meldung fehler" th:if="${#fields.hasErrors('kontaktEmail')}" th:errors="*{kontaktEmail}"></p>
             </div>
 

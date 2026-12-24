@@ -39,6 +39,8 @@ public interface OrganisationRepository extends JpaRepository<Organisation, UUID
 
     List<Organisation> findByStatusOrderByCreatedAtAsc(OrgStatus status);
     List<Organisation> findByStatusInOrderByNameAsc(Collection<OrgStatus> stati);
+    List<Organisation> findByIdInAndTypAndStatusInOrderByNameAsc(
+            Collection<UUID> ids, OrgTyp typ, Collection<OrgStatus> stati);
     List<Organisation> findByUebergeordneteOrgIdAndStatusInOrderByNameAsc(
             UUID uebergeordneteOrgId, Collection<OrgStatus> stati);
 

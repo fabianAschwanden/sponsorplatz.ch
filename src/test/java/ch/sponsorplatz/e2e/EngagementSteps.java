@@ -68,7 +68,7 @@ public class EngagementSteps {
                 new GegenleistungEingabe("trikot", 200, null, "Während der Saison")));
 
         var anfrage = anfragen.erstelle(
-                paket, sponsor, verein, "Beispielanfrage", null, null, null);
+                paket, sponsor, verein, "Beispielanfrage", "Beispielkontakt", "kontakt@example.test", null);
         ctx.getDaten().put("engagementAnfrageId", anfrage.getId());
         ctx.getDaten().put("engagementVereinId", verein.getId());
         ctx.getDaten().put("engagementSponsorId", sponsor.getId());

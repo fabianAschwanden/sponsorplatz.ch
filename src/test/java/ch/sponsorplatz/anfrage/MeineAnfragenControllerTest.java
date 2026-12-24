@@ -5,6 +5,7 @@ import ch.sponsorplatz.organisation.AccessControl;
 import ch.sponsorplatz.organisation.MitgliedschaftService;
 import ch.sponsorplatz.organisation.OrganisationService;
 import ch.sponsorplatz.organisation.OrganisationView;
+import ch.sponsorplatz.organisation.OrgTyp;
 import ch.sponsorplatz.projekt.SponsoringPaketService;
 import ch.sponsorplatz.shared.config.SecurityConfig;
 import org.junit.jupiter.api.DisplayName;
@@ -19,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -130,6 +132,58 @@ class MeineAnfragenControllerTest {
     }
 
     @Test
+    @WithMockUser("editor@verein.ch")
+    void kontaktFormularZeigtNurVerbundeneSponsorenDesAusgewaehltenVereins() throws Exception {
+        UUID userId = UUID.randomUUID();
+        UUID vereinId = UUID.randomUUID();
+        UUID verbundenerSponsorId = UUID.randomUUID();
+        UUID andererSponsorId = UUID.randomUUID();
+        when(appUserService.findeIdNachEmail("editor@verein.ch")).thenReturn(userId);
+        when(appUserService.findeKontaktSnapshotNachEmail("editor@verein.ch"))
+                .thenReturn(new AppUserService.KontaktSnapshot(userId, "Kontakt", "kontakt@example.ch"));
+        when(mitgliedschaftService.findeMeineVereinsOrgViews(userId))
+                .thenReturn(List.of(neueOrgView(vereinId, "Verein", "verein")));
+        when(anfrageService.findeVerbundeneSponsoren(vereinId)).thenReturn(Set.of(verbundenerSponsorId));
+        when(organisationService.findeAktiveSponsorenAlsViews()).thenReturn(List.of(
+                neueOrgView(verbundenerSponsorId, "Sponsor A", "sponsor-a"),
+                neueOrgView(andererSponsorId, "Sponsor B", "sponsor-b")));
+
+        mockMvc.perform(get("/anfragen/neu-kontakt"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("anfrage/anfrage-kontakt-neu"))
+                .andExpect(model().attribute("sponsoren", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(model().attribute("ausgewaehlteVereinsOrgId", vereinId));
+    }
+
+    @Test
+    @WithMockUser("editor@verein.ch")
+    void kontaktAnfrageAnNichtVerbundenenSponsorErgibt403() throws Exception {
+        UUID userId = UUID.randomUUID();
+        UUID vereinId = UUID.randomUUID();
+        UUID sponsorId = UUID.randomUUID();
+        when(appUserService.findeIdNachEmail("editor@verein.ch")).thenReturn(userId);
+        when(organisationService.findeInfoNachId(vereinId))
+                .thenReturn(new OrganisationService.OrgInfo(vereinId, "Verein", "verein", OrgTyp.VEREIN));
+        when(organisationService.findeInfoNachId(sponsorId))
+                .thenReturn(new OrganisationService.OrgInfo(sponsorId, "Sponsor", "sponsor", OrgTyp.UNTERNEHMEN));
+        when(accessControl.kannOrgEditieren(eq(vereinId), any())).thenReturn(true);
+        when(anfrageService.istVerbunden(vereinId, sponsorId)).thenReturn(false);
+
+        mockMvc.perform(post("/anfragen/kontakt-erstellen")
+                        .param("anfragenderOrgId", vereinId.toString())
+                        .param("empfaengerOrgId", sponsorId.toString())
+                        .param("betreff", "Sponsoring")
+                        .param("nachricht", "Wir suchen einen Partner für den Anlass.")
+                        .param("kontaktName", "Kontakt")
+                        .param("kontaktEmail", "kontakt@example.ch")
+                        .with(csrf()))
+                .andExpect(status().isForbidden());
+
+        verify(anfrageService, never()).erstelleKontaktAnfrageNachIds(
+                any(), any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
     @WithMockUser("sponsor@sp.ch")
     @DisplayName("MANF-05: POST /anfragen/erstellen — Happy Path → erzeugt Anfrage und redirected")
     void erstellungSpeichertUndRedirected() throws Exception {
@@ -160,6 +214,73 @@ class MeineAnfragenControllerTest {
         verify(anfrageService).erstelleNachIds(eq(paketId), eq(sponsorOrgId),
                 eq("Wir haben grosses Interesse am Sommerfest 2026."),
                 eq("Sponsorin"), eq("sponsor@sp.ch"), eq(userId));
+    }
+
+    @Test
+    @WithMockUser("sponsor@sp.ch")
+    void paketAnfrageVerlangtKontaktpersonUndEmailUndBehaltEingaben() throws Exception {
+        UUID userId = UUID.randomUUID();
+        UUID paketId = UUID.randomUUID();
+        UUID empfaengerId = UUID.randomUUID();
+        UUID sponsorOrgId = UUID.randomUUID();
+        OrganisationView empfaengerView = neueOrgView(empfaengerId, "FC Verein", "fc-verein");
+
+        when(appUserService.findeIdNachEmail("sponsor@sp.ch")).thenReturn(userId);
+        when(paketService.findePaketAnfrageInfo(paketId))
+                .thenReturn(new SponsoringPaketService.PaketAnfrageInfo(
+                        paketId, "Gold", new BigDecimal("500"),
+                        "Sommerfest 2026", "sommerfest-2026", empfaengerView));
+        when(accessControl.kannOrgEditieren(eq(sponsorOrgId), any())).thenReturn(true);
+        when(mitgliedschaftService.findeMeineOrgsAusser(userId, empfaengerId))
+                .thenReturn(List.of(neueOrgView(sponsorOrgId, "Sponsor", "sponsor")));
+
+        mockMvc.perform(post("/anfragen/erstellen")
+                        .param("paketId", paketId.toString())
+                        .param("anfragenderOrgId", sponsorOrgId.toString())
+                        .param("nachricht", "Wir interessieren uns für das Paket.")
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("anfrage/anfrage-neu"))
+                .andExpect(model().attributeHasFieldErrors("anfrageForm", "kontaktName"))
+                .andExpect(model().attributeHasFieldErrors("anfrageForm", "kontaktEmail"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "Wir interessieren uns")));
+
+        verify(anfrageService, never()).erstelleNachIds(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @WithMockUser("sponsor@sp.ch")
+    void doppelteOffenePaketAnfrageZeigtHinweisStattSieZuErstellen() throws Exception {
+        UUID userId = UUID.randomUUID();
+        UUID paketId = UUID.randomUUID();
+        UUID empfaengerId = UUID.randomUUID();
+        UUID sponsorOrgId = UUID.randomUUID();
+        OrganisationView empfaengerView = neueOrgView(empfaengerId, "FC Verein", "fc-verein");
+
+        when(appUserService.findeIdNachEmail("sponsor@sp.ch")).thenReturn(userId);
+        when(paketService.findePaketAnfrageInfo(paketId))
+                .thenReturn(new SponsoringPaketService.PaketAnfrageInfo(
+                        paketId, "Gold", new BigDecimal("500"),
+                        "Sommerfest 2026", "sommerfest-2026", empfaengerView));
+        when(accessControl.kannOrgEditieren(eq(sponsorOrgId), any())).thenReturn(true);
+        when(anfrageService.hatOffenePaketAnfrage(paketId, sponsorOrgId)).thenReturn(true);
+        when(mitgliedschaftService.findeMeineOrgsAusser(userId, empfaengerId))
+                .thenReturn(List.of(neueOrgView(sponsorOrgId, "Sponsor", "sponsor")));
+
+        mockMvc.perform(post("/anfragen/erstellen")
+                        .param("paketId", paketId.toString())
+                        .param("anfragenderOrgId", sponsorOrgId.toString())
+                        .param("nachricht", "Wir interessieren uns für das Paket.")
+                        .param("kontaktName", "Kontakt")
+                        .param("kontaktEmail", "sponsor@sp.ch")
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(model().attributeHasErrors("anfrageForm"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "bereits eine offene Anfrage")));
+
+        verify(anfrageService, never()).erstelleNachIds(any(), any(), any(), any(), any(), any());
     }
 
     @Test

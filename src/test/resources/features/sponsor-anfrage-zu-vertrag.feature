@@ -18,6 +18,7 @@ Funktionalität: Vom Verein zur Sponsoring-Vereinbarung mit einem Sponsor
     Und ich mich einlogge
     Und ich im Onboarding den Verein "FC E2E" in der Branche "SPORT" anlege
     Und der Verein geprüft ist
+    Und der Verein mit dem Sponsor verbunden ist
     Und ich eine Kontakt-Anfrage an "Muster Versicherung" mit Betreff "Sommerfest-Sponsoring 2026" stelle
 
     Und sich der Sponsor "Muster Versicherung" einloggt
