@@ -6,7 +6,12 @@ import ch.sponsorplatz.benutzer.AppUser;
 import ch.sponsorplatz.benutzer.AppUserRepository;
 import ch.sponsorplatz.engagement.application.EngagementErinnerungService;
 import ch.sponsorplatz.organisation.MitgliedschaftService;
+import ch.sponsorplatz.organisation.OrgStatus;
+import ch.sponsorplatz.organisation.OrgTyp;
+import ch.sponsorplatz.organisation.Organisation;
+import ch.sponsorplatz.organisation.OrganisationRepository;
 import ch.sponsorplatz.organisation.Rolle;
+import ch.sponsorplatz.organisation.SponsorBranche;
 import ch.sponsorplatz.projekt.Projekt;
 import ch.sponsorplatz.projekt.ProjektRepository;
 import ch.sponsorplatz.projekt.SponsoringPaket;
@@ -31,6 +36,7 @@ public class EngagementErinnerungSteps {
     @Autowired private AppUserRepository benutzer;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private MitgliedschaftService mitgliedschaften;
+    @Autowired private OrganisationRepository organisationen;
     @Autowired private BenachrichtigungRepository benachrichtigungen;
     @Autowired private E2EMailCaptureConfig.CapturingMailVersand mails;
     @Autowired private EngagementErinnerungService erinnerungen;
@@ -44,6 +50,23 @@ public class EngagementErinnerungSteps {
         projekt.setStartDatum(heute.minusDays(1));
         projekt.setEndDatum(heute.plusDays(90));
         projekte.saveAndFlush(projekt);
+
+        Organisation sponsor = organisationen.findById(ctx.daten("engagementSponsorId")).orElseThrow();
+        Organisation elternOrganisation = new Organisation();
+        elternOrganisation.setName("Beispiel übergeordnete Organisation");
+        elternOrganisation.setSlug("beispiel-eltern-" + UUID.randomUUID());
+        elternOrganisation.setTyp(OrgTyp.UNTERNEHMEN);
+        elternOrganisation.setSponsorBranche(SponsorBranche.ANDERE);
+        elternOrganisation.setStatus(OrgStatus.ACTIVE);
+        elternOrganisation.setBeispiel(true);
+        elternOrganisation = organisationen.saveAndFlush(elternOrganisation);
+        sponsor.setUebergeordneteOrg(elternOrganisation);
+        organisationen.saveAndFlush(sponsor);
+
+        AppUser elternmitglied = neuerBenutzer("eltern-editor");
+        mitgliedschaften.fuegeHinzu(
+                elternOrganisation.getId(), elternmitglied.getId(), Rolle.ORG_EDITOR, null);
+        ctx.getDaten().put("erinnerungElternmitgliedId", elternmitglied.getId());
 
         AppUser vereinsmitglied = new AppUser();
         vereinsmitglied.setEmail(ctx.eindeutigeEmail("verein-editor"));
@@ -76,16 +99,23 @@ public class EngagementErinnerungSteps {
         erinnerungen.sendeFaelligeErinnerungen();
     }
 
-    @Dann("erhält der Sponsor genau eine Erinnerung und der Verein keine")
+    @Dann("erhält jedes Sponsor-Mitglied mit Bearbeitungsrecht genau eine Erinnerung und der Verein keine")
     public void sponsorErhaeltEinmalErinnerung() {
         UUID sponsorUserId = benutzer.findByEmail(E2EFixtures.SPONSOR_EMAIL).orElseThrow().getId();
         UUID vereinsUserId = ctx.daten("erinnerungVereinsmitgliedId");
         assertThat(benachrichtigungen.findByEmpfaengerIdOrderByCreatedAtDesc(sponsorUserId))
                 .filteredOn(n -> n.getTyp() == BenachrichtigungTyp.SYSTEM)
                 .hasSize(1);
+        UUID elternUserId = ctx.daten("erinnerungElternmitgliedId");
+        assertThat(benachrichtigungen.findByEmpfaengerIdOrderByCreatedAtDesc(elternUserId))
+                .filteredOn(n -> n.getTyp() == BenachrichtigungTyp.SYSTEM)
+                .hasSize(1);
         assertThat(benachrichtigungen.findByEmpfaengerIdOrderByCreatedAtDesc(vereinsUserId)).isEmpty();
-        assertThat(mails.nachrichten()).hasSize(1);
-        assertThat(mails.nachrichten().getFirst().empfaenger()).isEqualTo(E2EFixtures.SPONSOR_EMAIL);
+        assertThat(mails.nachrichten()).hasSize(2);
+        assertThat(mails.nachrichten()).extracting(E2EMailCaptureConfig.Nachricht::empfaenger)
+                .containsExactlyInAnyOrder(
+                        E2EFixtures.SPONSOR_EMAIL,
+                        benutzer.findById(elternUserId).orElseThrow().getEmail());
         assertThat(mails.nachrichten().getFirst().inhalt())
                 .contains("http://localhost:8080/organisationen/muster-versicherung/engagements/");
     }
@@ -94,6 +124,10 @@ public class EngagementErinnerungSteps {
     public void mailFehlerLaesstPlattformbenachrichtigungBestehen() {
         UUID sponsorUserId = benutzer.findByEmail(E2EFixtures.SPONSOR_EMAIL).orElseThrow().getId();
         assertThat(benachrichtigungen.findByEmpfaengerIdOrderByCreatedAtDesc(sponsorUserId))
+                .filteredOn(n -> n.getTyp() == BenachrichtigungTyp.SYSTEM)
+                .hasSize(1);
+        UUID elternUserId = ctx.daten("erinnerungElternmitgliedId");
+        assertThat(benachrichtigungen.findByEmpfaengerIdOrderByCreatedAtDesc(elternUserId))
                 .filteredOn(n -> n.getTyp() == BenachrichtigungTyp.SYSTEM)
                 .hasSize(1);
         assertThat(mails.nachrichten()).isEmpty();
@@ -105,6 +139,19 @@ public class EngagementErinnerungSteps {
         assertThat(benachrichtigungen.findByEmpfaengerIdOrderByCreatedAtDesc(sponsorUserId))
                 .filteredOn(n -> n.getTyp() == BenachrichtigungTyp.SYSTEM)
                 .hasSize(1);
-        assertThat(mails.nachrichten()).hasSize(1);
+        UUID elternUserId = ctx.daten("erinnerungElternmitgliedId");
+        assertThat(benachrichtigungen.findByEmpfaengerIdOrderByCreatedAtDesc(elternUserId))
+                .filteredOn(n -> n.getTyp() == BenachrichtigungTyp.SYSTEM)
+                .hasSize(1);
+        assertThat(mails.nachrichten()).hasSize(2);
+    }
+
+    private AppUser neuerBenutzer(String praefix) {
+        AppUser user = new AppUser();
+        user.setEmail(ctx.eindeutigeEmail(praefix));
+        user.setAnzeigename("Beispiel Bearbeitung");
+        user.setPasswortHash(passwordEncoder.encode("E2E-Testpasswort"));
+        user.setAktiv(true);
+        return benutzer.saveAndFlush(user);
     }
 }

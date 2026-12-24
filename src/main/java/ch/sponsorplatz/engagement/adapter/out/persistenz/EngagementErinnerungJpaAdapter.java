@@ -8,9 +8,6 @@ import ch.sponsorplatz.engagement.application.EngagementErinnerung;
 import ch.sponsorplatz.engagement.application.EngagementErinnerungAblage;
 import ch.sponsorplatz.engagement.application.EngagementErinnerungEmpfaengerPort;
 import ch.sponsorplatz.engagement.application.ErinnerungEmpfaenger;
-import ch.sponsorplatz.organisation.Mitgliedschaft;
-import ch.sponsorplatz.organisation.MitgliedschaftRepository;
-import ch.sponsorplatz.organisation.Rolle;
 import jakarta.persistence.EntityManager;
 import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Repository;
@@ -29,23 +26,19 @@ import java.util.UUID;
 public class EngagementErinnerungJpaAdapter
         implements EngagementErinnerungAblage, EngagementErinnerungEmpfaengerPort {
 
-    private static final Set<Rolle> BEARBEITUNGSROLLEN = Set.of(Rolle.ORG_OWNER, Rolle.ORG_EDITOR);
     private static final DateTimeFormatter DATUM_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
     private final EngagementRepository engagementRepository;
-    private final MitgliedschaftRepository mitgliedschaftRepository;
     private final BenachrichtigungRepository benachrichtigungRepository;
     private final EntityManager entityManager;
     private final MessageSource messageSource;
 
     public EngagementErinnerungJpaAdapter(
             EngagementRepository engagementRepository,
-            MitgliedschaftRepository mitgliedschaftRepository,
             BenachrichtigungRepository benachrichtigungRepository,
             EntityManager entityManager,
             MessageSource messageSource) {
         this.engagementRepository = engagementRepository;
-        this.mitgliedschaftRepository = mitgliedschaftRepository;
         this.benachrichtigungRepository = benachrichtigungRepository;
         this.entityManager = entityManager;
         this.messageSource = messageSource;
@@ -64,13 +57,9 @@ public class EngagementErinnerungJpaAdapter
             return false;
         }
 
-        for (Mitgliedschaft mitgliedschaft : mitgliedschaftRepository.findByOrgId(engagement.sponsorId())) {
-            AppUser user = mitgliedschaft.getUser();
-            if (!BEARBEITUNGSROLLEN.contains(mitgliedschaft.getRolle()) || !user.isAktiv()) {
-                continue;
-            }
-
-            Locale locale = locale(user.getSprache());
+        for (ErinnerungEmpfaenger empfaenger : findeBearbeitungsberechtigte(engagement.sponsorId())) {
+            AppUser user = entityManager.getReference(AppUser.class, empfaenger.userId());
+            Locale locale = locale(empfaenger.sprache());
             Benachrichtigung benachrichtigung = new Benachrichtigung();
             benachrichtigung.setEmpfaenger(user);
             benachrichtigung.setTyp(BenachrichtigungTyp.SYSTEM);
@@ -89,12 +78,8 @@ public class EngagementErinnerungJpaAdapter
     @Override
     @Transactional(readOnly = true)
     public List<ErinnerungEmpfaenger> findeBearbeitungsberechtigte(UUID sponsorId) {
-        return mitgliedschaftRepository.findByOrgId(sponsorId).stream()
-                .filter(m -> BEARBEITUNGSROLLEN.contains(m.getRolle()))
-                .map(Mitgliedschaft::getUser)
-                .filter(AppUser::isAktiv)
-                .filter(user -> user.getEmail() != null && !user.getEmail().isBlank())
-                .map(user -> new ErinnerungEmpfaenger(user.getId(), user.getEmail(), user.getSprache()))
+        return engagementRepository.findeBearbeitungsberechtigteMitgliederInHierarchie(sponsorId).stream()
+                .map(row -> new ErinnerungEmpfaenger((UUID) row[0], (String) row[1], (String) row[2]))
                 .toList();
     }
 

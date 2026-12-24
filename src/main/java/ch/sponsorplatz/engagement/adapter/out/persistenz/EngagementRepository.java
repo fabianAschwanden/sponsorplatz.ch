@@ -144,4 +144,24 @@ public interface EngagementRepository extends JpaRepository<EngagementEntity, UU
             """)
     int loeseErinnerungsmailReservierung(
             @Param("engagementId") UUID engagementId, @Param("token") UUID token);
+
+    @Query(value = """
+            WITH RECURSIVE elternkette(id, uebergeordnete_org_id) AS (
+                SELECT id, uebergeordnete_org_id
+                  FROM organisation
+                 WHERE id = :sponsorId
+                UNION ALL
+                SELECT o.id, o.uebergeordnete_org_id
+                  FROM organisation o
+                  JOIN elternkette e ON e.uebergeordnete_org_id = o.id
+            )
+            SELECT DISTINCT u.id, u.email, u.sprache
+              FROM mitgliedschaft m
+              JOIN app_user u ON u.id = m.user_id
+             WHERE m.org_id IN (SELECT id FROM elternkette)
+               AND m.rolle IN ('ORG_OWNER', 'ORG_EDITOR')
+               AND u.aktiv = TRUE
+             ORDER BY u.email
+            """, nativeQuery = true)
+    List<Object[]> findeBearbeitungsberechtigteMitgliederInHierarchie(@Param("sponsorId") UUID sponsorId);
 }

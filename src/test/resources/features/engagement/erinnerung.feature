@@ -10,7 +10,7 @@ Funktionalität: Erinnerung vor dem Ablauf
     Und die Mail-Erfassung geleert wird
     Und die tägliche Erinnerung läuft
     Und die tägliche Erinnerung läuft
-    Dann erhält der Sponsor genau eine Erinnerung und der Verein keine
+    Dann erhält jedes Sponsor-Mitglied mit Bearbeitungsrecht genau eine Erinnerung und der Verein keine
 
   @req-3.2
   Szenario: Eine fehlgeschlagene E-Mail wird erneut versucht, ohne die Benachrichtigung zu duplizieren
