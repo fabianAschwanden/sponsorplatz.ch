@@ -117,7 +117,8 @@ class ArchitekturRegelnTest {
                     "ch.sponsorplatz.region..",
                     "ch.sponsorplatz.seed..",
                     "ch.sponsorplatz.shared..",
-                    "ch.sponsorplatz.sponsorart..")
+                    "ch.sponsorplatz.sponsorart..",
+                    "ch.sponsorplatz.vorteilsseite..")
             .because("ARCH-04: @Service-Klassen gehören in einen Feature-Folder oder nach shared/");
 
     // =========================================================================
@@ -173,7 +174,8 @@ class ArchitekturRegelnTest {
                     "ch.sponsorplatz.pilotanfrage..",
                     "ch.sponsorplatz.projekt..",
                     "ch.sponsorplatz.region..",
-                    "ch.sponsorplatz.sponsorart..")
+                    "ch.sponsorplatz.sponsorart..",
+                    "ch.sponsorplatz.vorteilsseite..")
             .because("ARCH-07: shared/ ist Querschnitt — kennt Features NIE, Features kennen shared/ JA");
 
     // =========================================================================

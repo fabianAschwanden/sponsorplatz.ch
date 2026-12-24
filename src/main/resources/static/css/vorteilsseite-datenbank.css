@@ -1,0 +1,98 @@
+.vorteilsseite-hero {
+  padding-block: clamp(48px, 8vw, 88px);
+}
+
+.vorteilsseite-hero > * + * {
+  margin-top: 18px;
+}
+
+.vorteilsseite-vorschau {
+  width: fit-content;
+  padding: 10px 14px;
+  border: 2px solid var(--sponsor);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.vorteilsseite-anzahl {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.vorteilsseite-anzahl strong {
+  font-size: 1.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.vorteilsseite-kurzlink {
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.vorteilsseite-abschnitt {
+  padding-block: 36px;
+  border-top: 1px solid var(--line);
+}
+
+.vorteilsseite-abschnitt h2 {
+  margin-bottom: 22px;
+}
+
+.vorteilsseite-uebersicht {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 12px;
+  list-style: none;
+}
+
+.vorteilsseite-uebersicht a,
+.vorteil-karte {
+  display: block;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.vorteil-karte {
+  scroll-margin-top: 84px;
+}
+
+.vorteilsseite-karten {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 18px;
+}
+
+.vorteil-karte > * + * {
+  margin-top: 12px;
+}
+
+.vorteil-karte .kicker {
+  color: var(--muted);
+  margin-bottom: 0;
+}
+
+.vorteil-zielgruppe {
+  font-weight: 700;
+}
+
+.vorteil-karte dl > div + div {
+  margin-top: 12px;
+}
+
+.vorteil-karte dt {
+  font-weight: 700;
+}
+
+.vorteil-karte dd {
+  margin: 4px 0 0;
+}
+
+@media (max-width: 599px) {
+  .vorteilsseite-hero {
+    padding-block: 40px;
+  }
+}

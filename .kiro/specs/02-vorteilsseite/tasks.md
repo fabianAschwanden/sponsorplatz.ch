@@ -10,7 +10,7 @@ Nachweis wie in Spec 01, `tasks.md`. Die Aufgabe 4.8 des Plans ist geteilt: 4.8a
   - _Abhängig von: Spec 03: 2.3_
 
 ## Welle 4 — Stufe 1: Angebot und Vorteile (Anteil dieser Spec)
-- [ ] 4.5 Vorteilsseite je Verein [Backend] [Frontend]
+- [x] 4.5 Vorteilsseite je Verein [Backend] [Frontend]
   - Tabellen `vorteilsseite` und `vorteil`, öffentliche Seite mit kurzem Link, neutral oder mit Namen.
   - _Anforderungen: 1.1, 1.2, 1.4, 2.1, 2.2, 2.3, 2.4_
   - _Abhängig von: 2.9_

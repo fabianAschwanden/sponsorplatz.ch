@@ -12,6 +12,7 @@ public final class ModelAttributeNames {
     public static final String SPONSOR_PROGRAMME = "sponsorProgramme";
     public static final String SPONSOR_MARKEN = "sponsorMarken";
     public static final String MARKEN_SLUG = "markenSlug";
+    public static final String VORTEILSSEITE_VIEW = "vorteilsseite";
     public static final String FEHLERMELDUNG = "fehlermeldung";
     public static final String ERFOLGS_MELDUNG = "erfolgsMeldung";
 
