@@ -8,6 +8,7 @@ import ch.sponsorplatz.engagement.application.EngagementBeispielVeroeffentlichen
 import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketAnwendung;
 import ch.sponsorplatz.organisation.*;
 import ch.sponsorplatz.projekt.*;
+import ch.sponsorplatz.region.application.RegionVerwaltung;
 import ch.sponsorplatz.sponsorart.application.SponsorArtAnwendung;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteAblage;
 import org.junit.jupiter.api.DisplayName;
@@ -42,12 +43,13 @@ class DemoSeedRunnerTest {
     @Mock private VorteilsseiteAblage vorteilsseiteAblage;
     @Mock private EngagementAnlegen engagementAnlegen;
     @Mock private EngagementBeispielVeroeffentlichen engagementBeispielVeroeffentlichen;
+    @Mock private RegionVerwaltung regionVerwaltung;
 
     private DemoSeedRunner erstelleRunner() {
         return new DemoSeedRunner(userRepository, orgRepository, mitgliedschaftRepository,
                 projektRepository, paketRepository, anfrageRepository, gegenleistungAnwendung,
                 medienAssetService, encoder, sponsorArtAnwendung, eventRepository, vorteilsseiteAblage,
-                engagementAnlegen, engagementBeispielVeroeffentlichen);
+                engagementAnlegen, engagementBeispielVeroeffentlichen, regionVerwaltung);
     }
 
     /** SEED-01: DemoSeedRunner erstellt konsistente Daten (Vereine, Projekte, Anfragen). */

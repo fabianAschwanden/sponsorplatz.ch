@@ -19,6 +19,9 @@ import ch.sponsorplatz.projekt.ProjektRepository;
 import ch.sponsorplatz.projekt.Sichtbarkeit;
 import ch.sponsorplatz.projekt.SponsoringPaket;
 import ch.sponsorplatz.projekt.SponsoringPaketRepository;
+import ch.sponsorplatz.region.application.RegionVerwaltung;
+import ch.sponsorplatz.region.application.RegionView;
+import ch.sponsorplatz.region.domain.Stufe;
 import ch.sponsorplatz.sponsorart.application.SponsorArtAnwendung;
 import ch.sponsorplatz.sponsorart.domain.SponsorArt;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteAblage;
@@ -161,6 +164,7 @@ class A11ySmokeIT {
     @Autowired private SponsorArtAnwendung sponsorArten;
     @Autowired private VorteilsseiteAblage vorteilsseiten;
     @Autowired private E2EFixtures fixtures;
+    @Autowired private RegionVerwaltung regionen;
 
     @Value("${server.port:18086}")
     private int port;
@@ -175,6 +179,7 @@ class A11ySmokeIT {
             fixtures.seedeTestSponsor();
         }
         engagementPfade = erstelleEngagementPfade();
+        schaltePaketsucheFuerA11yFrei();
         leadListePfad = "/organisationen/muster-versicherung/kontakte";
         playwright = Playwright.create();
         browser = playwright.chromium().launch();
@@ -187,10 +192,22 @@ class A11ySmokeIT {
                         "axe.min.js fehlt im Classpath unter " + AXE_RESOURCE
                                 + " — bitte erneut herunterladen (siehe Test-Doku)");
             }
+
             axeSource = new String(in.readAllBytes());
         }
         loginAuthContext();
         loginLeadAuthContext();
+    }
+
+    private void schaltePaketsucheFuerA11yFrei() {
+        var admin = benutzer.findByEmail("dev@sponsorplatz.ch").orElseThrow();
+        RegionView pilot = regionen.alleRegionen(admin.getId()).stream()
+                .filter(region -> region.code().equals("pilot"))
+                .findFirst()
+                .orElseThrow();
+        if (!pilot.freigeschalteteStufen().contains(Stufe.FINDEN_UND_ZUSAGEN)) {
+            regionen.schalteStufe(pilot.id(), Stufe.FINDEN_UND_ZUSAGEN, true, admin.getId());
+        }
     }
 
     /**
@@ -563,6 +580,15 @@ class A11ySmokeIT {
         pruefeAuthSeiteMitFarbschema(leadListePfad, ColorScheme.DARK, leadAuthContext);
         pruefeAuthSeiteAmHandyOhneHorizontalScrollen(leadListePfad, ColorScheme.LIGHT, leadAuthContext);
         pruefeAuthSeiteAmHandyOhneHorizontalScrollen(leadListePfad, ColorScheme.DARK, leadAuthContext);
+    }
+
+    @Test
+    @DisplayName("Paketsuche ist am Handy und Desktop hell und dunkel zugänglich")
+    void paketsucheDesktopUndHandyHellUndDunkel() {
+        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            pruefeAuthSeiteMitFarbschema("/paketsuche", farbschema, leadAuthContext);
+            pruefeAuthSeiteAmHandyOhneHorizontalScrollen("/paketsuche", farbschema, leadAuthContext);
+        }
     }
 
     @Test

@@ -28,16 +28,15 @@ public class GegenleistungService implements GegenleistungPaketAnwendung {
 
     @Override
     public List<GegenleistungView> findeNachPaket(UUID paketId) {
-        return ablage.findeNachPaket(paketId).stream()
-                .map(gegenleistung -> new GegenleistungView(
-                        gegenleistung.typ().code(),
-                        GegenleistungCode.namensSchluessel(gegenleistung.typ().code()),
-                        gegenleistung.aktiv(),
-                        gegenleistung.reichweitePersonen(),
-                        gegenleistung.reichweiteText(),
-                        gegenleistung.verfuegbarkeit(),
-                        gegenleistung.position()))
-                .toList();
+        return ablage.findeNachPaket(paketId).stream().map(this::alsView).toList();
+    }
+
+    @Override
+    public Map<UUID, List<GegenleistungView>> findeAktiveNachPaketen(List<UUID> paketIds) {
+        return ablage.findeAktiveNachPaketen(paketIds).entrySet().stream()
+                .collect(java.util.stream.Collectors.toUnmodifiableMap(
+                        Map.Entry::getKey,
+                        eintrag -> eintrag.getValue().stream().map(this::alsView).toList()));
     }
 
     @Override
@@ -67,5 +66,16 @@ public class GegenleistungService implements GegenleistungPaketAnwendung {
         }
         return new Gegenleistung(typ, eingabe.reichweitePersonen(), eingabe.reichweiteText(),
                 eingabe.verfuegbarkeit(), position);
+    }
+
+    private GegenleistungView alsView(Gegenleistung gegenleistung) {
+        return new GegenleistungView(
+                gegenleistung.typ().code(),
+                GegenleistungCode.namensSchluessel(gegenleistung.typ().code()),
+                gegenleistung.aktiv(),
+                gegenleistung.reichweitePersonen(),
+                gegenleistung.reichweiteText(),
+                gegenleistung.verfuegbarkeit(),
+                gegenleistung.position());
     }
 }

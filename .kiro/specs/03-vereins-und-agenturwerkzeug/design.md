@@ -21,7 +21,7 @@ Am 30.11.2026 hat Fabian entschieden, die Startseite zu vereinfachen und ihren I
 | `organisation` | Bestand, angepasst | Profil (Sportart, Mitgliederzahl, Region), Sponsor-Art, Marke, Marktgebiet, Programme |
 | `admin` | Bestand, angepasst | Prüfung mit Grund und Protokoll |
 | `einladung` | Bestand, angepasst | Einladung der Eigentümerin einer neuen Organisation |
-| `projekt` | Bestand, angepasst | Paket verweist auf Gegenleistungen; Formular für Anlässe; Marktplatz mit neuen Filtern |
+| `projekt` | Bestand, angepasst | Paket verweist auf Gegenleistungen; Formular für Anlässe; separate Paketsuche, bestehender Marktplatz bleibt unverändert |
 | `anfrage` | Bestand, angepasst | Zusage ruft den Anwendungsfall «Engagement anlegen» auf |
 | `home` | Bestand, angepasst | Startseite als neues Template |
 
@@ -31,7 +31,7 @@ Am 30.11.2026 hat Fabian entschieden, die Startseite zu vereinfachen und ihren I
 | `/` | Startseite | öffentlich |
 | `/pilot` | Pilot-Anfrage absenden | öffentlich, gedrosselt |
 | Liste der Pilot-Anfragen | Zusage, Absage mit Grund | `PLATFORM_ADMIN` |
-| Suche | Pakete nach Region, Sportart, Aktivierbarkeit, Freitext | geprüfte Sponsoren, Stufe 2 der Region |
+| `/paketsuche` | Pakete nach Region, Sportart, Aktivierbarkeit, Freitext | geprüfte Sponsoren, Stufe 2 der Region |
 
 ### Pilot-Anfrage und Zugang
 1. Das Formular speichert die Anfrage mit Einwilligung (Zeitpunkt und Wortlaut).
@@ -63,8 +63,16 @@ werden deshalb nicht überführt und erzeugen bei Annahme kein Engagement. Sie e
 öffentlichen Engagement-Ansichten, die aus den veröffentlichten Engagement-Datensätzen lesen.
 
 ### Suche
-Filter Region, Sportart oder Bereich, Aktivierbarkeit. Der Freitext wird in Wörter zerlegt und gegen die Liste
-der Sportarten und das PLZ-Verzeichnis geprüft; Erkanntes wird Filter, der Rest Volltext. Kein Sprachmodell.
+Die Paketsuche steht separat unter `/paketsuche`; der bestehende Marktplatz bleibt unverändert, damit dessen
+vorhandene Projekt- und Volltextsuche geschützt bleibt. Filter sind Region, Sportart oder Bereich und
+Aktivierbarkeit (standardmässig eingeschaltet). Nur angemeldete Mitglieder geprüfter Sponsororganisationen
+können die Ergebnisse abrufen.
+
+Der Freitext wird lokal in Wörter zerlegt und gegen die Sportarten-Aliase sowie das lokale PLZ-Verzeichnis
+geprüft; erkannte Sportart und Ort werden als entfernbare Filter angezeigt, der Rest bleibt Volltext. Es gibt
+keine externe Abfrage und kein Sprachmodell. Treffer werden nach PLZ in freigeschaltete Regionen eingeordnet
+und seitenweise mit den aktiven Gegenleistungen geladen. Ungeprüfte Vereine und Regionen ohne Stufe 2 bleiben
+ausgeschlossen; eine direkt gewählte Region ohne Stufe 2 antwortet mit 404.
 
 ### Drosselung
 Ein Zähler je Formular und Prüfwert der IP-Adresse (IPv4 ganz, IPv6 auf /64 gekürzt, mit Salz gehasht), dazu ein

@@ -55,6 +55,20 @@ public interface MitgliedschaftRepository extends JpaRepository<Mitgliedschaft, 
                                      @Param("rollen") Collection<Rolle> rollen,
                                      @Param("typ") OrgTyp typ);
 
+    @Query("""
+            select case when count(m) > 0 then true else false end
+              from Mitgliedschaft m
+             where lower(m.user.email) = :email
+               and m.rolle in :rollen
+               and m.org.typ = :typ
+               and m.org.status in :stati
+            """)
+    boolean existsInSichtbarerSponsorOrg(
+            @Param("email") String email,
+            @Param("rollen") Collection<Rolle> rollen,
+            @Param("typ") OrgTyp typ,
+            @Param("stati") Collection<OrgStatus> stati);
+
     /**
      * Mitgliedschaften eines Users gefiltert nach Rolle, mit eager geladener
      * Org — für UI-Listen, die Org-Namen ausserhalb der Service-Tx brauchen

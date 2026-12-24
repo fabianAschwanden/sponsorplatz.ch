@@ -67,6 +67,19 @@ class RegionServiceTest {
     }
 
     @Test
+    void liefertNurRegionenMitDerAngefragtenFreigeschaltetenStufe() {
+        when(speicher.alleRegionen()).thenReturn(List.of(
+                new RegionDaten(REGION_ID, "pilot", "Beispielregion", List.of(new PlzBereich(8000, 8999)),
+                        Set.of(Stufe.ANGEBOT_UND_VORTEILE, Stufe.FINDEN_UND_ZUSAGEN)),
+                new RegionDaten(UUID.randomUUID(), "andere", "Andere Region",
+                        List.of(new PlzBereich(9000, 9099)), Set.of(Stufe.ANGEBOT_UND_VORTEILE))));
+
+        assertThat(service.findeFreigeschalteteRegionen(Stufe.FINDEN_UND_ZUSAGEN))
+                .extracting(RegionView::code)
+                .containsExactly("pilot");
+    }
+
+    @Test
     void sperrtBeispielfunktionWennStufeNichtFreigeschaltetIst() {
         when(speicher.alleRegionen()).thenReturn(List.of(
                 new RegionDaten(REGION_ID, "pilot", "Pilot", List.of(new PlzBereich(1000, 9999)),

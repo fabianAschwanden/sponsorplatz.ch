@@ -47,6 +47,10 @@ public class RegionFreischaltungEntity {
         return stufe;
     }
 
+    public UUID getRegionId() {
+        return regionId;
+    }
+
     public static class Schluessel implements Serializable {
         private UUID regionId;
         private Stufe stufe;

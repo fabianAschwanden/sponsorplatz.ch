@@ -14,6 +14,8 @@ public interface GegenleistungAblage {
 
     List<Gegenleistung> findeNachPaket(UUID paketId);
 
+    Map<UUID, List<Gegenleistung>> findeAktiveNachPaketen(List<UUID> paketIds);
+
     void ersetzeFuerPaket(GegenleistungPaket paket);
 
     Map<String, GegenleistungTyp> findeTypen();

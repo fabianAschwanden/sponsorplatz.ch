@@ -33,15 +33,15 @@ public class RegionPlzEntity {
         this.plzBis = plzBis;
     }
 
-    UUID getRegionId() {
+    public UUID getRegionId() {
         return regionId;
     }
 
-    int getPlzVon() {
+    public int getPlzVon() {
         return plzVon;
     }
 
-    int getPlzBis() {
+    public int getPlzBis() {
         return plzBis;
     }
 }

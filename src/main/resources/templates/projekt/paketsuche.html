@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="de-CH"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
+    <title th:text="#{paketsuche.title}">Pakete suchen — Sponsorplatz</title>
+    <link rel="stylesheet" th:href="@{/css/main.css}">
+    <th:block th:replace="~{fragments/styles :: styles}"></th:block>
+    <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
+</head>
+<body class="app-body">
+<div th:if="${demoModus}" class="demo-disclaimer" th:text="#{demo.disclaimer}">
+    DEMO — Beispieldaten. Keine echten Vereine oder Sponsoren.
+</div>
+<div class="app-layout paketsuche-layout">
+    <aside th:replace="~{fragments/sidebar :: app-sidebar('marktplatz', ${anzahlOffeneAnfragen})}"></aside>
+    <main class="app-main">
+        <header style="margin-bottom:1.5rem;">
+            <p class="public-hero-rubrik" style="text-align:left;" th:text="#{paketsuche.rubrik}">Paketsuche</p>
+            <h1 style="font-family:var(--dash-font-head);font-size:2rem;margin:0.25rem 0 0.5rem;"
+                th:text="#{paketsuche.h1}">Pakete finden</h1>
+            <p class="app-muted" th:text="#{paketsuche.einleitung}">
+                Suche nach Paketen geprüfter Vereine in freigeschalteten Regionen.
+            </p>
+        </header>
+
+        <form th:action="@{/paketsuche}" method="get" class="public-filter">
+            <label for="suchbegriff" th:text="#{paketsuche.suchbegriff}">Suchbegriff</label>
+            <input id="suchbegriff" type="search" name="q" th:value="${paketsuche.suchbegriff}"
+                   th:placeholder="#{paketsuche.suchbegriff.platzhalter}"
+                   placeholder="z. B. Volleyballclub in Baden">
+
+            <label for="region" th:text="#{paketsuche.region}">Region</label>
+            <select id="region" name="region">
+                <option value="" th:selected="${paketsuche.regionCode == null}"
+                        th:text="#{paketsuche.region.alle}">Alle freigeschalteten Regionen</option>
+                <option th:each="r : ${paketsuche.regionen}" th:value="${r.code}"
+                        th:selected="${r.code == paketsuche.regionCode}" th:text="${r.name}">Region</option>
+            </select>
+
+            <label for="sportart" th:text="#{paketsuche.sportart}">Sportart oder Bereich</label>
+            <select id="sportart" name="sportart">
+                <option value="" th:selected="${paketsuche.sportart == null}"
+                        th:text="#{paketsuche.sportart.alle}">Alle</option>
+                <option th:each="s : ${T(ch.sponsorplatz.organisation.VereinsSportart).values()}"
+                        th:value="${s.name()}" th:selected="${s == paketsuche.sportart}"
+                        th:text="#{${'sportart.' + s.name()}}">Sportart</option>
+            </select>
+
+            <div>
+                <input type="checkbox" id="aktivierbar" name="aktivierbar" value="true"
+                       th:checked="${paketsuche.nurAktivierbare}">
+                <input type="hidden" name="aktivierbar" value="false">
+                <label for="aktivierbar" th:text="#{paketsuche.aktivierbar}">
+                    Nur aktivierbare Pakete
+                </label>
+            </div>
+            <button type="submit" class="app-btn" th:text="#{paketsuche.suchen}">Suchen</button>
+            <a th:href="@{/paketsuche}" class="app-btn app-btn-secondary" th:text="#{paketsuche.zuruecksetzen}">
+                Zurücksetzen
+            </a>
+        </form>
+
+        <p class="app-muted" th:text="#{paketsuche.privatsphaere}">
+            Suchbegriffe werden nicht gespeichert. Bitte keine Kontaktangaben eingeben.
+        </p>
+
+        <section th:if="${!paketsuche.erkannteFilter.isEmpty()}" class="aktive-filter"
+                 aria-label="Aktive Filter" style="margin:0.75rem 0;display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <span th:text="#{paketsuche.erkannteFilter}">Erkannte Filter:</span>
+            <span th:each="filter : ${paketsuche.erkannteFilter}" class="branche-chip branche-chip-aktiv">
+                <span th:if="${filter.sportart != null}"
+                      th:text="#{${'sportart.' + filter.sportart.name()}}">Sportart</span>
+                <span th:if="${filter.ort != null}" th:text="${filter.ort}">Ort</span>
+                <a th:href="@{/paketsuche(q=${filter.suchbegriffOhneFilter},region=${paketsuche.regionCode},
+                      sportart=${filter.sportart == null ? paketsuche.sportart : null},
+                      aktivierbar=${paketsuche.nurAktivierbare})}"
+                   th:attr="aria-label=#{paketsuche.filterEntfernen}"
+                   th:title="#{paketsuche.filterEntfernen}">×</a>
+            </span>
+        </section>
+
+        <p class="app-muted" th:text="#{paketsuche.treffer(${paketsuche.anzahlTreffer})}">
+            Treffer: 0
+        </p>
+        <section th:if="${!paketsuche.treffer.isEmpty()}" class="public-grid">
+            <article th:each="treffer : ${paketsuche.treffer}" class="public-card">
+                <span class="public-card-name" th:text="${treffer.paketName}">Paket</span>
+                <p class="public-card-meta">
+                    <a th:href="@{/marktplatz/{slug}(slug=${treffer.projektSlug})}"
+                       th:text="${treffer.projektName}">Projekt</a>
+                    · <a th:href="@{/vereine/{slug}(slug=${treffer.vereinsSlug})}"
+                         th:text="${treffer.vereinsName}">Verein</a>
+                </p>
+                <p class="public-card-meta" th:text="${treffer.regionName}">Region</p>
+                <h2 th:text="#{paketsuche.gegenleistungen}">Aktive Gegenleistungen</h2>
+                <ul>
+                    <li th:each="gegenleistung : ${treffer.aktiveGegenleistungen}"
+                        th:text="#{${gegenleistung.namensSchluessel}}">Gegenleistung</li>
+                </ul>
+            </article>
+        </section>
+        <div th:if="${paketsuche.treffer.isEmpty()}" class="app-empty">
+            <strong th:text="#{paketsuche.keineGefunden.titel}">Keine Pakete gefunden.</strong>
+            <span th:text="#{paketsuche.keineGefunden.text}">Passe die Filter an und suche erneut.</span>
+        </div>
+
+        <nav th:if="${paketsuche.seiten > 1}" aria-label="Seitennavigation" class="aktive-filter">
+            <a th:if="${paketsuche.hatVorherigeSeite()}"
+               th:href="@{/paketsuche(q=${paketsuche.suchbegriff},region=${paketsuche.regionCode},
+                    sportart=${paketsuche.sportart},aktivierbar=${paketsuche.nurAktivierbare},
+                    seite=${paketsuche.seite - 1})}"
+               th:text="#{paketsuche.vorherige}">Vorherige</a>
+            <span th:text="#{paketsuche.seite(${paketsuche.seite + 1},${paketsuche.seiten})}">Seite 1 von 1</span>
+            <a th:if="${paketsuche.hatNaechsteSeite()}"
+               th:href="@{/paketsuche(q=${paketsuche.suchbegriff},region=${paketsuche.regionCode},
+                    sportart=${paketsuche.sportart},aktivierbar=${paketsuche.nurAktivierbare},
+                    seite=${paketsuche.seite + 1})}"
+               th:text="#{paketsuche.naechste}">Nächste</a>
+        </nav>
+    </main>
+</div>
+</body>
+</html>

@@ -5,6 +5,8 @@ import ch.sponsorplatz.organisation.MitgliedschaftRepository;
 import ch.sponsorplatz.organisation.OrgTyp;
 import ch.sponsorplatz.organisation.Organisation;
 import ch.sponsorplatz.organisation.OrganisationRepository;
+import ch.sponsorplatz.region.application.StufenPruefung;
+import ch.sponsorplatz.region.domain.Stufe;
 import ch.sponsorplatz.benutzer.AppUserRepository;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketAnwendung;
 import ch.sponsorplatz.projekt.AssetTyp;
@@ -110,6 +112,9 @@ class DemoSeedIT {
     private SponsorArtAnwendung sponsorArten;
 
     @Autowired
+    private StufenPruefung stufenPruefung;
+
+    @Autowired
     private JdbcTemplate jdbc;
 
     @Autowired
@@ -131,6 +136,14 @@ class DemoSeedIT {
         assertThat(pakete.findAll()).hasSize(12).allSatisfy(paket ->
                 assertThat(gegenleistungAnwendung.findeNachPaket(paket.getId()))
                         .hasSizeBetween(1, 3));
+    }
+
+    @Test
+    @DisplayName("Die Beispielvereine liegen in einer für die Suche freigeschalteten Region")
+    void beispielvereineSindInSuchregionFreigeschaltet() {
+        assertThat(List.of("8001", "3000", "6000", "4000", "5000"))
+                .allSatisfy(plz -> assertThat(
+                        stufenPruefung.istFreigeschaltet(Stufe.FINDEN_UND_ZUSAGEN, plz)).isTrue());
     }
 
     @Test

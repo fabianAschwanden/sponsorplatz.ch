@@ -63,7 +63,7 @@ Nachweis wie in Spec 01, `tasks.md`.
   - _Anforderungen: 8.1, 8.3_
   - _Abhängig von: 5.1_
 
-- [ ] 5.3 Suche [Backend] [Frontend]
+- [x] 5.3 Suche [Backend] [Frontend]
   - Region, Sportart, Aktivierbarkeit, Freitext; nur geprüfte Vereine in freigeschalteten Regionen.
   - _Anforderungen: 10.1, 10.2, 10.3, 10.4_
   - _Abhängig von: 4.1, 4.3, Spec 01: 2.2_

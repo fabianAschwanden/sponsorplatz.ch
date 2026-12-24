@@ -34,6 +34,13 @@ class PlzVerzeichnisTest {
         assertThat(PlzVerzeichnis.ortVon("7000")).contains("Chur");
     }
 
+    @Test
+    void ortZuPlzIstGrossKleinUndUmlautTolerant() {
+        assertThat(PlzVerzeichnis.plzNachOrt("Baden")).contains("5400", "5405");
+        assertThat(PlzVerzeichnis.plzNachOrt("zuerich")).contains("8001");
+        assertThat(PlzVerzeichnis.plzNachOrt("Hobbiton")).isEmpty();
+    }
+
     /** PLZ-04: eindeutiger Ort → Kanton (Fallback ohne PLZ). */
     @ParameterizedTest
     @CsvSource({"Zürich, ZH", "Bern, BE", "Luzern, LU", "Aarau, AG", "Chur, GR", "Genève, GE"})
