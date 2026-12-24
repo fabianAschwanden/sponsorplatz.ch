@@ -1,5 +1,6 @@
 package ch.sponsorplatz.anfrage;
 
+import ch.sponsorplatz.engagement.application.EngagementAbfragen;
 import ch.sponsorplatz.shared.config.ModelAttributeNames;
 import ch.sponsorplatz.organisation.OrganisationView;
 import ch.sponsorplatz.shared.exception.NotFoundException;
@@ -17,6 +18,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.UUID;
+import java.util.Map;
+import java.util.List;
 
 @Controller
 @RequestMapping("/organisationen/{orgSlug}/anfragen")
@@ -25,13 +28,16 @@ public class AnfragenController {
     private final SponsoringAnfrageService anfrageService;
     private final OrganisationService orgService;
     private final AccessControl accessControl;
+    private final EngagementAbfragen engagementAbfragen;
 
     public AnfragenController(SponsoringAnfrageService anfrageService,
                               OrganisationService orgService,
-                              AccessControl accessControl) {
+                              AccessControl accessControl,
+                              EngagementAbfragen engagementAbfragen) {
         this.anfrageService = anfrageService;
         this.orgService = orgService;
         this.accessControl = accessControl;
+        this.engagementAbfragen = engagementAbfragen;
     }
 
     @GetMapping
@@ -43,9 +49,15 @@ public class AnfragenController {
         model.addAttribute(ModelAttributeNames.AKTIVE_SEITE, "anfragen");
         model.addAttribute("org", org);
         // Offene (NEU) zuerst, innerhalb der Gruppe die neuesten oben.
-        model.addAttribute("anfragen", anfrageService.findeEingehendeViews(org.id()).stream()
+        List<AnfrageView> anfragen = anfrageService.findeEingehendeViews(org.id()).stream()
                 .sorted(AnfrageView.OFFEN_DANN_NEUSTE)
-                .toList());
+                .toList();
+        model.addAttribute("anfragen", anfragen);
+        model.addAttribute("engagementIds", engagementAbfragen.findeIdsNachAnfragen(anfragen.stream()
+                .filter(AnfrageView::istErledigt)
+                .filter(a -> a.status() == AnfrageStatus.ANGENOMMEN)
+                .map(AnfrageView::id)
+                .toList()));
         return "anfrage/anfragen-liste";
     }
 

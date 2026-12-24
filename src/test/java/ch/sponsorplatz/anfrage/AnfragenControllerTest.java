@@ -1,6 +1,7 @@
 package ch.sponsorplatz.anfrage;
 import ch.sponsorplatz.shared.exception.GlobalExceptionHandler;
 
+import ch.sponsorplatz.engagement.application.EngagementAbfragen;
 import ch.sponsorplatz.shared.config.SecurityConfig;
 import ch.sponsorplatz.organisation.Organisation;
 import ch.sponsorplatz.organisation.OrgTyp;
@@ -44,6 +45,9 @@ class AnfragenControllerTest {
 
     @MockitoBean
     private AccessControl accessControl;
+
+    @MockitoBean
+    private EngagementAbfragen engagementAbfragen;
 
     @MockitoBean
     private SponsorplatzUserDetailsService userDetailsService;

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="de-CH" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="#{engagement.liste.titel} + ' — ' + ${org.name}">Engagements</title>
+    <link rel="stylesheet" th:href="@{/css/main.css}">
+    <th:block th:replace="~{fragments/styles :: styles}"></th:block>
+</head>
+<body class="app-body">
+<div class="app-layout engagement-layout">
+    <aside th:replace="~{fragments/sidebar :: app-sidebar('engagements', null)}"></aside>
+    <main class="app-main">
+        <header class="app-page-head">
+            <div>
+                <p class="app-page-rubrik" th:text="${org.name}">Organisation</p>
+                <h1 th:text="#{engagement.liste.titel}">Engagements</h1>
+            </div>
+        </header>
+        <div th:if="${engagements.isEmpty()}" class="app-empty">
+            <strong th:text="#{engagement.liste.leer}">Noch keine Engagements.</strong>
+        </div>
+        <section th:unless="${engagements.isEmpty()}" class="app-card">
+            <ul class="engagement-liste">
+                <li th:each="e : ${engagements}">
+                    <a th:href="@{/organisationen/{slug}/engagements/{id}(slug=${org.slug},id=${e.id})}"
+                       th:text="${e.paketName} ?: #{engagement.detail.titel}">Engagement</a>
+                    <span th:text="${e.vereinName}">Verein</span>
+                    <span aria-hidden="true">·</span>
+                    <span th:text="${e.sponsorName}">Sponsor</span>
+                    <span class="app-status" th:text="#{'engagement.status.' + ${e.status.name()}}">Zugesagt</span>
+                </li>
+            </ul>
+        </section>
+    </main>
+</div>
+<style>
+    .engagement-liste { list-style:none; margin:0; padding:0; }
+    .engagement-liste li { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; padding:.75rem 0; border-bottom:1px solid var(--dash-border); }
+    .engagement-liste a { font-weight:700; }
+</style>
+</body>
+</html>

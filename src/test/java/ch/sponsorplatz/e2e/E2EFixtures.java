@@ -74,7 +74,8 @@ public class E2EFixtures {
                   audit_log, vorteil, vorteilsseite, formular_drosselung, paket_entwurf,
                   pilot_anfrage, lead, einwilligung,
                   nachricht, vertrag, rechnung,
-                  sponsoring_anfrage, gegenleistung, sponsoring_paket, projekt,
+                  engagement_gegenleistung, engagement, sponsoring_anfrage,
+                  gegenleistung, sponsoring_paket, projekt,
                   einladung, mitgliedschaft,
                   organisation, app_user
                 RESTART IDENTITY CASCADE

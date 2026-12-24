@@ -58,6 +58,10 @@ Die Zusage einer Anfrage legt ein Engagement an und kopiert die Gegenleistungen 
 Spätere Änderungen am Paket ändern das Engagement nicht. Bestehende angenommene Anfragen werden einmalig in
 Engagements überführt.
 
+Ein Engagement setzt gemäss Spec 03, Requirement 8.2 ein Paket voraus. Angenommene Kontakt-Anfragen ohne Paket
+werden deshalb nicht überführt und erzeugen bei Annahme kein Engagement. Sie erscheinen auch nicht mehr in den
+öffentlichen Engagement-Ansichten, die aus den veröffentlichten Engagement-Datensätzen lesen.
+
 ### Suche
 Filter Region, Sportart oder Bereich, Aktivierbarkeit. Der Freitext wird in Wörter zerlegt und gegen die Liste
 der Sportarten und das PLZ-Verzeichnis geprüft; Erkanntes wird Filter, der Rest Volltext. Kein Sprachmodell.

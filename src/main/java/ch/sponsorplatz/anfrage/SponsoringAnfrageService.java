@@ -15,10 +15,13 @@ import ch.sponsorplatz.benachrichtigung.BenachrichtigungTyp;
 import ch.sponsorplatz.benachrichtigung.NotificationService;
 import ch.sponsorplatz.benutzer.AppUser;
 import ch.sponsorplatz.benutzer.AppUserRepository;
+import ch.sponsorplatz.engagement.application.EngagementAnlegen;
+import ch.sponsorplatz.engagement.application.EngagementEingabe;
 import ch.sponsorplatz.organisation.MitgliedschaftRepository;
 import ch.sponsorplatz.organisation.Organisation;
 import ch.sponsorplatz.organisation.OrganisationRepository;
 import ch.sponsorplatz.organisation.OrgStatus;
+import ch.sponsorplatz.organisation.OrgTyp;
 import ch.sponsorplatz.projekt.SponsoringPaket;
 import ch.sponsorplatz.projekt.SponsoringPaketRepository;
 import ch.sponsorplatz.shared.exception.NotFoundException;
@@ -38,6 +41,7 @@ public class SponsoringAnfrageService {
     private final AufgabenEngine aufgabenEngine;
     private final OrganisationRepository organisationRepository;
     private final SponsoringPaketRepository sponsoringPaketRepository;
+    private final EngagementAnlegen engagementAnlegen;
     private final Clock clock;
 
     public SponsoringAnfrageService(SponsoringAnfrageRepository repository,
@@ -48,6 +52,7 @@ public class SponsoringAnfrageService {
             AufgabenEngine aufgabenEngine,
             OrganisationRepository organisationRepository,
             SponsoringPaketRepository sponsoringPaketRepository,
+            EngagementAnlegen engagementAnlegen,
             Clock clock) {
         this.repository = repository;
         this.benachrichtigungsService = benachrichtigungsService;
@@ -57,6 +62,7 @@ public class SponsoringAnfrageService {
         this.aufgabenEngine = aufgabenEngine;
         this.organisationRepository = organisationRepository;
         this.sponsoringPaketRepository = sponsoringPaketRepository;
+        this.engagementAnlegen = engagementAnlegen;
         this.clock = clock;
     }
 
@@ -320,6 +326,7 @@ public class SponsoringAnfrageService {
         anfrage.setAntwort(antwort);
         anfrage.setBeantwortetAm(Instant.now());
         SponsoringAnfrage gespeichert = repository.save(anfrage);
+        erstelleEngagementWennPaketAnfrage(gespeichert);
 
         benachrichtigungsService.benachrichtigeUeberAntwort(gespeichert, anfrage.getKontaktEmail());
 
@@ -331,6 +338,32 @@ public class SponsoringAnfrageService {
 
         aufgabenEngine.onStatusWechsel(ch.sponsorplatz.aufgabe.TriggerEntityTyp.ANFRAGE, gespeichert.getId(), gespeichert.getStatus().name(), ch.sponsorplatz.aufgabe.AssigneeKontext.ausAnfrageOrgs(gespeichert.getEmpfaengerOrg(), gespeichert.getAnfragenderOrg()));
         return gespeichert;
+    }
+
+    private void erstelleEngagementWennPaketAnfrage(SponsoringAnfrage anfrage) {
+        if (anfrage.getPaket() == null) {
+            return;
+        }
+
+        Organisation anfragender = anfrage.getAnfragenderOrg();
+        Organisation empfaenger = anfrage.getEmpfaengerOrg();
+        boolean empfaengerIstVerein = empfaenger.getTyp() == OrgTyp.VEREIN;
+        boolean anfragenderIstVerein = anfragender.getTyp() == OrgTyp.VEREIN;
+        if (empfaengerIstVerein == anfragenderIstVerein) {
+            return;
+        }
+
+        var projekt = anfrage.getPaket().getProjekt();
+        engagementAnlegen.anlegen(new EngagementEingabe(
+                anfrage.getId(),
+                empfaengerIstVerein ? empfaenger.getId() : anfragender.getId(),
+                empfaengerIstVerein ? anfragender.getId() : empfaenger.getId(),
+                anfrage.getPaket().getId(),
+                projekt.getStartDatum(),
+                projekt.getEndDatum(),
+                anfrage.getPaket().getPreisChf() != null
+                        ? anfrage.getPaket().getPreisChf()
+                        : anfrage.getWunschBetragChf()));
     }
 
     public SponsoringAnfrage lehneAb(UUID anfrageId, String antwort) {

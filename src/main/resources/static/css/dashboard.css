@@ -1133,6 +1133,28 @@ body.app-body {
 }
 
 @media (max-width: 720px) {
+    .engagement-layout {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "sidebar" "main";
+    }
+
+    .engagement-layout .dash-sidebar {
+        position: static;
+        height: auto;
+        overflow: visible;
+    }
+
+    .engagement-layout .app-main {
+        min-width: 0;
+        max-width: none;
+        padding: 1rem;
+        box-sizing: border-box;
+    }
+
+    .engagement-layout .app-card {
+        min-width: 0;
+    }
+
     .projekt-detail-layout {
         grid-template-columns: minmax(0, 1fr);
         grid-template-areas: "sidebar" "main";

@@ -3,6 +3,8 @@ package ch.sponsorplatz.seed;
 import ch.sponsorplatz.anfrage.SponsoringAnfrage;
 import ch.sponsorplatz.anfrage.SponsoringAnfrageRepository;
 import ch.sponsorplatz.benutzer.AppUserRepository;
+import ch.sponsorplatz.engagement.application.EngagementAnlegen;
+import ch.sponsorplatz.engagement.application.EngagementBeispielVeroeffentlichen;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketAnwendung;
 import ch.sponsorplatz.organisation.*;
 import ch.sponsorplatz.projekt.*;
@@ -38,11 +40,14 @@ class DemoSeedRunnerTest {
     @Mock private SponsorArtAnwendung sponsorArtAnwendung;
     @Mock private EventRepository eventRepository;
     @Mock private VorteilsseiteAblage vorteilsseiteAblage;
+    @Mock private EngagementAnlegen engagementAnlegen;
+    @Mock private EngagementBeispielVeroeffentlichen engagementBeispielVeroeffentlichen;
 
     private DemoSeedRunner erstelleRunner() {
         return new DemoSeedRunner(userRepository, orgRepository, mitgliedschaftRepository,
                 projektRepository, paketRepository, anfrageRepository, gegenleistungAnwendung,
-                medienAssetService, encoder, sponsorArtAnwendung, eventRepository, vorteilsseiteAblage);
+                medienAssetService, encoder, sponsorArtAnwendung, eventRepository, vorteilsseiteAblage,
+                engagementAnlegen, engagementBeispielVeroeffentlichen);
     }
 
     /** SEED-01: DemoSeedRunner erstellt konsistente Daten (Vereine, Projekte, Anfragen). */

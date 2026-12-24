@@ -8,6 +8,9 @@ import ch.sponsorplatz.anfrage.SponsoringAnfrageRepository;
 import ch.sponsorplatz.benutzer.AppUser;
 import ch.sponsorplatz.benutzer.AppUserRepository;
 import ch.sponsorplatz.benutzer.PlatformRolle;
+import ch.sponsorplatz.engagement.application.EngagementAnlegen;
+import ch.sponsorplatz.engagement.application.EngagementBeispielVeroeffentlichen;
+import ch.sponsorplatz.engagement.application.EngagementEingabe;
 import ch.sponsorplatz.organisation.*;
 import ch.sponsorplatz.organisation.VereinsSportart;
 import ch.sponsorplatz.projekt.*;
@@ -113,6 +116,8 @@ public class DemoSeedRunner implements CommandLineRunner {
     private final SponsorArtAnwendung sponsorArtAnwendung;
     private final EventRepository eventRepository;
     private final VorteilsseiteAblage vorteilsseiteAblage;
+    private final EngagementAnlegen engagementAnlegen;
+    private final EngagementBeispielVeroeffentlichen engagementBeispielVeroeffentlichen;
 
     public DemoSeedRunner(AppUserRepository userRepository,
                           OrganisationRepository orgRepository,
@@ -125,7 +130,9 @@ public class DemoSeedRunner implements CommandLineRunner {
                           PasswordEncoder encoder,
                           SponsorArtAnwendung sponsorArtAnwendung,
                           EventRepository eventRepository,
-                          VorteilsseiteAblage vorteilsseiteAblage) {
+                          VorteilsseiteAblage vorteilsseiteAblage,
+                          EngagementAnlegen engagementAnlegen,
+                          EngagementBeispielVeroeffentlichen engagementBeispielVeroeffentlichen) {
         this.userRepository = userRepository;
         this.orgRepository = orgRepository;
         this.mitgliedschaftRepository = mitgliedschaftRepository;
@@ -138,6 +145,8 @@ public class DemoSeedRunner implements CommandLineRunner {
         this.sponsorArtAnwendung = sponsorArtAnwendung;
         this.eventRepository = eventRepository;
         this.vorteilsseiteAblage = vorteilsseiteAblage;
+        this.engagementAnlegen = engagementAnlegen;
+        this.engagementBeispielVeroeffentlichen = engagementBeispielVeroeffentlichen;
     }
 
     @Override
@@ -153,7 +162,50 @@ public class DemoSeedRunner implements CommandLineRunner {
         erstelleDemoSponsorArten();
         erstelleDemoVorteilsseite();
         ergaenzeFehlendeDemoGegenleistungen();
+        erstelleBeispielEngagement();
         erstelleDemoBilder();
+    }
+
+    private void erstelleBeispielEngagement() {
+        Organisation verein = orgRepository.findBySlug(MUSTERDORF_SLUG).orElse(null);
+        Organisation sponsor = orgRepository.findBySlug("beispielmarke").orElse(null);
+        Projekt projekt = projektRepository.findBySlug(MUSTERDORF_PROJEKT_SLUG).orElse(null);
+        if (verein == null || sponsor == null || projekt == null
+                || !verein.isBeispiel() || !sponsor.isBeispiel()) {
+            return;
+        }
+
+        SponsoringPaket paket = paketRepository.findByProjektIdOrderBySortierungAsc(projekt.getId()).stream()
+                .filter(paketKandidat -> paketKandidat.getName().equals("Gemeinsam bewegen"))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("Demo-Paket für das Beispiel-Engagement fehlt."));
+        SponsoringAnfrage anfrage = anfrageRepository
+                .findByAnfragenderOrgIdAndStatusOrderByCreatedAtDesc(
+                        sponsor.getId(), AnfrageStatus.ANGENOMMEN, List.of(OrgStatus.VERIFIED, OrgStatus.ACTIVE))
+                .stream()
+                .filter(kandidat -> kandidat.getEmpfaengerOrg().getId().equals(verein.getId()))
+                .filter(kandidat -> kandidat.getPaket() != null
+                        && kandidat.getPaket().getId().equals(paket.getId()))
+                .findFirst()
+                .orElseGet(() -> erstelleBeispielAnfrage(paket, sponsor, verein));
+
+        UUID engagementId = engagementAnlegen.anlegen(new EngagementEingabe(
+                anfrage.getId(), verein.getId(), sponsor.getId(), paket.getId(),
+                projekt.getStartDatum(), projekt.getEndDatum(), paket.getPreisChf()));
+        engagementBeispielVeroeffentlichen.veroeffentlicheWennBeispiel(engagementId);
+    }
+
+    private SponsoringAnfrage erstelleBeispielAnfrage(
+            SponsoringPaket paket, Organisation sponsor, Organisation verein) {
+        SponsoringAnfrage anfrage = new SponsoringAnfrage();
+        anfrage.setPaket(paket);
+        anfrage.setAnfragenderOrg(sponsor);
+        anfrage.setEmpfaengerOrg(verein);
+        anfrage.setStatus(AnfrageStatus.ANGENOMMEN);
+        anfrage.setNachricht("Beispiel-Anfrage für eine fiktive Partnerschaft.");
+        anfrage.setAntwort("Beispiel-Zusage.");
+        anfrage.setBeantwortetAm(Instant.now());
+        return anfrageRepository.save(anfrage);
     }
 
     private void erstelleDemoSponsorArten() {
