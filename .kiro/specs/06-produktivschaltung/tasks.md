@@ -13,7 +13,7 @@ Nachweis wie in Spec 01, `tasks.md`.
   - Bei eigenem Server: einrichten, Deploy-Key, Umzug per Dump und Wiederherstellung, DNS.
   - _Anforderungen: 3.1_
 
-- [ ] 6.2 Export und Löschung [Backend]
+- [x] 6.2 Export und Löschung [Backend]
   - Vollständiger Export; Konto löschen mit Pseudonymisierung im Protokoll; Löschung einer Organisation.
   - _Anforderungen: 1.1, 1.2, 1.3_
 

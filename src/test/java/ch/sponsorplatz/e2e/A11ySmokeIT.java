@@ -10,6 +10,8 @@ import ch.sponsorplatz.organisation.OrgStatus;
 import ch.sponsorplatz.organisation.OrgTyp;
 import ch.sponsorplatz.organisation.Organisation;
 import ch.sponsorplatz.organisation.OrganisationRepository;
+import ch.sponsorplatz.organisation.MitgliedschaftService;
+import ch.sponsorplatz.organisation.Rolle;
 import ch.sponsorplatz.organisation.SponsorBranche;
 import ch.sponsorplatz.organisation.VereinsSportart;
 import ch.sponsorplatz.projekt.Event;
@@ -151,12 +153,14 @@ class A11ySmokeIT {
     private String anlassPfad;
     private String anfrageFormPfad;
     private String leadListePfad;
+    private String organisationsLoeschauftragPfad;
     private static final String PILOT_EINLADUNGEN_PFAD = "/crm/muster-versicherung/einladungen";
     private List<String> engagementPfade;
     private SponsorArtSeitenPfade sponsorArtSeitenPfade;
 
     @Autowired private AppUserRepository benutzer;
     @Autowired private OrganisationRepository organisationen;
+    @Autowired private MitgliedschaftService mitgliedschaften;
     @Autowired private ProjektRepository projekte;
     @Autowired private EventRepository anlaesse;
     @Autowired private SponsoringPaketRepository pakete;
@@ -181,6 +185,7 @@ class A11ySmokeIT {
             fixtures.seedeTestSponsor();
         }
         engagementPfade = erstelleEngagementPfade();
+        organisationsLoeschauftragPfad = erstelleOrganisationsLoeschauftragPfad();
         schaltePaketsucheFuerA11yFrei();
         leadListePfad = "/organisationen/muster-versicherung/kontakte";
         playwright = Playwright.create();
@@ -685,6 +690,17 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("Konto-Löschbestätigung und Organisations-Löschauftrag sind auf Handy und Desktop zugänglich")
+    void loeschbestaetigungUndLoeschauftragHandyHellUndDunkel() {
+        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            for (String pfad : List.of("/einstellungen", organisationsLoeschauftragPfad)) {
+                pruefeAuthSeiteMitFarbschema(pfad, farbschema);
+                pruefeAuthSeiteAmHandy(pfad, farbschema);
+            }
+        }
+    }
+
+    @Test
     @DisplayName("A11Y-16: /admin/regionen (auth) hat keine kritischen WCAG-Verstösse")
     void regionen() {
         pruefeAuthSeite("/admin/regionen");
@@ -820,6 +836,20 @@ class A11ySmokeIT {
         vereinsprofilPfad = "/vereine/" + gespeichert.getSlug();
         vereinsprofilBearbeitenPfad = "/organisationen/" + gespeichert.getSlug() + "/bearbeiten";
         anlassPfad = "/organisationen/" + gespeichert.getSlug() + "/events";
+    }
+
+    private String erstelleOrganisationsLoeschauftragPfad() {
+        var dev = benutzer.findByEmail("dev@sponsorplatz.ch").orElseThrow();
+        Organisation verein = new Organisation();
+        verein.setName("Beispielverein für Löschauftrag");
+        verein.setSlug("a11y-loeschauftrag-" + UUID.randomUUID());
+        verein.setTyp(OrgTyp.VEREIN);
+        verein.setBranche(Branche.SPORT);
+        verein.setStatus(OrgStatus.VERIFIED);
+        verein.setBeispiel(true);
+        verein = organisationen.saveAndFlush(verein);
+        mitgliedschaften.fuegeHinzu(verein.getId(), dev.getId(), Rolle.ORG_OWNER, null);
+        return "/organisationen/" + verein.getSlug() + "/loeschauftrag";
     }
 
     private SponsorArtSeitenPfade erstelleSponsorArtSeitenPfade() {

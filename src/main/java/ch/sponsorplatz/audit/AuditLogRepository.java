@@ -1,6 +1,8 @@
 package ch.sponsorplatz.audit;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
@@ -19,5 +21,29 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, UUID> {
     List<AuditLog> findByZeitpunktBetweenOrderByZeitpunktDesc(Instant von, Instant bis);
 
     long countByBereich(String bereich);
+
+    List<AuditLog> findByZielIdOrderByZeitpunktDesc(UUID zielId);
+
+    @Query("""
+            select a from AuditLog a
+             where a.benutzerId = :userId
+                or a.zielId = :userId
+                or lower(coalesce(a.benutzerEmail, '')) = lower(:email)
+                or lower(coalesce(a.details, '')) like lower(concat('%', :email, '%'))
+                or lower(coalesce(a.details, '')) like lower(concat('%', :anzeigename, '%'))
+            """)
+    List<AuditLog> findeFuerKontopseudonymisierung(
+            @Param("userId") UUID userId,
+            @Param("email") String email,
+            @Param("anzeigename") String anzeigename);
+
+    @Query("""
+            select a from AuditLog a
+             where a.zielId = :organisationId
+                or lower(coalesce(a.details, '')) like lower(concat('%', :organisationsName, '%'))
+            """)
+    List<AuditLog> findeFuerOrganisationspseudonymisierung(
+            @Param("organisationId") UUID organisationId,
+            @Param("organisationsName") String organisationsName);
 }
 

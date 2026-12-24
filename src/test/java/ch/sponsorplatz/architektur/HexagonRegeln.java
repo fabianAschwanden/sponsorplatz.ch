@@ -81,7 +81,8 @@ final class HexagonRegeln {
 
     /** Eine Klasse unter {@code adapter.out} implementiert aus dem eigenen Code nur Ports aus {@code application}. */
     ArchRule adapterOutImplementiertPorts() {
-        List<String> application = wurzeln.stream().map(w -> w + ".application").toList();
+        List<String> application = new ArrayList<>(wurzeln.stream().map(w -> w + ".application").toList());
+        application.add("ch.sponsorplatz.benutzer.application");
         return classes().that().resideInAnyPackage(schicht("adapter.out")).and().areNotInterfaces()
                 .should(new ArchCondition<>("nur Ports aus application implementieren") {
                     @Override

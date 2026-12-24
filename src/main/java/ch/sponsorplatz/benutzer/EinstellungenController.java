@@ -32,13 +32,16 @@ public class EinstellungenController {
     private final BenutzerDatenExport datenExport;
     private final AppUserService appUserService;
     private final ProfilbildSpeicherung profilbildSpeicherung;
+    private final KontoLoeschungService kontoLoeschungService;
 
     public EinstellungenController(BenutzerDatenExport datenExport,
                                    AppUserService appUserService,
-                                   ProfilbildSpeicherung profilbildSpeicherung) {
+                                   ProfilbildSpeicherung profilbildSpeicherung,
+                                   KontoLoeschungService kontoLoeschungService) {
         this.datenExport = datenExport;
         this.appUserService = appUserService;
         this.profilbildSpeicherung = profilbildSpeicherung;
+        this.kontoLoeschungService = kontoLoeschungService;
     }
 
     @GetMapping
@@ -101,6 +104,26 @@ public class EinstellungenController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"sponsorplatz-export.json\"")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(export);
+    }
+
+    @PostMapping("/konto-loeschen")
+    public String kontoLoeschen(@RequestParam String passwort,
+                                @RequestParam(defaultValue = "false") boolean bestaetigung,
+                                Authentication auth,
+                                jakarta.servlet.http.HttpServletRequest request,
+                                RedirectAttributes redirect) {
+        if (!bestaetigung) {
+            redirect.addFlashAttribute("fehlermeldung", "Bitte bestätige die Kontolöschung.");
+            return "redirect:/einstellungen";
+        }
+        UUID userId = appUserService.findeIdNachEmail(auth.getName());
+        kontoLoeschungService.loescheKonto(userId, passwort);
+        jakarta.servlet.http.HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
+        org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        return "redirect:/";
     }
 
     @PostMapping("/passwort")

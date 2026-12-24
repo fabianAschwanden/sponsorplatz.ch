@@ -140,6 +140,24 @@
             <a th:href="@{/einstellungen/datenexport}" class="app-btn app-btn-ghost"
                th:text="#{einstellungen.export.btn}">Daten als JSON herunterladen</a>
         </section>
+
+        <section class="app-card">
+            <h2 th:text="#{einstellungen.loeschung.titel}">Konto löschen</h2>
+            <p class="app-muted" th:text="#{einstellungen.loeschung.text}">Diese Aktion entfernt deine Kontodaten und beendet deinen Zugang.</p>
+            <form th:action="@{/einstellungen/konto-loeschen}" method="post" class="app-form">
+                <div class="app-form-group">
+                    <label for="loeschung-passwort" th:text="#{einstellungen.loeschung.passwort}">Aktuelles Passwort</label>
+                    <input id="loeschung-passwort" type="password" name="passwort"
+                           autocomplete="current-password" required>
+                </div>
+                <label style="display:block; margin-top:1rem;">
+                    <input type="checkbox" name="bestaetigung" value="true" required>
+                    <span th:text="#{einstellungen.loeschung.bestaetigung}">Ich bestätige, dass mein Konto gelöscht werden soll.</span>
+                </label>
+                <button type="submit" class="app-btn app-btn-danger" style="margin-top:1rem;"
+                        th:text="#{einstellungen.loeschung.button}">Konto löschen</button>
+            </form>
+        </section>
     </main>
 </div>
 

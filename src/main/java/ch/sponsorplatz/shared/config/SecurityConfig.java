@@ -27,6 +27,9 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.logout.LogoutSuccessHandler;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.session.SessionRegistryImpl;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
 
 /**
  * Sicherheits-Konfiguration für Sponsorplatz.
@@ -55,6 +58,16 @@ public class SecurityConfig {
     @Bean
     public LoginFailureHandler loginFailureHandler(LoginBruteForceSchutz bruteForceSchutz) {
         return new LoginFailureHandler(bruteForceSchutz);
+    }
+
+    @Bean
+    public SessionRegistry sessionRegistry() {
+        return new SessionRegistryImpl();
+    }
+
+    @Bean
+    public HttpSessionEventPublisher httpSessionEventPublisher() {
+        return new HttpSessionEventPublisher();
     }
 
     // Hinweis: Der konkrete LoginSuccessHandler wohnt im benutzer/-Package
@@ -115,7 +128,8 @@ public class SecurityConfig {
             AuthenticationSuccessHandler loginSuccessHandler,
             ApiKeyFilter apiKeyFilter,
             ObjectProvider<ClientRegistrationRepository> oauth2Clients,
-            ObjectProvider<OAuth2UserService<OidcUserRequest, OidcUser>> oidcUserService) throws Exception {
+            ObjectProvider<OAuth2UserService<OidcUserRequest, OidcUser>> oidcUserService,
+            SessionRegistry sessionRegistry) throws Exception {
         http
                 .authorizeHttpRequests(auth -> {
                     auth
@@ -194,6 +208,7 @@ public class SecurityConfig {
                     }
                     logout.permitAll();
                 })
+                .sessionManagement(session -> session.maximumSessions(-1).sessionRegistry(sessionRegistry))
                 .csrf(csrf -> csrf
                         .ignoringRequestMatchers("/h2-console/**", "/benachrichtigungen/**", "/payment/webhook/**", "/api/**"))
                 // Filter-Reihenfolge explizit linear: LoginSperre → RateLimit →
@@ -235,7 +250,8 @@ public class SecurityConfig {
             AuthenticationSuccessHandler loginSuccessHandler,
             ApiKeyFilter apiKeyFilter,
             ObjectProvider<ClientRegistrationRepository> oauth2Clients,
-            ObjectProvider<OAuth2UserService<OidcUserRequest, OidcUser>> oidcUserService) throws Exception {
+            ObjectProvider<OAuth2UserService<OidcUserRequest, OidcUser>> oidcUserService,
+            SessionRegistry sessionRegistry) throws Exception {
         http
                 .authorizeHttpRequests(auth -> {
                     auth
@@ -310,6 +326,7 @@ public class SecurityConfig {
                         .successHandler(loginSuccessHandler)
                         .failureHandler(loginFailureHandler)
                         .permitAll())
+                .sessionManagement(session -> session.maximumSessions(-1).sessionRegistry(sessionRegistry))
                 .csrf(csrf -> csrf
                         .ignoringRequestMatchers("/benachrichtigungen/**", "/payment/webhook/**", "/api/**"))
                 // Filter-Reihenfolge explizit linear: LoginSperre → RateLimit →

@@ -12,6 +12,8 @@ public interface WatchlistRepository extends JpaRepository<WatchlistEintrag, UUI
 
     List<WatchlistEintrag> findByUserIdOrderByCreatedAtDesc(UUID userId);
 
+    void deleteByUserId(UUID userId);
+
     Optional<WatchlistEintrag> findByUserIdAndProjektId(UUID userId, UUID projektId);
 
     boolean existsByUserIdAndProjektId(UUID userId, UUID projektId);

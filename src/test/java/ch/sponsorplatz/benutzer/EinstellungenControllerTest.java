@@ -39,6 +39,9 @@ class EinstellungenControllerTest {
     private ProfilbildSpeicherung profilbildSpeicherung;
 
     @MockitoBean
+    private KontoLoeschungService kontoLoeschungService;
+
+    @MockitoBean
     private SponsorplatzUserDetailsService userDetailsService;
 
     /** EINST-01: Datenexport liefert JSON mit Content-Disposition. */
@@ -65,6 +68,17 @@ class EinstellungenControllerTest {
     void datenExportOhneLoginRedirected() throws Exception {
         mockMvc.perform(get("/einstellungen/datenexport"))
                 .andExpect(status().is3xxRedirection());
+    }
+
+    @Test
+    @WithMockUser(username = "max@example.com")
+    void kontoLoeschenOhneBestaetigungWirdAbgelehnt() throws Exception {
+        mockMvc.perform(post("/einstellungen/konto-loeschen")
+                        .param("passwort", "test-passwort")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/einstellungen"))
+                .andExpect(flash().attribute("fehlermeldung", "Bitte bestätige die Kontolöschung."));
     }
 
     /** EINST-03: POST /einstellungen/passwort → Redirect mit Erfolgsmeldung. */

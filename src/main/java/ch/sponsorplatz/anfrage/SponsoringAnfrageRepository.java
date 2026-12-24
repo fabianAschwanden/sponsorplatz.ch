@@ -188,6 +188,17 @@ public interface SponsoringAnfrageRepository extends JpaRepository<SponsoringAnf
     List<SponsoringAnfrage> findByErstelltVonIdOrderByCreatedAtDesc(
             @Param("userId") UUID userId);
 
+    @Query("""
+            select a from SponsoringAnfrage a
+             where a.erstelltVon.id = :userId
+                or lower(coalesce(a.kontaktEmail, '')) = lower(:email)
+                or lower(coalesce(a.kontaktName, '')) = lower(:anzeigename)
+            """)
+    List<SponsoringAnfrage> findeFuerKontopseudonymisierung(
+            @Param("userId") UUID userId,
+            @Param("email") String email,
+            @Param("anzeigename") String anzeigename);
+
     /**
      * Ausgehende Anfragen <em>meiner Organisationen</em>, die der angegebene
      * User <b>nicht selbst</b> erstellt hat — inklusive historischer Anfragen

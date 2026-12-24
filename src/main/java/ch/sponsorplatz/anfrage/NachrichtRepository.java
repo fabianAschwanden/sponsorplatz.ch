@@ -15,6 +15,8 @@ public interface NachrichtRepository extends JpaRepository<Nachricht, UUID> {
 
     List<Nachricht> findByAnfrageIdInOrderByCreatedAtAsc(Collection<UUID> anfrageIds);
 
+    List<Nachricht> findByAbsenderId(UUID absenderId);
+
     long countByAnfrageId(UUID anfrageId);
 }
 

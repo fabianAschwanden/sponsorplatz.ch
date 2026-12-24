@@ -35,18 +35,21 @@ public class OrganisationController {
     private final AppUserService appUserService;
     private final OrganisationLogoLookup logoLookup;
     private final StufenPruefung stufenPruefung;
+    private final OrganisationsLoeschauftragService loeschauftragService;
 
     public OrganisationController(OrganisationService service, AccessControl accessControl,
                                   OrgHierarchieService hierarchieService,
                                   AppUserService appUserService,
                                   OrganisationLogoLookup logoLookup,
-                                  StufenPruefung stufenPruefung) {
+                                  StufenPruefung stufenPruefung,
+                                  OrganisationsLoeschauftragService loeschauftragService) {
         this.service = service;
         this.accessControl = accessControl;
         this.hierarchieService = hierarchieService;
         this.appUserService = appUserService;
         this.logoLookup = logoLookup;
         this.stufenPruefung = stufenPruefung;
+        this.loeschauftragService = loeschauftragService;
     }
 
     /**
@@ -262,6 +265,10 @@ public class OrganisationController {
         model.addAttribute("regionName", stufenPruefung.findeRegionNameZuPlz(org.postleitzahl()).orElse(null));
         model.addAttribute("statusOk", org.status() != null && org.status().istSichtbar());
         model.addAttribute("kannEditieren", accessControl.kannOrgEditierenNachSlug(slug, auth));
+        model.addAttribute("kannLoeschungVerlangen", auth != null && auth.isAuthenticated()
+                && appUserService.findeOptionalIdNachEmail(auth.getName())
+                        .map(userId -> loeschauftragService.istEigentuemer(slug, userId))
+                        .orElse(false));
         model.addAttribute("kannEngagementeSehen", accessControl.kannSponsorDatenSehen(org.id(), auth));
         // CRM-Einstieg nur für Sponsor-Orgs (UNTERNEHMEN) und nur für Team-Mitglieder.
         model.addAttribute("kannCrmSehen",
@@ -282,14 +289,4 @@ public class OrganisationController {
         return "organisation/organisation-form";
     }
 
-    @PostMapping("/{slug}/loeschen")
-    public String loesche(@PathVariable String slug, Authentication auth, RedirectAttributes redirect) {
-        if (!accessControl.kannOrgVerwaltenNachSlug(slug, auth)) {
-            throw new AccessDeniedException("Keine Verwalten-Berechtigung für Org: " + slug);
-        }
-        String name = service.loescheNachSlug(slug);
-        redirect.addFlashAttribute(ModelAttributeNames.ERFOLGS_MELDUNG,
-            "Organisation \"" + name + "\" gelöscht.");
-        return "redirect:/organisationen";
-    }
 }

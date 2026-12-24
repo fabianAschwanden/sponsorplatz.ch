@@ -15,20 +15,15 @@ import org.junit.jupiter.api.Test;
 import ch.sponsorplatz.benutzer.AppUser;
 import ch.sponsorplatz.benutzer.PlatformRolle;
 import ch.sponsorplatz.benutzer.AppUserRepository;
+import ch.sponsorplatz.benutzer.application.DatenExportBeitrag;
 import ch.sponsorplatz.organisation.MitgliedschaftRepository;
 import ch.sponsorplatz.projekt.WatchlistRepository;
-import ch.sponsorplatz.anfrage.NachrichtRepository;
-import ch.sponsorplatz.anfrage.SponsoringAnfrageRepository;
-import ch.sponsorplatz.pilotanfrage.adapter.out.persistenz.EinwilligungRepository;
 
 class DatenExportServiceTest {
 
     private AppUserRepository appUserRepository;
     private MitgliedschaftRepository mitgliedschaftRepository;
     private WatchlistRepository watchlistRepository;
-    private SponsoringAnfrageRepository anfrageRepository;
-    private NachrichtRepository nachrichtRepository;
-    private EinwilligungRepository einwilligungRepository;
     private DatenExportService service;
 
     @BeforeEach
@@ -36,11 +31,8 @@ class DatenExportServiceTest {
         appUserRepository = mock(AppUserRepository.class);
         mitgliedschaftRepository = mock(MitgliedschaftRepository.class);
         watchlistRepository = mock(WatchlistRepository.class);
-        anfrageRepository = mock(SponsoringAnfrageRepository.class);
-        nachrichtRepository = mock(NachrichtRepository.class);
-        einwilligungRepository = mock(EinwilligungRepository.class);
         service = new DatenExportService(appUserRepository, mitgliedschaftRepository, watchlistRepository,
-                anfrageRepository, nachrichtRepository, einwilligungRepository);
+                List.of());
     }
 
     /** DSG-01: Export enthält User-Stammdaten. */
@@ -55,10 +47,6 @@ class DatenExportServiceTest {
         when(appUserRepository.findById(user.getId())).thenReturn(Optional.of(user));
         when(mitgliedschaftRepository.findByUserId(user.getId())).thenReturn(List.of());
         when(watchlistRepository.findByUserIdOrderByCreatedAtDesc(user.getId())).thenReturn(List.of());
-        when(anfrageRepository.findByErstelltVonIdOrderByCreatedAtDesc(user.getId())).thenReturn(List.of());
-        when(einwilligungRepository.findeFuerPerson(user.getEmail())).thenReturn(List.of());
-        when(nachrichtRepository.findByAnfrageIdInOrderByCreatedAtAsc(org.mockito.ArgumentMatchers.anyCollection()))
-                .thenReturn(List.of());
 
         Map<String, Object> export = service.exportiere(user.getId());
 
@@ -81,8 +69,6 @@ class DatenExportServiceTest {
         when(appUserRepository.findById(user.getId())).thenReturn(Optional.of(user));
         when(mitgliedschaftRepository.findByUserId(user.getId())).thenReturn(List.of());
         when(watchlistRepository.findByUserIdOrderByCreatedAtDesc(user.getId())).thenReturn(List.of());
-        when(anfrageRepository.findByErstelltVonIdOrderByCreatedAtDesc(user.getId())).thenReturn(List.of());
-        when(einwilligungRepository.findeFuerPerson(user.getEmail())).thenReturn(List.of());
 
         Map<String, Object> export = service.exportiere(user.getId());
 
@@ -101,12 +87,39 @@ class DatenExportServiceTest {
         when(appUserRepository.findById(user.getId())).thenReturn(Optional.of(user));
         when(mitgliedschaftRepository.findByUserId(user.getId())).thenReturn(List.of());
         when(watchlistRepository.findByUserIdOrderByCreatedAtDesc(user.getId())).thenReturn(List.of());
-        when(anfrageRepository.findByErstelltVonIdOrderByCreatedAtDesc(user.getId())).thenReturn(List.of());
-        when(einwilligungRepository.findeFuerPerson(user.getEmail())).thenReturn(List.of());
 
         Map<String, Object> export = service.exportiere(user.getId());
 
         assertThat(export).containsKey("projekt/watchlist");
+    }
+
+    @Test
+    void exportEnthaeltPersonendatenOhneGeheimnisseUndFachbereichsbeitraege() {
+        AppUser user = new AppUser();
+        user.setId(UUID.randomUUID());
+        user.setEmail("max@example.test");
+        user.setAnzeigename("Max Muster");
+        user.setTelefon("+41 00 000 00 00");
+        user.setBio("Beispiel");
+        user.setPasswortHash("nicht-exportieren");
+        when(appUserRepository.findById(user.getId())).thenReturn(Optional.of(user));
+        when(mitgliedschaftRepository.findByUserId(user.getId())).thenReturn(List.of());
+        when(watchlistRepository.findByUserIdOrderByCreatedAtDesc(user.getId())).thenReturn(List.of());
+
+        DatenExportBeitrag beitrag = mock(DatenExportBeitrag.class);
+        when(beitrag.exportiere(user.getId(), user.getEmail(), List.of()))
+                .thenReturn(Map.of("anfragen", List.of(Map.of("id", "anfrage-id"))));
+        service = new DatenExportService(appUserRepository, mitgliedschaftRepository, watchlistRepository,
+                List.of(beitrag));
+
+        Map<String, Object> export = service.exportiere(user.getId());
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> benutzer = (Map<String, Object>) export.get("benutzer");
+        assertThat(benutzer).containsEntry("telefon", "+41 00 000 00 00")
+                .containsEntry("bio", "Beispiel")
+                .doesNotContainKey("passwortHash");
+        assertThat(export.get("anfragen")).isEqualTo(List.of(Map.of("id", "anfrage-id")));
     }
 
     /** DSG-04: Export für nicht existierenden User wirft. */
@@ -116,7 +129,6 @@ class DatenExportServiceTest {
         when(appUserRepository.findById(id)).thenReturn(Optional.empty());
         when(mitgliedschaftRepository.findByUserId(id)).thenReturn(List.of());
         when(watchlistRepository.findByUserIdOrderByCreatedAtDesc(id)).thenReturn(List.of());
-        when(anfrageRepository.findByErstelltVonIdOrderByCreatedAtDesc(id)).thenReturn(List.of());
 
         Map<String, Object> export = service.exportiere(id);
 
