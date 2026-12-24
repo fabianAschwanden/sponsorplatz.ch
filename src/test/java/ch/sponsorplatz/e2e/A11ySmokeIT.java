@@ -132,6 +132,7 @@ class A11ySmokeIT {
     private BrowserContext authContext;
     private String axeSource;
     private String dynamischeVorteilsseitePfad;
+    private String vorteilsseitePflegePfad;
     private String gegenleistungBearbeitenPfad;
     private SponsorArtSeitenPfade sponsorArtSeitenPfade;
 
@@ -232,6 +233,15 @@ class A11ySmokeIT {
                         ".vorteilsseite-uebersicht a", ".vorteil-karte");
             }
         }
+    }
+
+    @Test
+    @DisplayName("A11Y-32: Vorteilsseitenpflege ist am Handy hell und dunkel zugänglich")
+    void vorteilsseitenpflegeHandyHellUndDunkel() {
+        pruefeAuthSeiteMitFarbschema(vorteilsseitePflegePfad, ColorScheme.LIGHT);
+        pruefeAuthSeiteMitFarbschema(vorteilsseitePflegePfad, ColorScheme.DARK);
+        pruefeAuthSeiteAmHandyOhneHorizontalScrollen(vorteilsseitePflegePfad, ColorScheme.LIGHT);
+        pruefeAuthSeiteAmHandyOhneHorizontalScrollen(vorteilsseitePflegePfad, ColorScheme.DARK);
     }
 
     @Test
@@ -576,6 +586,8 @@ class A11ySmokeIT {
                                 "Noch ein Beispieltext.", VorteilZielgruppe.VERSICHERTE,
                                 "Hinweis bei der Partnerin", "Hinweis für anderswo",
                                 null, 1))));
+        vorteilsseitePflegePfad = "/organisationen/" + gespeicherterPartner.getSlug()
+                + "/vorteilsseite/" + kurzlink.wert() + "/pflege";
         return "/v/" + kurzlink.wert();
     }
 

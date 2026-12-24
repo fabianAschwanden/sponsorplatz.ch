@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="de-CH" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{vorteilsseite.pflege.titel}">Vorteilsseite pflegen</title>
+    <th:block th:replace="~{fragments/styles :: styles}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/vorteilsseite-pflege.css}">
+</head>
+<body class="app-body">
+<div class="app-layout projekt-detail-layout">
+    <aside th:replace="~{fragments/sidebar :: app-sidebar('organisationen', null)}"></aside>
+    <main class="app-main">
+        <header class="app-page-head">
+            <h1 th:text="#{vorteilsseite.pflege.titel}">Vorteilsseite pflegen</h1>
+            <p th:text="${vorteilsseitePflege.vereinName}">Verein</p>
+        </header>
+
+        <p th:if="${erfolgsMeldung}" class="app-alert app-alert-success" role="status"
+           th:text="${erfolgsMeldung}">Änderung gespeichert.</p>
+        <p>
+            <span th:text="#{vorteilsseite.pflege.status}">Status:</span>
+            <strong th:text="${#messages.msg('vorteilsseite.pflege.status.' + vorteilsseitePflege.status)}">Entwurf</strong>
+            <span aria-hidden="true"> · </span>
+            <span th:text="#{vorteilsseite.pflege.kurzlink}">Kurzlink:</span>
+            <a th:href="@{/v/{kurzlink}(kurzlink=${vorteilsseitePflege.kurzlink})}"
+               th:text="|/v/${vorteilsseitePflege.kurzlink}|">/v/abcdefgh</a>
+        </p>
+        <p>
+            <a th:href="@{/organisationen/{slug}/vorteilsseite/{kurzlink}/vorschau(
+                slug=${organisationsSlug},kurzlink=${vorteilsseitePflege.kurzlink})}"
+               th:text="#{vorteilsseite.pflege.uebersicht.vorschau}">Vorschau</a>
+        </p>
+
+        <section class="app-card">
+            <h2 th:text="#{vorteilsseite.pflege.freigaben}">Freigaben</h2>
+            <p>
+                <strong th:text="#{vorteilsseite.pflege.freigabeVerein}">Freigabe Verein:</strong>
+                <span th:text="${vorteilsseitePflege.freigabeVereinAm == null}
+                    ? #{vorteilsseite.pflege.freigabe.offen}
+                    : #{vorteilsseite.pflege.freigabe.erfolgt}">Offen</span>
+            </p>
+            <form th:if="${!vorteilsseitePflege.istPartner and vorteilsseitePflege.freigabeVereinAm == null}"
+                  th:action="@{/organisationen/{slug}/vorteilsseite/{kurzlink}/freigeben(
+                    slug=${organisationsSlug},kurzlink=${vorteilsseitePflege.kurzlink})}" method="post">
+                <button type="submit" class="app-btn"
+                        th:text="#{vorteilsseite.pflege.freigeben}">Freigabe erteilen</button>
+            </form>
+            <form th:if="${!vorteilsseitePflege.istPartner and vorteilsseitePflege.freigabeVereinAm != null}"
+                  th:action="@{/organisationen/{slug}/vorteilsseite/{kurzlink}/freigabe-zurueckziehen(
+                    slug=${organisationsSlug},kurzlink=${vorteilsseitePflege.kurzlink})}" method="post">
+                <button type="submit" class="app-btn app-btn-secondary"
+                        th:text="#{vorteilsseite.pflege.freigabeZurueckziehen}">Freigabe zurückziehen</button>
+            </form>
+            <p>
+                <strong th:text="#{vorteilsseite.pflege.freigabePartner}">Freigabe Partnerin:</strong>
+                <span th:text="${vorteilsseitePflege.freigabePartnerAm == null}
+                    ? #{vorteilsseite.pflege.freigabe.offen}
+                    : #{vorteilsseite.pflege.freigabe.erfolgt}">Offen</span>
+            </p>
+            <form th:if="${vorteilsseitePflege.istPartner and vorteilsseitePflege.freigabePartnerAm == null}"
+                  th:action="@{/organisationen/{slug}/vorteilsseite/{kurzlink}/freigeben(
+                    slug=${organisationsSlug},kurzlink=${vorteilsseitePflege.kurzlink})}" method="post">
+                <button type="submit" class="app-btn"
+                        th:text="#{vorteilsseite.pflege.freigeben}">Freigabe erteilen</button>
+            </form>
+            <form th:if="${vorteilsseitePflege.istPartner and vorteilsseitePflege.freigabePartnerAm != null}"
+                  th:action="@{/organisationen/{slug}/vorteilsseite/{kurzlink}/freigabe-zurueckziehen(
+                    slug=${organisationsSlug},kurzlink=${vorteilsseitePflege.kurzlink})}" method="post">
+                <button type="submit" class="app-btn app-btn-secondary"
+                        th:text="#{vorteilsseite.pflege.freigabeZurueckziehen}">Freigabe zurückziehen</button>
+            </form>
+            <p class="app-help" th:text="#{vorteilsseite.pflege.freigabeHinweis}">
+                Erst nach beiden Freigaben ist die Seite öffentlich.
+            </p>
+        </section>
+
+        <section th:if="${vorteilsseitePflege.istPartner}" class="app-card">
+            <h2 th:text="#{vorteilsseite.pflege.einstellungen}">Seiteninhalt</h2>
+            <p class="app-alert app-alert-error" role="note"
+               th:text="#{vorteilsseite.pflege.aenderungOffline}">
+                Nach dem Speichern ist die Seite offline, bis der Verein erneut freigibt.
+            </p>
+            <form th:action="@{/organisationen/{slug}/vorteilsseite/{kurzlink}/einstellungen(
+                    slug=${organisationsSlug},kurzlink=${vorteilsseitePflege.kurzlink})}"
+                  method="post" class="app-form" th:object="${vorteilsseiteEinstellungenForm}">
+                <label>
+                    <input type="checkbox" th:field="*{partnerinMitNamen}">
+                    <span th:text="#{vorteilsseite.pflege.partnerinMitNamen}">
+                        Partnerin mit Namen nennen
+                    </span>
+                </label>
+                <label for="einloesenSchritte" th:text="#{vorteilsseite.pflege.einloesenSchritte}">
+                    Einlöse-Schritte, ein Schritt pro Zeile
+                </label>
+                <textarea id="einloesenSchritte" th:field="*{einloesenSchritte}" rows="5"></textarea>
+                <button type="submit" class="app-btn" th:text="#{allgemein.speichern}">Speichern</button>
+            </form>
+        </section>
+
+        <section class="app-card">
+            <h2 th:text="#{vorteilsseite.pflege.bausteine}">Bausteine</h2>
+            <p class="app-help" th:text="#{vorteilsseite.pflege.konditionenHinweis}">
+                Konditionen werden nur als Text erfasst; die Plattform rechnet nichts.
+            </p>
+            <p th:unless="${vorteilsseitePflege.istPartner}"
+               th:text="#{vorteilsseite.pflege.bausteineNurAnsehen}">
+                Der Verein kann die Bausteine ansehen, aber nicht pflegen.
+            </p>
+            <th:block th:each="baustein : ${vorteilsseitePflege.vorteile}">
+            <p class="vorteilsseite-baustein">
+                <span class="vorteilsseite-baustein-inhalt">
+                    <strong th:text="${baustein.titel}">Titel</strong>
+                    <span th:text="${baustein.kurztext}">Kurztext</span>
+                    <span th:text="${#messages.msg('vorteilsseite.datenbank.art.' + baustein.art)}">Art</span>
+                    <span th:text="${#messages.msg('vorteilsseite.datenbank.zielgruppe.' + baustein.zielgruppe)}">
+                        Zielgruppe
+                    </span>
+                </span>
+                <div th:if="${vorteilsseitePflege.istPartner}" class="vorteilsseite-aktionen">
+                    <a class="app-btn app-btn-secondary"
+                       th:href="@{/organisationen/{slug}/vorteilsseite/{kurzlink}/vorteil/{id}(
+                            slug=${organisationsSlug},kurzlink=${vorteilsseitePflege.kurzlink},id=${baustein.id})}"
+                       th:text="#{vorteilsseite.pflege.baustein.bearbeiten}">Bearbeiten</a>
+                    <form th:action="@{/organisationen/{slug}/vorteilsseite/{kurzlink}/vorteil/{id}/verschieben/{richtung}(
+                            slug=${organisationsSlug},kurzlink=${vorteilsseitePflege.kurzlink},id=${baustein.id},richtung=-1)}"
+                          method="post">
+                        <button type="submit" class="app-btn app-btn-secondary"
+                                th:aria-label="#{vorteilsseite.pflege.baustein.hoch}">Nach oben</button>
+                    </form>
+                    <form th:action="@{/organisationen/{slug}/vorteilsseite/{kurzlink}/vorteil/{id}/verschieben/{richtung}(
+                            slug=${organisationsSlug},kurzlink=${vorteilsseitePflege.kurzlink},id=${baustein.id},richtung=1)}"
+                          method="post">
+                        <button type="submit" class="app-btn app-btn-secondary"
+                                th:aria-label="#{vorteilsseite.pflege.baustein.runter}">Nach unten</button>
+                    </form>
+                    <form th:action="@{/organisationen/{slug}/vorteilsseite/{kurzlink}/vorteil/{id}/entfernen(
+                            slug=${organisationsSlug},kurzlink=${vorteilsseitePflege.kurzlink},id=${baustein.id})}"
+                          method="post">
+                        <button type="submit" class="app-btn app-btn-danger"
+                                th:text="#{vorteilsseite.pflege.baustein.entfernen}">Entfernen</button>
+                    </form>
+                </div>
+            </p>
+            </th:block>
+            <p th:if="${#lists.isEmpty(vorteilsseitePflege.vorteile)}"
+               th:text="#{vorteilsseite.pflege.baustein.keine}">Noch keine Bausteine.</p>
+        </section>
+
+        <section th:if="${vorteilsseitePflege.istPartner}" class="app-card">
+            <h2 th:text="#{vorteilsseite.pflege.baustein.neu}">Baustein hinzufügen</h2>
+            <form th:action="@{/organisationen/{slug}/vorteilsseite/{kurzlink}/vorteile(
+                    slug=${organisationsSlug},kurzlink=${vorteilsseitePflege.kurzlink})}"
+                  method="post" class="app-form" th:object="${vorteilForm}">
+                <label for="art" th:text="#{vorteilsseite.pflege.feld.art}">Art</label>
+                <select id="art" th:field="*{art}" required>
+                    <option value="" th:text="#{vorteilsseite.pflege.feld.waehlen}">Bitte wählen</option>
+                    <option th:each="art : ${vorteilArten}" th:value="${art}"
+                            th:text="#{${'vorteilsseite.datenbank.art.' + art.name()}}">Art</option>
+                </select>
+                <p class="app-field-error" th:if="${#fields.hasErrors('art')}" th:errors="*{art}"></p>
+
+                <label for="titel" th:text="#{vorteilsseite.pflege.feld.titel}">Titel</label>
+                <input id="titel" th:field="*{titel}" maxlength="160" required>
+                <p class="app-field-error" th:if="${#fields.hasErrors('titel')}" th:errors="*{titel}"></p>
+
+                <label for="kurztext" th:text="#{vorteilsseite.pflege.feld.kurztext}">Kurztext</label>
+                <textarea id="kurztext" th:field="*{kurztext}" rows="3" required></textarea>
+                <p class="app-field-error" th:if="${#fields.hasErrors('kurztext')}" th:errors="*{kurztext}"></p>
+
+                <label for="zielgruppe" th:text="#{vorteilsseite.pflege.feld.zielgruppe}">Zielgruppe</label>
+                <select id="zielgruppe" th:field="*{zielgruppe}" required>
+                    <option value="" th:text="#{vorteilsseite.pflege.feld.waehlen}">Bitte wählen</option>
+                    <option th:each="zielgruppe : ${vorteilZielgruppen}" th:value="${zielgruppe}"
+                            th:text="#{${'vorteilsseite.datenbank.zielgruppe.' + zielgruppe.name()}}">Zielgruppe</option>
+                </select>
+                <p class="app-field-error" th:if="${#fields.hasErrors('zielgruppe')}" th:errors="*{zielgruppe}"></p>
+
+                <label for="hinweisPartnerin" th:text="#{vorteilsseite.pflege.feld.hinweisPartnerin}">
+                    Hinweis bei der Partnerin
+                </label>
+                <textarea id="hinweisPartnerin" th:field="*{hinweisPartnerin}" rows="3" required></textarea>
+                <p class="app-field-error" th:if="${#fields.hasErrors('hinweisPartnerin')}"
+                   th:errors="*{hinweisPartnerin}"></p>
+
+                <label for="hinweisAnderswo" th:text="#{vorteilsseite.pflege.feld.hinweisAnderswo}">
+                    Hinweis anderswo
+                </label>
+                <textarea id="hinweisAnderswo" th:field="*{hinweisAnderswo}" rows="3" required></textarea>
+                <p class="app-field-error" th:if="${#fields.hasErrors('hinweisAnderswo')}"
+                   th:errors="*{hinweisAnderswo}"></p>
+
+                <label for="gueltigBis" th:text="#{vorteilsseite.pflege.feld.gueltigBis}">
+                    Gültig bis, optional
+                </label>
+                <input id="gueltigBis" type="date" th:field="*{gueltigBis}">
+                <button type="submit" class="app-btn"
+                        th:text="#{vorteilsseite.pflege.baustein.neu}">Baustein hinzufügen</button>
+            </form>
+        </section>
+    </main>
+</div>
+</body>
+</html>

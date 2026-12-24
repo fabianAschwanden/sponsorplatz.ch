@@ -31,6 +31,42 @@ class VorteilsseiteTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    void wirdErstNachBeidenFreigabenOeffentlich() {
+        Instant zeitpunkt = Instant.parse("2026-12-24T08:00:00Z");
+        Vorteilsseite seite = seite(false, null, null)
+                .erteileFreigabe(true, zeitpunkt);
+
+        assertThat(seite.status()).isEqualTo(VorteilsseiteStatus.ENTWURF);
+        assertThat(seite.erteileFreigabe(false, zeitpunkt).status())
+                .isEqualTo(VorteilsseiteStatus.FREIGEGEBEN);
+    }
+
+    @Test
+    void zurueckgezogeneFreigabeSetztStatusAufEntwurf() {
+        Instant zeitpunkt = Instant.parse("2026-12-24T08:00:00Z");
+        Vorteilsseite seite = seite(false, zeitpunkt, zeitpunkt);
+
+        Vorteilsseite entwurf = seite.zieheFreigabeZurueck(false);
+
+        assertThat(entwurf.status()).isEqualTo(VorteilsseiteStatus.ENTWURF);
+        assertThat(entwurf.freigabePartnerAm()).isNull();
+        assertThat(entwurf.freigabeVereinAm()).isEqualTo(zeitpunkt);
+    }
+
+    @Test
+    void inhaltlicheAenderungSetztVereinsfreigabeZurueck() {
+        Instant zeitpunkt = Instant.parse("2026-12-24T08:00:00Z");
+        Vorteilsseite freigegeben = seite(false, zeitpunkt, zeitpunkt);
+
+        Vorteilsseite entwurf = freigegeben.mitInhalt(true, "Neuer Schritt", List.of());
+
+        assertThat(entwurf.status()).isEqualTo(VorteilsseiteStatus.ENTWURF);
+        assertThat(entwurf.freigabeVereinAm()).isNull();
+        assertThat(entwurf.freigabePartnerAm()).isEqualTo(zeitpunkt);
+        assertThat(entwurf.partnerinMitNamen()).isTrue();
+    }
+
     private Vorteilsseite seite(boolean partnerinMitNamen, Instant verein, Instant partner) {
         return new Vorteilsseite(
                 UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), new Kurzlink("abc23456"),

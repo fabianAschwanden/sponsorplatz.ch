@@ -20,6 +20,8 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class VorteilsseiteServiceTest {
@@ -31,7 +33,10 @@ class VorteilsseiteServiceTest {
 
     private final VorteilsseiteAblage ablage = mock(VorteilsseiteAblage.class);
     private final VorteilsseiteRechtePort rechte = mock(VorteilsseiteRechtePort.class);
-    private final VorteilsseiteService service = new VorteilsseiteService(ablage, rechte, CLOCK);
+    private final VorteilsseiteVerbindungPort verbindungen = mock(VorteilsseiteVerbindungPort.class);
+    private final VorteilsseiteProtokollPort protokoll = mock(VorteilsseiteProtokollPort.class);
+    private final VorteilsseiteService service =
+            new VorteilsseiteService(ablage, rechte, verbindungen, protokoll, CLOCK);
 
     @BeforeEach
     void baueAblage() {
@@ -101,6 +106,104 @@ class VorteilsseiteServiceTest {
         assertThat(vorschau.partnerinAnzeige()).isEqualTo("Versicherungspartnerin");
         assertThatThrownBy(() -> service.findeVorschau("verein-muster", KURZLINK))
                 .isInstanceOf(VorteilsseiteZugriffVerweigertException.class);
+    }
+
+    @Test
+    void legtSeiteNurFuerVerbundeneVereineAn() {
+        UUID partnerId = UUID.randomUUID();
+        UUID vereinId = UUID.randomUUID();
+        UUID benutzerId = UUID.randomUUID();
+        when(ablage.findeOrganisationNachSlug("partner-muster"))
+                .thenReturn(Optional.of(new VorteilsseiteOrganisation(
+                        partnerId, "partner-muster", "Partner", false)));
+        when(rechte.kannOrganisationBearbeiten(partnerId)).thenReturn(true);
+        when(verbindungen.istVerbunden(partnerId, vereinId)).thenReturn(true);
+
+        String kurzlink = service.legeAn("partner-muster", vereinId, benutzerId);
+
+        assertThat(kurzlink).matches("[a-hjkmnp-z2-9]{8}");
+        verify(ablage).speichere(org.mockito.ArgumentMatchers.argThat(seite ->
+                seite.vereinId().equals(vereinId)
+                        && seite.partnerId().equals(partnerId)
+                        && seite.status() == VorteilsseiteStatus.ENTWURF
+                        && seite.freigabeVereinAm() == null
+                        && seite.freigabePartnerAm() == null));
+        verify(protokoll).protokolliere(
+                org.mockito.ArgumentMatchers.eq(benutzerId),
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.isNull(),
+                org.mockito.ArgumentMatchers.eq(VorteilsseiteProtokollAktion.SEITE_ANGELEGT));
+    }
+
+    @Test
+    void legtKeineSeiteFuerNichtVerbundenenVereinAn() {
+        UUID partnerId = UUID.randomUUID();
+        UUID vereinId = UUID.randomUUID();
+        when(ablage.findeOrganisationNachSlug("partner-muster"))
+                .thenReturn(Optional.of(new VorteilsseiteOrganisation(
+                        partnerId, "partner-muster", "Partner", false)));
+        when(rechte.kannOrganisationBearbeiten(partnerId)).thenReturn(true);
+        when(verbindungen.istVerbunden(partnerId, vereinId)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.legeAn("partner-muster", vereinId, UUID.randomUUID()))
+                .isInstanceOf(VorteilsseiteZugriffVerweigertException.class);
+        verify(ablage, never()).speichere(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void speichertBausteinAenderungOhneVereinsfreigabeUndProtokolliertDieId() {
+        VorteilsseiteDaten daten = daten(
+                VorteilsseiteStatus.FREIGEGEBEN, false, FREIGABE, FREIGABE, true, true);
+        UUID partnerId = daten.seite().partnerId();
+        UUID benutzerId = UUID.randomUUID();
+        when(ablage.findeNachKurzlink(KURZLINK)).thenReturn(Optional.of(daten));
+        when(rechte.kannOrganisationBearbeiten(partnerId)).thenReturn(true);
+
+        UUID vorteilId = service.speichereVorteil(
+                "partner-muster",
+                KURZLINK,
+                null,
+                new VorteilsseiteVorteilDaten(
+                        VorteilArt.AKTION,
+                        "Neuer Vorteil",
+                        "Beschreibung",
+                        VorteilZielgruppe.ALLE,
+                        "Bei der Partnerin",
+                        "Anderswo",
+                        null),
+                benutzerId);
+
+        verify(ablage).speichere(org.mockito.ArgumentMatchers.argThat(seite ->
+                seite.status() == VorteilsseiteStatus.ENTWURF
+                        && seite.freigabeVereinAm() == null
+                        && seite.freigabePartnerAm().equals(FREIGABE)
+                        && seite.vorteile().stream().anyMatch(vorteil -> vorteil.id().equals(vorteilId))));
+        verify(protokoll).protokolliere(
+                org.mockito.ArgumentMatchers.eq(benutzerId),
+                org.mockito.ArgumentMatchers.eq(daten.seite().id()),
+                org.mockito.ArgumentMatchers.eq(vorteilId),
+                org.mockito.ArgumentMatchers.eq(VorteilsseiteProtokollAktion.VORTEIL_ANGELEGT));
+    }
+
+    @Test
+    void vereinsfreigabeVeroeffentlichtErstNachPartnerfreigabe() {
+        VorteilsseiteDaten daten = daten(
+                VorteilsseiteStatus.ENTWURF, false, null, FREIGABE, true, true);
+        UUID benutzerId = UUID.randomUUID();
+        when(ablage.findeNachKurzlink(KURZLINK)).thenReturn(Optional.of(daten));
+        when(rechte.kannOrganisationBearbeiten(daten.seite().vereinId())).thenReturn(true);
+
+        service.erteileFreigabe("verein-muster", KURZLINK, benutzerId);
+
+        verify(ablage).speichere(org.mockito.ArgumentMatchers.argThat(seite ->
+                seite.status() == VorteilsseiteStatus.FREIGEGEBEN
+                        && seite.freigabeVereinAm() != null
+                        && seite.freigabePartnerAm().equals(FREIGABE)));
+        verify(protokoll).protokolliere(
+                org.mockito.ArgumentMatchers.eq(benutzerId),
+                org.mockito.ArgumentMatchers.eq(daten.seite().id()),
+                org.mockito.ArgumentMatchers.isNull(),
+                org.mockito.ArgumentMatchers.eq(VorteilsseiteProtokollAktion.FREIGABE_VEREIN_ERTEILT));
     }
 
     private VorteilsseiteDaten daten(

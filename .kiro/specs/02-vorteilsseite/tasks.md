@@ -20,7 +20,7 @@ Nachweis wie in Spec 01, `tasks.md`. Die Aufgabe 4.8 des Plans ist geteilt: 4.8a
   - _Anforderungen: 1.3, 3.1, 3.2, 3.3, 4.1, 4.2_
   - _Abhängig von: 4.5_
 
-- [ ] 4.7 Pflege und Freigabe [Backend] [Frontend]
+- [x] 4.7 Pflege und Freigabe [Backend] [Frontend]
   - Pflege durch die Agentur, Freigabe, Protokoll jeder Änderung.
   - _Anforderungen: 7.1, 7.2, 7.3_
   - _Abhängig von: 4.5_

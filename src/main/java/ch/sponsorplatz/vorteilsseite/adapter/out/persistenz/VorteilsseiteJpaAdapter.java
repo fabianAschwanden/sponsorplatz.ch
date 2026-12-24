@@ -2,8 +2,10 @@ package ch.sponsorplatz.vorteilsseite.adapter.out.persistenz;
 
 import ch.sponsorplatz.organisation.Organisation;
 import ch.sponsorplatz.organisation.OrganisationRepository;
+import ch.sponsorplatz.organisation.OrgTyp;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteAblage;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteDaten;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteOrganisation;
 import ch.sponsorplatz.vorteilsseite.domain.Vorteilsseite;
 import ch.sponsorplatz.vorteilsseite.domain.Vorteil;
 import org.springframework.stereotype.Repository;
@@ -40,6 +42,28 @@ public class VorteilsseiteJpaAdapter implements VorteilsseiteAblage {
     @Transactional(readOnly = true)
     public Optional<VorteilsseiteDaten> findeNachKurzlink(String kurzlink) {
         return vorteilsseiten.findByKurzlink(kurzlink).map(this::alsDaten);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<VorteilsseiteOrganisation> findeOrganisationNachSlug(String slug) {
+        return organisationen.findBySlug(slug).map(organisation -> new VorteilsseiteOrganisation(
+                organisation.getId(), organisation.getSlug(), organisation.getName(),
+                organisation.getTyp() == OrgTyp.VEREIN));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<VorteilsseiteDaten> findeFuerOrganisation(java.util.UUID organisationId) {
+        return vorteilsseiten.findByVereinIdOrPartnerIdOrderByKurzlink(organisationId, organisationId).stream()
+                .map(this::alsDaten)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean existiertFuerVerein(java.util.UUID vereinId) {
+        return vorteilsseiten.existsByVereinId(vereinId);
     }
 
     private VorteilsseiteDaten alsDaten(VorteilsseiteEntity entity) {

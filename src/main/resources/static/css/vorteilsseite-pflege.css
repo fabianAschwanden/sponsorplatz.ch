@@ -1,0 +1,56 @@
+.vorteilsseite-listeneintrag,
+.vorteilsseite-baustein {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.vorteilsseite-listeneintrag h2,
+.vorteilsseite-baustein p {
+    margin-top: 0;
+}
+
+.vorteilsseite-baustein-inhalt {
+    display: grid;
+    gap: .35rem;
+    min-width: 15rem;
+}
+
+.vorteilsseite-aktionen {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    flex-wrap: wrap;
+}
+
+.vorteilsseite-aktionen form {
+    margin: 0;
+}
+
+.vorteilsseite-aktionen .app-btn-danger {
+    background: #8f1d2c;
+    color: #fff;
+}
+
+.vorteilsseite-aktionen .app-btn-danger:hover {
+    background: #701520;
+}
+
+.vorteilsseite-baustein {
+    padding: .8rem 0;
+    border-bottom: 1px solid var(--dash-border, #ddd);
+}
+
+.app-field-error {
+    color: var(--color-error, #a12622);
+    margin-top: -.5rem;
+}
+
+@media (max-width: 600px) {
+    .vorteilsseite-aktionen,
+    .vorteilsseite-aktionen .app-btn {
+        width: 100%;
+    }
+}

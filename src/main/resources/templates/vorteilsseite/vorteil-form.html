@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="de-CH" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{vorteilsseite.pflege.baustein.bearbeiten}">Baustein bearbeiten</title>
+    <th:block th:replace="~{fragments/styles :: styles}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/vorteilsseite-pflege.css}">
+</head>
+<body class="app-body">
+<div class="app-layout projekt-detail-layout">
+    <aside th:replace="~{fragments/sidebar :: app-sidebar('organisationen', null)}"></aside>
+    <main class="app-main">
+        <header class="app-page-header">
+            <h1 th:text="#{vorteilsseite.pflege.baustein.bearbeiten}">Baustein bearbeiten</h1>
+            <p th:text="${vorteilsseitePflege.vereinName}">Verein</p>
+        </header>
+        <p class="app-alert app-alert-error" role="note"
+           th:text="#{vorteilsseite.pflege.aenderungOffline}">
+            Nach dem Speichern ist die Seite offline, bis der Verein erneut freigibt.
+        </p>
+        <section class="app-card">
+            <form th:action="@{/organisationen/{slug}/vorteilsseite/{kurzlink}/vorteil/{id}(
+                    slug=${organisationsSlug},kurzlink=${vorteilsseitePflege.kurzlink},id=${vorteilId})}"
+                  method="post" class="app-form" th:object="${vorteilForm}">
+                <label for="art" th:text="#{vorteilsseite.pflege.feld.art}">Art</label>
+                <select id="art" th:field="*{art}" required>
+                    <option th:each="art : ${vorteilArten}" th:value="${art}"
+                            th:text="#{${'vorteilsseite.datenbank.art.' + art.name()}}">Art</option>
+                </select>
+                <p class="app-field-error" th:if="${#fields.hasErrors('art')}" th:errors="*{art}"></p>
+                <label for="titel" th:text="#{vorteilsseite.pflege.feld.titel}">Titel</label>
+                <input id="titel" th:field="*{titel}" maxlength="160" required>
+                <p class="app-field-error" th:if="${#fields.hasErrors('titel')}" th:errors="*{titel}"></p>
+                <label for="kurztext" th:text="#{vorteilsseite.pflege.feld.kurztext}">Kurztext</label>
+                <textarea id="kurztext" th:field="*{kurztext}" rows="3" required></textarea>
+                <p class="app-field-error" th:if="${#fields.hasErrors('kurztext')}" th:errors="*{kurztext}"></p>
+                <label for="zielgruppe" th:text="#{vorteilsseite.pflege.feld.zielgruppe}">Zielgruppe</label>
+                <select id="zielgruppe" th:field="*{zielgruppe}" required>
+                    <option th:each="zielgruppe : ${vorteilZielgruppen}" th:value="${zielgruppe}"
+                            th:text="#{${'vorteilsseite.datenbank.zielgruppe.' + zielgruppe.name()}}">Zielgruppe</option>
+                </select>
+                <p class="app-field-error" th:if="${#fields.hasErrors('zielgruppe')}" th:errors="*{zielgruppe}"></p>
+                <label for="hinweisPartnerin" th:text="#{vorteilsseite.pflege.feld.hinweisPartnerin}">
+                    Hinweis bei der Partnerin
+                </label>
+                <textarea id="hinweisPartnerin" th:field="*{hinweisPartnerin}" rows="3" required></textarea>
+                <p class="app-field-error" th:if="${#fields.hasErrors('hinweisPartnerin')}"
+                   th:errors="*{hinweisPartnerin}"></p>
+                <label for="hinweisAnderswo" th:text="#{vorteilsseite.pflege.feld.hinweisAnderswo}">
+                    Hinweis anderswo
+                </label>
+                <textarea id="hinweisAnderswo" th:field="*{hinweisAnderswo}" rows="3" required></textarea>
+                <p class="app-field-error" th:if="${#fields.hasErrors('hinweisAnderswo')}"
+                   th:errors="*{hinweisAnderswo}"></p>
+                <label for="gueltigBis" th:text="#{vorteilsseite.pflege.feld.gueltigBis}">
+                    Gültig bis, optional
+                </label>
+                <input id="gueltigBis" type="date" th:field="*{gueltigBis}">
+                <div class="vorteilsseite-aktionen">
+                    <button type="submit" class="app-btn" th:text="#{allgemein.speichern}">Speichern</button>
+                    <a class="app-btn app-btn-secondary"
+                       th:href="@{/organisationen/{slug}/vorteilsseite/{kurzlink}/pflege(
+                            slug=${organisationsSlug},kurzlink=${vorteilsseitePflege.kurzlink})}"
+                       th:text="#{vorteilsseite.pflege.zurueck}">Zurück</a>
+                </div>
+            </form>
+        </section>
+    </main>
+</div>
+</body>
+</html>

@@ -40,6 +40,8 @@ class VorteilViewTest {
                 "Muster Partnerin", "partner-muster", true)));
         VorteilsseiteService service = new VorteilsseiteService(
                 ablage, mock(VorteilsseiteRechtePort.class),
+                mock(VorteilsseiteVerbindungPort.class),
+                mock(VorteilsseiteProtokollPort.class),
                 Clock.fixed(Instant.parse("2026-12-24T08:00:00Z"), ZoneOffset.UTC));
 
         VorteilView view = service.findeOeffentlicheSeite("abc23456").orElseThrow().vorteile().getFirst();
