@@ -5,8 +5,10 @@ import ch.sponsorplatz.shared.mail.MailVersand;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.mail.MailSendException;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 @TestConfiguration
@@ -20,9 +22,13 @@ public class E2EMailCaptureConfig {
 
     public static class CapturingMailVersand implements MailVersand {
         private final List<Nachricht> nachrichten = new CopyOnWriteArrayList<>();
+        private final AtomicBoolean plainMailFehlerAktiv = new AtomicBoolean();
 
         @Override
         public void sendePlain(String to, String subject, String body) {
+            if (plainMailFehlerAktiv.get()) {
+                throw new MailSendException("Testversand fehlgeschlagen.");
+            }
             nachrichten.add(new Nachricht(to, subject, body));
         }
 
@@ -67,6 +73,14 @@ public class E2EMailCaptureConfig {
 
         public void leere() {
             nachrichten.clear();
+        }
+
+        public void aktivierePlainMailFehler() {
+            plainMailFehlerAktiv.set(true);
+        }
+
+        public void deaktivierePlainMailFehler() {
+            plainMailFehlerAktiv.set(false);
         }
 
         public List<Nachricht> nachrichten() {
