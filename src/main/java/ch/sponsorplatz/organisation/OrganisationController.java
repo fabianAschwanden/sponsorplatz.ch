@@ -1,6 +1,7 @@
 package ch.sponsorplatz.organisation;
 
 import ch.sponsorplatz.benutzer.AppUserService;
+import ch.sponsorplatz.region.application.StufenPruefung;
 import ch.sponsorplatz.shared.config.ModelAttributeNames;
 import ch.sponsorplatz.shared.exception.NotFoundException;
 import ch.sponsorplatz.shared.medien.OrganisationLogoLookup;
@@ -33,16 +34,19 @@ public class OrganisationController {
     private final OrgHierarchieService hierarchieService;
     private final AppUserService appUserService;
     private final OrganisationLogoLookup logoLookup;
+    private final StufenPruefung stufenPruefung;
 
     public OrganisationController(OrganisationService service, AccessControl accessControl,
                                   OrgHierarchieService hierarchieService,
                                   AppUserService appUserService,
-                                  OrganisationLogoLookup logoLookup) {
+                                  OrganisationLogoLookup logoLookup,
+                                  StufenPruefung stufenPruefung) {
         this.service = service;
         this.accessControl = accessControl;
         this.hierarchieService = hierarchieService;
         this.appUserService = appUserService;
         this.logoLookup = logoLookup;
+        this.stufenPruefung = stufenPruefung;
     }
 
     /**
@@ -92,6 +96,7 @@ public class OrganisationController {
         model.addAttribute("filterBranche", branche);
         model.addAttribute("filterSuche", q);
         model.addAttribute("typen", OrgTyp.values());
+        model.addAttribute("bereiche", VereinsSportart.values());
         model.addAttribute("statusWerte", OrgStatus.values());
         model.addAttribute("branchen", Branche.values());
         model.addAttribute("sponsorBranchen", SponsorBranche.values());
@@ -235,9 +240,13 @@ public class OrganisationController {
     private void zeigeFormularModelDaten(Model model) {
         model.addAttribute(ModelAttributeNames.AKTIVE_SEITE, "organisationen");
         model.addAttribute("typen", OrgTyp.values());
+        model.addAttribute("bereiche", VereinsSportart.values());
         model.addAttribute("branchen", Branche.values());
         model.addAttribute("sponsorBranchen", SponsorBranche.values());
         model.addAttribute("verfuegbareElternOrgs", service.alleViews());
+        Object formular = model.asMap().get("orgForm");
+        String plz = formular instanceof OrganisationFormDto dto ? dto.getPostleitzahl() : null;
+        model.addAttribute("regionName", stufenPruefung.findeRegionNameZuPlz(plz).orElse(null));
     }
 
     @GetMapping("/{slug}")
@@ -250,6 +259,7 @@ public class OrganisationController {
         org = org.mitLogoUrl(logoLookup.findeLogoUrl(org.id()).orElse(null));
         model.addAttribute(ModelAttributeNames.AKTIVE_SEITE, "organisationen");
         model.addAttribute("org", org);
+        model.addAttribute("regionName", stufenPruefung.findeRegionNameZuPlz(org.postleitzahl()).orElse(null));
         model.addAttribute("statusOk", org.status() != null && org.status().istSichtbar());
         model.addAttribute("kannEditieren", accessControl.kannOrgEditierenNachSlug(slug, auth));
         // CRM-Einstieg nur für Sponsor-Orgs (UNTERNEHMEN) und nur für Team-Mitglieder.

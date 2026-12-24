@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -32,23 +33,21 @@ public class EventService {
 
     public Event erstelle(UUID orgId, String name, String beschreibung, String ort,
                           LocalDate datum, LocalDate datumEnde, Integer kapazitaet) {
-        if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException("Event-Name darf nicht leer sein");
-        }
+        Anlass anlass = new Anlass(name, datum, ort);
         validiereDatumUndKapazitaet(datum, datumEnde, kapazitaet);
         Organisation org = orgRepository.findById(orgId)
                 .orElseThrow(() -> new NotFoundException("Organisation nicht gefunden: " + orgId));
 
         Event event = new Event();
         event.setOrg(org);
-        event.setName(name.trim());
+        event.setName(anlass.name());
         // findeFreienSlug verhindert hässliche 500-DB-UniqueViolation bei
         // Namens-Kollision — hängt -1, -2, … an, bis ein freier Slug gefunden ist.
         event.setSlug(slugGenerator.findeFreienSlug(
-                name, kandidat -> repository.findBySlug(kandidat).isPresent()));
+                anlass.name(), kandidat -> repository.findBySlug(kandidat).isPresent()));
         event.setBeschreibung(beschreibung);
-        event.setOrt(ort);
-        event.setDatum(datum);
+        event.setOrt(anlass.ort());
+        event.setDatum(anlass.datum());
         event.setDatumEnde(datumEnde);
         event.setKapazitaet(kapazitaet);
         return repository.save(event);
@@ -56,17 +55,22 @@ public class EventService {
 
     public Event aktualisiere(UUID eventId, String name, String beschreibung, String ort,
                               LocalDate datum, LocalDate datumEnde, Integer kapazitaet) {
+        return aktualisiere(findeNachId(eventId).getOrg().getId(), eventId, name, beschreibung, ort,
+                datum, datumEnde, kapazitaet);
+    }
+
+    public Event aktualisiere(UUID orgId, UUID eventId, String name, String beschreibung, String ort,
+                              LocalDate datum, LocalDate datumEnde, Integer kapazitaet) {
+        Anlass anlass = new Anlass(name, datum, ort);
         validiereDatumUndKapazitaet(datum, datumEnde, kapazitaet);
-        Event event = findeNachId(eventId);
-        if (name != null && !name.isBlank()) {
-            event.setName(name.trim());
-        }
+        Event event = findeNachOrgUndId(orgId, eventId);
+        event.setName(anlass.name());
         // Slug bewusst NICHT mit dem geänderten Namen neu berechnen — Slugs
         // sind URL-stabil. Wer den Slug wirklich ändern will, löscht das Event
         // und legt es neu an.
         event.setBeschreibung(beschreibung);
-        event.setOrt(ort);
-        event.setDatum(datum);
+        event.setOrt(anlass.ort());
+        event.setDatum(anlass.datum());
         event.setDatumEnde(datumEnde);
         event.setKapazitaet(kapazitaet);
         return repository.save(event);
@@ -94,6 +98,10 @@ public class EventService {
         repository.delete(event);
     }
 
+    public void loesche(UUID orgId, UUID eventId) {
+        repository.delete(findeNachOrgUndId(orgId, eventId));
+    }
+
     @Transactional(readOnly = true)
     public Event findeNachId(UUID id) {
         return repository.findById(id)
@@ -109,6 +117,23 @@ public class EventService {
     @Transactional(readOnly = true)
     public List<EventView> findeViewsNachOrg(UUID orgId) {
         return EventView.von(findeNachOrg(orgId));
+    }
+
+    @Transactional(readOnly = true)
+    public EventView findeViewNachOrgUndId(UUID orgId, UUID eventId) {
+        return EventView.von(findeNachOrgUndId(orgId, eventId));
+    }
+
+    @Transactional(readOnly = true)
+    private Event findeNachOrgUndId(UUID orgId, UUID eventId) {
+        return repository.findByIdAndOrgId(eventId, orgId)
+                .orElseThrow(() -> new NotFoundException("Anlass nicht gefunden."));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<EventView> findeNaechstenViewNachOrg(UUID orgId) {
+        return repository.findFirstByOrgIdAndDatumGreaterThanEqualOrderByDatumAsc(orgId, LocalDate.now())
+                .map(EventView::von);
     }
 
     /**

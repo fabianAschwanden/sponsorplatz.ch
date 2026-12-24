@@ -1243,10 +1243,10 @@ body.app-body {
 .app-btn-secondary:hover { background: var(--dash-violet-light); border-color: var(--dash-violet-light); }
 
 .app-btn-danger {
-    background: var(--dash-coral);
+    background: #9f3328;
     color: #fff;
 }
-.app-btn-danger:hover { background: #c2654c; }
+.app-btn-danger:hover { background: #78251e; }
 
 /* Ghost-Button: heller Grund, dunkler Text, dezenter Rahmen — für sekundäre
    Aktionen (z.B. „Öffnen" neben einem gefüllten „PDF"-Button). War bisher

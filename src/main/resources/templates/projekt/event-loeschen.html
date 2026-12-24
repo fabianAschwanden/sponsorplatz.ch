@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="de-CH" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="#{eventLoeschen.titel}">Anlass löschen</title>
+    <link rel="stylesheet" th:href="@{/css/main.css}">
+    <th:block th:replace="~{fragments/styles :: styles}"></th:block>
+    <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
+</head>
+<body class="app-body">
+<div class="app-layout">
+    <aside th:replace="~{fragments/sidebar :: app-sidebar('organisationen', ${anzahlOffeneAnfragen})}"></aside>
+    <main class="app-main">
+        <section class="app-card">
+            <h1 th:text="#{eventLoeschen.titel}">Anlass löschen</h1>
+            <p th:text="#{eventLoeschen.bestaetigung(${event.name()})}">
+                Möchtet ihr diesen Anlass wirklich löschen?
+            </p>
+            <form th:action="@{/organisationen/{slug}/events/{eventId}/loeschen(slug=${orgSlug}, eventId=${event.id()})}"
+                  method="post" class="app-form-actions">
+                <button type="submit" class="app-btn app-btn-danger" th:text="#{eventLoeschen.loeschen}">Löschen</button>
+                <a th:href="@{/organisationen/{slug}/events(slug=${orgSlug})}"
+                   class="app-btn app-btn-secondary" th:text="#{eventListe.abbrechen}">Abbrechen</a>
+            </form>
+        </section>
+    </main>
+</div>
+</body>
+</html>

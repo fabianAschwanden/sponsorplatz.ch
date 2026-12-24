@@ -106,6 +106,20 @@ public class RegionService implements RegionVerwaltung, StufenPruefung {
                 .anyMatch(region -> region.freigeschalteteStufen().contains(stufe));
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.Optional<String> findeRegionNameZuPlz(String plz) {
+        if (plz == null || !plz.matches("[1-9][0-9]{3}")) {
+            return java.util.Optional.empty();
+        }
+        int postleitzahl = Integer.parseInt(plz);
+        return speicher.alleRegionen().stream()
+                .filter(region -> region.plzBereiche().stream()
+                        .anyMatch(bereich -> bereich.enthaelt(postleitzahl)))
+                .map(RegionDaten::name)
+                .findFirst();
+    }
+
     private RegionDaten findeRegion(UUID regionId) {
         return speicher.findeRegion(regionId)
                 .orElseThrow(() -> new IllegalArgumentException("Die Region wurde nicht gefunden."));

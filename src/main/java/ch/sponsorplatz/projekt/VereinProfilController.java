@@ -3,6 +3,7 @@ package ch.sponsorplatz.projekt;
 import ch.sponsorplatz.organisation.OrganisationService;
 import ch.sponsorplatz.organisation.AccessControl;
 import ch.sponsorplatz.organisation.OrganisationView;
+import ch.sponsorplatz.region.application.StufenPruefung;
 import ch.sponsorplatz.shared.config.ModelAttributeNames;
 import ch.sponsorplatz.shared.exception.NotFoundException;
 import org.springframework.security.core.Authentication;
@@ -22,12 +23,17 @@ public class VereinProfilController {
     private final OrganisationService orgService;
     private final ProjektService projektService;
     private final AccessControl accessControl;
+    private final EventService eventService;
+    private final StufenPruefung stufenPruefung;
 
     public VereinProfilController(OrganisationService orgService, ProjektService projektService,
-                                  AccessControl accessControl) {
+                                  AccessControl accessControl, EventService eventService,
+                                  StufenPruefung stufenPruefung) {
         this.orgService = orgService;
         this.projektService = projektService;
         this.accessControl = accessControl;
+        this.eventService = eventService;
+        this.stufenPruefung = stufenPruefung;
     }
 
     @GetMapping("/{slug}")
@@ -40,6 +46,8 @@ public class VereinProfilController {
         model.addAttribute(ModelAttributeNames.AKTIVE_SEITE, "vereine");
         model.addAttribute("org", org);
         model.addAttribute("projekte", projektService.findeOeffentlicheViewsNachOrg(org.id()));
+        model.addAttribute("regionName", stufenPruefung.findeRegionNameZuPlz(org.postleitzahl()).orElse(null));
+        model.addAttribute("naechsterAnlass", eventService.findeNaechstenViewNachOrg(org.id()).orElse(null));
         return "projekt/verein-profil";
     }
 }

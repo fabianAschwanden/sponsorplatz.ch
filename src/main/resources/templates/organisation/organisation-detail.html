@@ -44,6 +44,9 @@
                    th:text="#{orgDetail.aktion.mitglieder}">Mitglieder</a>
                 <a th:href="@{/organisationen/{slug}/projekte(slug=${org.slug})}" class="app-btn-secondary app-btn"
                    th:text="#{orgDetail.aktion.projekte}">Projekte</a>
+                <a th:if="${org.typ == T(ch.sponsorplatz.organisation.OrgTyp).VEREIN}"
+                   th:href="@{/organisationen/{slug}/events(slug=${org.slug})}" class="app-btn-secondary app-btn"
+                   th:text="#{orgDetail.aktion.anlaesse}">Anlässe</a>
                 <a th:href="@{/organisationen/{slug}/bearbeiten(slug=${org.slug})}" class="app-btn"
                    th:text="#{orgDetail.aktion.bearbeiten}">Bearbeiten</a>
             </div>
@@ -70,6 +73,21 @@
                 <th:block th:if="${org.branche}">
                     <dt th:text="#{orgDetail.feld.branche}">Branche</dt>
                     <dd th:text="${org.branche.anzeige}"></dd>
+                </th:block>
+
+                <th:block th:if="${org.sportart}">
+                    <dt th:text="#{orgDetail.feld.sportart}">Sportart</dt>
+                    <dd th:text="#{${'pilot.bereich.' + org.sportart.name()}}">Sport</dd>
+                </th:block>
+
+                <th:block th:if="${org.mitgliederzahl != null}">
+                    <dt th:text="#{orgDetail.feld.mitgliederzahl}">Mitgliederzahl</dt>
+                    <dd th:text="${org.mitgliederzahl}"></dd>
+                </th:block>
+
+                <th:block th:if="${org.typ == T(ch.sponsorplatz.organisation.OrgTyp).VEREIN}">
+                    <dt th:text="#{orgDetail.feld.region}">Region</dt>
+                    <dd th:text="${regionName != null ? regionName : #messages.msg('orgForm.region.keine')}"></dd>
                 </th:block>
 
                 <th:block th:if="${org.sponsorBranche}">

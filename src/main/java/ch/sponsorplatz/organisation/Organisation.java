@@ -58,6 +58,13 @@ public class Organisation {
     @Column(name = "branche", length = 50)
     private Branche branche;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "sportart", length = 50)
+    private VereinsSportart sportart;
+
+    @Column(name = "mitgliederzahl")
+    private Integer mitgliederzahl;
+
     /**
      * Industrie — Pflicht für UNTERNEHMEN, optional für STIFTUNG, NULL für VEREIN.
      */
@@ -178,6 +185,22 @@ public class Organisation {
 
     public void setBranche(Branche branche) {
         this.branche = branche;
+    }
+
+    public VereinsSportart getSportart() {
+        return sportart;
+    }
+
+    public void setSportart(VereinsSportart sportart) {
+        this.sportart = sportart;
+    }
+
+    public Integer getMitgliederzahl() {
+        return mitgliederzahl;
+    }
+
+    public void setMitgliederzahl(Integer mitgliederzahl) {
+        this.mitgliederzahl = mitgliederzahl;
     }
 
     public SponsorBranche getSponsorBranche() {

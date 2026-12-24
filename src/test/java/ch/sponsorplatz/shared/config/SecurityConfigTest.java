@@ -6,6 +6,7 @@ import ch.sponsorplatz.benutzer.RegistrierungController;
 import ch.sponsorplatz.organisation.AccessControl;
 import ch.sponsorplatz.benutzer.AppUserService;
 import ch.sponsorplatz.organisation.OrganisationService;
+import ch.sponsorplatz.region.application.StufenPruefung;
 import ch.sponsorplatz.benutzer.SponsorplatzUserDetailsService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteView;
@@ -66,6 +67,9 @@ class SecurityConfigTest {
     private ch.sponsorplatz.shared.medien.OrganisationLogoLookup logoLookup;
 
     @MockitoBean
+    private StufenPruefung stufenPruefung;
+
+    @MockitoBean
     private VorteilsseiteService vorteilsseiteService;
 
     @MockitoBean
@@ -84,6 +88,12 @@ class SecurityConfigTest {
         mockMvc.perform(get("/organisationen"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("**/login"));
+    }
+
+    @Test
+    void oeffentlicheVereinsprofileErfordernKeineAnmeldung() throws Exception {
+        mockMvc.perform(get("/vereine/beispielverein"))
+                .andExpect(status().isNotFound());
     }
 
     @Test

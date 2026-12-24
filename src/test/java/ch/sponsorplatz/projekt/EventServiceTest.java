@@ -51,6 +51,7 @@ class EventServiceTest {
 
         // Aktualisiere
         when(repository.findById(any())).thenReturn(Optional.of(created));
+        when(repository.findByIdAndOrgId(created.getId(), orgId)).thenReturn(Optional.of(created));
         service.aktualisiere(created.getId(), "Winterfest", null, "Luzern",
                 LocalDate.of(2026, 12, 1), null, 100);
         assertThat(created.getName()).isEqualTo("Winterfest");
@@ -93,6 +94,21 @@ class EventServiceTest {
         assertThatThrownBy(() -> service.erstelle(UUID.randomUUID(), "", null, null,
                 LocalDate.now(), null, null))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("Anlass kann nur innerhalb der eigenen Organisation geändert werden")
+    void fremderAnlassKannNichtGeaendertOderGeloeschtWerden() {
+        UUID fremdeOrganisationId = UUID.randomUUID();
+        UUID anlassId = UUID.randomUUID();
+        when(repository.findByIdAndOrgId(anlassId, fremdeOrganisationId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.aktualisiere(fremdeOrganisationId, anlassId,
+                "Unberechtigt", null, "Ort", LocalDate.now(), null, null))
+                .isInstanceOf(ch.sponsorplatz.shared.exception.NotFoundException.class);
+        assertThatThrownBy(() -> service.loesche(fremdeOrganisationId, anlassId))
+                .isInstanceOf(ch.sponsorplatz.shared.exception.NotFoundException.class);
+        verify(repository, never()).delete(any(Event.class));
     }
 }
 

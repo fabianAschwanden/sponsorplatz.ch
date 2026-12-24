@@ -20,6 +20,10 @@ public record EventView(
         String orgSlug,
         boolean beispiel
 ) {
+    public boolean istVergangen() {
+        return datum().isBefore(LocalDate.now());
+    }
+
     public EventView(
             UUID id, String name, String slug, String beschreibung, String ort, LocalDate datum,
             LocalDate datumEnde, Integer kapazitaet, String orgName, String orgSlug) {

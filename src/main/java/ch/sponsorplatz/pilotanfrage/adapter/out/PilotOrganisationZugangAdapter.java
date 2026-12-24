@@ -8,6 +8,7 @@ import ch.sponsorplatz.organisation.OrganisationService;
 import ch.sponsorplatz.organisation.OrgTyp;
 import ch.sponsorplatz.organisation.Rolle;
 import ch.sponsorplatz.organisation.SponsorBranche;
+import ch.sponsorplatz.organisation.VereinsSportart;
 import ch.sponsorplatz.pilotanfrage.application.PilotOrganisationZugangPort;
 import ch.sponsorplatz.pilotanfrage.application.PilotSponsorProfilPort;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrage;
@@ -50,6 +51,9 @@ public class PilotOrganisationZugangAdapter implements PilotOrganisationZugangPo
         formular.setPostleitzahl(anfrage.plz());
         formular.setOrt(anfrage.ort());
         formular.setBranche(branche(anfrage.bereich()));
+        if (anfrage.bereich() != null) {
+            formular.setSportart(VereinsSportart.valueOf(anfrage.bereich().name()));
+        }
         formular.setSponsorBranche(anfrage.rolle() == PilotAnfrageRolle.SPONSOR
                 ? SponsorBranche.ANDERE : null);
 

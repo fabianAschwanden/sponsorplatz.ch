@@ -146,6 +146,9 @@ class DemoSeedIT {
 
         assertThat(verein.getName()).isEqualTo("Turnverein Musterdorf");
         assertThat(verein.isBeispiel()).isTrue();
+        assertThat(verein.getSportart()).isEqualTo(ch.sponsorplatz.organisation.VereinsSportart.TURNEN_GYMNASTIK);
+        assertThat(verein.getMitgliederzahl()).isEqualTo(150);
+        assertThat(verein.getPostleitzahl()).isEqualTo("5000");
         assertThat(agentur.isBeispiel()).isTrue();
         var profil = sponsorArten.profil(
                 agentur.getSlug(), benutzer.findByEmail("demo@sponsorplatz.ch").orElseThrow().getId());

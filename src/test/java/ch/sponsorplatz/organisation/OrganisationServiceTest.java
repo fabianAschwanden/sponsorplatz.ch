@@ -191,6 +191,26 @@ class OrganisationServiceTest {
         }
     }
 
+    @Test
+    void speichertVereinsprofilUndLehntNichtPositiveMitgliederzahlAb() {
+        when(repository.findBySlug(any())).thenReturn(Optional.empty());
+        when(repository.save(any(Organisation.class))).thenAnswer(inv -> inv.getArgument(0));
+        OrganisationFormDto dto = neuesDto("Verein mit Profil", null);
+        dto.setSportart(VereinsSportart.TURNEN_GYMNASTIK);
+        dto.setMitgliederzahl(75);
+
+        Organisation gespeichert = service.erstelle(dto);
+
+        assertThat(gespeichert.getSportart())
+                .isEqualTo(VereinsSportart.TURNEN_GYMNASTIK);
+        assertThat(gespeichert.getMitgliederzahl()).isEqualTo(75);
+
+        dto.setMitgliederzahl(0);
+        assertThatThrownBy(() -> service.erstelle(dto))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("positive ganze Zahl");
+    }
+
     /** ORG-11: loesche wirft IllegalStateException wenn Mitgliedschaften vorhanden. */
     @Test
     void loescheWirftBeiVorhandenenMitgliedschaften() {

@@ -18,6 +18,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -54,17 +55,42 @@ class EventControllerTest {
     @DisplayName("EVT-02b: POST .../events/speichern mit Edit-Recht -> 302 Redirect")
     @WithMockUser(username = "user@test.ch")
     void speichernMitRechtErlaubt() throws Exception {
-        Organisation org = new Organisation();
-        org.setId(UUID.randomUUID());
-        org.setSlug("fc-test");
-        when(organisationService.findeNachSlug("fc-test")).thenReturn(Optional.of(org));
-        when(accessControl.kannOrgEditieren(any(), any())).thenReturn(true);
+        UUID orgId = UUID.randomUUID();
+        when(organisationService.findeIdNachSlug("fc-test")).thenReturn(orgId);
+        when(accessControl.kannOrgEditieren(eq(orgId), any())).thenReturn(true);
 
         mockMvc.perform(post("/organisationen/fc-test/events/speichern")
                         .param("name", "Sommerfest")
                         .param("datum", "2026-07-15")
+                        .param("ort", "Beispielort")
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection());
+    }
+
+    @Test
+    @DisplayName("POST Anlass ändern ohne Bearbeitungsrecht -> 403")
+    @WithMockUser(username = "user@test.ch")
+    void aendernOhneRechtVerboten() throws Exception {
+        UUID orgId = UUID.randomUUID();
+        when(organisationService.findeIdNachSlug("fc-test")).thenReturn(orgId);
+        when(accessControl.kannOrgEditieren(eq(orgId), any())).thenReturn(false);
+
+        mockMvc.perform(post("/organisationen/fc-test/events/{eventId}/speichern", UUID.randomUUID())
+                        .with(csrf()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("POST Anlass löschen ohne Bearbeitungsrecht -> 403")
+    @WithMockUser(username = "user@test.ch")
+    void loeschenOhneRechtVerboten() throws Exception {
+        UUID orgId = UUID.randomUUID();
+        when(organisationService.findeIdNachSlug("fc-test")).thenReturn(orgId);
+        when(accessControl.kannOrgEditieren(eq(orgId), any())).thenReturn(false);
+
+        mockMvc.perform(post("/organisationen/fc-test/events/{eventId}/loeschen", UUID.randomUUID())
+                        .with(csrf()))
+                .andExpect(status().isForbidden());
     }
 }
 

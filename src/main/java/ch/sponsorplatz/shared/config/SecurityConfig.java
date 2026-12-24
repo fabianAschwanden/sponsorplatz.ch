@@ -119,9 +119,11 @@ public class SecurityConfig {
         http
                 .authorizeHttpRequests(auth -> {
                     auth
-                        // Öffentlich für anonyme Besucher: Home, Sponsor-Seite, Pilot-/Kontakt-Formular + Auth-Flows.
-                        // Marktplatz, Vereine, Marken-Landing, Org-Listing, Sponsor-Self-Reg
+                        // Öffentlich für anonyme Besucher: Home, geprüfte Vereinsprofile,
+                        // Sponsor-Seite, Pilot-/Kontakt-Formular + Auth-Flows.
+                        // Marktplatz, Marken-Landing, Org-Listing, Sponsor-Self-Reg
                         // erfordern jetzt Login — die /kontakt-Seite ist der einzige Anfrage-Funnel.
+                        .requestMatchers(HttpMethod.GET, "/vereine/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/v/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/v/*/beratung").permitAll()
                         .requestMatchers("/kunde", "/kunde/", "/css/vorteilsseite.css", "/js/vorteilsseite.js").permitAll()
@@ -236,9 +238,11 @@ public class SecurityConfig {
         http
                 .authorizeHttpRequests(auth -> {
                     auth
-                        // Öffentlich für anonyme Besucher: Home, Sponsor-Seite, Pilot-/Kontakt-Formular + Auth-Flows.
-                        // Marktplatz, Vereine, Marken-Landing, Org-Listing, Sponsor-Self-Reg
+                        // Öffentlich für anonyme Besucher: Home, geprüfte Vereinsprofile,
+                        // Sponsor-Seite, Pilot-/Kontakt-Formular + Auth-Flows.
+                        // Marktplatz, Marken-Landing, Org-Listing, Sponsor-Self-Reg
                         // erfordern jetzt Login — die /kontakt-Seite ist der einzige Anfrage-Funnel.
+                        .requestMatchers(HttpMethod.GET, "/vereine/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/v/**").permitAll()
                         .requestMatchers("/kunde", "/kunde/", "/css/vorteilsseite.css", "/js/vorteilsseite.js").permitAll()
                         .requestMatchers("/", "/sponsoren", "/css/**", "/fonts/**", "/images/**", "/js/**", "/favicon.ico", "/sitemap.xml").permitAll()
