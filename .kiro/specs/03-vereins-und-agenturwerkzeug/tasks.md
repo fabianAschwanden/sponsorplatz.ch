@@ -48,7 +48,7 @@ Nachweis wie in Spec 01, `tasks.md`.
   - Katalog mit zehn Typen, Paket aus Gegenleistungen mit Reichweite und Verfügbarkeit.
   - _Anforderungen: 5.1, 5.2, 5.3, 5.4, 5.5_
 
-- [ ] 4.4 Aktivierbarkeit, Vorschau und Probepaket [Backend] [Frontend]
+- [x] 4.4 Aktivierbarkeit, Vorschau und Probepaket [Backend] [Frontend]
   - _Anforderungen: 6.1, 6.2, 6.3, 7.1, 7.2_
   - _Abhängig von: 4.3, 2.7_
 

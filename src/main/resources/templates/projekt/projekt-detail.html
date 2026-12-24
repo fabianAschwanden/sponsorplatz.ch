@@ -146,6 +146,7 @@
                     <th th:text="#{projektDetail.pakete.feld.name}">Name</th>
                     <th th:text="#{projektDetail.pakete.feld.preis}">Preis (CHF)</th>
                     <th th:text="#{projektDetail.pakete.gegenleistungen}">Gegenleistungen</th>
+                    <th th:text="#{projektDetail.pakete.aktivierbarkeit}">Aktivierbarkeit</th>
                     <th th:text="#{projektDetail.pakete.feld.aktiv}">Aktiv</th>
                     <th></th>
                 </tr>
@@ -165,6 +166,15 @@
                             </li>
                         </ul>
                         <span th:if="${p.gegenleistungen.isEmpty()}" th:text="#{projektDetail.pakete.gegenleistung.legacy}">Keine strukturierten Angaben</span>
+                        <span th:text="#{projektDetail.pakete.anzahlLeistungen(${p.aktiveGegenleistungen}, ${p.passiveGegenleistungen})}">
+                            1 aktiv, 0 passiv
+                        </span>
+                    </td>
+                    <td>
+                        <span th:if="${p.aktivierbar}" th:text="#{projektDetail.pakete.aktivierbar}">Aktivierbar</span>
+                        <span th:unless="${p.aktivierbar}" th:text="#{projektDetail.pakete.nichtAktivierbar}">
+                            Noch nicht aktivierbar
+                        </span>
                     </td>
                     <td>
                         <span class="app-status" th:classappend="${p.aktiv} ? 'status-active' : 'status-pending'"
@@ -182,10 +192,42 @@
             <p th:if="${pakete.isEmpty()}" class="app-muted" style="margin:0 0 1.5rem;"
                th:text="#{projektDetail.pakete.empty}">Noch keine Pakete definiert.</p>
 
+            <section th:if="${paketEntwuerfe != null and !paketEntwuerfe.isEmpty()}"
+                     class="app-card" aria-labelledby="paketEntwurfTitel">
+                <h3 id="paketEntwurfTitel" th:text="#{projektDetail.pakete.entwurf.titel}">
+                    Probepaket als Entwurf
+                </h3>
+                <article th:each="entwurf : ${paketEntwuerfe}"
+                         style="display:flex; align-items:center; justify-content:space-between; gap:1rem;">
+                    <strong th:text="${entwurf.paketname} ?: #{projektDetail.pakete.vorschau.name}">
+                        Paketname
+                    </strong>
+                    <div class="app-form-actions">
+                        <form method="post"
+                              th:action="@{/organisationen/{orgSlug}/projekte/{projektSlug}/paket-entwuerfe/{entwurfId}/uebernehmen(
+                                orgSlug=${org.slug}, projektSlug=${projekt.slug}, entwurfId=${entwurf.id})}">
+                            <button type="submit" class="app-btn app-btn-secondary"
+                                    th:text="#{projektDetail.pakete.entwurf.uebernehmen}">
+                                Entwurf übernehmen
+                            </button>
+                        </form>
+                        <form method="post"
+                              th:action="@{/organisationen/{orgSlug}/projekte/{projektSlug}/paket-entwuerfe/{entwurfId}/verwerfen(
+                                orgSlug=${org.slug}, projektSlug=${projekt.slug}, entwurfId=${entwurf.id})}">
+                            <button type="submit" class="app-btn app-btn-secondary"
+                                    th:text="#{projektDetail.pakete.entwurf.verwerfen}">
+                                Verwerfen
+                            </button>
+                        </form>
+                    </div>
+                </article>
+            </section>
+
             <h3 style="font-family:var(--dash-font-head); font-size:1rem; margin:1.5rem 0 1rem;"
                 th:text="${paketForm.id == null} ? #{projektDetail.pakete.neu} : #{projektDetail.pakete.bearbeiten}">Neues Paket</h3>
             <form th:action="${paketForm.id == null} ? @{/organisationen/{orgSlug}/projekte/{projektSlug}/pakete/speichern(orgSlug=${org.slug},projektSlug=${projekt.slug})} : @{/organisationen/{orgSlug}/projekte/{projektSlug}/pakete/{paketId}/speichern(orgSlug=${org.slug},projektSlug=${projekt.slug},paketId=${paketForm.id})}"
                   method="post" th:object="${paketForm}" class="app-form">
+                <input type="hidden" th:field="*{entwurfId}">
                 <div class="app-meldung fehler" th:if="${#fields.hasErrors('*')}" role="alert">
                     <p th:text="#{projektDetail.pakete.gegenleistung.fehler}">Prüft die Gegenleistungen und ergänzt die fehlenden Angaben.</p>
                     <ul>
@@ -269,12 +311,20 @@
                     </button>
                 </fieldset>
                 <div class="app-form-actions">
+                    <button type="submit" class="app-btn app-btn-secondary" name="gegenleistungAktion"
+                            value="vorschau" th:text="#{projektDetail.pakete.vorschau.aktualisieren}">
+                        Vorschau aktualisieren
+                    </button>
                     <button type="submit" class="app-btn"
                             th:text="${paketForm.id == null} ? #{projektDetail.pakete.btnHinzufuegen} : #{projektDetail.pakete.btnAendern}">
                         Paket speichern
                     </button>
                 </div>
             </form>
+            <section class="app-card" th:if="${paketVorschau != null}" aria-live="polite">
+                <h3 th:text="#{projektDetail.pakete.vorschau.titel}">So sieht ein Sponsor das Paket</h3>
+                <div th:replace="~{projekt/fragments/paket :: sponsorAnsicht(${paketVorschau}, false)}"></div>
+            </section>
         </section>
     </main>
 </div>

@@ -4,7 +4,7 @@ public record GegenleistungView(
         String typCode,
         String namensSchluessel,
         boolean aktiv,
-        int reichweitePersonen,
+        Integer reichweitePersonen,
         String reichweiteText,
         String verfuegbarkeit,
         int position) {

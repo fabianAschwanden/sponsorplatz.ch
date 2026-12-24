@@ -142,6 +142,20 @@
                 </div>
             </section>
 
+            <section th:if="${meinePaketEntwuerfe != null and !meinePaketEntwuerfe.isEmpty()}"
+                     class="dash-section" style="margin-top:1.5rem;">
+                <h2 class="dash-section-title" th:text="#{dashboard.paketentwurf.titel}">Probepaket</h2>
+                <article th:each="entwurf : ${meinePaketEntwuerfe}" class="app-card">
+                    <strong th:text="${entwurf.paketname} ?: #{dashboard.paketentwurf.name}">
+                        Paketentwurf
+                    </strong>
+                    <p class="app-muted" style="margin:0.25rem 0 0;"
+                       th:text="#{dashboard.paketentwurf.hinweis}">
+                        Der Entwurf wartet. Ergänzt ihn beim Paketformular eines Projekts und speichert ihn.
+                    </p>
+                </article>
+            </section>
+
             <!-- Events Timeline — direkt aus DashboardDaten.naechsteEvents.
                  Iteriert echte EventViews aus den eigenen Organisationen.
                  Ist die Liste leer, wird ein Empty-State angezeigt. -->

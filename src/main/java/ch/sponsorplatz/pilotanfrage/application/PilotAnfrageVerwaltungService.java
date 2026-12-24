@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -20,6 +21,7 @@ public class PilotAnfrageVerwaltungService {
     private final PilotAnfrageProtokollPort protokoll;
     private final PilotAnfrageVormerkMailPort vormerkMail;
     private final PilotMarkeZugangPort markeZugang;
+    private final PilotPaketEntwurfService paketEntwurf;
     private final StufenPruefung stufenPruefung;
     private final Clock clock;
 
@@ -30,6 +32,7 @@ public class PilotAnfrageVerwaltungService {
             PilotAnfrageProtokollPort protokoll,
             PilotAnfrageVormerkMailPort vormerkMail,
             PilotMarkeZugangPort markeZugang,
+            PilotPaketEntwurfService paketEntwurf,
             StufenPruefung stufenPruefung,
             Clock clock) {
         this.ablage = ablage;
@@ -38,6 +41,7 @@ public class PilotAnfrageVerwaltungService {
         this.protokoll = protokoll;
         this.vormerkMail = vormerkMail;
         this.markeZugang = markeZugang;
+        this.paketEntwurf = paketEntwurf;
         this.stufenPruefung = stufenPruefung;
         this.clock = clock;
     }
@@ -78,9 +82,12 @@ public class PilotAnfrageVerwaltungService {
             return PilotAnfrageZusageErgebnis.VORGEMERKT;
         }
 
+        Instant zusageZeitpunkt = clock.instant();
         UUID organisationId = zugang.erstelleOrganisationUndLadeEin(
-                anfrage.anfrage(), benutzerId, clock.instant(),
+                anfrage.anfrage(), benutzerId, zusageZeitpunkt,
                 bestehendeMarke == null ? null : bestehendeMarke.id());
+        paketEntwurf.speichereBeiZusage(
+                anfrageId, organisationId, anfrage.anfrage(), zusageZeitpunkt);
         ablage.speichereEntscheid(
                 anfrageId, anfrage.status().zusagen(), null, organisationId);
         protokoll.protokolliere(

@@ -4,11 +4,15 @@ import ch.sponsorplatz.benutzer.AppUser;
 import ch.sponsorplatz.benutzer.AppUserRepository;
 import ch.sponsorplatz.benutzer.PlatformRolle;
 import ch.sponsorplatz.einladung.EinladungRepository;
+import ch.sponsorplatz.organisation.MitgliedschaftService;
+import ch.sponsorplatz.organisation.Rolle;
 import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageVerwaltungService;
 import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageZusageErgebnis;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageStatus;
+import ch.sponsorplatz.projekt.ProjektService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
 import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
@@ -17,6 +21,10 @@ import java.time.Instant;
 import java.sql.Timestamp;
 import java.util.UUID;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class PilotAnfrageZugangSteps {
@@ -26,6 +34,9 @@ public class PilotAnfrageZugangSteps {
     @Autowired private PilotAnfrageVerwaltungService verwaltung;
     @Autowired private EinladungRepository einladungRepository;
     @Autowired private E2EMailCaptureConfig.CapturingMailVersand mailVersand;
+    @Autowired private MitgliedschaftService mitgliedschaftService;
+    @Autowired private ProjektService projektService;
+    @Autowired private MockMvc mockMvc;
 
     private UUID anfrageId;
     private UUID adminId;
@@ -37,6 +48,12 @@ public class PilotAnfrageZugangSteps {
     @Angenommen("eine neue Pilot-Anfrage für eine freigeschaltete Region vorliegt")
     public void anfrageInFreigeschalteterRegion() {
         neueAnfrage();
+    }
+
+    @Angenommen("die Anfrage enthält ein Probepaket")
+    public void anfrageEnthaeltProbepaket() {
+        jdbc.update("update pilot_anfrage set paketname = ?, gegenleistungen = ? where id = ?",
+                "Beispiel-Probepaket", "stand, trikot", anfrageId);
     }
 
     @Angenommen("eine neue Pilot-Anfrage für eine nicht freigeschaltete Region vorliegt")
@@ -99,6 +116,80 @@ public class PilotAnfrageZugangSteps {
         assertThat(einladung.getRolle().name()).isEqualTo("ORG_OWNER");
         assertThat(mailVersand.nachrichten().stream()
                 .anyMatch(mail -> mail.empfaenger().equals(email))).isTrue();
+    }
+
+    @Dann("liegt das Probepaket als Entwurf bereit und ist noch kein Paket")
+    public void probepaketEntwurfLiegtBereit() {
+        assertThat(zusageErfolgreich).isTrue();
+        UUID organisationId = organisationId();
+        assertThat(jdbc.queryForObject(
+                "select count(*) from paket_entwurf where organisation_id = ? and status = 'BEREIT'",
+                Integer.class, organisationId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from sponsoring_paket p join projekt pr on pr.id = p.projekt_id "
+                        + "where pr.org_id = ?", Integer.class, organisationId)).isZero();
+    }
+
+    @Dann("ist kein Probepaket-Entwurf vorhanden")
+    public void keinProbepaketEntwurf() {
+        UUID organisationId = organisationId();
+        assertThat(jdbc.queryForObject(
+                "select count(*) from paket_entwurf where organisation_id = ?", Integer.class, organisationId))
+                .isZero();
+    }
+
+    @Wenn("der Verein den Paketentwurf bestätigt")
+    public void vereinBestaetigtPaketentwurf() throws Exception {
+        UUID organisationId = organisationId();
+        UUID entwurfId = jdbc.queryForObject(
+                "select id from paket_entwurf where organisation_id = ? and status = 'BEREIT'",
+                UUID.class, organisationId);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from sponsoring_paket p join projekt pr on pr.id = p.projekt_id "
+                        + "where pr.org_id = ?", Integer.class, organisationId)).isZero();
+
+        AppUser vereinBenutzer = new AppUser();
+        vereinBenutzer.setEmail(email);
+        vereinBenutzer.setAnzeigename("Beispiel Kontakt");
+        vereinBenutzer.setPasswortHash("test-hash");
+        appUserRepository.saveAndFlush(vereinBenutzer);
+        mitgliedschaftService.fuegeHinzu(organisationId, vereinBenutzer.getId(), Rolle.ORG_OWNER, null);
+
+        var projekt = projektService.erstelleAusFormAlsView(
+                organisationId, "Beispielprojekt Probepaket", null, "BALLSPORT", "Beispielort", null, null);
+        mockMvc.perform(post("/organisationen/{orgSlug}/projekte/{projektSlug}/paket-entwuerfe/{entwurfId}/uebernehmen",
+                        jdbc.queryForObject("select slug from organisation where id = ?", String.class, organisationId),
+                        projekt.slug(), entwurfId)
+                        .with(user(email))
+                        .with(csrf()))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/organisationen/{orgSlug}/projekte/{projektSlug}/pakete/speichern",
+                        jdbc.queryForObject("select slug from organisation where id = ?", String.class, organisationId),
+                        projekt.slug())
+                        .with(user(email))
+                        .with(csrf())
+                        .param("entwurfId", entwurfId.toString())
+                        .param("name", "Beispiel-Probepaket")
+                        .param("gegenleistungenListe[0].typCode", "stand")
+                        .param("gegenleistungenListe[0].reichweitePersonen", "50")
+                        .param("gegenleistungenListe[0].verfuegbarkeit", "Einmal pro Saison")
+                        .param("gegenleistungenListe[1].typCode", "trikot")
+                        .param("gegenleistungenListe[1].reichweitePersonen", "200")
+                        .param("gegenleistungenListe[1].verfuegbarkeit", "Während der Saison"))
+                .andExpect(status().is3xxRedirection());
+    }
+
+    @Dann("ist das bestätigte Probepaket gespeichert und der Entwurf übernommen")
+    public void bestaetigtesProbepaketIstUebernommen() {
+        UUID organisationId = organisationId();
+        assertThat(jdbc.queryForObject(
+                "select count(*) from sponsoring_paket p join projekt pr on pr.id = p.projekt_id "
+                        + "where pr.org_id = ? and p.name = 'Beispiel-Probepaket'", Integer.class, organisationId))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from paket_entwurf where organisation_id = ? and status = 'UEBERNOMMEN'",
+                Integer.class, organisationId)).isEqualTo(1);
     }
 
     @Dann("ist der alte Einladungslink ungültig und der neue sieben Tage gültig")

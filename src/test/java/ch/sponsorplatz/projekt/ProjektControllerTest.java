@@ -2,6 +2,7 @@ package ch.sponsorplatz.projekt;
 
 import ch.sponsorplatz.gegenleistung.application.GegenleistungTypView;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungView;
+import ch.sponsorplatz.gegenleistung.application.GegenleistungView;
 import ch.sponsorplatz.shared.config.SecurityConfig;
 import ch.sponsorplatz.organisation.Organisation;
 import ch.sponsorplatz.organisation.OrgTyp;
@@ -25,6 +26,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -56,6 +58,9 @@ class ProjektControllerTest {
 
     @MockitoBean
     private MedienAssetService medienAssetService;
+
+    @MockitoBean
+    private PaketEntwurfPort paketEntwurfService;
 
     private Organisation testOrg() {
         Organisation org = new Organisation();
@@ -255,6 +260,108 @@ class ProjektControllerTest {
                 .andExpect(redirectedUrl("/organisationen/fc-test/projekte/sommerfest-2026"));
 
         verify(paketService).erstelleNachProjektSlug(eq("sommerfest-2026"), eq("Gold"), eq(null), eq(null), any());
+    }
+
+    @Test
+    @WithMockUser
+    void vorschauWirdOhneJavascriptMitDemSponsorfragmentGerendert() throws Exception {
+        Organisation org = testOrg();
+        Projekt projekt = testProjekt(org);
+        SponsoringPaketView vorschau = new SponsoringPaketView(
+                null, "Beispielpaket", "Beschreibung", null, true,
+                List.of(new GegenleistungView(
+                        "stand", "pilot.gegenleistung.stand", true, 30, null, "Einmal pro Saison", 0)),
+                1, 0, true);
+        when(accessControl.kannOrgEditierenNachSlug(eq("fc-test"), any())).thenReturn(true);
+        when(orgService.findeViewNachSlug("fc-test"))
+                .thenReturn(Optional.of(ch.sponsorplatz.organisation.OrganisationView.von(org)));
+        when(projektService.findeViewNachSlugOderWirf("sommerfest-2026"))
+                .thenReturn(ProjektView.von(projekt));
+        when(paketService.vorschau(any(SponsoringPaketFormDto.class))).thenReturn(vorschau);
+        when(paketService.katalog()).thenReturn(List.of(
+                new GegenleistungTypView("stand", "pilot.gegenleistung.stand", true, 0)));
+
+        mockMvc.perform(post("/organisationen/fc-test/projekte/sommerfest-2026/pakete/speichern")
+                        .with(csrf())
+                        .param("name", "Beispielpaket")
+                        .param("gegenleistungAktion", "vorschau"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("projekt/projekt-detail"))
+                .andExpect(content().string(containsString("So sieht ein Sponsor das Paket")))
+                .andExpect(content().string(containsString("Beispielpaket")))
+                .andExpect(content().string(containsString("Aktivierbar")));
+
+        verify(paketService, never())
+                .erstelleNachProjektSlug(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @WithMockUser
+    void paketentwurfFuelltDasFormularVorOhneSchonEinPaketAnzulegen() throws Exception {
+        Organisation org = testOrg();
+        Projekt projekt = testProjekt(org);
+        UUID entwurfId = UUID.randomUUID();
+        when(accessControl.kannOrgEditierenNachSlug(eq("fc-test"), any())).thenReturn(true);
+        when(orgService.findeViewNachSlug("fc-test"))
+                .thenReturn(Optional.of(ch.sponsorplatz.organisation.OrganisationView.von(org)));
+        when(projektService.findeViewNachSlugOderWirf("sommerfest-2026"))
+                .thenReturn(ProjektView.von(projekt));
+        when(paketEntwurfService.findeBereitenFuerBearbeitung(org.getId(), entwurfId, "user"))
+                .thenReturn(new PaketEntwurfView(entwurfId, "Probepaket", "stand, trikot"));
+        when(paketService.katalog()).thenReturn(List.of(
+                new GegenleistungTypView("stand", "pilot.gegenleistung.stand", true, 0),
+                new GegenleistungTypView("trikot", "pilot.gegenleistung.trikot", false, 6)));
+
+        mockMvc.perform(post(
+                        "/organisationen/fc-test/projekte/sommerfest-2026/paket-entwuerfe/{id}/uebernehmen",
+                        entwurfId)
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("projekt/projekt-detail"))
+                .andExpect(content().string(containsString("value=\"Probepaket\"")))
+                .andExpect(content().string(containsString("value=\"" + entwurfId + "\"")));
+
+        verify(paketService, never())
+                .erstelleNachProjektSlug(any(), any(), any(), any(), any());
+        verify(paketEntwurfService, never())
+                .markiereUebernommen(any(), any(), any());
+    }
+
+    @Test
+    @WithMockUser
+    void paketentwurfWirdErstBeimSpeichernAlsUebernommenMarkiert() throws Exception {
+        Organisation org = testOrg();
+        Projekt projekt = testProjekt(org);
+        UUID entwurfId = UUID.randomUUID();
+        when(accessControl.kannOrgEditierenNachSlug(eq("fc-test"), any())).thenReturn(true);
+        when(orgService.findeViewNachSlug("fc-test"))
+                .thenReturn(Optional.of(ch.sponsorplatz.organisation.OrganisationView.von(org)));
+        when(projektService.findeViewNachSlugOderWirf("sommerfest-2026"))
+                .thenReturn(ProjektView.von(projekt));
+
+        mockMvc.perform(post("/organisationen/fc-test/projekte/sommerfest-2026/pakete/speichern")
+                        .with(csrf())
+                        .param("entwurfId", entwurfId.toString())
+                        .param("name", "Beispielpaket")
+                        .param("gegenleistungenListe[0].typCode", "stand")
+                        .param("gegenleistungenListe[0].reichweitePersonen", "30")
+                        .param("gegenleistungenListe[0].verfuegbarkeit", "Einmal pro Saison"))
+                .andExpect(status().is3xxRedirection());
+
+        verify(paketService).erstelleNachProjektSlug(
+                eq("sommerfest-2026"), eq("Beispielpaket"), eq(null), eq(null), any());
+        verify(paketEntwurfService).markiereUebernommen(org.getId(), entwurfId, "user");
+    }
+
+    @Test
+    @WithMockUser
+    void paketentwurfKannOhneBearbeitungsrechtNichtVerworfenWerden() throws Exception {
+        when(accessControl.kannOrgEditierenNachSlug(eq("fc-test"), any())).thenReturn(false);
+
+        mockMvc.perform(post("/organisationen/fc-test/projekte/sommerfest-2026/paket-entwuerfe/{id}/verwerfen",
+                        UUID.randomUUID())
+                        .with(csrf()))
+                .andExpect(status().isForbidden());
     }
 
     @Test

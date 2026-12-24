@@ -38,6 +38,20 @@ class GegenleistungTest {
     }
 
     @Test
+    void zaehltAktiveUndPassiveGegenleistungenUndIstNurMitAktiverLeistungAktivierbar() {
+        var aktivierbarkeit = GegenleistungPaket.berechneAktivierbarkeit(
+                java.util.List.of(true, false, true));
+
+        assertThat(aktivierbarkeit.aktiveAnzahl()).isEqualTo(2);
+        assertThat(aktivierbarkeit.passiveAnzahl()).isEqualTo(1);
+        assertThat(aktivierbarkeit.aktivierbar()).isTrue();
+        assertThat(GegenleistungPaket.berechneAktivierbarkeit(java.util.List.of(false))
+                .aktivierbar()).isFalse();
+        assertThat(GegenleistungPaket.berechneAktivierbarkeit(java.util.List.of())
+                .aktivierbar()).isFalse();
+    }
+
+    @Test
     void lehntFehlendeReichweiteUndVerfuegbarkeitAb() {
         GegenleistungTyp typ = new GegenleistungTyp("stand", true, 0);
 

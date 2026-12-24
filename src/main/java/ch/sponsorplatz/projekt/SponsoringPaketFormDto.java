@@ -1,6 +1,7 @@
 package ch.sponsorplatz.projekt;
 
 import ch.sponsorplatz.gegenleistung.application.GegenleistungEingabe;
+import ch.sponsorplatz.gegenleistung.domain.GegenleistungCode;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -12,6 +13,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.Arrays;
 import java.util.stream.Collectors;
 
 /**
@@ -20,6 +22,7 @@ import java.util.stream.Collectors;
 public class SponsoringPaketFormDto {
 
     private UUID id;
+    private UUID entwurfId;
 
     @NotBlank(message = "Name ist Pflicht")
     @Size(min = 2, max = 255, message = "Name muss zwischen 2 und 255 Zeichen lang sein")
@@ -40,6 +43,8 @@ public class SponsoringPaketFormDto {
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
+    public UUID getEntwurfId() { return entwurfId; }
+    public void setEntwurfId(UUID entwurfId) { this.entwurfId = entwurfId; }
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
@@ -84,6 +89,24 @@ public class SponsoringPaketFormDto {
                         gegenleistung.reichweiteText(),
                         gegenleistung.verfuegbarkeit()))
                 .collect(Collectors.toCollection(ArrayList::new)));
+        return form;
+    }
+
+    public static SponsoringPaketFormDto von(PaketEntwurfView entwurf) {
+        SponsoringPaketFormDto form = new SponsoringPaketFormDto();
+        form.setEntwurfId(entwurf.id());
+        form.setName(entwurf.paketname());
+        List<GegenleistungFormDto> gegenleistungen = entwurf.gegenleistungen() == null
+                ? List.of()
+                : Arrays.stream(entwurf.gegenleistungen().split(","))
+                        .map(String::trim)
+                        .filter(GegenleistungCode::istBekannt)
+                        .map(code -> new GegenleistungFormDto(code, null, null, null))
+                        .toList();
+        form.setGegenleistungenListe(new ArrayList<>(gegenleistungen));
+        if (form.getGegenleistungenListe().isEmpty()) {
+            form.setGegenleistungenListe(new ArrayList<>(List.of(new GegenleistungFormDto())));
+        }
         return form;
     }
 
