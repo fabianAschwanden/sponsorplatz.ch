@@ -304,7 +304,7 @@ public class MeineAnfragenController {
 
         List<OrganisationView> sponsoren = List.of();
         if (ausgewaehlt != null) {
-            Set<UUID> verbundeneIds = anfrageService.findeVerbundeneSponsorIds(ausgewaehlt);
+            Set<UUID> verbundeneIds = anfrageService.findeVerbundeneSponsoren(ausgewaehlt);
             sponsoren = organisationService.findeAktiveSponsorenAlsViews().stream()
                     .filter(sponsor -> verbundeneIds.contains(sponsor.id()))
                     .toList();

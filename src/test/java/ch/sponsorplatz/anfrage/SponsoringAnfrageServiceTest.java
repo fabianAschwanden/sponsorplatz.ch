@@ -163,7 +163,7 @@ class SponsoringAnfrageServiceTest {
                 vereinId, java.util.List.of(VertragsStatus.ENTWURF, VertragsStatus.UNTERZEICHNET)))
                 .thenReturn(java.util.Set.of(sponsorAusVertrag));
 
-        assertThat(service.findeVerbundeneSponsorIds(vereinId))
+        assertThat(service.findeVerbundeneSponsoren(vereinId))
                 .containsExactlyInAnyOrder(sponsorAusAnfrage, sponsorAusVertrag);
     }
 

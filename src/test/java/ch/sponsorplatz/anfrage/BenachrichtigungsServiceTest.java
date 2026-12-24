@@ -21,7 +21,7 @@ class BenachrichtigungsServiceTest {
     @BeforeEach
     void setUp() {
         mailService = mock(MailVersand.class);
-        service = new BenachrichtigungsService(mailService);
+        service = new BenachrichtigungsService(mailService, "https://sponsorplatz.example");
     }
 
     /** BEN-01: Neue Anfrage sendet E-Mail an Kontakt-E-Mail der Anfrage. */
@@ -61,7 +61,7 @@ class BenachrichtigungsServiceTest {
 
         ArgumentCaptor<String> inhalt = ArgumentCaptor.forClass(String.class);
         verify(mailService).sendePlain(eq("sponsor@example.com"), any(String.class), inhalt.capture());
-        assertThat(inhalt.getValue()).contains("ANGENOMMEN", "/anfragen")
+        assertThat(inhalt.getValue()).contains("ANGENOMMEN", "https://sponsorplatz.example/anfragen")
                 .doesNotContain("Vertraulicher Antworttext");
     }
 }

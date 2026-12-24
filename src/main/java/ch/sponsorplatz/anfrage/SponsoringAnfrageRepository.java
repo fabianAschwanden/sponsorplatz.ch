@@ -115,6 +115,21 @@ public interface SponsoringAnfrageRepository extends JpaRepository<SponsoringAnf
             @Param("status") AnfrageStatus status,
             @Param("sponsorTyp") OrgTyp sponsorTyp);
 
+    @Query("""
+            select distinct case
+                when a.anfragenderOrg.id = :sponsorId then a.empfaengerOrg.id
+                else a.anfragenderOrg.id
+            end
+              from SponsoringAnfrage a
+             where a.status = :status
+               and ((a.anfragenderOrg.id = :sponsorId and a.empfaengerOrg.typ = :vereinTyp)
+                 or (a.empfaengerOrg.id = :sponsorId and a.anfragenderOrg.typ = :vereinTyp))
+            """)
+    List<UUID> findeVerbundeneVereinIds(
+            @Param("sponsorId") UUID sponsorId,
+            @Param("status") AnfrageStatus status,
+            @Param("vereinTyp") OrgTyp vereinTyp);
+
     /** Alle Anfragen in einem bestimmten Status — für den Aufgaben-Backfill beim App-Start. */
     List<SponsoringAnfrage> findByStatus(AnfrageStatus status);
 

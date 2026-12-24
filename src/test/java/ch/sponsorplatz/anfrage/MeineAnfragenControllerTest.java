@@ -143,7 +143,7 @@ class MeineAnfragenControllerTest {
                 .thenReturn(new AppUserService.KontaktSnapshot(userId, "Kontakt", "kontakt@example.ch"));
         when(mitgliedschaftService.findeMeineVereinsOrgViews(userId))
                 .thenReturn(List.of(neueOrgView(vereinId, "Verein", "verein")));
-        when(anfrageService.findeVerbundeneSponsorIds(vereinId)).thenReturn(Set.of(verbundenerSponsorId));
+        when(anfrageService.findeVerbundeneSponsoren(vereinId)).thenReturn(Set.of(verbundenerSponsorId));
         when(organisationService.findeAktiveSponsorenAlsViews()).thenReturn(List.of(
                 neueOrgView(verbundenerSponsorId, "Sponsor A", "sponsor-a"),
                 neueOrgView(andererSponsorId, "Sponsor B", "sponsor-b")));

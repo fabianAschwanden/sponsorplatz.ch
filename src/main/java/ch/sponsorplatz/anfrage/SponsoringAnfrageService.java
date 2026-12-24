@@ -12,6 +12,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import ch.sponsorplatz.aufgabe.AufgabenEngine;
+import ch.sponsorplatz.anfrage.application.SponsoringVerbindungPort;
+import ch.sponsorplatz.anfrage.application.VerbundenerVereinView;
 import ch.sponsorplatz.benachrichtigung.BenachrichtigungTyp;
 import ch.sponsorplatz.benachrichtigung.NotificationService;
 import ch.sponsorplatz.benutzer.AppUser;
@@ -31,7 +33,7 @@ import org.springframework.security.access.AccessDeniedException;
 
 @Service
 @Transactional
-public class SponsoringAnfrageService {
+public class SponsoringAnfrageService implements SponsoringVerbindungPort {
 
     private static final Set<AnfrageStatus> BEANTWORTET = Set.of(
             AnfrageStatus.ANGENOMMEN, AnfrageStatus.ABGELEHNT);
@@ -351,7 +353,8 @@ public class SponsoringAnfrageService {
      * Verträge im Entwurf bzw. unterzeichnete Verträge.
      */
     @Transactional(readOnly = true)
-    public Set<UUID> findeVerbundeneSponsorIds(UUID vereinId) {
+    @Override
+    public Set<UUID> findeVerbundeneSponsoren(UUID vereinId) {
         if (vereinId == null) {
             return Set.of();
         }
@@ -362,9 +365,38 @@ public class SponsoringAnfrageService {
         return Set.copyOf(sponsorIds);
     }
 
+    @Override
     @Transactional(readOnly = true)
     public boolean istVerbunden(UUID vereinId, UUID sponsorId) {
-        return findeVerbundeneSponsorIds(vereinId).contains(sponsorId);
+        if (vereinId == null || sponsorId == null) {
+            return false;
+        }
+        return organisationRepository.findById(vereinId)
+                .filter(verein -> verein.getTyp() == OrgTyp.VEREIN)
+                .filter(verein -> verein.getStatus().istSichtbar())
+                .isPresent()
+                && findeVerbundeneSponsoren(vereinId).contains(sponsorId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<VerbundenerVereinView> findeVerbundeneVereine(UUID sponsorId) {
+        if (sponsorId == null) {
+            return List.of();
+        }
+        Set<UUID> vereinIds = new HashSet<>(repository.findeVerbundeneVereinIds(
+                sponsorId, AnfrageStatus.ANGENOMMEN, OrgTyp.VEREIN));
+        vereinIds.addAll(vertragRepository.findeVerbundeneVereinIds(
+                sponsorId, List.of(VertragsStatus.ENTWURF, VertragsStatus.UNTERZEICHNET), OrgTyp.VEREIN));
+        if (vereinIds.isEmpty()) {
+            return List.of();
+        }
+        return organisationRepository.findByIdInAndTypAndStatusInOrderByNameAsc(
+                        vereinIds, OrgTyp.VEREIN, OrgStatus.SICHTBAR)
+                .stream()
+                .map(verein -> new VerbundenerVereinView(
+                        verein.getId(), verein.getName(), verein.getSlug()))
+                .toList();
     }
 
     @Transactional(readOnly = true)

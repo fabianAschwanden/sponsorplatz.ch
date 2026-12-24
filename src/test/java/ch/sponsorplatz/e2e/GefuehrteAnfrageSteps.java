@@ -131,7 +131,7 @@ public class GefuehrteAnfrageSteps {
         UUID vereinId = ctx.daten("gefuehrteAnfrageVereinId");
         UUID verbundenerSponsorId = ctx.daten("gefuehrteAnfrageSponsorId");
         Organisation andererSponsor = neueOrganisation("beispielsponsor-unverbunden", OrgTyp.UNTERNEHMEN);
-        assertThat(anfragen.findeVerbundeneSponsorIds(vereinId)).contains(verbundenerSponsorId)
+        assertThat(anfragen.findeVerbundeneSponsoren(vereinId)).contains(verbundenerSponsorId)
                 .doesNotContain(andererSponsor.getId());
 
         assertThatThrownBy(() -> anfragen.erstelleKontaktAnfrage(

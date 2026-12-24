@@ -7,6 +7,7 @@ import ch.sponsorplatz.organisation.Organisation;
 import ch.sponsorplatz.organisation.OrganisationRepository;
 import ch.sponsorplatz.organisation.SponsorBranche;
 import ch.sponsorplatz.shared.config.BetriebsUmgebung;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteVerbindungPort;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,6 +41,7 @@ class SponsoringAnfrageVerbindungPostgresIT {
     @Autowired private SponsoringAnfrageRepository anfrageRepository;
     @Autowired private VertragRepository vertragRepository;
     @Autowired private SponsoringAnfrageService anfrageService;
+    @Autowired private VorteilsseiteVerbindungPort vorteilsseiteVerbindungen;
 
     private final List<UUID> organisationsIds = new ArrayList<>();
     private final List<UUID> anfrageIds = new ArrayList<>();
@@ -59,33 +61,70 @@ class SponsoringAnfrageVerbindungPostgresIT {
     void angenommeneAnfrageUndAktiveVertraegeStiftenVerbindung() {
         Organisation verein = neueOrganisation(OrgTyp.VEREIN);
         Organisation sponsorDurchAnnahme = neueOrganisation(OrgTyp.UNTERNEHMEN);
+        Organisation sponsorDurchAnfrageInGegenrichtung = neueOrganisation(OrgTyp.UNTERNEHMEN);
         Organisation sponsorImEntwurf = neueOrganisation(OrgTyp.UNTERNEHMEN);
+        Organisation sponsorUnterzeichnet = neueOrganisation(OrgTyp.UNTERNEHMEN);
         Organisation sponsorGekuendigt = neueOrganisation(OrgTyp.UNTERNEHMEN);
+        Organisation ungepruefterVerein = neueOrganisation(OrgTyp.VEREIN, OrgStatus.PENDING);
 
         anfrageRepository.saveAndFlush(neueAnfrage(
                 verein, sponsorDurchAnnahme, AnfrageStatus.ANGENOMMEN));
+        anfrageRepository.saveAndFlush(neueAnfrage(
+                sponsorDurchAnfrageInGegenrichtung, verein, AnfrageStatus.ANGENOMMEN));
         SponsoringAnfrage entwurfsAnfrage = anfrageRepository.saveAndFlush(
                 neueAnfrage(sponsorImEntwurf, verein, AnfrageStatus.ABGELEHNT));
+        SponsoringAnfrage unterzeichneteAnfrage = anfrageRepository.saveAndFlush(
+                neueAnfrage(sponsorUnterzeichnet, verein, AnfrageStatus.ABGELEHNT));
         SponsoringAnfrage gekuendigteAnfrage = anfrageRepository.saveAndFlush(
                 neueAnfrage(sponsorGekuendigt, verein, AnfrageStatus.ABGELEHNT));
+        anfrageRepository.saveAndFlush(neueAnfrage(
+                ungepruefterVerein, sponsorDurchAnnahme, AnfrageStatus.ANGENOMMEN));
 
         vertragRepository.saveAndFlush(neuerVertrag(
                 entwurfsAnfrage, verein, sponsorImEntwurf, VertragsStatus.ENTWURF));
         vertragRepository.saveAndFlush(neuerVertrag(
+                unterzeichneteAnfrage, verein, sponsorUnterzeichnet, VertragsStatus.UNTERZEICHNET));
+        vertragRepository.saveAndFlush(neuerVertrag(
                 gekuendigteAnfrage, verein, sponsorGekuendigt, VertragsStatus.GEKUENDIGT));
 
-        Set<UUID> verbundeneIds = anfrageService.findeVerbundeneSponsorIds(verein.getId());
+        Set<UUID> verbundeneIds = anfrageService.findeVerbundeneSponsoren(verein.getId());
 
-        assertThat(verbundeneIds).contains(sponsorDurchAnnahme.getId(), sponsorImEntwurf.getId())
+        assertThat(verbundeneIds).contains(
+                sponsorDurchAnnahme.getId(),
+                sponsorDurchAnfrageInGegenrichtung.getId(),
+                sponsorImEntwurf.getId(),
+                sponsorUnterzeichnet.getId())
                 .doesNotContain(sponsorGekuendigt.getId());
+        assertThat(anfrageService.istVerbunden(verein.getId(), sponsorDurchAnnahme.getId())).isTrue();
+        assertThat(anfrageService.istVerbunden(verein.getId(), sponsorDurchAnfrageInGegenrichtung.getId())).isTrue();
+        assertThat(anfrageService.istVerbunden(verein.getId(), sponsorImEntwurf.getId())).isTrue();
+        assertThat(anfrageService.istVerbunden(verein.getId(), sponsorUnterzeichnet.getId())).isTrue();
+        assertThat(anfrageService.istVerbunden(verein.getId(), sponsorGekuendigt.getId())).isFalse();
+        assertThat(anfrageService.istVerbunden(ungepruefterVerein.getId(), sponsorDurchAnnahme.getId())).isFalse();
+        assertThat(vorteilsseiteVerbindungen.findeVerbundeneVereine(sponsorDurchAnnahme.getId()))
+                .extracting(vereinView -> vereinView.id()).contains(verein.getId());
+        assertThat(vorteilsseiteVerbindungen.findeVerbundeneVereine(sponsorDurchAnfrageInGegenrichtung.getId()))
+                .extracting(vereinView -> vereinView.id()).contains(verein.getId());
+        assertThat(vorteilsseiteVerbindungen.findeVerbundeneVereine(sponsorImEntwurf.getId()))
+                .extracting(vereinView -> vereinView.id()).contains(verein.getId());
+        assertThat(vorteilsseiteVerbindungen.findeVerbundeneVereine(sponsorUnterzeichnet.getId()))
+                .extracting(vereinView -> vereinView.id()).contains(verein.getId());
+        assertThat(vorteilsseiteVerbindungen.findeVerbundeneVereine(sponsorDurchAnnahme.getId()))
+                .extracting(vereinView -> vereinView.id()).doesNotContain(ungepruefterVerein.getId());
+        assertThat(vorteilsseiteVerbindungen.istVerbunden(sponsorDurchAnnahme.getId(), verein.getId()))
+                .isEqualTo(anfrageService.istVerbunden(verein.getId(), sponsorDurchAnnahme.getId()));
     }
 
     private Organisation neueOrganisation(OrgTyp typ) {
+        return neueOrganisation(typ, OrgStatus.ACTIVE);
+    }
+
+    private Organisation neueOrganisation(OrgTyp typ, OrgStatus status) {
         Organisation organisation = new Organisation();
         organisation.setName("Beispielorganisation");
         organisation.setSlug("beispiel-" + UUID.randomUUID());
         organisation.setTyp(typ);
-        organisation.setStatus(OrgStatus.ACTIVE);
+        organisation.setStatus(status);
         organisation.setBeispiel(true);
         if (typ == OrgTyp.VEREIN) {
             organisation.setBranche(Branche.SPORT);
