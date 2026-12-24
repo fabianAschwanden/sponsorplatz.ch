@@ -73,7 +73,7 @@ public class E2EFixtures {
                 TRUNCATE TABLE
                   formular_drosselung, pilot_anfrage, einwilligung,
                   nachricht, vertrag, rechnung,
-                  sponsoring_anfrage, sponsoring_paket, projekt,
+                  sponsoring_anfrage, gegenleistung, sponsoring_paket, projekt,
                   einladung, mitgliedschaft,
                   organisation, app_user
                 RESTART IDENTITY CASCADE

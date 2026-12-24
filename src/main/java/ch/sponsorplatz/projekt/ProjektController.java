@@ -20,8 +20,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 
 @Controller
 @RequestMapping("/organisationen/{orgSlug}/projekte")
@@ -140,6 +142,7 @@ public class ProjektController {
         pruefeEditRecht(orgSlug, auth);
         OrganisationView org = ladeOrgView(orgSlug);
         ProjektView projekt = projektService.findeViewNachSlugOderWirf(projektSlug);
+        pruefeProjektZugehoerigkeit(org, projekt);
         MedienAssetService.BilderUndAnhaenge medien =
                 medienAssetService.findeBilderUndAnhaengeViews(EntityTyp.PROJEKT, projekt.id());
         model.addAttribute(ModelAttributeNames.AKTIVE_SEITE, "projekte");
@@ -149,6 +152,27 @@ public class ProjektController {
         model.addAttribute("medien", medien.bilder());
         model.addAttribute("anhaenge", medien.anhaenge());
         model.addAttribute("paketForm", new SponsoringPaketFormDto());
+        model.addAttribute("gegenleistungTypen", paketService.katalog());
+        return "projekt/projekt-detail";
+    }
+
+    @GetMapping("/{projektSlug}/pakete/{paketId}/bearbeiten")
+    public String paketBearbeiten(@PathVariable String orgSlug,
+                                   @PathVariable String projektSlug,
+                                   @PathVariable UUID paketId,
+                                   Authentication auth,
+                                   Model model) {
+        pruefeEditRecht(orgSlug, auth);
+        OrganisationView org = ladeOrgView(orgSlug);
+        ProjektView projekt = projektService.findeViewNachSlugOderWirf(projektSlug);
+        pruefeProjektZugehoerigkeit(org, projekt);
+        model.addAttribute(ModelAttributeNames.AKTIVE_SEITE, "projekte");
+        model.addAttribute("org", org);
+        model.addAttribute("projekt", projekt);
+        model.addAttribute("paketForm", SponsoringPaketFormDto.von(
+                paketService.findeViewNachProjektSlugUndId(projektSlug, paketId)));
+        model.addAttribute("pakete", paketService.findeViewsNachProjekt(projekt.id()));
+        model.addAttribute("gegenleistungTypen", paketService.katalog());
         return "projekt/projekt-detail";
     }
 
@@ -164,32 +188,103 @@ public class ProjektController {
         return "redirect:/organisationen/" + orgSlug + "/projekte/" + projektSlug;
     }
 
-    @PostMapping("/{projektSlug}/pakete/speichern")
+    @PostMapping({"/{projektSlug}/pakete/speichern", "/{projektSlug}/pakete/{paketId}/speichern"})
     public String paketSpeichern(@PathVariable String orgSlug,
                                  @PathVariable String projektSlug,
+                                 @PathVariable(value = "paketId", required = false) UUID paketId,
                                  @Valid @ModelAttribute("paketForm") SponsoringPaketFormDto dto,
                                  BindingResult br,
                                  Authentication auth,
                                  Model model,
-                                 RedirectAttributes redirect) {
+                                 RedirectAttributes redirect,
+                                 @RequestParam(required = false) String gegenleistungAktion) {
         pruefeEditRecht(orgSlug, auth);
-        if (br.hasErrors()) {
-            ProjektView projekt = projektService.findeViewNachSlugOderWirf(projektSlug);
-            model.addAttribute(ModelAttributeNames.AKTIVE_SEITE, "projekte");
-            model.addAttribute("org", ladeOrgView(orgSlug));
-            model.addAttribute("projekt", projekt);
-            model.addAttribute("pakete", paketService.findeViewsNachProjekt(projekt.id()));
-            return "projekt/projekt-detail";
+        dto.setId(paketId);
+        pruefeProjektZugehoerigkeit(
+                ladeOrgView(orgSlug), projektService.findeViewNachSlugOderWirf(projektSlug));
+        if (gegenleistungAktion != null) {
+            bearbeiteFormListe(dto, gegenleistungAktion);
+            return ladeProjektDetailFuerPaketForm(orgSlug, projektSlug, dto, model);
         }
-        paketService.erstelleNachProjektSlug(projektSlug, dto.getName(), dto.getBeschreibung(), dto.getPreisChf());
+        if (br.hasErrors()) {
+            return ladeProjektDetailFuerPaketForm(orgSlug, projektSlug, dto, model);
+        }
+        if (paketId == null) {
+            paketService.erstelleNachProjektSlug(
+                    projektSlug, dto.getName(), dto.getBeschreibung(), dto.getPreisChf(), dto.zuEingaben());
+        } else {
+            paketService.aktualisiereNachProjektSlug(
+                    projektSlug, paketId, dto.getName(), dto.getBeschreibung(), dto.getPreisChf(),
+                    dto.zuEingaben());
+        }
         redirect.addFlashAttribute(ModelAttributeNames.ERFOLGS_MELDUNG,
-                "Paket \"" + dto.getName() + "\" hinzugefügt.");
+                paketId == null ? "Paket \"" + dto.getName() + "\" hinzugefügt."
+                        : "Paket \"" + dto.getName() + "\" geändert.");
         return "redirect:/organisationen/" + orgSlug + "/projekte/" + projektSlug;
+    }
+
+    private String ladeProjektDetailFuerPaketForm(
+            String orgSlug, String projektSlug, SponsoringPaketFormDto dto, Model model) {
+        ProjektView projekt = projektService.findeViewNachSlugOderWirf(projektSlug);
+            pruefeProjektZugehoerigkeit(ladeOrgView(orgSlug), projekt);
+        model.addAttribute(ModelAttributeNames.AKTIVE_SEITE, "projekte");
+        model.addAttribute("org", ladeOrgView(orgSlug));
+        model.addAttribute("projekt", projekt);
+        model.addAttribute("pakete", paketService.findeViewsNachProjekt(projekt.id()));
+        model.addAttribute("gegenleistungTypen", paketService.katalog());
+        model.addAttribute("paketForm", dto);
+        return "projekt/projekt-detail";
+    }
+
+    private static void bearbeiteFormListe(SponsoringPaketFormDto dto, String aktion) {
+        List<SponsoringPaketFormDto.GegenleistungFormDto> zeilen = dto.getGegenleistungenListe();
+        if (zeilen == null) {
+            zeilen = new ArrayList<>();
+            dto.setGegenleistungenListe(zeilen);
+        }
+        if ("hinzufuegen".equals(aktion)) {
+            zeilen.add(new SponsoringPaketFormDto.GegenleistungFormDto());
+            return;
+        }
+        String[] teile = aktion.split(":", 2);
+        if (teile.length != 2) {
+            throw new IllegalArgumentException("Die Gegenleistungsaktion ist ungültig.");
+        }
+        int index;
+        try {
+            index = Integer.parseInt(teile[1]);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Die Gegenleistungsaktion ist ungültig.");
+        }
+        if (index < 0 || index >= zeilen.size()) {
+            throw new IllegalArgumentException("Die Gegenleistungsaktion ist ungültig.");
+        }
+        switch (teile[0]) {
+            case "entfernen" -> zeilen.remove(index);
+            case "hoch" -> verschiebe(zeilen, index, index - 1);
+            case "runter" -> verschiebe(zeilen, index, index + 1);
+            default -> throw new IllegalArgumentException("Die Gegenleistungsaktion ist ungültig.");
+        }
+    }
+
+    private static void verschiebe(
+            List<SponsoringPaketFormDto.GegenleistungFormDto> zeilen, int von, int nach) {
+        if (nach < 0 || nach >= zeilen.size()) {
+            return;
+        }
+        SponsoringPaketFormDto.GegenleistungFormDto element = zeilen.remove(von);
+        zeilen.add(nach, element);
     }
 
     private void pruefeEditRecht(String orgSlug, Authentication auth) {
         if (!accessControl.kannOrgEditierenNachSlug(orgSlug, auth)) {
             throw new AccessDeniedException("Keine Edit-Berechtigung für Org: " + orgSlug);
+        }
+    }
+
+    private static void pruefeProjektZugehoerigkeit(OrganisationView org, ProjektView projekt) {
+        if (projekt.org() == null || !org.id().equals(projekt.org().id())) {
+            throw new NotFoundException("Projekt nicht gefunden.");
         }
     }
 

@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -50,6 +51,12 @@ class HexagonRegelnTest {
     static final ArchRule keineUmgebungsvariablen = REGELN.keineUmgebungsvariablen();
     @ArchTest
     static final ArchRule nurDieDreiSchichten = REGELN.nurDieDreiSchichten(NEU);
+
+    @ArchTest
+    static final ArchRule bestehendeAnfragenLesenKeineStrukturiertenGegenleistungen = noClasses()
+            .that().resideInAnyPackage("ch.sponsorplatz.anfrage..", "ch.sponsorplatz.engagement..")
+            .should().dependOnClassesThat().resideInAPackage("ch.sponsorplatz.gegenleistung..")
+            .because("Anfragen und bestehende Engagements behalten den Stand der Zusage");
 
     /** Die Liste hier und die Tabelle in structure.md nennen dieselben Fachbereiche. */
     @Test

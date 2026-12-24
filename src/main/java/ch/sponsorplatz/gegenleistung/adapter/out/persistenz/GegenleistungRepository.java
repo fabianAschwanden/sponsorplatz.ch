@@ -1,0 +1,24 @@
+package ch.sponsorplatz.gegenleistung.adapter.out.persistenz;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
+import java.util.UUID;
+
+public interface GegenleistungRepository extends JpaRepository<GegenleistungEntity, UUID> {
+
+    @Query("""
+            select g from GegenleistungEntity g
+              join fetch g.typ
+             where g.paketId = :paketId
+             order by g.position
+            """)
+    List<GegenleistungEntity> findeNachPaket(@Param("paketId") UUID paketId);
+
+    @Modifying
+    @Query("delete from GegenleistungEntity g where g.paketId = :paketId")
+    void loescheNachPaket(@Param("paketId") UUID paketId);
+}

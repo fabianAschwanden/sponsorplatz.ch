@@ -5,6 +5,7 @@ import ch.sponsorplatz.organisation.MitgliedschaftRepository;
 import ch.sponsorplatz.organisation.OrgTyp;
 import ch.sponsorplatz.organisation.Organisation;
 import ch.sponsorplatz.organisation.OrganisationRepository;
+import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketAnwendung;
 import ch.sponsorplatz.projekt.AssetTyp;
 import ch.sponsorplatz.projekt.EntityTyp;
 import ch.sponsorplatz.projekt.MedienAssetRepository;
@@ -80,6 +81,9 @@ class DemoSeedIT {
     private SponsoringPaketRepository pakete;
 
     @Autowired
+    private GegenleistungPaketAnwendung gegenleistungAnwendung;
+
+    @Autowired
     private MedienAssetRepository medienAssets;
 
     @Autowired
@@ -98,6 +102,9 @@ class DemoSeedIT {
                 .get().extracting(Organisation::getName).isEqualTo("Apotheke am Platz");
         assertThat(organisationen.findBySlug("bio-muster-foods"))
                 .get().extracting(Organisation::getName).isEqualTo("Bio Muster Foods");
+        assertThat(pakete.findAll()).hasSize(10).allSatisfy(paket ->
+                assertThat(gegenleistungAnwendung.findeNachPaket(paket.getId()))
+                        .hasSizeBetween(1, 3));
     }
 
     @Test

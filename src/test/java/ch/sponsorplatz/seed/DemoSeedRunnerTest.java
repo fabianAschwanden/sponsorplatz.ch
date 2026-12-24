@@ -3,6 +3,7 @@ package ch.sponsorplatz.seed;
 import ch.sponsorplatz.anfrage.SponsoringAnfrage;
 import ch.sponsorplatz.anfrage.SponsoringAnfrageRepository;
 import ch.sponsorplatz.benutzer.AppUserRepository;
+import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketAnwendung;
 import ch.sponsorplatz.organisation.*;
 import ch.sponsorplatz.projekt.*;
 import org.junit.jupiter.api.DisplayName;
@@ -29,12 +30,14 @@ class DemoSeedRunnerTest {
     @Mock private ProjektRepository projektRepository;
     @Mock private SponsoringPaketRepository paketRepository;
     @Mock private SponsoringAnfrageRepository anfrageRepository;
+    @Mock private GegenleistungPaketAnwendung gegenleistungAnwendung;
     @Mock private MedienAssetService medienAssetService;
     @Mock private PasswordEncoder encoder;
 
     private DemoSeedRunner erstelleRunner() {
         return new DemoSeedRunner(userRepository, orgRepository, mitgliedschaftRepository,
-                projektRepository, paketRepository, anfrageRepository, medienAssetService, encoder);
+                projektRepository, paketRepository, anfrageRepository, gegenleistungAnwendung,
+                medienAssetService, encoder);
     }
 
     /** SEED-01: DemoSeedRunner erstellt konsistente Daten (Vereine, Projekte, Anfragen). */

@@ -119,6 +119,15 @@
                    th:text="${p.beschreibung}">Beschreibung</p>
                 <p th:if="${p.preisChf != null}" style="margin:0.25rem 0 0; font-size:0.9rem;"
                    th:text="'CHF ' + ${#numbers.formatDecimal(p.preisChf, 0, 'POINT', 2, 'POINT')}">CHF 5'000</p>
+                <ul th:if="${!p.gegenleistungen.isEmpty()}" style="margin:0.5rem 0 0; padding-left:1.2rem; font-size:0.85rem;">
+                    <li th:each="g : ${p.gegenleistungen}">
+                        <span th:text="${#messages.msg(g.namensSchluessel)}">Standaktion</span>
+                        <span th:text="${g.aktiv} ? #{projektDetail.pakete.gegenleistung.aktiv} : #{projektDetail.pakete.gegenleistung.passiv}">Aktiv</span>
+                        <span th:text="#{projektDetail.pakete.gegenleistung.reichweite(${g.reichweitePersonen})}">Reichweite</span>
+                        <span th:if="${g.reichweiteText}" th:text="${g.reichweiteText}"></span>
+                        <span th:text="${g.verfuegbarkeit}">Verfügbarkeit</span>
+                    </li>
+                </ul>
             </div>
             <div>
                 <a sec:authorize="isAuthenticated()"

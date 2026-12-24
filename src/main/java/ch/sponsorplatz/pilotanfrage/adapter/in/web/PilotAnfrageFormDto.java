@@ -1,5 +1,6 @@
 package ch.sponsorplatz.pilotanfrage.adapter.in.web;
 
+import ch.sponsorplatz.gegenleistung.domain.GegenleistungCode;
 import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageEingabe;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageBereich;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageRolle;
@@ -18,9 +19,6 @@ import java.util.stream.Collectors;
 
 public class PilotAnfrageFormDto {
 
-    private static final Set<String> GEGENLEISTUNGS_CODES = Set.of(
-            "stand", "newsletter", "schnuppertraining", "qr-wettbewerb", "kurzauftritt",
-            "mitgliedervorteil", "trikot", "bande", "website", "mitgliederversammlung");
     private static final Set<String> INTERESSEN_CODES = Set.of(
             "standaktionen", "qr-kampagnen", "newsletter", "sichtbarkeit", "vorteile", "gemeinsame-pakete");
 
@@ -107,7 +105,7 @@ public class PilotAnfrageFormDto {
     @AssertTrue(message = "{pilot.validierung.auswahl}")
     public boolean isAuswahlenGueltig() {
         return gegenleistungen != null && interessen != null
-                && gegenleistungen.stream().allMatch(GEGENLEISTUNGS_CODES::contains)
+                && gegenleistungen.stream().allMatch(GegenleistungCode::istBekannt)
                 && interessen.stream().allMatch(INTERESSEN_CODES::contains);
     }
 
