@@ -1,16 +1,22 @@
 package ch.sponsorplatz.lead.application;
 
 import ch.sponsorplatz.lead.domain.LeadQuelle;
+import ch.sponsorplatz.lead.domain.Lead;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -80,6 +86,23 @@ class LeadServiceTest {
         assertThatThrownBy(() -> service.legeKontaktAn(eingabe(), true))
                 .isInstanceOf(LeadFunktionDeaktiviertException.class);
         verify(ablage, never()).speichere(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void speichertDenTatsaechlichAngezeigtenWortlautMitZeitpunkt() throws NoSuchAlgorithmException {
+        String wortlaut = "Version 2: Weitergabe an die zuständige Agentur mit Vermerk des Vereins «Beispielverein».";
+        String hash = HexFormat.of().formatHex(
+                MessageDigest.getInstance("SHA-256").digest("test-token".getBytes(StandardCharsets.UTF_8)));
+        when(token.erzeuge()).thenReturn(new LeadWiderrufsToken("test-token", hash));
+        when(ablage.speichere(any())).thenAnswer(aufruf -> ((Lead) aufruf.getArgument(0)).id());
+        var lead = org.mockito.ArgumentCaptor.forClass(Lead.class);
+
+        service.legeKontaktAn(eingabe(), true, wortlaut);
+
+        verify(ablage).speichere(lead.capture());
+        assertThat(lead.getValue().einwilligung().wortlaut()).isEqualTo(wortlaut);
+        assertThat(lead.getValue().einwilligung().zeitpunkt())
+                .isEqualTo(Instant.parse("2026-12-24T10:00:00Z"));
     }
 
     private static LeadEingabe eingabe() {

@@ -60,10 +60,18 @@ public class VorteilsseiteService {
 
     @Transactional(readOnly = true)
     public Optional<VorteilsseiteView> findeOeffentlicheSeite(String kurzlink) {
-        return ablage.findeNachKurzlink(kurzlink)
-                .filter(daten -> daten.seite().status() == VorteilsseiteStatus.FREIGEGEBEN)
-                .filter(daten -> daten.vereinOeffentlichSichtbar() && daten.partnerOeffentlichSichtbar())
+        return findeOeffentlicheDaten(kurzlink)
                 .map(daten -> alsView(daten, false));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<VorteilsseiteBeratungsDaten> findeOeffentlicheBeratungsDaten(String kurzlink) {
+        return findeOeffentlicheDaten(kurzlink)
+                .map(daten -> new VorteilsseiteBeratungsDaten(
+                        daten.seite().id(),
+                        daten.seite().partnerId(),
+                        daten.partnerSlug(),
+                        daten.vereinName()));
     }
 
     @Transactional(readOnly = true)
@@ -351,6 +359,12 @@ public class VorteilsseiteService {
                 .orElseThrow(VorteilsseiteZugriffVerweigertException::new);
         pruefeBearbeitungsrecht(organisationsId);
         return daten;
+    }
+
+    private Optional<VorteilsseiteDaten> findeOeffentlicheDaten(String kurzlink) {
+        return ablage.findeNachKurzlink(kurzlink)
+                .filter(daten -> daten.seite().status() == VorteilsseiteStatus.FREIGEGEBEN)
+                .filter(daten -> daten.vereinOeffentlichSichtbar() && daten.partnerOeffentlichSichtbar());
     }
 
     private void pruefeBearbeitungsrecht(UUID organisationsId) {

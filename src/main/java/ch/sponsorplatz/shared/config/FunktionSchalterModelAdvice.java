@@ -53,7 +53,7 @@ public class FunktionSchalterModelAdvice {
         return matching;
     }
 
-    @ModelAttribute("kontakteAktiv")
+    @ModelAttribute(ModelAttributeNames.KONTAKTE_AKTIV)
     public boolean kontakteAktiv() {
         return kontakte;
     }

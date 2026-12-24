@@ -1,19 +1,33 @@
 package ch.sponsorplatz.vorteilsseite.adapter.in.web;
 
 import ch.sponsorplatz.shared.config.ModelAttributeNames;
+import ch.sponsorplatz.shared.config.FunktionSchalter;
+import ch.sponsorplatz.shared.config.Funktion;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeratungService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteView;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteZugriffVerweigertException;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpStatus;
+import org.springframework.ui.Model;
 import org.springframework.stereotype.Controller;
+import org.springframework.validation.BeanPropertyBindingResult;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.util.Locale;
 
 @Controller
 public class VorteilsseiteOeffentlichController {
@@ -21,9 +35,12 @@ public class VorteilsseiteOeffentlichController {
     private static final String VORLAGE = "vorteilsseite/seite";
 
     private final VorteilsseiteService anwendung;
+    private final VorteilsseiteBeratungService beratungsanwendung;
 
-    public VorteilsseiteOeffentlichController(VorteilsseiteService anwendung) {
+    public VorteilsseiteOeffentlichController(
+            VorteilsseiteService anwendung, VorteilsseiteBeratungService beratungsanwendung) {
         this.anwendung = anwendung;
+        this.beratungsanwendung = beratungsanwendung;
     }
 
     @GetMapping("/v/{kurzlink}")
@@ -31,9 +48,52 @@ public class VorteilsseiteOeffentlichController {
             @PathVariable String kurzlink,
             @RequestParam(value = "fuer", required = false) String fuer,
             HttpServletResponse response) {
+        erzwingeDeutsch();
         VorteilsseiteView seite = anwendung.findeOeffentlicheSeite(kurzlink)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         return seiteAnzeigen(seite, response, fuer);
+    }
+
+    @PostMapping("/v/{kurzlink}/beratung")
+    @Funktion(FunktionSchalter.Bereich.KONTAKTE)
+    public ModelAndView absenden(
+            @PathVariable String kurzlink,
+            @Valid @ModelAttribute(ModelAttributeNames.VORTEILSSEITE_BERATUNGSFORM)
+                    VorteilsseiteBeratungFormDto form,
+            BindingResult binding,
+            Model model,
+            HttpServletRequest request,
+            HttpServletResponse response,
+            RedirectAttributes redirectAttributes) {
+        erzwingeDeutsch();
+        VorteilsseiteView seite = anwendung.findeOeffentlicheSeite(kurzlink)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!beratungsanwendung.pruefeDrosselung(kurzlink, request.getRemoteAddr())) {
+            response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+            return new ModelAndView("shared/formular-drosselung");
+        }
+        if (form.getHomepage() != null && !form.getHomepage().isBlank()) {
+            redirectAttributes.addFlashAttribute(ModelAttributeNames.VORTEILSSEITE_BERATUNG_ERFOLG, true);
+            return new ModelAndView("redirect:/v/" + kurzlink);
+        }
+        if (binding.hasErrors()) {
+            return seiteAnzeigen(seite, response, null, model);
+        }
+
+        var ergebnis = beratungsanwendung.absenden(
+                kurzlink,
+                form.getVorname(),
+                form.getNachname(),
+                form.getTelefon(),
+                form.getEmail(),
+                form.isEinwilligung());
+
+        redirectAttributes.addFlashAttribute(ModelAttributeNames.VORTEILSSEITE_BERATUNG_ERFOLG, true);
+        if (form.getEmail() == null || form.getEmail().isBlank()) {
+            redirectAttributes.addFlashAttribute(
+                    ModelAttributeNames.WIDERRUFS_LINK, "/widerruf/" + ergebnis.widerrufsToken());
+        }
+        return new ModelAndView("redirect:/v/" + kurzlink);
     }
 
     @GetMapping("/organisationen/{organisationsSlug}/vorteilsseite/{kurzlink}/vorschau")
@@ -52,11 +112,30 @@ public class VorteilsseiteOeffentlichController {
     }
 
     private ModelAndView seiteAnzeigen(VorteilsseiteView seite, HttpServletResponse response, String fuer) {
+        return seiteAnzeigen(seite, response, fuer, null);
+    }
+
+    private ModelAndView seiteAnzeigen(
+            VorteilsseiteView seite, HttpServletResponse response, String fuer, Model model) {
         ModelAndView ansicht = new ModelAndView(VORLAGE);
         ansicht.addObject(ModelAttributeNames.VORTEILSSEITE_VIEW, seite);
         ansicht.addObject(ModelAttributeNames.AKTIVE_SEITE, "vorteilsseite");
         ansicht.addObject(ModelAttributeNames.FUER_VORSTAND, "vorstand".equals(fuer));
+        if (model != null) {
+            ansicht.addAllObjects(model.asMap());
+        }
+        Object beratungForm = ansicht.getModel().computeIfAbsent(
+                ModelAttributeNames.VORTEILSSEITE_BERATUNGSFORM, ignoriert -> new VorteilsseiteBeratungFormDto());
+        ansicht.getModel().putIfAbsent(
+                BindingResult.MODEL_KEY_PREFIX + ModelAttributeNames.VORTEILSSEITE_BERATUNGSFORM,
+                new BeanPropertyBindingResult(beratungForm, ModelAttributeNames.VORTEILSSEITE_BERATUNGSFORM));
+        ansicht.addObject(ModelAttributeNames.VORTEILSSEITE_BERATUNG_WORTLAUT,
+                beratungsanwendung.einwilligungsWortlaut(seite.vereinName()));
         response.setHeader("X-Robots-Tag", "noindex, nofollow");
         return ansicht;
+    }
+
+    private void erzwingeDeutsch() {
+        LocaleContextHolder.setLocale(Locale.forLanguageTag("de-CH"));
     }
 }

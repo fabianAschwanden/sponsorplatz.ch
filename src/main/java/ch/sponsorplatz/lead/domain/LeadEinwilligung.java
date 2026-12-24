@@ -19,6 +19,15 @@ public record LeadEinwilligung(String zweck, String wortlaut, Instant zeitpunkt)
     }
 
     public static LeadEinwilligung beratungsanfrage(Instant zeitpunkt) {
-        return new LeadEinwilligung("BERATUNGSANFRAGE", BERATUNGSANFRAGE_V1, zeitpunkt);
+        return beratungsanfrage(zeitpunkt, BERATUNGSANFRAGE_V1);
     }
+
+    public static LeadEinwilligung beratungsanfrage(Instant zeitpunkt, String wortlaut) {
+        return new LeadEinwilligung("BERATUNGSANFRAGE", wortlaut, zeitpunkt);
+    }
+
+    public static String beratungsanfrageWortlaut() {
+        return BERATUNGSANFRAGE_V1;
+    }
+
 }

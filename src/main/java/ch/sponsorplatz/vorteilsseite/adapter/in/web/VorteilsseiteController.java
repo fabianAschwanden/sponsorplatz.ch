@@ -28,6 +28,7 @@ public class VorteilsseiteController {
                     model.addAttribute(ModelAttributeNames.VORTEILSSEITE_VIEW, seite);
                     model.addAttribute(ModelAttributeNames.AKTIVE_SEITE, "vorteilsseite");
                     model.addAttribute(ModelAttributeNames.FUER_VORSTAND, "vorstand".equals(fuer));
+                    model.addAttribute(ModelAttributeNames.KONTAKTE_AKTIV, false);
                     return "vorteilsseite/seite";
                 })
                 .orElse("vorteilsseite/index");

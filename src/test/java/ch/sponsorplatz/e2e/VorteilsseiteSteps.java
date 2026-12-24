@@ -218,7 +218,11 @@ public class VorteilsseiteSteps {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        assertThat(mitVorwahl).isEqualTo(ohneVorwahl);
+        assertThat(ohneCsrfToken(mitVorwahl)).isEqualTo(ohneCsrfToken(ohneVorwahl));
+    }
+
+    private String ohneCsrfToken(String html) {
+        return html.replaceAll("name=\"_csrf\" value=\"[^\"]*\"", "name=\"_csrf\" value=\"CSRF\"");
     }
 
     @Dann("fehlt der Einlösen-Abschnitt ohne gespeicherte Schritte")

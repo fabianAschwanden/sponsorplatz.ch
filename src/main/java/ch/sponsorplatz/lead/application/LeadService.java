@@ -40,6 +40,13 @@ public class LeadService implements LeadEingangPort {
     @Override
     @Transactional
     public LeadAnlageErgebnis legeKontaktAn(LeadEingabe eingabe, boolean einwilligung) {
+        return legeKontaktAn(eingabe, einwilligung, LeadEinwilligung.beratungsanfrageWortlaut());
+    }
+
+    @Override
+    @Transactional
+    public LeadAnlageErgebnis legeKontaktAn(
+            LeadEingabe eingabe, boolean einwilligung, String einwilligungsWortlaut) {
         pruefeFunktion();
         if (!einwilligung) {
             throw new IllegalArgumentException("Eine ausdrückliche Einwilligung ist erforderlich.");
@@ -58,7 +65,7 @@ public class LeadService implements LeadEingangPort {
                 eingabe.email(),
                 jetzt,
                 widerrufsToken.hash(),
-                LeadEinwilligung.beratungsanfrage(jetzt));
+                LeadEinwilligung.beratungsanfrage(jetzt, einwilligungsWortlaut));
         UUID id = ablage.speichere(lead);
         return new LeadAnlageErgebnis(id, widerrufsToken.klartext());
     }
