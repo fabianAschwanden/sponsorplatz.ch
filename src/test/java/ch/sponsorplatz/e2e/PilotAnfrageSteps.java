@@ -43,9 +43,24 @@ public class PilotAnfrageSteps {
         assertThat(ctx.getPage().locator("input[name='rolle'][value='SPONSOR']").isChecked()).isTrue();
     }
 
+    @Angenommen("ich öffne die Pilot-Anfrage als Marke ohne Zugang")
+    public void oeffnePilotAnfrageAlsMarkeOhneZugang() {
+        oeffnePilotAnfrage("sponsor", "Beispielmarke");
+        ctx.getPage().locator("#sponsorArt").selectOption("MARKE");
+    }
+
     @Wenn("ich eine gültige Anfrage absende")
     public void sendeGueltigeAnfrage() {
         sendeGueltigeAnfrage(false, false);
+    }
+
+    @Wenn("ich eine gültige Marken-Anfrage absende")
+    public void sendeGueltigeMarkenAnfrage() {
+        String email = ctx.eindeutigeEmail("pilot-marke");
+        fuelleFormular("Beispielmarke", email, false, false);
+        ctx.getPage().locator("#sponsorArt").selectOption("MARKE");
+        ctx.getDaten().put("pilotEmail", email);
+        sendeFormular();
     }
 
     @Wenn("ich das Anfrageformular mit ausgefülltem Honeypot absende")
@@ -123,7 +138,7 @@ public class PilotAnfrageSteps {
 
     @Dann("ist die Anfrage gespeichert und die Bestätigung sichtbar")
     public void anfrageGespeichertUndBestaetigt() {
-        assertThat(ctx.getPage().url()).endsWith("/pilot/bestaetigung");
+        assertThat(ctx.getPage().url()).contains("/pilot/bestaetigung");
         Integer anfragen = jdbc.queryForObject(
                 "select count(*) from pilot_anfrage where email = ?",
                 Integer.class, ctx.<String>daten("pilotEmail"));
@@ -178,6 +193,15 @@ public class PilotAnfrageSteps {
                 "select count(*) from organisation where name = ?",
                 Integer.class, ctx.<String>daten("pilotOrganisation"));
         assertThat(organisationen).isZero();
+    }
+
+    @Dann("ist das Marken-Interesse vorgemerkt und die Bestätigung nennt den fehlenden Zugang")
+    public void markenInteresseIstVorgemerkt() {
+        assertThat(ctx.getPage().url()).contains("/pilot/bestaetigung?markeVorgemerkt=true");
+        assertThat(ctx.getPage().content()).contains("Interesse ist vorgemerkt", "Zugang für Marken");
+        assertThat(jdbc.queryForObject(
+                "select status from pilot_anfrage where email = ?",
+                String.class, ctx.<String>daten("pilotEmail"))).isEqualTo("VORGEMERKT");
     }
 
     @Dann("ist der Wortlaut der Einwilligung mit Zeitpunkt gespeichert")
@@ -295,7 +319,7 @@ public class PilotAnfrageSteps {
     private void sendeFormular() {
         Page page = ctx.getPage();
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Pilotplatz anfragen")).click();
-        page.waitForURL("**/pilot/bestaetigung");
+        page.waitForURL("**/pilot/bestaetigung*");
     }
 
     private Map<String, Object> ladeAnfrage() {

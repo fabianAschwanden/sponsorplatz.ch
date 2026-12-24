@@ -68,11 +68,14 @@ public class PilotAnfrageController {
         if (binding.hasErrors()) {
             return formularMitEinwilligungstexten(form, model);
         }
-        if (!pilotAnfrageService.speichere(form.zuEingabe(), request.getRemoteAddr())) {
+        var ergebnis = pilotAnfrageService.speichereMitRueckmeldung(form.zuEingabe(), request.getRemoteAddr());
+        if (!ergebnis.gespeichert()) {
             response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
             return "shared/formular-drosselung";
         }
-        return "redirect:/pilot/bestaetigung";
+        return ergebnis.markeVorgemerkt()
+                ? "redirect:/pilot/bestaetigung?markeVorgemerkt=true"
+                : "redirect:/pilot/bestaetigung";
     }
 
     private void fuegeFormularModelHinzu(PilotAnfrageFormDto form, Model model) {
@@ -91,8 +94,9 @@ public class PilotAnfrageController {
     }
 
     @GetMapping("/bestaetigung")
-    public String bestaetigung() {
+    public String bestaetigung(@RequestParam(defaultValue = "false") boolean markeVorgemerkt, Model model) {
         erzwingeDeutsch();
+        model.addAttribute("markeVorgemerkt", markeVorgemerkt);
         return "pilotanfrage/bestaetigung";
     }
 

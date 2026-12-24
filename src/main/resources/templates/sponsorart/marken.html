@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="de-CH" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{sponsorart.markenVerwaltung}">Marken-Zugang verwalten</title>
+    <th:block th:replace="~{fragments/styles :: styles}"></th:block>
+</head>
+<body class="app-body">
+<div class="app-layout projekt-detail-layout">
+    <aside th:replace="~{fragments/sidebar :: app-sidebar('admin-marken', null)}"></aside>
+    <main class="app-main">
+        <header class="app-page-header">
+            <h1 th:text="#{sponsorart.markenVerwaltung}">Marken-Zugang verwalten</h1>
+            <p th:text="#{sponsorart.markenVerwaltungHinweis}">Der Zugang ist standardmässig ausgeschaltet.</p>
+        </header>
+        <p th:if="${erfolgsMeldung}" class="app-alert app-alert-success" role="status"
+           th:text="#{${erfolgsMeldung}}">Änderung gespeichert.</p>
+        <p th:if="${fehlermeldung}" class="app-alert app-alert-error" role="alert"
+           th:text="${fehlermeldung}">Die Änderung wurde nicht gespeichert.</p>
+
+        <section th:each="marke : ${sponsorMarken}" class="app-card">
+            <h2 th:text="${marke.name()}">Beispielmarke</h2>
+            <p th:text="${marke.pilotZugang()} ? #{sponsorart.zugangAktiv} : #{sponsorart.zugangInaktiv}">
+                Zugang ausgeschaltet
+            </p>
+            <form th:action="@{/admin/marken/{id}/pilot-zugang(id=${marke.id()})}" method="post">
+                <input type="hidden" name="freigeschaltet" th:value="${!marke.pilotZugang()}">
+                <button type="submit" class="app-btn app-btn-secondary"
+                        th:text="${marke.pilotZugang()} ? #{sponsorart.zugangAusschalten} : #{sponsorart.zugangFreischalten}">
+                    Zugang freischalten
+                </button>
+            </form>
+        </section>
+        <p th:if="${#lists.isEmpty(sponsorMarken)}" class="app-empty"
+           th:text="#{sponsorart.markenKeine}">Noch keine Marken-Organisationen vorhanden.</p>
+    </main>
+</div>
+</body>
+</html>

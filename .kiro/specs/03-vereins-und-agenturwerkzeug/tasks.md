@@ -40,7 +40,7 @@ Nachweis wie in Spec 01, `tasks.md`.
   - _Anforderungen: 4.1, 4.2, 4.3_
   - _Abhängig von: Spec 01: 2.2_
 
-- [ ] 4.2 Sponsor-Arten und Programme [Backend] [Frontend]
+- [x] 4.2 Sponsor-Arten und Programme [Backend] [Frontend]
   - Agentur, lokaler Partner, Marke; Marktgebiet; Programme.
   - _Anforderungen: 9.1, 9.2, 9.3, 9.4_
 

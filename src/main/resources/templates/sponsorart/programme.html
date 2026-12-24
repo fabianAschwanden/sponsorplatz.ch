@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="de-CH" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{sponsorart.programme}">Programme</title>
+    <th:block th:replace="~{fragments/styles :: styles}"></th:block>
+</head>
+<body class="app-body">
+<div class="app-layout projekt-detail-layout">
+    <aside th:replace="~{fragments/sidebar :: app-sidebar('organisationen', null)}"></aside>
+    <main class="app-main">
+        <header class="app-page-header">
+            <h1 th:text="#{sponsorart.programme}">Programme</h1>
+        </header>
+        <p th:if="${erfolgsMeldung}" class="app-alert app-alert-success" role="status"
+           th:text="#{${erfolgsMeldung}}">Änderung gespeichert.</p>
+        <p th:if="${fehlermeldung}" class="app-alert app-alert-error" role="alert"
+           th:text="${fehlermeldung}">Die Änderung wurde nicht gespeichert.</p>
+
+        <section class="app-card">
+            <h2 th:text="#{sponsorart.programmNeu}">Programm erfassen</h2>
+            <form th:action="@{/marken/{slug}/programme(slug=${markenSlug})}" method="post" class="app-form">
+                <label for="name" th:text="#{sponsorart.programmName}">Name</label>
+                <input id="name" name="name" required maxlength="120">
+                <label for="beschreibung" th:text="#{sponsorart.programmBeschreibung}">Beschreibung</label>
+                <textarea id="beschreibung" name="beschreibung" maxlength="1000" rows="3"></textarea>
+                <button type="submit" class="app-btn" th:text="#{sponsorart.programmAnlegen}">Programm anlegen</button>
+            </form>
+        </section>
+
+        <section th:each="programm : ${sponsorProgramme}" class="app-card">
+            <h2 th:text="${programm.name()}">Programmname</h2>
+            <p th:if="${programm.beschreibung()}" th:text="${programm.beschreibung()}"></p>
+            <p th:text="${programm.aktiv()} ? #{sponsorart.programmAktiv} : #{sponsorart.programmInaktiv}">
+                Aktiv
+            </p>
+            <form th:action="@{/marken/{slug}/programme/{id}/status(slug=${markenSlug},id=${programm.id()})}"
+                  method="post">
+                <input type="hidden" name="aktiv" th:value="${!programm.aktiv()}">
+                <button type="submit" class="app-btn app-btn-secondary"
+                        th:text="${programm.aktiv()} ? #{sponsorart.programmDeaktivieren} : #{sponsorart.programmAktivieren}">
+                    Deaktivieren
+                </button>
+            </form>
+        </section>
+        <p th:if="${#lists.isEmpty(sponsorProgramme)}" class="app-empty"
+           th:text="#{sponsorart.programmeKeine}">Noch keine Programme erfasst.</p>
+    </main>
+</div>
+</body>
+</html>

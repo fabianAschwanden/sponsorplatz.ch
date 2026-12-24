@@ -36,6 +36,7 @@ class PilotAnfrageVerwaltungServiceTest {
     @Mock private PilotOrganisationZugangPort zugang;
     @Mock private PilotAnfrageProtokollPort protokoll;
     @Mock private PilotAnfrageVormerkMailPort vormerkMail;
+    @Mock private PilotMarkeZugangPort markeZugang;
     @Mock private StufenPruefung stufenPruefung;
 
     private PilotAnfrageVerwaltungService service;
@@ -43,7 +44,7 @@ class PilotAnfrageVerwaltungServiceTest {
     @BeforeEach
     void setUp() {
         service = new PilotAnfrageVerwaltungService(
-                ablage, rechte, zugang, protokoll, vormerkMail, stufenPruefung,
+                ablage, rechte, zugang, protokoll, vormerkMail, markeZugang, stufenPruefung,
                 Clock.fixed(Instant.parse("2026-12-01T10:00:00Z"), ZoneOffset.UTC));
     }
 
@@ -90,6 +91,27 @@ class PilotAnfrageVerwaltungServiceTest {
         assertThatThrownBy(() -> service.findeAlle(anderePerson, null))
                 .isInstanceOf(PilotAnfrageZugriffVerweigertException.class);
         verify(ablage, never()).findeAlle(any());
+    }
+
+    @Test
+    void markeOhneZugangWirdAuchBeiFreigeschalteterRegionNichtZugesagt() {
+        PilotAnfrage markenAnfrage = new PilotAnfrage(
+                PilotAnfrageRolle.SPONSOR, "Beispielmarke", null,
+                ch.sponsorplatz.pilotanfrage.domain.PilotSponsorArt.MARKE,
+                "8000", "Beispielort", "Beispiel", "Kontakt", "kontakt@beispiel.test",
+                "", "", "", "", "", "", "", "", "", "", "", false,
+                Instant.parse("2026-12-01T10:00:00Z"), Instant.parse("2026-12-01T10:00:00Z"));
+        when(rechte.istPlattformAdmin(ADMIN_ID)).thenReturn(true);
+        when(ablage.findeNachIdFuerUpdate(ANFRAGE_ID)).thenReturn(Optional.of(
+                new PilotAnfrageVerwaltungView(ANFRAGE_ID, markenAnfrage, PilotAnfrageStatus.VORGEMERKT, null, null)));
+        when(stufenPruefung.istFreigeschaltet(Stufe.ANGEBOT_UND_VORTEILE, "8000")).thenReturn(true);
+        when(markeZugang.hatZugang(markenAnfrage)).thenReturn(false);
+
+        assertThat(service.sageZu(ANFRAGE_ID, ADMIN_ID)).isFalse();
+
+        verify(ablage).speichereEntscheid(ANFRAGE_ID, PilotAnfrageStatus.VORGEMERKT, null, null);
+        verify(vormerkMail, never()).publiziere(any());
+        verify(zugang, never()).erstelleOrganisationUndLadeEin(any(), any(), any());
     }
 
     private PilotAnfrageVerwaltungView anfrage(PilotAnfrageStatus status) {

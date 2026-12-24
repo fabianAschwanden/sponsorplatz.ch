@@ -28,10 +28,21 @@ public class PilotAnfrageJpaAdapter implements PilotAnfrageAblage, PilotAnfrageV
     @Override
     @Transactional
     public UUID speichereOderAktualisiere(PilotAnfrage anfrage, Einwilligung einwilligung, Instant jetzt) {
-        PilotAnfrageEntity entity = anfragen
+        return speichereOderAktualisiere(anfrage, einwilligung, jetzt, PilotAnfrageStatus.NEU);
+    }
+
+    @Override
+    @Transactional
+    public UUID speichereOderAktualisiere(
+            PilotAnfrage anfrage, Einwilligung einwilligung, Instant jetzt, PilotAnfrageStatus startStatus) {
+        Optional<PilotAnfrageEntity> bestehende = anfragen
                 .findFirstByEmailIgnoreCaseAndOrganisationsNameIgnoreCaseAndRolleAndAktualisiertAmAfterOrderByAktualisiertAmDesc(
-                        anfrage.email(), anfrage.organisationsName(), anfrage.rolle(), jetzt.minusSeconds(600))
-                .orElseGet(() -> anfragen.saveAndFlush(new PilotAnfrageEntity(anfrage)));
+                        anfrage.email(), anfrage.organisationsName(), anfrage.rolle(), jetzt.minusSeconds(600));
+        boolean neu = bestehende.isEmpty();
+        PilotAnfrageEntity entity = bestehende.orElseGet(() -> anfragen.saveAndFlush(new PilotAnfrageEntity(anfrage)));
+        if (neu) {
+            entity.setAnfangsstatus(startStatus);
+        }
         entity.aktualisiere(anfrage);
         anfragen.saveAndFlush(entity);
 

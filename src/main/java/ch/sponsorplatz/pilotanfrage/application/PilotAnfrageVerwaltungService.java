@@ -19,6 +19,7 @@ public class PilotAnfrageVerwaltungService {
     private final PilotOrganisationZugangPort zugang;
     private final PilotAnfrageProtokollPort protokoll;
     private final PilotAnfrageVormerkMailPort vormerkMail;
+    private final PilotMarkeZugangPort markeZugang;
     private final StufenPruefung stufenPruefung;
     private final Clock clock;
 
@@ -28,6 +29,7 @@ public class PilotAnfrageVerwaltungService {
             PilotOrganisationZugangPort zugang,
             PilotAnfrageProtokollPort protokoll,
             PilotAnfrageVormerkMailPort vormerkMail,
+            PilotMarkeZugangPort markeZugang,
             StufenPruefung stufenPruefung,
             Clock clock) {
         this.ablage = ablage;
@@ -35,6 +37,7 @@ public class PilotAnfrageVerwaltungService {
         this.zugang = zugang;
         this.protokoll = protokoll;
         this.vormerkMail = vormerkMail;
+        this.markeZugang = markeZugang;
         this.stufenPruefung = stufenPruefung;
         this.clock = clock;
     }
@@ -50,9 +53,14 @@ public class PilotAnfrageVerwaltungService {
         pruefeAdmin(benutzerId);
         PilotAnfrageVerwaltungView anfrage = ladeFuerEntscheid(anfrageId);
         PilotAnfrageStatus neuerStatus = anfrage.status().vormerken();
-        if (!stufenPruefung.istFreigeschaltet(Stufe.ANGEBOT_UND_VORTEILE, anfrage.anfrage().plz())) {
+        boolean regionFreigeschaltet = stufenPruefung.istFreigeschaltet(
+                Stufe.ANGEBOT_UND_VORTEILE, anfrage.anfrage().plz());
+        boolean markeHatZugang = anfrage.anfrage().sponsorArt()
+                != ch.sponsorplatz.pilotanfrage.domain.PilotSponsorArt.MARKE
+                || markeZugang.hatZugang(anfrage.anfrage());
+        if (!regionFreigeschaltet || !markeHatZugang) {
             ablage.speichereEntscheid(anfrageId, neuerStatus, null, null);
-            if (anfrage.status() != PilotAnfrageStatus.VORGEMERKT) {
+            if (!regionFreigeschaltet && anfrage.status() != PilotAnfrageStatus.VORGEMERKT) {
                 vormerkMail.publiziere(new PilotAnfrageVorgemerktEvent(
                         anfrageId, anfrage.anfrage().email(), anfrage.anfrage().organisationsName()));
             }

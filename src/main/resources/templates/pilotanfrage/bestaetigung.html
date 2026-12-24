@@ -16,6 +16,9 @@
         <p th:text="#{pilot.bestaetigung.sichtbarkeit}">
             Mit der Anfrage entsteht noch keine Organisation und nichts wird öffentlich sichtbar.
         </p>
+        <p th:if="${markeVorgemerkt}" th:text="#{pilot.bestaetigung.markeVorgemerkt}">
+            Das Interesse ist vorgemerkt. Ein Zugang für Marken ist derzeit noch nicht freigeschaltet.
+        </p>
         <a class="btn btn-primary" th:href="@{/}" th:text="#{pilot.zurStartseite}">Zur Startseite</a>
     </section>
 </main>
