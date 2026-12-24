@@ -48,6 +48,7 @@ public class VorteilsseiteSteps {
     private MvcResult antwort;
     private String vergleichsHtml;
     private String dynamischeSeite;
+    private String aktuellerKurzlink;
 
     @Angenommen("ich vergleiche die Beispiel-Vorteilsseiten {string} und {string}")
     public void vorteilsseitenVergleichen(String ersterPfad, String zweiterPfad) throws Exception {
@@ -103,8 +104,14 @@ public class VorteilsseiteSteps {
         legeVorteilsseiteAn(kurzlink, true);
     }
 
+    @Angenommen("eine freigegebene Vorteilsseite ohne Einlöse-Schritte mit Kurzlink {string} besteht")
+    public void freigegebeneSeiteOhneEinloeseSchritte(String kurzlink) {
+        legeVorteilsseiteAn(kurzlink, false, null);
+    }
+
     @Wenn("ich die dynamische Vorteilsseite {string} öffne")
     public void dynamischeSeiteOeffnen(String kurzlink) throws Exception {
+        aktuellerKurzlink = kurzlink;
         antwort = mockMvc.perform(get("/v/{kurzlink}", kurzlink)).andReturn();
         dynamischeSeite = antwort.getResponse().getContentAsString();
     }
@@ -138,7 +145,49 @@ public class VorteilsseiteSteps {
         assertThat(dynamischeSeite).contains("Beispielvorteil").doesNotContain("Abgelaufener Vorteil");
     }
 
+    @Dann("zeigt die Vorteilsseite beide Wege und die Einlöse-Schritte aus der Datenbank")
+    public void beideWegeUndEinloeseSchritteWerdenAngezeigt() {
+        assertThat(dynamischeSeite).contains(
+                "Wo bist du versichert?",
+                "data-weg-waehlen=\"partnerin\"",
+                "data-weg-waehlen=\"anderswo\"",
+                "data-weg-hinweis=\"partnerin\"",
+                "data-weg-hinweis=\"anderswo\"",
+                "Hinweis bei der Partnerin",
+                "Hinweis für anderswo",
+                "Erster Einlöseschritt",
+                "Zweiter Einlöseschritt",
+                "Diese Seite prüft deinen Versicherungsstatus nicht. Das macht die Versicherung.",
+                "/js/vorteilsseite-weiche.js");
+        assertThat(dynamischeSeite).doesNotContain("/js/vorteilsseite.js");
+    }
+
+    @Dann("bleibt die Serverantwort mit einer Vorwahl identisch")
+    public void serverAntwortMitVorwahlBleibtIdentisch() throws Exception {
+        String ohneVorwahl = mockMvc.perform(get("/v/{kurzlink}", aktuellerKurzlink))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String mitVorwahl = mockMvc.perform(get("/v/{kurzlink}", aktuellerKurzlink)
+                        .queryParam("kunde", "ja"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(mitVorwahl).isEqualTo(ohneVorwahl);
+    }
+
+    @Dann("fehlt der Einlösen-Abschnitt ohne gespeicherte Schritte")
+    public void einloesenAbschnittOhneSchritteFehlt() {
+        assertThat(dynamischeSeite).doesNotContain("id=\"vorteilsseite-einloesen-titel\"");
+        assertThat(dynamischeSeite)
+                .contains("Diese Seite prüft deinen Versicherungsstatus nicht. Das macht die Versicherung.");
+    }
+
     private void legeVorteilsseiteAn(String kurzlink, boolean partnerinMitNamen) {
+        legeVorteilsseiteAn(kurzlink, partnerinMitNamen, "Erster Einlöseschritt\nZweiter Einlöseschritt");
+    }
+
+    private void legeVorteilsseiteAn(
+            String kurzlink, boolean partnerinMitNamen, String einloesenSchritte) {
         UUID vereinId = UUID.randomUUID();
         UUID partnerId = UUID.randomUUID();
         UUID seiteId = UUID.randomUUID();
@@ -157,11 +206,14 @@ public class VorteilsseiteSteps {
                         "Alter Hinweis", "Alter Hinweis anderswo", heute.minusDays(1), 0),
                 new Vorteil(UUID.randomUUID(), seiteId, VorteilArt.RAHMENVERTRAG, "Beispielvorteil",
                         "Konditionen nur als Text.", VorteilZielgruppe.ALLE,
-                        "Hinweis bei der Partnerin", "Hinweis für anderswo", heute.plusDays(1), 1));
+                        "Hinweis bei der Partnerin", "Hinweis für anderswo", heute.plusDays(1), 1),
+                new Vorteil(UUID.randomUUID(), seiteId, VorteilArt.ANLASS, "Vorteil für Versicherte",
+                        "Nur für Versicherte der Partnerin.", VorteilZielgruppe.VERSICHERTE,
+                        "Versichertenhinweis bei der Partnerin", "Versichertenhinweis anderswo", null, 2));
         Instant freigabe = Instant.now(clock);
         ablage.speichere(new Vorteilsseite(
                 seiteId, vereinId, partnerId, new Kurzlink(kurzlink), partnerinMitNamen,
-                VorteilsseiteStatus.FREIGEGEBEN, freigabe, freigabe, "Einlösen in Schritten", vorteile));
+                VorteilsseiteStatus.FREIGEGEBEN, freigabe, freigabe, einloesenSchritte, vorteile));
     }
 
     private void formularHatKeineSpeicherAdresse() throws Exception {

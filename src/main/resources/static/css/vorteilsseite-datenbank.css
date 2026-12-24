@@ -2,6 +2,10 @@
   padding-block: clamp(48px, 8vw, 88px);
 }
 
+[hidden] {
+  display: none !important;
+}
+
 .vorteilsseite-hero > * + * {
   margin-top: 18px;
 }
@@ -91,8 +95,69 @@
   margin: 4px 0 0;
 }
 
+.vorteilsseite-weiche {
+  margin: 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.vorteilsseite-weiche legend {
+  padding-inline: 8px;
+  font-weight: 700;
+}
+
+.vorteilsseite-weiche-optionen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.vorteilsseite-weiche button {
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 2px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.vorteilsseite-weiche button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--surface);
+}
+
+.vorteilsseite-weiche button:focus-visible {
+  outline: 3px solid var(--sponsor);
+  outline-offset: 3px;
+}
+
+.vorteilsseite-weiche > p,
+.vorteilsseite-pruefungshinweis {
+  margin-top: 12px;
+}
+
+.vorteilsseite-einloesen ol {
+  padding-left: 1.5rem;
+}
+
+.vorteilsseite-einloesen li + li {
+  margin-top: 8px;
+}
+
 @media (max-width: 599px) {
   .vorteilsseite-hero {
     padding-block: 40px;
+  }
+
+  .vorteilsseite-weiche-optionen {
+    flex-direction: column;
+  }
+
+  .vorteilsseite-weiche button {
+    width: 100%;
   }
 }

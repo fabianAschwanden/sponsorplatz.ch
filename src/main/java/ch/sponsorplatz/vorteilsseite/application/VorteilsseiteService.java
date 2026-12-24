@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -75,7 +76,18 @@ public class VorteilsseiteService {
                 : NEUTRALE_PARTNERIN;
         return new VorteilsseiteView(
                 daten.vereinName(), partnerinAnzeige, daten.seite().kurzlink().wert(),
-                anzahlFuerAlle, vorteile, vorschau);
+                anzahlFuerAlle, einloesenSchritte(daten.seite().einloesenSchritte()),
+                vorteile, vorschau);
+    }
+
+    private static List<String> einloesenSchritte(String schritte) {
+        if (schritte == null || schritte.isBlank()) {
+            return List.of();
+        }
+        return schritte.lines()
+                .map(String::strip)
+                .filter(schritt -> !schritt.isEmpty())
+                .toList();
     }
 
     private static VorteilView alsView(Vorteil vorteil) {

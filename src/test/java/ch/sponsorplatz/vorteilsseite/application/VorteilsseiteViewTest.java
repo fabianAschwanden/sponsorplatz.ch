@@ -20,11 +20,15 @@ class VorteilsseiteViewTest {
                         "Bei der Partnerin", "Anderswo", null)));
 
         VorteilsseiteView view = new VorteilsseiteView(
-                "Beispielverein", "Versicherungspartnerin", "abc23456", 1, bausteine, false);
+                "Beispielverein", "Versicherungspartnerin", "abc23456", 1,
+                List.of("Schritt eins"), bausteine, false);
         bausteine.clear();
 
         assertThat(view.vorteile()).hasSize(1);
+        assertThat(view.einloesenSchritte()).containsExactly("Schritt eins");
         assertThatThrownBy(() -> view.vorteile().clear())
+                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> view.einloesenSchritte().clear())
                 .isInstanceOf(UnsupportedOperationException.class);
     }
 }
