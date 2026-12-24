@@ -15,6 +15,13 @@ import ch.sponsorplatz.projekt.SponsoringPaket;
 import ch.sponsorplatz.projekt.SponsoringPaketRepository;
 import ch.sponsorplatz.sponsorart.application.SponsorArtAnwendung;
 import ch.sponsorplatz.sponsorart.domain.SponsorArt;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteAblage;
+import ch.sponsorplatz.vorteilsseite.domain.Kurzlink;
+import ch.sponsorplatz.vorteilsseite.domain.Vorteil;
+import ch.sponsorplatz.vorteilsseite.domain.VorteilArt;
+import ch.sponsorplatz.vorteilsseite.domain.VorteilZielgruppe;
+import ch.sponsorplatz.vorteilsseite.domain.Vorteilsseite;
+import ch.sponsorplatz.vorteilsseite.domain.VorteilsseiteStatus;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Page;
@@ -35,6 +42,8 @@ import org.springframework.test.context.ActiveProfiles;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -120,6 +129,7 @@ class A11ySmokeIT {
     private BrowserContext context;
     private BrowserContext authContext;
     private String axeSource;
+    private String dynamischeVorteilsseitePfad;
     private String gegenleistungBearbeitenPfad;
     private SponsorArtSeitenPfade sponsorArtSeitenPfade;
 
@@ -129,12 +139,14 @@ class A11ySmokeIT {
     @Autowired private SponsoringPaketRepository pakete;
     @Autowired private GegenleistungPaketAnwendung gegenleistungen;
     @Autowired private SponsorArtAnwendung sponsorArten;
+    @Autowired private VorteilsseiteAblage vorteilsseiten;
 
     @Value("${server.port:18086}")
     private int port;
 
     @BeforeAll
     void setUpBrowser() throws IOException {
+        dynamischeVorteilsseitePfad = erstelleDynamischeVorteilsseite();
         gegenleistungBearbeitenPfad = erstelleGegenleistungBearbeitenPfad();
         sponsorArtSeitenPfade = erstelleSponsorArtSeitenPfade();
         playwright = Playwright.create();
@@ -204,6 +216,17 @@ class A11ySmokeIT {
     void vorteilsseiteFarbenHellUndDunkel() {
         pruefeFarbigeKarten("/kunde/", ColorScheme.LIGHT, ".vk", ".form-card");
         pruefeFarbigeKarten("/kunde/", ColorScheme.DARK, ".vk", ".form-card");
+    }
+
+    @Test
+    @DisplayName("A11Y-29: Dynamische Vorteilsseite ist auf Handy und Desktop hell und dunkel zugänglich")
+    void dynamischeVorteilsseiteHandyUndDesktopHellUndDunkel() {
+        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            pruefeOeffentlicheSeiteAmHandy(dynamischeVorteilsseitePfad, farbschema);
+            pruefeOeffentlicheSeiteAmDesktop(dynamischeVorteilsseitePfad, farbschema);
+            pruefeFarbigeKarten(dynamischeVorteilsseitePfad, farbschema,
+                    ".vorteilsseite-uebersicht a", ".vorteil-karte");
+        }
     }
 
     @Test
@@ -449,6 +472,42 @@ class A11ySmokeIT {
     private record SponsorArtSeitenPfade(String profil, String programme) {
     }
 
+    private String erstelleDynamischeVorteilsseite() {
+        String eindeutigkeit = UUID.randomUUID().toString();
+        Organisation verein = new Organisation();
+        verein.setName("Beispielverein Vorteilsseite");
+        verein.setSlug("vorteilsseite-a11y-verein-" + eindeutigkeit);
+        verein.setTyp(OrgTyp.VEREIN);
+        verein.setBranche(Branche.SPORT);
+        verein.setStatus(OrgStatus.VERIFIED);
+        Organisation gespeicherterVerein = organisationen.saveAndFlush(verein);
+
+        Organisation partner = new Organisation();
+        partner.setName("Muster Partnerin");
+        partner.setSlug("vorteilsseite-a11y-partner-" + eindeutigkeit);
+        partner.setTyp(OrgTyp.UNTERNEHMEN);
+        partner.setSponsorBranche(SponsorBranche.ANDERE);
+        partner.setStatus(OrgStatus.VERIFIED);
+        Organisation gespeicherterPartner = organisationen.saveAndFlush(partner);
+
+        UUID seiteId = UUID.randomUUID();
+        Instant freigabe = Instant.now();
+        Kurzlink kurzlink = Kurzlink.neu();
+        vorteilsseiten.speichere(new Vorteilsseite(
+                seiteId, gespeicherterVerein.getId(), gespeicherterPartner.getId(), kurzlink,
+                false, VorteilsseiteStatus.FREIGEGEBEN, freigabe, freigabe, null,
+                List.of(
+                        new Vorteil(UUID.randomUUID(), seiteId, VorteilArt.AKTION, "Beispielvorteil eins",
+                                "Ein Beispieltext.", VorteilZielgruppe.ALLE,
+                                "Hinweis bei der Partnerin", "Hinweis für anderswo",
+                                LocalDate.now().plusDays(1), 0),
+                        new Vorteil(UUID.randomUUID(), seiteId, VorteilArt.ANLASS, "Beispielvorteil zwei",
+                                "Noch ein Beispieltext.", VorteilZielgruppe.VERSICHERTE,
+                                "Hinweis bei der Partnerin", "Hinweis für anderswo",
+                                null, 1))));
+        return "/v/" + kurzlink.wert();
+    }
+
     private String erstelleGegenleistungBearbeitenPfad() {
         String eindeutigkeit = UUID.randomUUID().toString();
         Organisation verein = new Organisation();
@@ -566,6 +625,14 @@ class A11ySmokeIT {
                         .isTrue();
             }
             pruefeMitContext(pfad, handy);
+        }
+    }
+
+    private void pruefeOeffentlicheSeiteAmDesktop(String pfad, ColorScheme farbschema) {
+        try (BrowserContext desktop = browser.newContext(new Browser.NewContextOptions()
+                .setViewportSize(1280, 800)
+                .setColorScheme(farbschema))) {
+            pruefeMitContext(pfad, desktop);
         }
     }
 

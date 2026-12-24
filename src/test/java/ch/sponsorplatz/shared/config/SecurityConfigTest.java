@@ -7,7 +7,11 @@ import ch.sponsorplatz.organisation.AccessControl;
 import ch.sponsorplatz.benutzer.AppUserService;
 import ch.sponsorplatz.organisation.OrganisationService;
 import ch.sponsorplatz.benutzer.SponsorplatzUserDetailsService;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteService;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteView;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteZugriffVerweigertException;
 import ch.sponsorplatz.vorteilsseite.adapter.in.web.VorteilsseiteController;
+import ch.sponsorplatz.vorteilsseite.adapter.in.web.VorteilsseiteOeffentlichController;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -17,7 +21,11 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.List;
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -27,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Tests für Security-Konfiguration (SEC-01..06).
  */
 @WebMvcTest(controllers = {RegistrierungController.class, LoginController.class, OrganisationController.class,
-        VorteilsseiteController.class})
+        VorteilsseiteController.class, VorteilsseiteOeffentlichController.class})
 @Import(SecurityConfig.class)
 @ActiveProfiles("dev")
 class SecurityConfigTest {
@@ -55,6 +63,9 @@ class SecurityConfigTest {
 
     @MockitoBean
     private ch.sponsorplatz.shared.medien.OrganisationLogoLookup logoLookup;
+
+    @MockitoBean
+    private VorteilsseiteService vorteilsseiteService;
 
     /** SEC-01: GET /login → 200. */
     @Test
@@ -86,6 +97,60 @@ class SecurityConfigTest {
         mockMvc.perform(get("/kunde/privat"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("**/login"));
+    }
+
+    @Test
+    void freigegebeneVorteilsseiteIstOeffentlichUndNoindex() throws Exception {
+        when(vorteilsseiteService.findeOeffentlicheSeite("abc23456"))
+                .thenReturn(Optional.of(new VorteilsseiteView(
+                        "Beispielverein", "Versicherungspartnerin", "abc23456", 0, List.of(), false)));
+
+        String html = mockMvc.perform(get("/v/abc23456"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Robots-Tag", "noindex, nofollow"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("Beispielverein", "Versicherungspartnerin",
+                "name=\"robots\" content=\"noindex, nofollow\"", "/v/abc23456");
+    }
+
+    @Test
+    void unbekannterKurzlinkLiefert404OhneLogin() throws Exception {
+        when(vorteilsseiteService.findeOeffentlicheSeite("unbekannt")).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/v/unbekannt"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void vorschauBleibtHinterDerAnmeldung() throws Exception {
+        mockMvc.perform(get("/organisationen/verein-muster/vorteilsseite/abc23456/vorschau"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/login"));
+    }
+
+    @Test
+    @WithMockUser
+    void vorschauIstAngemeldetErreichbarUndNoindex() throws Exception {
+        when(vorteilsseiteService.findeVorschau("verein-muster", "abc23456"))
+                .thenReturn(Optional.of(new VorteilsseiteView(
+                        "Beispielverein", "Versicherungspartnerin", "abc23456", 0, List.of(), true)));
+
+        mockMvc.perform(get("/organisationen/verein-muster/vorteilsseite/abc23456/vorschau"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Robots-Tag", "noindex, nofollow"))
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString())
+                        .contains("Vorschau, noch nicht öffentlich"));
+    }
+
+    @Test
+    @WithMockUser
+    void vorschauVerweigertFehlendesBearbeitungsrecht() throws Exception {
+        when(vorteilsseiteService.findeVorschau("verein-muster", "abc23456"))
+                .thenThrow(new VorteilsseiteZugriffVerweigertException());
+
+        mockMvc.perform(get("/organisationen/verein-muster/vorteilsseite/abc23456/vorschau"))
+                .andExpect(status().isForbidden());
     }
 
     /** SEC-03: GET /organisationen/{slug}/bearbeiten ohne Login → Redirect zu /login. */

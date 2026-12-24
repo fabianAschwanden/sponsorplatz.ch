@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="de-CH" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta name="robots" content="noindex, nofollow">
+    <title th:text="#{vorteilsseite.datenbank.titel}">Vorteilsseite · Sponsorplatz</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
+    <script defer th:src="@{/js/farbschema.js}"></script>
+    <link rel="stylesheet" th:href="@{/css/hallenboden.css}">
+    <link rel="stylesheet" th:href="@{/css/vorteilsseite-datenbank.css}">
+</head>
+<body>
+<a th:replace="~{fragments/oeffentlich :: sprungmarke}"></a>
+<header th:replace="~{fragments/oeffentlich :: kopfzeile}"></header>
+
+<main id="inhalt" tabindex="-1">
+    <section class="vorteilsseite-hero wrap" aria-labelledby="vorteilsseite-titel">
+        <p class="kicker" th:text="#{vorteilsseite.datenbank.kicker}">Vorteile für Mitglieder</p>
+        <h1 id="vorteilsseite-titel" th:text="${vorteilsseite.vereinName}">Beispielverein</h1>
+        <p class="lead">
+            <span th:text="#{vorteilsseite.datenbank.partnerin}">Unsere Partnerin:</span>
+            <span th:text="${vorteilsseite.partnerinAnzeige}">Versicherungspartnerin</span>
+        </p>
+        <p class="vorteilsseite-vorschau" th:if="${vorteilsseite.vorschau}"
+           th:text="#{vorteilsseite.datenbank.vorschau}">Vorschau, noch nicht öffentlich</p>
+        <p class="vorteilsseite-anzahl">
+            <strong th:text="${vorteilsseite.anzahlFuerAlle}">0</strong>
+            <span th:if="${vorteilsseite.anzahlFuerAlle == 1}"
+                  th:text="#{vorteilsseite.datenbank.einVorteil}">Vorteil für alle</span>
+            <span th:unless="${vorteilsseite.anzahlFuerAlle == 1}"
+                  th:text="#{vorteilsseite.datenbank.anzahl}">Vorteile für alle</span>
+        </p>
+        <p class="vorteilsseite-kurzlink">
+            <span th:text="#{vorteilsseite.datenbank.kurzlink}">Kurzlink:</span>
+            <a th:href="@{/v/{kurzlink}(kurzlink=${vorteilsseite.kurzlink})}"
+               th:text="|/v/${vorteilsseite.kurzlink}|">/v/abcdefgh</a>
+        </p>
+    </section>
+
+    <section class="wrap vorteilsseite-abschnitt" aria-labelledby="vorteile-uebersicht">
+        <h2 id="vorteile-uebersicht" th:text="#{vorteilsseite.datenbank.uebersicht}">Übersicht</h2>
+        <p th:if="${#lists.isEmpty(vorteilsseite.vorteile)}"
+           th:text="#{vorteilsseite.datenbank.keineVorteile}">Aktuell sind keine Vorteile aufgeführt.</p>
+        <ul class="vorteilsseite-uebersicht">
+            <li th:each="vorteil : ${vorteilsseite.vorteile}">
+                <a th:href="|#${vorteil.anker}|" th:text="${vorteil.titel}">Vorteil</a>
+            </li>
+        </ul>
+    </section>
+
+    <section class="wrap vorteilsseite-abschnitt" aria-labelledby="vorteile-details">
+        <h2 id="vorteile-details" th:text="#{vorteilsseite.datenbank.details}">Details</h2>
+        <div class="vorteilsseite-karten">
+            <article class="vorteil-karte" th:each="vorteil : ${vorteilsseite.vorteile}"
+                     th:id="${vorteil.anker}">
+                <p class="kicker"
+                   th:text="${#messages.msg('vorteilsseite.datenbank.art.' + vorteil.art)}">Art</p>
+                <h3 th:text="${vorteil.titel}">Vorteil</h3>
+                <p th:text="${vorteil.kurztext}">Beschreibung</p>
+                <p class="vorteil-zielgruppe"
+                   th:text="${#messages.msg('vorteilsseite.datenbank.zielgruppe.' + vorteil.zielgruppe)}">
+                    Für alle
+                </p>
+                <dl>
+                    <div>
+                        <dt th:text="#{vorteilsseite.datenbank.beiPartnerin}">Bei der Partnerin</dt>
+                        <dd th:text="${vorteil.hinweisPartnerin}">Hinweis</dd>
+                    </div>
+                    <div>
+                        <dt th:text="#{vorteilsseite.datenbank.anderswo}">Anderswo</dt>
+                        <dd th:text="${vorteil.hinweisAnderswo}">Hinweis</dd>
+                    </div>
+                </dl>
+            </article>
+        </div>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/oeffentlich :: fuss}"></footer>
+</body>
+</html>
