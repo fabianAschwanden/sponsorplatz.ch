@@ -96,8 +96,10 @@
               th:action="@{/v/{kurzlink}/beratung(kurzlink=${vorteilsseite.kurzlink})}"
               th:object="${beratungForm}" method="post">
             <div class="vorteilsseite-beratung-fehler" role="alert" tabindex="-1"
-                 th:if="${#fields.hasAnyErrors()}">
-                <p th:text="#{vorteilsseite.beratung.fehlerTitel}">Bitte prüf deine Angaben.</p>
+                 aria-labelledby="beratung-fehler-titel" th:if="${#fields.hasAnyErrors()}">
+                <p id="beratung-fehler-titel" th:text="#{vorteilsseite.beratung.fehlerTitel}">
+                    Bitte prüf deine Angaben.
+                </p>
                 <ul>
                     <li th:each="fehler : ${#fields.allErrors()}" th:text="${fehler}">Angabe fehlt.</li>
                 </ul>
@@ -105,46 +107,79 @@
             <div class="vorteilsseite-beratung-feld">
                 <label for="beratung-vorname" th:text="#{vorteilsseite.beratung.vorname}">Vorname</label>
                 <input id="beratung-vorname" type="text" autocomplete="given-name" maxlength="80"
-                       th:field="*{vorname}" th:errorclass="ungueltig">
-                <p class="vorteilsseite-beratung-fehler-feld" th:if="${#fields.hasErrors('vorname')}"
+                       th:field="*{vorname}" th:errorclass="ungueltig"
+                       th:attr="autofocus=${#fields.hasErrors('vorname') ? 'autofocus' : null},
+                                aria-invalid=${#fields.hasErrors('vorname')},
+                                aria-describedby=${#fields.hasErrors('vorname') ? 'beratung-vorname-fehler' : null}">
+                <p id="beratung-vorname-fehler" class="vorteilsseite-beratung-fehler-feld"
+                   th:if="${#fields.hasErrors('vorname')}"
                    th:errors="*{vorname}">Vorname fehlt.</p>
             </div>
             <div class="vorteilsseite-beratung-feld">
                 <label for="beratung-nachname" th:text="#{vorteilsseite.beratung.nachname}">Nachname</label>
                 <input id="beratung-nachname" type="text" autocomplete="family-name" maxlength="80"
-                       th:field="*{nachname}" th:errorclass="ungueltig">
-                <p class="vorteilsseite-beratung-fehler-feld" th:if="${#fields.hasErrors('nachname')}"
+                       th:field="*{nachname}" th:errorclass="ungueltig"
+                       th:attr="autofocus=${#fields.hasErrors('nachname') ? 'autofocus' : null},
+                                aria-invalid=${#fields.hasErrors('nachname')},
+                                aria-describedby=${#fields.hasErrors('nachname') ? 'beratung-nachname-fehler' : null}">
+                <p id="beratung-nachname-fehler" class="vorteilsseite-beratung-fehler-feld"
+                   th:if="${#fields.hasErrors('nachname')}"
                    th:errors="*{nachname}">Nachname fehlt.</p>
             </div>
             <div class="vorteilsseite-beratung-feld">
                 <label for="beratung-telefon" th:text="#{vorteilsseite.beratung.telefon}">Telefonnummer (optional)</label>
                 <input id="beratung-telefon" type="tel" autocomplete="tel" maxlength="40"
-                       th:field="*{telefon}" th:errorclass="ungueltig">
-                <p class="vorteilsseite-beratung-fehler-feld" th:if="${#fields.hasErrors('telefon')}"
+                       th:field="*{telefon}" th:errorclass="ungueltig"
+                       th:attr="autofocus=${(#fields.hasErrors('telefon') or
+                                    #fields.hasErrors('kontaktwegVorhanden')) ? 'autofocus' : null},
+                                aria-invalid=${#fields.hasErrors('telefon')},
+                                aria-describedby=${(#fields.hasErrors('telefon') ? 'beratung-telefon-fehler ' : '') +
+                                    (#fields.hasErrors('kontaktwegVorhanden') ? 'beratung-kontaktweg-fehler ' : '') +
+                                    'beratung-kontaktweg-hilfe'}">
+                <p id="beratung-telefon-fehler" class="vorteilsseite-beratung-fehler-feld"
+                   th:if="${#fields.hasErrors('telefon')}"
                    th:errors="*{telefon}">Telefonnummer ist zu lang.</p>
             </div>
             <div class="vorteilsseite-beratung-feld">
                 <label for="beratung-email" th:text="#{vorteilsseite.beratung.email}">E-Mail-Adresse (optional)</label>
                 <input id="beratung-email" type="email" autocomplete="email" maxlength="254"
-                       th:field="*{email}" th:errorclass="ungueltig">
-                <p class="vorteilsseite-beratung-fehler-feld" th:if="${#fields.hasErrors('email')}"
+                       th:field="*{email}" th:errorclass="ungueltig"
+                       th:attr="autofocus=${(#fields.hasErrors('email') and
+                                    not #fields.hasErrors('telefon') and
+                                    not #fields.hasErrors('kontaktwegVorhanden')) ? 'autofocus' : null},
+                                aria-invalid=${#fields.hasErrors('email')},
+                                aria-describedby=${(#fields.hasErrors('email') ? 'beratung-email-fehler ' : '') +
+                                    (#fields.hasErrors('kontaktwegVorhanden') ? 'beratung-kontaktweg-fehler ' : '') +
+                                    'beratung-kontaktweg-hilfe'}">
+                <p id="beratung-email-fehler" class="vorteilsseite-beratung-fehler-feld"
+                   th:if="${#fields.hasErrors('email')}"
                    th:errors="*{email}">E-Mail-Adresse ist ungültig.</p>
             </div>
-            <p class="vorteilsseite-beratung-hilfe" th:text="#{vorteilsseite.beratung.kontaktweg}">
+            <p id="beratung-kontaktweg-hilfe" class="vorteilsseite-beratung-hilfe"
+               th:text="#{vorteilsseite.beratung.kontaktweg}">
                 Gib mindestens eine Telefonnummer oder E-Mail-Adresse an.
             </p>
-            <p class="vorteilsseite-beratung-fehler-feld"
+            <p id="beratung-kontaktweg-fehler" class="vorteilsseite-beratung-fehler-feld"
                th:if="${#fields.hasErrors('kontaktwegVorhanden')}"
                th:errors="*{kontaktwegVorhanden}">Ein Kontaktweg fehlt.</p>
             <div class="vorteilsseite-beratung-einwilligung">
                 <input id="beratung-einwilligung" type="checkbox" th:field="*{einwilligung}"
-                       th:errorclass="ungueltig">
+                       th:errorclass="ungueltig"
+                       th:attr="autofocus=${(#fields.hasErrors('einwilligungErteilt') and
+                                    not #fields.hasErrors('vorname') and
+                                    not #fields.hasErrors('nachname') and
+                                    not #fields.hasErrors('telefon') and
+                                    not #fields.hasErrors('email') and
+                                    not #fields.hasErrors('kontaktwegVorhanden')) ? 'autofocus' : null},
+                                aria-invalid=${#fields.hasErrors('einwilligungErteilt')},
+                                aria-describedby=${#fields.hasErrors('einwilligungErteilt')
+                                    ? 'beratung-einwilligung-fehler' : null}">
                 <label for="beratung-einwilligung" th:text="${beratungWortlaut}">
                     Version 2: Ich bin einverstanden mit der Weitergabe an die zuständige Agentur
                     mit Vermerk des Vereins «Beispielverein».
                 </label>
             </div>
-            <p class="vorteilsseite-beratung-fehler-feld"
+            <p id="beratung-einwilligung-fehler" class="vorteilsseite-beratung-fehler-feld"
                th:if="${#fields.hasErrors('einwilligungErteilt')}"
                th:errors="*{einwilligungErteilt}">Die Einwilligung fehlt.</p>
             <div style="position:absolute; left:-9999px;" aria-hidden="true">

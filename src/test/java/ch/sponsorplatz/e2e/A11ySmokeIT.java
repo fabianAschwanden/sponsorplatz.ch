@@ -260,6 +260,17 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("Die nicht vorgewählte Vorteilsseite und /kunde aus der Datenbank sind auf Handy und Desktop zugänglich")
+    void nichtVorgewaehlteSeitenHandyUndDesktopHellUndDunkel() {
+        for (String pfad : List.of(dynamischeVorteilsseitePfad, "/kunde/")) {
+            for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+                pruefeOeffentlicheSeiteAmHandy(pfad, farbschema);
+                pruefeOeffentlicheSeiteAmDesktop(pfad, farbschema);
+            }
+        }
+    }
+
+    @Test
     @DisplayName("Die Beratungsfehler bleiben am Handy und Desktop hell und dunkel zugänglich")
     void beratungsfehlerHandyUndDesktopHellUndDunkel() {
         for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
@@ -350,6 +361,100 @@ class A11ySmokeIT {
             pruefeSichtbarkeit(pageOhneJavaScript, "[data-weg-hinweis='anderswo']", true);
             assertThat(pageOhneJavaScript.locator("article[data-zielgruppe='VERSICHERTE']").isVisible()).isTrue();
             pruefeSichtbarkeit(pageOhneJavaScript, "[data-weg-nur='partnerin']", true);
+
+            pageOhneJavaScript.locator("#beratung-vorname").fill("Beispiel");
+            pageOhneJavaScript.locator("#beratung-nachname").fill("Mitglied");
+            pageOhneJavaScript.locator("#beratung-telefon").fill("000 000 00 00");
+            pageOhneJavaScript.locator("#beratung-einwilligung")
+                    .check(new com.microsoft.playwright.Locator.CheckOptions().setForce(true));
+            pageOhneJavaScript.locator("#beratungsformular button[type=submit]").click();
+            pageOhneJavaScript.locator(".vorteilsseite-beratung-erfolg").waitFor();
+            assertThat(pageOhneJavaScript.locator(".vorteilsseite-beratung-erfolg").isVisible()).isTrue();
+        }
+    }
+
+    @Test
+    @DisplayName("Die Weiche und das Beratungsformular sind mit sichtbarem Tastaturfokus bedienbar")
+    void weicheUndBeratungSindMitDerTastaturBedienbar() {
+        try (BrowserContext tastaturKontext = browser.newContext();
+             Page page = tastaturKontext.newPage()) {
+            page.navigate("http://localhost:" + port + dynamischeVorteilsseitePfad);
+
+            fokussiereMitTab(page, "[data-weg-waehlen='partnerin']");
+            pruefeFokusSichtbar(page, "[data-weg-waehlen='partnerin']");
+            page.keyboard().press("Enter");
+            assertThat(page.locator("[data-weg-waehlen='partnerin']").getAttribute("aria-pressed"))
+                    .isEqualTo("true");
+
+            page.keyboard().press("Tab");
+            assertThat((Boolean) page.locator("[data-weg-waehlen='anderswo']")
+                    .evaluate("element => element === document.activeElement")).isTrue();
+            pruefeFokusSichtbar(page, "[data-weg-waehlen='anderswo']");
+            page.keyboard().press("Enter");
+            assertThat(page.locator("[data-weg-waehlen='anderswo']").getAttribute("aria-pressed"))
+                    .isEqualTo("true");
+
+            for (String selector : List.of(
+                    "#beratung-vorname", "#beratung-nachname", "#beratung-telefon",
+                    "#beratung-email", "#beratung-einwilligung",
+                    "#beratungsformular button[type=submit]")) {
+                fokussiereMitTab(page, selector);
+                pruefeFokusSichtbar(page, selector);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Öffentliche Vorteilsseiten funktionieren bei 320 CSS-Pixeln ohne horizontalen Bildlauf")
+    void oeffentlicheSeitenFliessenBei320PixelnUm() {
+        for (String pfad : List.of(dynamischeVorteilsseitePfad, "/kunde/")) {
+            for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+                try (BrowserContext handy = browser.newContext(new Browser.NewContextOptions()
+                        .setViewportSize(320, 800)
+                        .setColorScheme(farbschema))) {
+                    try (Page page = handy.newPage()) {
+                        page.navigate("http://localhost:" + port + pfad);
+                        assertThat((Boolean) page.evaluate(
+                                "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
+                                .as("%s darf bei 320 px und %s nicht horizontal scrollen", pfad, farbschema)
+                                .isTrue();
+                        pruefeAxe(page, pfad + "-320px-" + farbschema.name());
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Bestätigung und Widerruf sind in allen Farbschemata und per Tastatur zugänglich")
+    void beratungUndWiderrufSindPerTastaturZugaenglich() {
+        try (BrowserContext kontext = browser.newContext();
+             Page page = kontext.newPage()) {
+            page.navigate("http://localhost:" + port + dynamischeVorteilsseitePfad);
+            page.locator("#beratung-vorname").fill("Beispiel");
+            page.locator("#beratung-nachname").fill("Mitglied");
+            page.locator("#beratung-telefon").fill("000 000 00 00");
+            page.locator("#beratung-einwilligung").check();
+            fokussiereMitTab(page, "#beratungsformular button[type=submit]");
+            pruefeFokusSichtbar(page, "#beratungsformular button[type=submit]");
+            page.keyboard().press("Enter");
+            page.locator(".vorteilsseite-beratung-erfolg").waitFor();
+            assertThat(page.locator(".vorteilsseite-beratung-erfolg").isVisible()).isTrue();
+            pruefeOeffentlichenZustand(page, dynamischeVorteilsseitePfad + "-bestaetigung");
+
+            fokussiereMitTab(page, ".vorteilsseite-beratung-erfolg a");
+            pruefeFokusSichtbar(page, ".vorteilsseite-beratung-erfolg a");
+            page.keyboard().press("Enter");
+            page.locator("form button[type=submit]").waitFor();
+            String widerrufPfad = java.net.URI.create(page.url()).getPath();
+            pruefeOeffentlichenZustand(page, widerrufPfad + "-formular");
+
+            fokussiereMitTab(page, "form button[type=submit]");
+            pruefeFokusSichtbar(page, "form button[type=submit]");
+            page.keyboard().press("Enter");
+            page.locator("[role=status]").waitFor();
+            assertThat(page.locator("[role=status]").isVisible()).isTrue();
+            pruefeOeffentlichenZustand(page, widerrufPfad + "-ergebnis");
         }
     }
 
@@ -865,6 +970,16 @@ class A11ySmokeIT {
             page.locator("#beratung-nachname").fill("Mitglied");
             page.locator("#beratungsformular button[type=submit]").click();
             page.locator(".vorteilsseite-beratung-fehler").waitFor();
+            assertThat((Boolean) page.locator("#beratung-telefon")
+                    .evaluate("element => element === document.activeElement"))
+                    .as("Das erste fehlerhafte Feld erhält den Fokus")
+                    .isTrue();
+            assertThat(page.locator("#beratung-telefon").getAttribute("aria-describedby"))
+                    .contains("beratung-kontaktweg-fehler", "beratung-kontaktweg-hilfe");
+            assertThat(page.locator("#beratung-email").getAttribute("aria-describedby"))
+                    .contains("beratung-kontaktweg-fehler", "beratung-kontaktweg-hilfe");
+            assertThat(page.locator("#beratung-einwilligung").getAttribute("aria-describedby"))
+                    .isEqualTo("beratung-einwilligung-fehler");
             assertThat((Boolean) page.evaluate(
                     "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
                     .as("Die Fehlerseite darf bei %d px im Farbschema %s nicht horizontal scrollen",
@@ -874,12 +989,47 @@ class A11ySmokeIT {
         }
     }
 
+    private void fokussiereMitTab(Page page, String selector) {
+        boolean gefunden = false;
+        for (int i = 0; i < 80; i++) {
+            page.keyboard().press("Tab");
+            if (Boolean.TRUE.equals(page.locator(selector)
+                    .evaluate("element => element === document.activeElement"))) {
+                gefunden = true;
+                break;
+            }
+        }
+        assertThat(gefunden).as("Tastaturfokus erreicht %s", selector).isTrue();
+    }
+
+    private void pruefeFokusSichtbar(Page page, String selector) {
+        assertThat(page.locator(selector).evaluate("element => getComputedStyle(element).outlineStyle"))
+                .as("Der Fokus auf %s ist sichtbar", selector)
+                .isNotEqualTo("none");
+    }
+
+    private void pruefeOeffentlichenZustand(Page page, String pfad) {
+        for (int breite : List.of(360, 1280)) {
+            for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+                page.setViewportSize(breite, 800);
+                page.emulateMedia(new Page.EmulateMediaOptions().setColorScheme(farbschema));
+                assertThat((Boolean) page.evaluate(
+                        "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
+                        .as("%s darf bei %d px und %s nicht horizontal scrollen",
+                                pfad, breite, farbschema)
+                        .isTrue();
+                pruefeAxe(page, pfad + "-" + breite + "-" + farbschema.name());
+            }
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private void pruefeAxe(Page page, String pfad) {
         page.addScriptTag(new Page.AddScriptTagOptions().setContent(axeSource));
         Object raw = page.evaluate(
                 "async () => { const r = await axe.run({"
-                        + " runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] }"
+                        + " runOnly: { type: 'tag', values: "
+                        + "['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] }"
                         + " }); return r.violations; }");
         List<Map<String, Object>> violations = (List<Map<String, Object>>) raw;
         List<Map<String, Object>> kritisch = violations.stream()

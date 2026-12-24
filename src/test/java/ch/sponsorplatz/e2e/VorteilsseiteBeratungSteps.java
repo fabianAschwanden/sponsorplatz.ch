@@ -169,6 +169,11 @@ public class VorteilsseiteBeratungSteps {
                 .contains("Beispielvorname", "Beispielnachname",
                         "Gib mindestens eine Telefonnummer oder E-Mail-Adresse an.",
                         "Bitte bestätige die Einwilligung.")
+                .contains("role=\"alert\"", "tabindex=\"-1\"", "autofocus",
+                        "aria-labelledby=\"beratung-fehler-titel\"",
+                        "aria-describedby=\"beratung-kontaktweg-fehler beratung-kontaktweg-hilfe\"",
+                        "aria-describedby=\"beratung-einwilligung-fehler\"",
+                        "id=\"beratung-kontaktweg-fehler\"", "id=\"beratung-einwilligung-fehler\"")
                 .doesNotContain("Beratungsanfrage über die Vorteilsseite");
         assertThat(jdbc.queryForObject("select count(*) from lead", Integer.class)).isZero();
     }

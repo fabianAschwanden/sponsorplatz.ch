@@ -10,7 +10,7 @@ Funktionalität: Beratungsanfrage über die Vorteilsseite
     Dann ist der Kontakt der Partnerorganisation mit Vereinsbezug gespeichert
     Und die Agentur erhält eine Benachrichtigung ohne Personendaten
 
-  @req-5.1
+  @req-5.1 @req-8.1
   Szenario: Ohne Einwilligung und Kontaktweg bleibt das Formular mit Fehlern stehen
     Angenommen eine freigegebene Beratungsseite besteht
     Wenn ich das Beratungsformular ohne Kontaktweg und Einwilligung absende
