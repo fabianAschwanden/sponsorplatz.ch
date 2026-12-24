@@ -7,7 +7,6 @@ import ch.sponsorplatz.sponsorart.domain.SponsorArt;
 import org.springframework.stereotype.Component;
 
 import java.util.UUID;
-import java.util.Optional;
 
 @Component
 public class PilotSponsorProfilAdapter implements PilotSponsorProfilPort {
@@ -24,10 +23,5 @@ public class PilotSponsorProfilAdapter implements PilotSponsorProfilPort {
             return;
         }
         this.sponsorArt.erfasseSponsorArtAusPilot(organisationId, SponsorArt.valueOf(sponsorArt.name()));
-    }
-
-    @Override
-    public Optional<UUID> findeMarkeMitPilotZugang(String name) {
-        return sponsorArt.findeMarkeMitPilotZugang(name);
     }
 }

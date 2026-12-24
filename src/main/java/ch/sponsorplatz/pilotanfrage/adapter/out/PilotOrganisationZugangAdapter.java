@@ -17,7 +17,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.Optional;
 import java.util.UUID;
 
 @Component
@@ -37,15 +36,12 @@ public class PilotOrganisationZugangAdapter implements PilotOrganisationZugangPo
 
     @Override
     @Transactional
-    public UUID erstelleOrganisationUndLadeEin(PilotAnfrage anfrage, UUID benutzerId, Instant zeitpunkt) {
-        if (anfrage.rolle() == PilotAnfrageRolle.SPONSOR
-                && anfrage.sponsorArt() == ch.sponsorplatz.pilotanfrage.domain.PilotSponsorArt.MARKE) {
-            Optional<UUID> bestehendeMarke = sponsorProfil.findeMarkeMitPilotZugang(anfrage.organisationsName());
-            if (bestehendeMarke.isPresent()) {
-                einladungsService.erstelleEinladung(
-                        bestehendeMarke.get(), anfrage.email(), Rolle.ORG_OWNER, benutzerId);
-                return bestehendeMarke.get();
-            }
+    public UUID erstelleOrganisationUndLadeEin(
+            PilotAnfrage anfrage, UUID benutzerId, Instant zeitpunkt, UUID bestehendeMarkeId) {
+        if (bestehendeMarkeId != null) {
+            einladungsService.erstelleEinladung(
+                    bestehendeMarkeId, anfrage.email(), Rolle.ORG_OWNER, benutzerId);
+            return bestehendeMarkeId;
         }
         OrganisationFormDto formular = new OrganisationFormDto();
         formular.setTyp(anfrage.rolle() == PilotAnfrageRolle.VEREIN

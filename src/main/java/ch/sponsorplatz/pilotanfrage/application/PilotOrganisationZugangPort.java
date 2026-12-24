@@ -7,7 +7,8 @@ import java.util.UUID;
 
 public interface PilotOrganisationZugangPort {
 
-    UUID erstelleOrganisationUndLadeEin(PilotAnfrage anfrage, UUID benutzerId, Instant zeitpunkt);
+    UUID erstelleOrganisationUndLadeEin(
+            PilotAnfrage anfrage, UUID benutzerId, Instant zeitpunkt, UUID bestehendeMarkeId);
 
     void erneuereEinladung(UUID organisationId, String email, UUID benutzerId);
 }

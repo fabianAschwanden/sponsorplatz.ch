@@ -10,5 +10,13 @@ public record PilotAnfrageVerwaltungView(
         PilotAnfrage anfrage,
         PilotAnfrageStatus status,
         String ablehnungsgrund,
-        UUID organisationId) {
+        UUID organisationId,
+        String bestehendeMarkeName,
+        Boolean bestehendeMarkeHatMitglieder) {
+
+    public PilotAnfrageVerwaltungView(
+            UUID id, PilotAnfrage anfrage, PilotAnfrageStatus status,
+            String ablehnungsgrund, UUID organisationId) {
+        this(id, anfrage, status, ablehnungsgrund, organisationId, null, null);
+    }
 }

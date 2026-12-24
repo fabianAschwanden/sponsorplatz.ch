@@ -8,6 +8,12 @@ Funktionalität: Zugang nach der Zusage
     Wenn die Verwaltung die Anfrage zusagt
     Dann ist die Organisation geprüft und die Kontaktperson als Eigentümerin eingeladen
 
+  @req-3.1
+  Szenario: Eine bestehende mitgliedslose Marke wird ohne Bestätigung nicht zugeordnet
+    Angenommen eine Pilot-Anfrage für eine bestehende mitgliedslose Marke vorliegt
+    Wenn die Verwaltung ohne Markenbestätigung zusagt
+    Dann bleibt die Anfrage unverändert und es entsteht keine Einladung an die Marke
+
   @req-3.2
   Szenario: Eine Einladung kann mit neuer Frist erneut gesendet werden
     Angenommen eine neue Pilot-Anfrage für eine freigeschaltete Region vorliegt

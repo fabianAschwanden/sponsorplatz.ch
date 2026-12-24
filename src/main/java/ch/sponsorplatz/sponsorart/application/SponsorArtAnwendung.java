@@ -136,14 +136,21 @@ public class SponsorArtAnwendung {
 
     @Transactional(readOnly = true)
     public java.util.Optional<UUID> findeMarkeMitPilotZugang(String name) {
+        return findeMarkeNachName(name)
+                .filter(SponsorArtSpeicherPort.SponsorMarkeView::pilotZugang)
+                .map(SponsorArtSpeicherPort.SponsorMarkeView::id);
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Optional<SponsorArtSpeicherPort.SponsorMarkeView> findeMarkeNachName(String name) {
         if (name == null || name.isBlank()) {
             return java.util.Optional.empty();
         }
         List<SponsorArtSpeicherPort.SponsorMarkeView> passende = speicher.findeMarken().stream()
                 .filter(marke -> marke.name().equalsIgnoreCase(name.strip()))
                 .toList();
-        return passende.size() == 1 && passende.getFirst().pilotZugang()
-                ? java.util.Optional.of(passende.getFirst().id())
+        return passende.size() == 1
+                ? java.util.Optional.of(passende.getFirst())
                 : java.util.Optional.empty();
     }
 
