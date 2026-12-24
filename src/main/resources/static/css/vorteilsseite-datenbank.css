@@ -244,6 +244,10 @@
   background: var(--surface);
 }
 
+.vorteilsseite-beratung-erfolg a {
+  overflow-wrap: anywhere;
+}
+
 .vorteilsseite-beratung-fehler-feld {
   color: var(--ink);
   font-weight: 700;

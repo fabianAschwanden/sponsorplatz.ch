@@ -40,9 +40,10 @@ Nachweis wie in Spec 01, `tasks.md`. Die Aufgabe 4.8 des Plans ist geteilt: 4.8a
   - _Anforderungen: 9.1, 9.2_
   - _Abhängig von: 4.5, Spec 03: 4.3_
 
-- [ ] 4.11 Zugänglichkeit [QA]
+- [x] 4.11 Zugänglichkeit [QA]
   - axe für alle neuen öffentlichen Seiten, Handy, hell und dunkel.
   - _Anforderungen: 8.1, 8.2_
+  - _Nachweis: 8.2 manuell [Fabian]_
   - _Abhängig von: 4.5, 4.6, 4.8a, 4.9_
 
 - [ ] 4.12 Validierung mit Mitgliedern und Vorstand [Fabian]
