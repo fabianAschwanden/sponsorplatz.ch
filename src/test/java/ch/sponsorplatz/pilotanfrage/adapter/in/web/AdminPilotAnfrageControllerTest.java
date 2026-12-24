@@ -3,6 +3,11 @@ package ch.sponsorplatz.pilotanfrage.adapter.in.web;
 import ch.sponsorplatz.benutzer.AppUserService;
 import ch.sponsorplatz.benutzer.SponsorplatzUserDetailsService;
 import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageVerwaltungService;
+import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageVerwaltungView;
+import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrage;
+import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageRolle;
+import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageStatus;
+import ch.sponsorplatz.pilotanfrage.domain.PilotSponsorArt;
 import ch.sponsorplatz.shared.config.SecurityConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +24,8 @@ import java.util.UUID;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
@@ -40,14 +47,44 @@ class AdminPilotAnfrageControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "moderator@example.test", roles = "PLATFORM_MODERATOR")
+    void nichtAdminKannKeineMarkenzuordnungBestaetigen() throws Exception {
+        mockMvc.perform(post("/admin/pilot-anfragen/{id}/zusage", UUID.randomUUID())
+                        .param("bestehendeMarkeBestaetigen", "true"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     @WithMockUser(username = "admin@example.test", roles = "PLATFORM_ADMIN")
     void listeIstFuerPlattformAdminsErreichbar() throws Exception {
         UUID adminId = UUID.randomUUID();
         when(appUserService.findeOptionalIdNachEmail("admin@example.test")).thenReturn(Optional.of(adminId));
-        when(verwaltung.findeAlle(adminId, null)).thenReturn(List.of());
+        when(verwaltung.findeAlle(adminId, null)).thenReturn(List.of(
+                markenAnfrage("Beispielmarke", false),
+                markenAnfrage("Weitere Beispielmarke", true)));
 
         mockMvc.perform(get("/admin/pilot-anfragen"))
                 .andExpect(status().isOk())
-                .andExpect(view().name("pilotanfrage/admin-liste"));
+                .andExpect(view().name("pilotanfrage/admin-liste"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "Der bestehenden Marke «Beispielmarke» zuordnen")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "Die bestehende Marke hat noch keine Mitglieder.")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "Die bestehende Marke hat bereits mindestens ein Mitglied.")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "Eine Zusage an diese Marke ist nicht möglich.")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "bestehendeMarkeBestaetigen")));
+    }
+
+    private PilotAnfrageVerwaltungView markenAnfrage(String name, boolean hatMitglieder) {
+        java.time.Instant zeitpunkt = java.time.Instant.parse("2026-12-01T10:00:00Z");
+        PilotAnfrage anfrage = new PilotAnfrage(
+                PilotAnfrageRolle.SPONSOR, name, null, PilotSponsorArt.MARKE,
+                "8000", "Beispielort", "Beispiel", "Kontakt", "kontakt@example.test",
+                "", "", "", "", "", "", "", "", "", "", "", false, zeitpunkt, zeitpunkt);
+        return new PilotAnfrageVerwaltungView(
+                UUID.randomUUID(), anfrage, PilotAnfrageStatus.NEU, null, null, name, hatMitglieder);
     }
 }

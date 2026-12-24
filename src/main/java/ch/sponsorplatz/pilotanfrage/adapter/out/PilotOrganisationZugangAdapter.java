@@ -9,6 +9,7 @@ import ch.sponsorplatz.organisation.OrgTyp;
 import ch.sponsorplatz.organisation.Rolle;
 import ch.sponsorplatz.organisation.SponsorBranche;
 import ch.sponsorplatz.pilotanfrage.application.PilotOrganisationZugangPort;
+import ch.sponsorplatz.pilotanfrage.application.PilotSponsorProfilPort;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrage;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageBereich;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageRolle;
@@ -23,16 +24,25 @@ public class PilotOrganisationZugangAdapter implements PilotOrganisationZugangPo
 
     private final OrganisationService organisationService;
     private final EinladungsService einladungsService;
+    private final PilotSponsorProfilPort sponsorProfil;
 
     public PilotOrganisationZugangAdapter(
-            OrganisationService organisationService, EinladungsService einladungsService) {
+            OrganisationService organisationService, EinladungsService einladungsService,
+            PilotSponsorProfilPort sponsorProfil) {
         this.organisationService = organisationService;
         this.einladungsService = einladungsService;
+        this.sponsorProfil = sponsorProfil;
     }
 
     @Override
     @Transactional
-    public UUID erstelleOrganisationUndLadeEin(PilotAnfrage anfrage, UUID benutzerId, Instant zeitpunkt) {
+    public UUID erstelleOrganisationUndLadeEin(
+            PilotAnfrage anfrage, UUID benutzerId, Instant zeitpunkt, UUID bestehendeMarkeId) {
+        if (bestehendeMarkeId != null) {
+            einladungsService.erstelleEinladung(
+                    bestehendeMarkeId, anfrage.email(), Rolle.ORG_OWNER, benutzerId);
+            return bestehendeMarkeId;
+        }
         OrganisationFormDto formular = new OrganisationFormDto();
         formular.setTyp(anfrage.rolle() == PilotAnfrageRolle.VEREIN
                 ? OrgTyp.VEREIN : OrgTyp.UNTERNEHMEN);
@@ -45,6 +55,9 @@ public class PilotOrganisationZugangAdapter implements PilotOrganisationZugangPo
 
         Organisation organisation = organisationService.erstelleFuerPilotzugang(
                 formular, anfrage.uid(), zeitpunkt);
+        if (anfrage.rolle() == PilotAnfrageRolle.SPONSOR) {
+            sponsorProfil.erfasseArt(organisation.getId(), anfrage.sponsorArt());
+        }
         einladungsService.erstelleEinladung(
                 organisation.getId(), anfrage.email(), Rolle.ORG_OWNER, benutzerId);
         return organisation.getId();

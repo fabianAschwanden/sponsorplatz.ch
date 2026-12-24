@@ -3,6 +3,7 @@ package ch.sponsorplatz.pilotanfrage.adapter.in.web;
 import ch.sponsorplatz.benutzer.AppUserService;
 import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageVerwaltungService;
 import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageZugriffVerweigertException;
+import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageZusageErgebnis;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageStatus;
 import ch.sponsorplatz.shared.config.ModelAttributeNames;
 import org.springframework.context.MessageSource;
@@ -58,12 +59,24 @@ public class AdminPilotAnfrageController {
     }
 
     @PostMapping("/{id}/zusage")
-    public String sageZu(@PathVariable UUID id, Authentication authentication, RedirectAttributes redirect) {
+    public String sageZu(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "false") boolean bestehendeMarkeBestaetigen,
+            Authentication authentication,
+            RedirectAttributes redirect) {
         UUID benutzerId = benutzerId(authentication);
-        boolean zugesagt = verwaltung.sageZu(id, benutzerId);
-        redirect.addFlashAttribute("erfolgsMeldung",
-                meldung(zugesagt ? "admin.pilotanfragen.erfolg.zugesagt"
-                        : "admin.pilotanfragen.erfolg.vorgemerkt"));
+        PilotAnfrageZusageErgebnis ergebnis =
+                verwaltung.sageZu(id, benutzerId, bestehendeMarkeBestaetigen);
+        switch (ergebnis) {
+            case ZUGESAGT -> redirect.addFlashAttribute(
+                    "erfolgsMeldung", meldung("admin.pilotanfragen.erfolg.zugesagt"));
+            case VORGEMERKT -> redirect.addFlashAttribute(
+                    "erfolgsMeldung", meldung("admin.pilotanfragen.erfolg.vorgemerkt"));
+            case MARKENZUORDNUNG_BESTAETIGEN -> redirect.addFlashAttribute(
+                    ModelAttributeNames.FEHLERMELDUNG, meldung("admin.pilotanfragen.fehler.markenzuordnung"));
+            case MARKE_HAT_MITGLIEDER -> redirect.addFlashAttribute(
+                    ModelAttributeNames.FEHLERMELDUNG, meldung("admin.pilotanfragen.fehler.marke.mitglieder"));
+        }
         return "redirect:/admin/pilot-anfragen";
     }
 

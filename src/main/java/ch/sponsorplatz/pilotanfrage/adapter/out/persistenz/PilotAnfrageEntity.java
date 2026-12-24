@@ -146,6 +146,7 @@ public class PilotAnfrageEntity {
 
     public UUID getId() { return id; }
     public void setEinwilligungId(UUID einwilligungId) { this.einwilligungId = einwilligungId; }
+    public void setAnfangsstatus(PilotAnfrageStatus anfangsstatus) { status = anfangsstatus.name(); }
 
     public PilotAnfrageVerwaltungView verwaltungsView() {
         PilotAnfrage anfrage = new PilotAnfrage(

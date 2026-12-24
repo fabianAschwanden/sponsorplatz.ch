@@ -10,6 +10,9 @@ import ch.sponsorplatz.benutzer.AppUserRepository;
 import ch.sponsorplatz.benutzer.PlatformRolle;
 import ch.sponsorplatz.organisation.*;
 import ch.sponsorplatz.projekt.*;
+import ch.sponsorplatz.sponsorart.application.SponsorArtAnwendung;
+import ch.sponsorplatz.sponsorart.domain.SponsorArt;
+import ch.sponsorplatz.sponsorart.domain.MarkenProgramm;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
@@ -76,6 +79,7 @@ public class DemoSeedRunner implements CommandLineRunner {
     private final GegenleistungPaketAnwendung gegenleistungAnwendung;
     private final MedienAssetService medienAssetService;
     private final PasswordEncoder encoder;
+    private final SponsorArtAnwendung sponsorArtAnwendung;
 
     public DemoSeedRunner(AppUserRepository userRepository,
                           OrganisationRepository orgRepository,
@@ -85,7 +89,8 @@ public class DemoSeedRunner implements CommandLineRunner {
                           SponsoringAnfrageRepository anfrageRepository,
                           GegenleistungPaketAnwendung gegenleistungAnwendung,
                           MedienAssetService medienAssetService,
-                          PasswordEncoder encoder) {
+                          PasswordEncoder encoder,
+                          SponsorArtAnwendung sponsorArtAnwendung) {
         this.userRepository = userRepository;
         this.orgRepository = orgRepository;
         this.mitgliedschaftRepository = mitgliedschaftRepository;
@@ -95,6 +100,7 @@ public class DemoSeedRunner implements CommandLineRunner {
         this.gegenleistungAnwendung = gegenleistungAnwendung;
         this.medienAssetService = medienAssetService;
         this.encoder = encoder;
+        this.sponsorArtAnwendung = sponsorArtAnwendung;
     }
 
     @Override
@@ -106,7 +112,60 @@ public class DemoSeedRunner implements CommandLineRunner {
         }
 
         benenneDemoOrganisationenUm();
+        erstelleDemoSponsorArten();
         erstelleDemoBilder();
+    }
+
+    private void erstelleDemoSponsorArten() {
+        AppUser demoAdmin = userRepository.findByEmail("demo@sponsorplatz.ch").orElse(null);
+        if (demoAdmin == null) {
+            log.warn("DEMO-Sponsorprofile übersprungen: Demo-Verwaltung fehlt.");
+            return;
+        }
+        Organisation marke = orgRepository.findBySlug("beispielmarke")
+                .orElseGet(() -> erstelleSponsor("Beispielmarke", "beispielmarke", SponsorBranche.ANDERE,
+                        "Neutrale Beispielmarke mit Programmen für den Demo-Betrieb."));
+        sponsorArtAnwendung.speichereProfil(
+                marke.getSlug(), SponsorArt.MARKE, null, java.util.Set.of(), demoAdmin.getId());
+        sponsorArtAnwendung.setzePilotZugang(marke.getId(), true, demoAdmin.getId());
+
+        var programme = sponsorArtAnwendung.programme(marke.getSlug(), demoAdmin.getId());
+        if (programme.stream().noneMatch(p -> p.name().equals("Beispielprogramm Eins"))) {
+            sponsorArtAnwendung.legeProgrammAn(
+                    marke.getSlug(), "Beispielprogramm Eins", "Neutrales Beispielprogramm.", demoAdmin.getId());
+        }
+        if (programme.stream().noneMatch(p -> p.name().equals("Beispielprogramm Zwei"))) {
+            sponsorArtAnwendung.legeProgrammAn(
+                    marke.getSlug(), "Beispielprogramm Zwei", "Weiteres neutrales Beispielprogramm.", demoAdmin.getId());
+        }
+
+        List<UUID> programmIds = sponsorArtAnwendung.programme(marke.getSlug(), demoAdmin.getId()).stream()
+                .filter(MarkenProgramm::aktiv)
+                .map(MarkenProgramm::id)
+                .toList();
+        if (programmIds.size() < 2) {
+            throw new IllegalStateException("Die Demo-Marke braucht zwei aktive Programme.");
+        }
+
+        Organisation agentur = orgRepository.findBySlug("muster-versicherung")
+                .orElseThrow(() -> new IllegalStateException("Demo-Agentur fehlt."));
+        Organisation lokalerPartner = orgRepository.findBySlug("apotheke-am-platz")
+                .orElseThrow(() -> new IllegalStateException("Demo-Partner fehlt."));
+        List<ch.sponsorplatz.sponsorart.application.SponsorRegionPort.RegionDaten> regionen =
+                sponsorArtAnwendung.regionen();
+        if (regionen.isEmpty()) {
+            throw new IllegalStateException("Für das Demo-Marktgebiet fehlt eine Region.");
+        }
+        sponsorArtAnwendung.speichereProfil(
+                agentur.getSlug(), SponsorArt.AGENTUR, marke.getId(),
+                java.util.Set.of(regionen.getFirst().id()), demoAdmin.getId());
+        sponsorArtAnwendung.speichereProfil(
+                lokalerPartner.getSlug(), SponsorArt.LOKALER_PARTNER, null,
+                java.util.Set.of(), demoAdmin.getId());
+        sponsorArtAnwendung.speichereTeilnahmen(
+                agentur.getSlug(), java.util.Set.copyOf(programmIds), demoAdmin.getId());
+        sponsorArtAnwendung.speichereTeilnahmen(
+                lokalerPartner.getSlug(), java.util.Set.copyOf(programmIds), demoAdmin.getId());
     }
 
     private void benenneDemoOrganisationenUm() {

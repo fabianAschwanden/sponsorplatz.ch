@@ -18,13 +18,19 @@ public class PilotAnfrageProtokollAdapter implements PilotAnfrageProtokollPort {
     }
 
     @Override
-    public void protokolliere(UUID benutzerId, UUID anfrageId, PilotAnfrageStatus status) {
+    public void protokolliere(
+            UUID benutzerId, UUID anfrageId, PilotAnfrageStatus status,
+            UUID organisationId, boolean bestehendeMarke) {
         String aktion = switch (status) {
             case ZUGESAGT -> AuditAktion.PILOT_ANFRAGE_ZUGESAGT;
             case ABGELEHNT -> AuditAktion.PILOT_ANFRAGE_ABGELEHNT;
             default -> throw new IllegalArgumentException("Dieser Pilot-Status ist kein Entscheid.");
         };
+        String details = status == PilotAnfrageStatus.ZUGESAGT
+                ? (bestehendeMarke ? "Zuordnung bestehende Marke organisation_id="
+                        : "Organisation organisation_id=") + organisationId
+                : status.name();
         auditService.protokolliereInLaufenderTransaktion(
-                aktion, "PILOT_ANFRAGE", benutzerId, anfrageId, "PilotAnfrage", status.name());
+                aktion, "PILOT_ANFRAGE", benutzerId, anfrageId, "PilotAnfrage", details);
     }
 }

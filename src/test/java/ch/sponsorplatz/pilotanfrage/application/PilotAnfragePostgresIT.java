@@ -8,6 +8,8 @@ import ch.sponsorplatz.benutzer.AppUserRepository;
 import ch.sponsorplatz.benutzer.PlatformRolle;
 import ch.sponsorplatz.einladung.EinladungRepository;
 import ch.sponsorplatz.organisation.OrgStatus;
+import ch.sponsorplatz.organisation.MitgliedschaftService;
+import ch.sponsorplatz.organisation.Rolle;
 import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageVerwaltungService;
 import ch.sponsorplatz.region.application.RegionService;
 import ch.sponsorplatz.shared.config.BetriebsUmgebung;
@@ -72,6 +74,7 @@ class PilotAnfragePostgresIT {
     @Autowired private PlatformTransactionManager transactionManager;
     @Autowired private AppUserRepository appUserRepository;
     @Autowired private EinladungRepository einladungRepository;
+    @Autowired private MitgliedschaftService mitgliedschaftService;
     @Autowired private MutableClock clock;
     @MockitoBean private MailVersand mailVersand;
     @MockitoBean private RegionService regionService;
@@ -165,7 +168,8 @@ class PilotAnfragePostgresIT {
 
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         transaction.executeWithoutResult(status -> {
-            assertThat(verwaltungService.sageZu(anfrageId, adminId)).isTrue();
+            assertThat(verwaltungService.sageZu(anfrageId, adminId, false))
+                    .isEqualTo(PilotAnfrageZusageErgebnis.ZUGESAGT);
             verifyNoInteractions(mailVersand);
         });
 
@@ -199,7 +203,7 @@ class PilotAnfragePostgresIT {
         assertThat(erneuerteEinladung.getGueltigBis()).isEqualTo(START.plusSeconds(9 * 24 * 60 * 60));
         assertThat(einladungRepository.findByToken(alterToken)).isEmpty();
 
-        assertThatThrownBy(() -> verwaltungService.sageZu(anfrageId, adminId))
+        assertThatThrownBy(() -> verwaltungService.sageZu(anfrageId, adminId, false))
                 .isInstanceOf(IllegalStateException.class);
         assertThat(jdbc.queryForObject(
                 "select count(*) from organisation where id = ?", Integer.class, organisationId)).isEqualTo(1);
@@ -215,7 +219,8 @@ class PilotAnfragePostgresIT {
 
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         transaction.executeWithoutResult(status -> {
-            assertThat(verwaltungService.sageZu(anfrageId, adminId)).isFalse();
+            assertThat(verwaltungService.sageZu(anfrageId, adminId, false))
+                    .isEqualTo(PilotAnfrageZusageErgebnis.VORGEMERKT);
             verifyNoInteractions(mailVersand);
         });
 
@@ -234,7 +239,7 @@ class PilotAnfragePostgresIT {
         when(regionService.istFreigeschaltet(
                 ch.sponsorplatz.region.domain.Stufe.ANGEBOT_UND_VORTEILE, "8000")).thenReturn(true);
 
-        assertThatThrownBy(() -> verwaltungService.sageZu(anfrageId, adminId))
+        assertThatThrownBy(() -> verwaltungService.sageZu(anfrageId, adminId, false))
                 .isInstanceOf(IllegalArgumentException.class);
 
         assertThat(jdbc.queryForObject(
@@ -245,6 +250,78 @@ class PilotAnfragePostgresIT {
         assertThat(jdbc.queryForObject(
                 "select count(*) from audit_log where ziel_id = ?", Integer.class, anfrageId)).isZero();
         verifyNoInteractions(mailVersand);
+    }
+
+    @Test
+    void markeMitMitgliedernWirdAbgelehntUndPilotAnfrageBleibtUnveraendert() {
+        UUID adminId = neuerAdmin();
+        UUID markeId = neueMarke("Bestehende Marke " + UUID.randomUUID(), true);
+        AppUser mitglied = neuerBenutzer();
+        mitgliedschaftService.fuegeHinzu(markeId, mitglied.getId(), Rolle.ORG_OWNER, null);
+        String email = "marke-mitglied-" + UUID.randomUUID() + "@example.test";
+        UUID anfrageId = neueMarkenAnfrage(jdbc.queryForObject(
+                "select name from organisation where id = ?", String.class, markeId), email);
+        when(regionService.istFreigeschaltet(
+                ch.sponsorplatz.region.domain.Stufe.ANGEBOT_UND_VORTEILE, "8000")).thenReturn(true);
+
+        assertThat(verwaltungService.sageZu(anfrageId, adminId, true))
+                .isEqualTo(PilotAnfrageZusageErgebnis.MARKE_HAT_MITGLIEDER);
+
+        assertThat(jdbc.queryForObject(
+                "select status from pilot_anfrage where id = ?", String.class, anfrageId))
+                .isEqualTo(PilotAnfrageStatus.NEU.name());
+        assertThat(jdbc.queryForObject(
+                "select count(*) from einladung where org_id = ? and email = ?", Integer.class, markeId, email))
+                .isZero();
+        assertThat(jdbc.queryForObject(
+                "select count(*) from mitgliedschaft where org_id = ?", Integer.class, markeId))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void mitgliedsloseMarkeWirdOhneBestaetigungNichtZugeordnet() {
+        UUID adminId = neuerAdmin();
+        UUID markeId = neueMarke("Mitgliedslose Marke " + UUID.randomUUID(), false);
+        String email = "marke-ohne-bestaetigung-" + UUID.randomUUID() + "@example.test";
+        UUID anfrageId = neueMarkenAnfrage(jdbc.queryForObject(
+                "select name from organisation where id = ?", String.class, markeId), email);
+
+        assertThat(verwaltungService.sageZu(anfrageId, adminId, false))
+                .isEqualTo(PilotAnfrageZusageErgebnis.MARKENZUORDNUNG_BESTAETIGEN);
+
+        assertThat(jdbc.queryForObject(
+                "select status from pilot_anfrage where id = ?", String.class, anfrageId))
+                .isEqualTo(PilotAnfrageStatus.NEU.name());
+        assertThat(jdbc.queryForObject(
+                "select count(*) from einladung where org_id = ? and email = ?", Integer.class, markeId, email))
+                .isZero();
+        assertThat(jdbc.queryForObject(
+                "select count(*) from mitgliedschaft where org_id = ?", Integer.class, markeId))
+                .isZero();
+    }
+
+    @Test
+    void mitgliedsloseMarkeWirdNachAusdruecklicherBestaetigungZugeordnet() {
+        UUID adminId = neuerAdmin();
+        UUID markeId = neueMarke("Bestaetigte Marke " + UUID.randomUUID(), true);
+        String email = "marke-bestaetigt-" + UUID.randomUUID() + "@example.test";
+        UUID anfrageId = neueMarkenAnfrage(jdbc.queryForObject(
+                "select name from organisation where id = ?", String.class, markeId), email);
+        when(regionService.istFreigeschaltet(
+                ch.sponsorplatz.region.domain.Stufe.ANGEBOT_UND_VORTEILE, "8000")).thenReturn(true);
+
+        assertThat(verwaltungService.sageZu(anfrageId, adminId, true))
+                .isEqualTo(PilotAnfrageZusageErgebnis.ZUGESAGT);
+
+        assertThat(jdbc.queryForObject(
+                "select organisation_id from pilot_anfrage where id = ?", UUID.class, anfrageId))
+                .isEqualTo(markeId);
+        assertThat(jdbc.queryForObject(
+                "select rolle from einladung where org_id = ? and email = ?", String.class, markeId, email))
+                .isEqualTo(Rolle.ORG_OWNER.name());
+        assertThat(jdbc.queryForObject(
+                "select details from audit_log where ziel_id = ? and aktion = 'PILOT_ANFRAGE_ZUGESAGT'",
+                String.class, anfrageId)).contains("Zuordnung bestehende Marke organisation_id=" + markeId);
     }
 
     private PilotAnfrageEingabe eingabe(String email, String organisationsName) {
@@ -264,6 +341,39 @@ class PilotAnfragePostgresIT {
                         ?, 'CHE-123.456.789', false, 'NEU', ?, ?)
                 """, id, name, email, Timestamp.from(START), Timestamp.from(START));
         return id;
+    }
+
+    private UUID neueMarkenAnfrage(String name, String email) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                insert into pilot_anfrage
+                    (id, rolle, organisations_name, sponsor_art, plz, ort, vorname, nachname, email,
+                     updates, status, eingereicht_am, aktualisiert_am)
+                values (?, 'SPONSOR', ?, 'MARKE', '8000', 'Beispielort', 'Beispiel', 'Kontakt',
+                        ?, false, 'NEU', ?, ?)
+                """, id, name, email, Timestamp.from(START), Timestamp.from(START));
+        return id;
+    }
+
+    private UUID neueMarke(String name, boolean mitPilotZugang) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                insert into organisation (id, typ, name, slug, status, sponsor_branche)
+                values (?, 'UNTERNEHMEN', ?, ?, 'VERIFIED', 'ANDERE')
+                """, id, name, "pilot-marke-" + id);
+        jdbc.update("""
+                insert into sponsor_profil (organisation_id, sponsor_art, marke_pilot_zugang)
+                values (?, 'MARKE', ?)
+                """, id, mitPilotZugang);
+        return id;
+    }
+
+    private AppUser neuerBenutzer() {
+        AppUser user = new AppUser();
+        user.setEmail("pilot-markenmitglied-" + UUID.randomUUID() + "@example.test");
+        user.setAnzeigename("Beispielmitglied");
+        user.setPasswortHash("test-hash");
+        return appUserRepository.saveAndFlush(user);
     }
 
     private UUID neuerAdmin() {

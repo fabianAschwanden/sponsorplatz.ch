@@ -1,5 +1,6 @@
 package ch.sponsorplatz.e2e;
 
+import ch.sponsorplatz.benutzer.AppUserRepository;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungEingabe;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketAnwendung;
 import ch.sponsorplatz.organisation.Branche;
@@ -7,10 +8,13 @@ import ch.sponsorplatz.organisation.OrgStatus;
 import ch.sponsorplatz.organisation.OrgTyp;
 import ch.sponsorplatz.organisation.Organisation;
 import ch.sponsorplatz.organisation.OrganisationRepository;
+import ch.sponsorplatz.organisation.SponsorBranche;
 import ch.sponsorplatz.projekt.Projekt;
 import ch.sponsorplatz.projekt.ProjektRepository;
 import ch.sponsorplatz.projekt.SponsoringPaket;
 import ch.sponsorplatz.projekt.SponsoringPaketRepository;
+import ch.sponsorplatz.sponsorart.application.SponsorArtAnwendung;
+import ch.sponsorplatz.sponsorart.domain.SponsorArt;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Page;
@@ -33,6 +37,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -116,11 +121,14 @@ class A11ySmokeIT {
     private BrowserContext authContext;
     private String axeSource;
     private String gegenleistungBearbeitenPfad;
+    private SponsorArtSeitenPfade sponsorArtSeitenPfade;
 
+    @Autowired private AppUserRepository benutzer;
     @Autowired private OrganisationRepository organisationen;
     @Autowired private ProjektRepository projekte;
     @Autowired private SponsoringPaketRepository pakete;
     @Autowired private GegenleistungPaketAnwendung gegenleistungen;
+    @Autowired private SponsorArtAnwendung sponsorArten;
 
     @Value("${server.port:18086}")
     private int port;
@@ -128,6 +136,7 @@ class A11ySmokeIT {
     @BeforeAll
     void setUpBrowser() throws IOException {
         gegenleistungBearbeitenPfad = erstelleGegenleistungBearbeitenPfad();
+        sponsorArtSeitenPfade = erstelleSponsorArtSeitenPfade();
         playwright = Playwright.create();
         browser = playwright.chromium().launch();
         context = browser.newContext();
@@ -377,6 +386,67 @@ class A11ySmokeIT {
         pruefeAuthSeiteMitFarbschema(gegenleistungBearbeitenPfad, ColorScheme.DARK);
         pruefeAuthSeiteAmHandyOhneHorizontalScrollen(gegenleistungBearbeitenPfad, ColorScheme.LIGHT);
         pruefeAuthSeiteAmHandyOhneHorizontalScrollen(gegenleistungBearbeitenPfad, ColorScheme.DARK);
+    }
+
+    @Test
+    @DisplayName("A11Y-29: Sponsor-Profil ist auf Desktop und Handy hell und dunkel zugänglich")
+    void sponsorProfilDesktopHandyHellUndDunkel() {
+        pruefeAuthSeiteMitFarbschema(sponsorArtSeitenPfade.profil(), ColorScheme.LIGHT);
+        pruefeAuthSeiteMitFarbschema(sponsorArtSeitenPfade.profil(), ColorScheme.DARK);
+        pruefeAuthSeiteAmHandyOhneHorizontalScrollen(sponsorArtSeitenPfade.profil(), ColorScheme.LIGHT);
+        pruefeAuthSeiteAmHandyOhneHorizontalScrollen(sponsorArtSeitenPfade.profil(), ColorScheme.DARK);
+    }
+
+    @Test
+    @DisplayName("A11Y-30: Markenprogramme sind auf Desktop und Handy hell und dunkel zugänglich")
+    void markenprogrammeDesktopHandyHellUndDunkel() {
+        pruefeAuthSeiteMitFarbschema(sponsorArtSeitenPfade.programme(), ColorScheme.LIGHT);
+        pruefeAuthSeiteMitFarbschema(sponsorArtSeitenPfade.programme(), ColorScheme.DARK);
+        pruefeAuthSeiteAmHandyOhneHorizontalScrollen(sponsorArtSeitenPfade.programme(), ColorScheme.LIGHT);
+        pruefeAuthSeiteAmHandyOhneHorizontalScrollen(sponsorArtSeitenPfade.programme(), ColorScheme.DARK);
+    }
+
+    @Test
+    @DisplayName("A11Y-31: Markenfreigabe ist auf Desktop und Handy hell und dunkel zugänglich")
+    void markenfreigabeDesktopHandyHellUndDunkel() {
+        pruefeAuthSeiteMitFarbschema("/admin/marken", ColorScheme.LIGHT);
+        pruefeAuthSeiteMitFarbschema("/admin/marken", ColorScheme.DARK);
+        pruefeAuthSeiteAmHandyOhneHorizontalScrollen("/admin/marken", ColorScheme.LIGHT);
+        pruefeAuthSeiteAmHandyOhneHorizontalScrollen("/admin/marken", ColorScheme.DARK);
+    }
+
+    private SponsorArtSeitenPfade erstelleSponsorArtSeitenPfade() {
+        UUID adminId = benutzer.findByEmail("dev@sponsorplatz.ch")
+                .orElseThrow().getId();
+        String eindeutigkeit = UUID.randomUUID().toString();
+        Organisation marke = erstelleSponsorOrganisation(
+                "Beispielmarke Barrierefreiheit", "beispielmarke-a11y-" + eindeutigkeit);
+        sponsorArten.speichereProfil(marke.getSlug(), SponsorArt.MARKE, null, Set.of(), adminId);
+        sponsorArten.setzePilotZugang(marke.getId(), true, adminId);
+        UUID programmId = sponsorArten.legeProgrammAn(
+                marke.getSlug(), "Beispielprogramm", "Beispielbeschreibung", adminId);
+
+        Organisation lokalerPartner = erstelleSponsorOrganisation(
+                "Beispielpartner Barrierefreiheit", "beispielpartner-a11y-" + eindeutigkeit);
+        sponsorArten.speichereProfil(
+                lokalerPartner.getSlug(), SponsorArt.LOKALER_PARTNER, null, Set.of(), adminId);
+        sponsorArten.speichereTeilnahmen(lokalerPartner.getSlug(), Set.of(programmId), adminId);
+        return new SponsorArtSeitenPfade(
+                "/organisationen/" + lokalerPartner.getSlug() + "/sponsorprofil",
+                "/marken/" + marke.getSlug() + "/programme");
+    }
+
+    private Organisation erstelleSponsorOrganisation(String name, String slug) {
+        Organisation organisation = new Organisation();
+        organisation.setName(name);
+        organisation.setSlug(slug);
+        organisation.setTyp(OrgTyp.UNTERNEHMEN);
+        organisation.setSponsorBranche(SponsorBranche.VERSICHERUNG);
+        organisation.setStatus(OrgStatus.VERIFIED);
+        return organisationen.saveAndFlush(organisation);
+    }
+
+    private record SponsorArtSeitenPfade(String profil, String programme) {
     }
 
     private String erstelleGegenleistungBearbeitenPfad() {

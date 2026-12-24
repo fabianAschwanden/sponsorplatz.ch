@@ -2,6 +2,7 @@ package ch.sponsorplatz.pilotanfrage.application;
 
 import ch.sponsorplatz.pilotanfrage.domain.Einwilligung;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrage;
+import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageStatus;
 import ch.sponsorplatz.pilotanfrage.domain.PilotEinwilligungstext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,20 +18,28 @@ public class PilotAnfrageService {
     private final PilotAnfrageAblage ablage;
     private final DrosselungPort drosselung;
     private final PilotAnfrageEreignisPort ereignisPort;
+    private final PilotMarkeZugangPort markeZugang;
     private final Clock clock;
 
     public PilotAnfrageService(PilotAnfrageAblage ablage, DrosselungPort drosselung,
-            PilotAnfrageEreignisPort ereignisPort, Clock clock) {
+            PilotAnfrageEreignisPort ereignisPort, PilotMarkeZugangPort markeZugang, Clock clock) {
         this.ablage = ablage;
         this.drosselung = drosselung;
         this.ereignisPort = ereignisPort;
+        this.markeZugang = markeZugang;
         this.clock = clock;
     }
 
     @Transactional
     public boolean speichere(PilotAnfrageEingabe eingabe, String clientAdresse) {
+        return speichereMitRueckmeldung(eingabe, clientAdresse).gespeichert();
+    }
+
+    @Transactional
+    public PilotAnfrageSpeicherErgebnis speichereMitRueckmeldung(
+            PilotAnfrageEingabe eingabe, String clientAdresse) {
         if (!drossleEingabe(clientAdresse)) {
-            return false;
+            return new PilotAnfrageSpeicherErgebnis(false, false);
         }
 
         Instant jetzt = clock.instant();
@@ -61,10 +70,15 @@ public class PilotAnfrageService {
         Einwilligung einwilligung = new Einwilligung(
                 ZWECK, PilotEinwilligungstext.vollstaendig(eingabe.rolle()), jetzt);
 
-        var id = ablage.speichereOderAktualisiere(anfrage, einwilligung, jetzt);
+        boolean markeVorgemerkt = anfrage.rolle() == ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageRolle.SPONSOR
+                && anfrage.sponsorArt() == ch.sponsorplatz.pilotanfrage.domain.PilotSponsorArt.MARKE
+                && !markeZugang.hatZugang(anfrage);
+        PilotAnfrageStatus startStatus = markeVorgemerkt
+                ? PilotAnfrageStatus.VORGEMERKT : PilotAnfrageStatus.NEU;
+        var id = ablage.speichereOderAktualisiere(anfrage, einwilligung, jetzt, startStatus);
         ereignisPort.publiziere(new PilotAnfrageBenachrichtigungEvent(
                 id, anfrage.rolle(), anfrage.bereich(), anfrage.sponsorArt(), anfrage.plz().substring(0, 2)));
-        return true;
+        return new PilotAnfrageSpeicherErgebnis(true, markeVorgemerkt);
     }
 
     public boolean drossleEingabe(String clientAdresse) {

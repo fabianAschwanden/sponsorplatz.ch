@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="de-CH" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{sponsorart.profil.titel}">Sponsor-Profil</title>
+    <th:block th:replace="~{fragments/styles :: styles}"></th:block>
+</head>
+<body class="app-body">
+<div class="app-layout projekt-detail-layout">
+    <aside th:replace="~{fragments/sidebar :: app-sidebar('organisationen', null)}"></aside>
+    <main class="app-main">
+        <header class="app-page-header">
+            <h1 th:text="#{sponsorart.profil.titel}">Sponsor-Profil</h1>
+            <p th:text="${sponsorArtAnsicht.organisationsName()}">Organisation</p>
+        </header>
+
+        <p th:if="${erfolgsMeldung}" class="app-alert app-alert-success" role="status"
+           th:text="#{${erfolgsMeldung}}">Änderung gespeichert.</p>
+        <p th:if="${fehlermeldung}" class="app-alert app-alert-error" role="alert"
+           th:text="${fehlermeldung}">Die Änderung wurde nicht gespeichert.</p>
+
+        <section class="app-card">
+            <h2 th:text="#{sponsorart.profil.titel}">Sponsor-Profil</h2>
+            <form th:action="@{/organisationen/{slug}/sponsorprofil(slug=${sponsorArtAnsicht.organisationsSlug()})}"
+                  method="post" class="app-form">
+                <label for="art" th:text="#{sponsorart.art}">Sponsor-Art</label>
+                <select id="art" name="art">
+                    <option value="" th:selected="${sponsorArtAnsicht.art() == null}"
+                            th:text="#{sponsorart.nichtAngegeben}">Nicht angegeben</option>
+                    <option th:each="art : ${sponsorArten}" th:value="${art}" th:selected="${sponsorArtAnsicht.art() == art}"
+                            th:text="#{${'sponsorart.' + art.name()}}">Agentur</option>
+                </select>
+
+                <fieldset>
+                    <legend th:text="#{sponsorart.agenturDaten}">Angaben für Agenturen</legend>
+                    <label for="markeId" th:text="#{sponsorart.marke}">Marke</label>
+                    <select id="markeId" name="markeId">
+                        <option value="" th:text="#{sponsorart.markeWaehlen}">Marke wählen</option>
+                        <option th:each="marke : ${sponsorArtAnsicht.marken()}"
+                                th:value="${marke.id()}"
+                                th:selected="${sponsorArtAnsicht.markeId() == marke.id()}"
+                                th:text="${marke.name()}">Beispielmarke</option>
+                    </select>
+                    <p class="app-help" th:text="#{sponsorart.markeHinweis}">
+                        Eine Agentur wird genau einer Marke zugeordnet.
+                    </p>
+                    <span th:text="#{sponsorart.marktgebiet}">Marktgebiet</span>
+                    <div th:each="region : ${sponsorArtAnsicht.regionen()}">
+                        <label>
+                            <input type="checkbox" name="marktgebiete" th:value="${region.id()}"
+                                   th:checked="${sponsorArtAnsicht.marktgebiete().contains(region.id())}">
+                            <span th:text="${region.name()}">Region</span>
+                        </label>
+                    </div>
+                    <p class="app-help" th:text="#{sponsorart.marktgebietHinweis}">
+                        Wähle mindestens eine Region.
+                    </p>
+                </fieldset>
+
+                <button type="submit" class="app-btn" th:text="#{allgemein.speichern}">Speichern</button>
+            </form>
+        </section>
+
+        <section th:if="${sponsorArtAnsicht.art() == T(ch.sponsorplatz.sponsorart.domain.SponsorArt).MARKE}"
+                 class="app-card">
+            <h2 th:text="#{sponsorart.programme}">Programme</h2>
+            <p th:text="#{sponsorart.programmeHinweis}">Verwalte die Programme dieser Marke.</p>
+            <a class="app-btn app-btn-secondary"
+               th:href="@{/marken/{slug}/programme(slug=${sponsorArtAnsicht.organisationsSlug()})}"
+               th:text="#{sponsorart.programmeVerwalten}">Programme verwalten</a>
+        </section>
+
+        <section th:if="${!sponsorArtAnsicht.verfuegbareProgramme().isEmpty()}" class="app-card">
+            <h2 th:text="#{sponsorart.programmTeilnahme}">Programmteilnahmen</h2>
+            <form th:action="@{/organisationen/{slug}/programme(slug=${sponsorArtAnsicht.organisationsSlug()})}"
+                  method="post" class="app-form">
+                <div th:each="programm : ${sponsorArtAnsicht.verfuegbareProgramme()}">
+                    <label>
+                        <input type="checkbox" name="programmIds" th:value="${programm.id()}"
+                               th:checked="${sponsorArtAnsicht.teilnahmen().contains(programm.id())}">
+                        <span th:text="${programm.name()}">Programm</span>
+                    </label>
+                    <p th:if="${programm.beschreibung()}" th:text="${programm.beschreibung()}"></p>
+                </div>
+                <button type="submit" class="app-btn" th:text="#{allgemein.speichern}">Speichern</button>
+            </form>
+        </section>
+    </main>
+</div>
+</body>
+</html>

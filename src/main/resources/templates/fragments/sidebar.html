@@ -146,6 +146,10 @@
                th:classappend="${aktiv == 'admin-regionen'} ? 'aktiv'">
                 <span th:text="#{sidebar.adminRegionen}">Regionen</span>
             </a>
+            <a th:href="@{/admin/marken}" class="dash-nav-item"
+               th:classappend="${aktiv == 'admin-marken'} ? 'aktiv'">
+                <span th:text="#{sidebar.adminMarken}">Marken-Zugang</span>
+            </a>
             <a th:if="${aufgabenAktiv}" th:href="@{/admin/aufgaben-definitionen}" class="dash-nav-item"
                th:classappend="${aktiv == 'admin-aufgaben'} ? 'aktiv'">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">

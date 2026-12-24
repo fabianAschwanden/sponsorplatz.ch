@@ -19,6 +19,7 @@ public class PilotAnfrageVerwaltungService {
     private final PilotOrganisationZugangPort zugang;
     private final PilotAnfrageProtokollPort protokoll;
     private final PilotAnfrageVormerkMailPort vormerkMail;
+    private final PilotMarkeZugangPort markeZugang;
     private final StufenPruefung stufenPruefung;
     private final Clock clock;
 
@@ -28,6 +29,7 @@ public class PilotAnfrageVerwaltungService {
             PilotOrganisationZugangPort zugang,
             PilotAnfrageProtokollPort protokoll,
             PilotAnfrageVormerkMailPort vormerkMail,
+            PilotMarkeZugangPort markeZugang,
             StufenPruefung stufenPruefung,
             Clock clock) {
         this.ablage = ablage;
@@ -35,6 +37,7 @@ public class PilotAnfrageVerwaltungService {
         this.zugang = zugang;
         this.protokoll = protokoll;
         this.vormerkMail = vormerkMail;
+        this.markeZugang = markeZugang;
         this.stufenPruefung = stufenPruefung;
         this.clock = clock;
     }
@@ -42,29 +45,48 @@ public class PilotAnfrageVerwaltungService {
     @Transactional(readOnly = true)
     public List<PilotAnfrageVerwaltungView> findeAlle(UUID benutzerId, PilotAnfrageStatus status) {
         pruefeAdmin(benutzerId);
-        return ablage.findeAlle(status);
+        return ablage.findeAlle(status).stream()
+                .map(this::ergänzeBestehendeMarke)
+                .toList();
     }
 
     @Transactional
-    public boolean sageZu(UUID anfrageId, UUID benutzerId) {
+    public PilotAnfrageZusageErgebnis sageZu(
+            UUID anfrageId, UUID benutzerId, boolean bestehendeMarkeBestaetigen) {
         pruefeAdmin(benutzerId);
         PilotAnfrageVerwaltungView anfrage = ladeFuerEntscheid(anfrageId);
+        PilotMarkeZugangPort.PilotMarke bestehendeMarke = findeBestehendeMarke(anfrage).orElse(null);
+        if (bestehendeMarke != null && bestehendeMarke.hatMitglieder()) {
+            return PilotAnfrageZusageErgebnis.MARKE_HAT_MITGLIEDER;
+        }
+        if (bestehendeMarke != null && !bestehendeMarkeBestaetigen) {
+            return PilotAnfrageZusageErgebnis.MARKENZUORDNUNG_BESTAETIGEN;
+        }
+
         PilotAnfrageStatus neuerStatus = anfrage.status().vormerken();
-        if (!stufenPruefung.istFreigeschaltet(Stufe.ANGEBOT_UND_VORTEILE, anfrage.anfrage().plz())) {
+        boolean regionFreigeschaltet = stufenPruefung.istFreigeschaltet(
+                Stufe.ANGEBOT_UND_VORTEILE, anfrage.anfrage().plz());
+        boolean markeHatZugang = anfrage.anfrage().sponsorArt()
+                != ch.sponsorplatz.pilotanfrage.domain.PilotSponsorArt.MARKE
+                || (bestehendeMarke != null && bestehendeMarke.pilotZugang());
+        if (!regionFreigeschaltet || !markeHatZugang) {
             ablage.speichereEntscheid(anfrageId, neuerStatus, null, null);
-            if (anfrage.status() != PilotAnfrageStatus.VORGEMERKT) {
+            if (!regionFreigeschaltet && anfrage.status() != PilotAnfrageStatus.VORGEMERKT) {
                 vormerkMail.publiziere(new PilotAnfrageVorgemerktEvent(
                         anfrageId, anfrage.anfrage().email(), anfrage.anfrage().organisationsName()));
             }
-            return false;
+            return PilotAnfrageZusageErgebnis.VORGEMERKT;
         }
 
         UUID organisationId = zugang.erstelleOrganisationUndLadeEin(
-                anfrage.anfrage(), benutzerId, clock.instant());
+                anfrage.anfrage(), benutzerId, clock.instant(),
+                bestehendeMarke == null ? null : bestehendeMarke.id());
         ablage.speichereEntscheid(
                 anfrageId, anfrage.status().zusagen(), null, organisationId);
-        protokoll.protokolliere(benutzerId, anfrageId, PilotAnfrageStatus.ZUGESAGT);
-        return true;
+        protokoll.protokolliere(
+                benutzerId, anfrageId, PilotAnfrageStatus.ZUGESAGT,
+                organisationId, bestehendeMarke != null);
+        return PilotAnfrageZusageErgebnis.ZUGESAGT;
     }
 
     @Transactional
@@ -73,7 +95,7 @@ public class PilotAnfrageVerwaltungService {
         PilotAnfrageVerwaltungView anfrage = ladeFuerEntscheid(anfrageId);
         PilotAnfrageStatus neuerStatus = anfrage.status().ablehnen(grund);
         ablage.speichereEntscheid(anfrageId, neuerStatus, grund.strip(), null);
-        protokoll.protokolliere(benutzerId, anfrageId, neuerStatus);
+        protokoll.protokolliere(benutzerId, anfrageId, neuerStatus, null, false);
     }
 
     @Transactional
@@ -90,6 +112,24 @@ public class PilotAnfrageVerwaltungService {
     private PilotAnfrageVerwaltungView ladeFuerEntscheid(UUID anfrageId) {
         return ablage.findeNachIdFuerUpdate(anfrageId)
                 .orElseThrow(() -> new IllegalArgumentException("Pilot-Anfrage wurde nicht gefunden."));
+    }
+
+    private PilotAnfrageVerwaltungView ergänzeBestehendeMarke(PilotAnfrageVerwaltungView view) {
+        return findeBestehendeMarke(view)
+                .map(marke -> new PilotAnfrageVerwaltungView(
+                        view.id(), view.anfrage(), view.status(), view.ablehnungsgrund(), view.organisationId(),
+                        marke.name(), marke.hatMitglieder()))
+                .orElse(view);
+    }
+
+    private java.util.Optional<PilotMarkeZugangPort.PilotMarke> findeBestehendeMarke(
+            PilotAnfrageVerwaltungView view) {
+        if (view.anfrage().rolle() != ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageRolle.SPONSOR
+                || view.anfrage().sponsorArt()
+                != ch.sponsorplatz.pilotanfrage.domain.PilotSponsorArt.MARKE) {
+            return java.util.Optional.empty();
+        }
+        return markeZugang.findeMarke(view.anfrage().organisationsName());
     }
 
     private void pruefeAdmin(UUID benutzerId) {

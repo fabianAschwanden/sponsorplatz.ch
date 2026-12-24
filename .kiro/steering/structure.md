@@ -62,6 +62,7 @@ Diese Pakete sind Bestand. Für sie gelten die Regeln ARCH-01 bis ARCH-22 und de
 | `pilotanfrage` | Pilot-Anfrage, Zusage und Absage | 03 |
 | `region` | Regionen und Freischaltung der Stufen | 01 |
 | `gegenleistung` | Katalog der Typen, Gegenleistungen eines Pakets, Aktivierbarkeit | 03 |
+| `sponsorart` | Sponsor-Arten, Agenturzuordnung, Marktgebiete und Markenprogramme | 03 |
 | `vorteilsseite` | Vorteilsseite je Verein, Bausteine, Freigabe, Teilen-Kit | 02 |
 | `lead` | Kontakte mit Einwilligung, Quelle und Status | 04 |
 | `engagement` (Unterpakete `domain`, `application`, `adapter`) | das Engagement als eigenes Objekt | 03 |

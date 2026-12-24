@@ -76,3 +76,9 @@ Funktionalität: Pilot-Anfrage
     Angenommen ich öffne die Pilot-Anfrage als Verein
     Wenn ich eine gültige Anfrage absende
     Dann enthält die Verwaltungsmeldung nur Rolle Bereich PLZ-Kreis und Listenlink
+
+  @req-9.4
+  Szenario: Eine Marke ohne Pilot-Zugang wird vorgemerkt
+    Angenommen ich öffne die Pilot-Anfrage als Marke ohne Zugang
+    Wenn ich eine gültige Marken-Anfrage absende
+    Dann ist das Marken-Interesse vorgemerkt und die Bestätigung nennt den fehlenden Zugang

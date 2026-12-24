@@ -53,6 +53,18 @@
                     01.01.2026
                 </time>
             </header>
+            <p th:if="${eintrag.bestehendeMarkeName != null}" class="app-meldung"
+               th:text="#{admin.pilotanfragen.marke.entspricht(${eintrag.bestehendeMarkeName})}">
+                Entspricht einer bestehenden Marke.
+            </p>
+            <p th:if="${eintrag.bestehendeMarkeName != null && eintrag.bestehendeMarkeHatMitglieder}"
+               class="app-meldung fehler" th:text="#{admin.pilotanfragen.marke.hatMitglieder}">
+                Die bestehende Marke hat bereits Mitglieder.
+            </p>
+            <p th:if="${eintrag.bestehendeMarkeName != null && !eintrag.bestehendeMarkeHatMitglieder}"
+               class="app-meldung" th:text="#{admin.pilotanfragen.marke.ohneMitglieder}">
+                Die bestehende Marke hat noch keine Mitglieder.
+            </p>
 
             <dl class="app-datenliste">
                 <dt th:text="#{admin.pilotanfragen.kontakt}">Kontaktperson</dt>
@@ -121,8 +133,24 @@
 
             <div th:if="${eintrag.status.name() == 'NEU' || eintrag.status.name() == 'VORGEMERKT'}"
                  style="display:flex; gap:0.75rem; flex-wrap:wrap;">
-                <form th:action="@{/admin/pilot-anfragen/{id}/zusage(id=${eintrag.id})}" method="post">
-                    <button type="submit" class="app-btn" th:text="#{admin.pilotanfragen.zusage}">Zusagen</button>
+                <p th:if="${eintrag.bestehendeMarkeName != null && eintrag.bestehendeMarkeHatMitglieder}"
+                   th:text="#{admin.pilotanfragen.marke.keineZusage}">
+                    Zusage nicht möglich.
+                </p>
+                <form th:if="${eintrag.bestehendeMarkeName == null || !eintrag.bestehendeMarkeHatMitglieder}"
+                      th:action="@{/admin/pilot-anfragen/{id}/zusage(id=${eintrag.id})}" method="post">
+                    <label th:if="${eintrag.bestehendeMarkeName != null}">
+                        <input type="checkbox" name="bestehendeMarkeBestaetigen" value="true">
+                        <span th:text="#{admin.pilotanfragen.marke.zuordnen(${eintrag.bestehendeMarkeName})}">
+                            Der bestehenden Marke zuordnen
+                        </span>
+                    </label>
+                    <button type="submit" class="app-btn"
+                            th:text="${eintrag.bestehendeMarkeName == null}
+                                ? #{admin.pilotanfragen.zusage}
+                                : #{admin.pilotanfragen.zusage.marke}">
+                        Zusagen
+                    </button>
                 </form>
                 <form th:action="@{/admin/pilot-anfragen/{id}/absage(id=${eintrag.id})}" method="post"
                       style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:end;">
