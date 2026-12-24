@@ -136,7 +136,6 @@ public class DemoSeedRunner implements CommandLineRunner {
                           EventRepository eventRepository,
                           VorteilsseiteAblage vorteilsseiteAblage,
                           EngagementAnlegen engagementAnlegen,
-                          EngagementAnlegen engagementAnlegen,
                           EngagementBeispielVeroeffentlichen engagementBeispielVeroeffentlichen,
                           RegionVerwaltung regionVerwaltung) {
         this.userRepository = userRepository;
