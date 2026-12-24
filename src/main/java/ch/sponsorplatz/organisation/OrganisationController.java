@@ -262,6 +262,7 @@ public class OrganisationController {
         model.addAttribute("regionName", stufenPruefung.findeRegionNameZuPlz(org.postleitzahl()).orElse(null));
         model.addAttribute("statusOk", org.status() != null && org.status().istSichtbar());
         model.addAttribute("kannEditieren", accessControl.kannOrgEditierenNachSlug(slug, auth));
+        model.addAttribute("kannEngagementeSehen", accessControl.kannSponsorDatenSehen(org.id(), auth));
         // CRM-Einstieg nur für Sponsor-Orgs (UNTERNEHMEN) und nur für Team-Mitglieder.
         model.addAttribute("kannCrmSehen",
                 org.typ() == OrgTyp.UNTERNEHMEN && accessControl.kannSponsorDatenSehen(org.id(), auth));

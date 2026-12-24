@@ -1133,6 +1133,28 @@ body.app-body {
 }
 
 @media (max-width: 720px) {
+    .engagement-layout {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "sidebar" "main";
+    }
+
+    .engagement-layout .dash-sidebar {
+        position: static;
+        height: auto;
+        overflow: visible;
+    }
+
+    .engagement-layout .app-main {
+        min-width: 0;
+        max-width: none;
+        padding: 1rem;
+        box-sizing: border-box;
+    }
+
+    .engagement-layout .app-card {
+        min-width: 0;
+    }
+
     .projekt-detail-layout {
         grid-template-columns: minmax(0, 1fr);
         grid-template-areas: "sidebar" "main";
@@ -1456,17 +1478,32 @@ body.app-body {
     grid-template-columns: 180px 1fr;
     gap: 0.65rem 1.5rem;
     margin: 0;
+    min-width: 0;
 }
 .app-datenliste dt {
     color: var(--dash-muted);
     font-size: 0.85rem;
     font-weight: 600;
     padding-top: 0.2rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 .app-datenliste dd {
     margin: 0;
     color: var(--dash-text);
     font-size: 0.95rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+    .app-datenliste {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.25rem 0.75rem;
+    }
+
+    .app-datenliste dt {
+        padding-top: 0;
+    }
 }
 .app-datenliste code {
     background: var(--dash-bg);

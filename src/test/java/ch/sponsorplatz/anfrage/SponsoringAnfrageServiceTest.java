@@ -20,9 +20,13 @@ import org.junit.jupiter.api.Test;
 import ch.sponsorplatz.aufgabe.AufgabenEngine;
 import ch.sponsorplatz.benutzer.AppUser;
 import ch.sponsorplatz.benutzer.AppUserRepository;
+import ch.sponsorplatz.engagement.application.EngagementAnlegen;
+import ch.sponsorplatz.engagement.application.EngagementEingabe;
 import ch.sponsorplatz.organisation.Organisation;
 import ch.sponsorplatz.organisation.OrganisationRepository;
 import ch.sponsorplatz.organisation.OrgStatus;
+import ch.sponsorplatz.organisation.OrgTyp;
+import ch.sponsorplatz.projekt.Projekt;
 import ch.sponsorplatz.projekt.SponsoringPaket;
 import ch.sponsorplatz.projekt.SponsoringPaketRepository;
 import ch.sponsorplatz.organisation.MitgliedschaftRepository;
@@ -38,6 +42,7 @@ class SponsoringAnfrageServiceTest {
     private AufgabenEngine aufgabenEngine;
     private OrganisationRepository organisationRepository;
     private SponsoringPaketRepository sponsoringPaketRepository;
+    private EngagementAnlegen engagementAnlegen;
     private SponsoringAnfrageService service;
 
     private UUID erstellerUserId;
@@ -52,9 +57,10 @@ class SponsoringAnfrageServiceTest {
         aufgabenEngine = mock(AufgabenEngine.class);
         organisationRepository = mock(OrganisationRepository.class);
         sponsoringPaketRepository = mock(SponsoringPaketRepository.class);
+        engagementAnlegen = mock(EngagementAnlegen.class);
         service = new SponsoringAnfrageService(repository, benachrichtigungsService,
                 notificationService, mitgliedschaftRepository, appUserRepository, aufgabenEngine,
-                organisationRepository, sponsoringPaketRepository, java.time.Clock.systemUTC());
+                organisationRepository, sponsoringPaketRepository, engagementAnlegen, java.time.Clock.systemUTC());
         when(mitgliedschaftRepository.findByOrgId(any())).thenReturn(Collections.emptyList());
         erstellerUserId = UUID.randomUUID();
         AppUser ersteller = new AppUser();
@@ -116,6 +122,45 @@ class SponsoringAnfrageServiceTest {
         assertThat(result.getStatus()).isEqualTo(AnfrageStatus.ANGENOMMEN);
         assertThat(result.getAntwort()).isEqualTo("Gerne, melden Sie sich!");
         assertThat(result.getBeantwortetAm()).isNotNull();
+        verify(engagementAnlegen, never()).anlegen(any(EngagementEingabe.class));
+    }
+
+    @Test
+    void paketZusageLegtEngagementMitPaketdatenAn() {
+        Organisation sponsor = new Organisation();
+        sponsor.setId(UUID.randomUUID());
+        sponsor.setTyp(OrgTyp.UNTERNEHMEN);
+        Organisation verein = new Organisation();
+        verein.setId(UUID.randomUUID());
+        verein.setTyp(OrgTyp.VEREIN);
+        Projekt projekt = new Projekt();
+        projekt.setStartDatum(java.time.LocalDate.of(2026, 7, 1));
+        projekt.setEndDatum(java.time.LocalDate.of(2026, 7, 2));
+        SponsoringPaket paket = new SponsoringPaket();
+        paket.setId(UUID.randomUUID());
+        paket.setProjekt(projekt);
+        paket.setPreisChf(new java.math.BigDecimal("750.00"));
+        SponsoringAnfrage anfrage = new SponsoringAnfrage();
+        anfrage.setId(UUID.randomUUID());
+        anfrage.setStatus(AnfrageStatus.NEU);
+        anfrage.setAnfragenderOrg(sponsor);
+        anfrage.setEmpfaengerOrg(verein);
+        anfrage.setPaket(paket);
+        when(repository.findById(anfrage.getId())).thenReturn(Optional.of(anfrage));
+        when(repository.save(any(SponsoringAnfrage.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.annehme(anfrage.getId(), null);
+
+        verify(engagementAnlegen).anlegen(any(EngagementEingabe.class));
+        org.mockito.ArgumentCaptor<EngagementEingabe> captor =
+                org.mockito.ArgumentCaptor.forClass(EngagementEingabe.class);
+        verify(engagementAnlegen).anlegen(captor.capture());
+        assertThat(captor.getValue().anfrageId()).isEqualTo(anfrage.getId());
+        assertThat(captor.getValue().vereinId()).isEqualTo(verein.getId());
+        assertThat(captor.getValue().sponsorId()).isEqualTo(sponsor.getId());
+        assertThat(captor.getValue().laufzeitVon()).isEqualTo(projekt.getStartDatum());
+        assertThat(captor.getValue().laufzeitBis()).isEqualTo(projekt.getEndDatum());
+        assertThat(captor.getValue().betragChf()).isEqualByComparingTo("750.00");
     }
 
     /** ANF-04: Ablehnen setzt Status ABGELEHNT. */
@@ -135,6 +180,7 @@ class SponsoringAnfrageServiceTest {
 
         assertThat(result.getStatus()).isEqualTo(AnfrageStatus.ABGELEHNT);
         assertThat(result.getAntwort()).isEqualTo("Leider kein Platz mehr.");
+        verify(engagementAnlegen, never()).anlegen(any(EngagementEingabe.class));
     }
 
     /** ANF-05: Bereits beantwortete Anfrage erneut annehmen wirft. */

@@ -32,6 +32,9 @@
                 </th:block>
                 <a th:if="${kannCrmSehen}" th:href="@{/crm/{slug}(slug=${org.slug})}" class="app-btn"
                    th:text="#{crm.crmButton}">CRM-Portfolio</a>
+                <a th:if="${kannEngagementeSehen}"
+                   th:href="@{/organisationen/{slug}/engagements(slug=${org.slug})}"
+                   class="app-btn-secondary app-btn" th:text="#{engagement.liste.titel}">Engagements</a>
                 <a th:if="${kannEditieren and org.typ == T(ch.sponsorplatz.organisation.OrgTyp).UNTERNEHMEN}"
                    th:href="@{/organisationen/{slug}/sponsorprofil(slug=${org.slug})}" class="app-btn-secondary app-btn"
                    th:text="#{sponsorart.profilLink}">Sponsor-Profil</a>

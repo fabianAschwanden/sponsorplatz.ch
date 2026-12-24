@@ -1,6 +1,8 @@
 package ch.sponsorplatz.e2e;
 
+import ch.sponsorplatz.anfrage.SponsoringAnfrageService;
 import ch.sponsorplatz.benutzer.AppUserRepository;
+import ch.sponsorplatz.engagement.application.EngagementAbfragen;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungEingabe;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketAnwendung;
 import ch.sponsorplatz.organisation.Branche;
@@ -14,6 +16,7 @@ import ch.sponsorplatz.projekt.Event;
 import ch.sponsorplatz.projekt.EventRepository;
 import ch.sponsorplatz.projekt.Projekt;
 import ch.sponsorplatz.projekt.ProjektRepository;
+import ch.sponsorplatz.projekt.Sichtbarkeit;
 import ch.sponsorplatz.projekt.SponsoringPaket;
 import ch.sponsorplatz.projekt.SponsoringPaketRepository;
 import ch.sponsorplatz.sponsorart.application.SponsorArtAnwendung;
@@ -144,6 +147,7 @@ class A11ySmokeIT {
     private String vereinsprofilBearbeitenPfad;
     private String anlassPfad;
     private String leadListePfad;
+    private List<String> engagementPfade;
     private SponsorArtSeitenPfade sponsorArtSeitenPfade;
 
     @Autowired private AppUserRepository benutzer;
@@ -151,6 +155,8 @@ class A11ySmokeIT {
     @Autowired private ProjektRepository projekte;
     @Autowired private EventRepository anlaesse;
     @Autowired private SponsoringPaketRepository pakete;
+    @Autowired private SponsoringAnfrageService anfragen;
+    @Autowired private EngagementAbfragen engagements;
     @Autowired private GegenleistungPaketAnwendung gegenleistungen;
     @Autowired private SponsorArtAnwendung sponsorArten;
     @Autowired private VorteilsseiteAblage vorteilsseiten;
@@ -168,6 +174,7 @@ class A11ySmokeIT {
         if (organisationen.findBySlug("muster-versicherung").isEmpty()) {
             fixtures.seedeTestSponsor();
         }
+        engagementPfade = erstelleEngagementPfade();
         leadListePfad = "/organisationen/muster-versicherung/kontakte";
         playwright = Playwright.create();
         browser = playwright.chromium().launch();
@@ -667,6 +674,17 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("A11Y-31: Engagementlisten und -details sind auf Handy und Desktop hell und dunkel zugänglich")
+    void engagementseitenDesktopHandyHellUndDunkel() {
+        for (String pfad : engagementPfade) {
+            pruefeAuthSeiteMitFarbschema(pfad, ColorScheme.LIGHT);
+            pruefeAuthSeiteMitFarbschema(pfad, ColorScheme.DARK);
+            pruefeAuthSeiteAmHandyOhneHorizontalScrollen(pfad, ColorScheme.LIGHT);
+            pruefeAuthSeiteAmHandyOhneHorizontalScrollen(pfad, ColorScheme.DARK);
+        }
+    }
+
+    @Test
     @DisplayName("A11Y-29: Sponsor-Profil ist auf Desktop und Handy hell und dunkel zugänglich")
     void sponsorProfilDesktopHandyHellUndDunkel() {
         pruefeAuthSeiteMitFarbschema(sponsorArtSeitenPfade.profil(), ColorScheme.LIGHT);
@@ -850,6 +868,44 @@ class A11ySmokeIT {
 
         return "/organisationen/" + gespeicherterVerein.getSlug() + "/projekte/"
                 + gespeichertesProjekt.getSlug() + "/pakete/" + gespeichertesPaket.getId() + "/bearbeiten";
+    }
+
+    private List<String> erstelleEngagementPfade() {
+        Organisation sponsor = organisationen.findBySlug("muster-versicherung").orElseThrow();
+        Organisation verein = new Organisation();
+        verein.setName("Beispielverein Barrierefreiheit Engagement");
+        verein.setSlug("beispielverein-a11y-engagement-" + UUID.randomUUID());
+        verein.setTyp(OrgTyp.VEREIN);
+        verein.setBranche(Branche.SPORT);
+        verein.setStatus(OrgStatus.VERIFIED);
+        verein.setBeispiel(true);
+        verein = organisationen.saveAndFlush(verein);
+
+        Projekt projekt = new Projekt();
+        projekt.setOrg(verein);
+        projekt.setName("Beispielprojekt Barrierefreiheit Engagement");
+        projekt.setSlug("beispielprojekt-a11y-engagement-" + UUID.randomUUID());
+        projekt.setSichtbarkeit(Sichtbarkeit.OEFFENTLICH);
+        projekt.setStartDatum(LocalDate.now().plusMonths(1));
+        projekt.setEndDatum(LocalDate.now().plusMonths(2));
+        projekt = projekte.saveAndFlush(projekt);
+
+        SponsoringPaket paket = new SponsoringPaket();
+        paket.setProjekt(projekt);
+        paket.setName("Beispielpaket Barrierefreiheit Engagement");
+        paket.setPreisChf(new java.math.BigDecimal("500.00"));
+        paket = pakete.saveAndFlush(paket);
+        gegenleistungen.speichere(paket.getId(),
+                List.of(new GegenleistungEingabe("stand", 50, "Beispielgäste", "Ein Anlass")));
+
+        var anfrage = anfragen.erstelle(
+                paket, sponsor, verein, "Beispielanfrage", null, null, null);
+        anfragen.annehme(anfrage.getId(), "Beispielzusage");
+        UUID engagementId = engagements.findeIdsNachAnfragen(List.of(anfrage.getId()))
+                .get(anfrage.getId());
+        return List.of(
+                "/organisationen/" + verein.getSlug() + "/engagements",
+                "/organisationen/" + verein.getSlug() + "/engagements/" + engagementId);
     }
 
     private void pruefeAuthSeiteMitFarbschema(String pfad, ColorScheme farbschema) {

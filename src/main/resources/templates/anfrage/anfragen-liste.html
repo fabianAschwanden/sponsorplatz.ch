@@ -28,7 +28,8 @@
         </div>
         <p class="anfrage-meta">
             <span th:text="#{meineAnfragen.paketLabel}">Paket:</span>
-            <span th:text="${a.paketName}">Gold</span> ·
+            <span th:if="${a.paketName != null}" th:text="${a.paketName}">Gold</span>
+            <span th:if="${a.paketName == null}" th:text="#{anfragenListe.keinPaket}">Kein Paket</span> ·
             <span th:if="${a.kontaktEmail != null}" th:text="${a.kontaktEmail}">email</span>
         </p>
         <p th:text="${a.nachricht}">Nachricht</p>
@@ -39,6 +40,9 @@
         </div>
 
         <div th:if="${a.status.name() == 'ANGENOMMEN'}" class="anfrage-actions">
+            <a th:if="${engagementIds.containsKey(a.id)}"
+               th:href="@{'/organisationen/' + ${org.slug} + '/engagements/' + ${engagementIds.get(a.id)}}"
+               class="btn" th:text="#{anfragenListe.engagementAnzeigen}">Engagement ansehen</a>
             <a th:href="@{'/organisationen/' + ${org.slug} + '/anfragen/' + ${a.id} + '/nachrichten'}"
                class="btn btn-primary" th:text="#{meineAnfragen.konversation}">Konversation öffnen</a>
             <form th:if="${vertragAktiv}"

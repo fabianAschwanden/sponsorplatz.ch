@@ -54,10 +54,15 @@ class HexagonRegelnTest {
     static final ArchRule nurDieDreiSchichten = REGELN.nurDieDreiSchichten(NEU);
 
     @ArchTest
-    static final ArchRule bestehendeAnfragenLesenKeineStrukturiertenGegenleistungen = noClasses()
-            .that().resideInAnyPackage("ch.sponsorplatz.anfrage..", "ch.sponsorplatz.engagement..")
+    static final ArchRule anfragenUndEngagementAnwendungNutzenNurDenSnapshotPort = noClasses()
+            .that().resideInAnyPackage(
+                    "ch.sponsorplatz.anfrage..",
+                    "ch.sponsorplatz.engagement",
+                    "ch.sponsorplatz.engagement.domain..",
+                    "ch.sponsorplatz.engagement.application..",
+                    "ch.sponsorplatz.engagement.adapter.in..")
             .should().dependOnClassesThat().resideInAPackage("ch.sponsorplatz.gegenleistung..")
-            .because("Anfragen und bestehende Engagements behalten den Stand der Zusage");
+            .because("Nur der Engagement-Ausgangsadapter kopiert Gegenleistungen über seinen Port");
 
     /** Die Liste hier und die Tabelle in structure.md nennen dieselben Fachbereiche. */
     @Test

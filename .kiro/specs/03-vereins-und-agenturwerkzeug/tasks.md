@@ -53,12 +53,12 @@ Nachweis wie in Spec 01, `tasks.md`.
   - _Abhängig von: 4.3, 2.7_
 
 ## Welle 5 — Stufe 2: Finden und Zusagen
-- [ ] 5.1 Engagement als eigenes Objekt [Backend]
+- [x] 5.1 Engagement als eigenes Objekt [Backend]
   - Entsteht bei der Zusage; bestehende angenommene Anfragen werden überführt.
   - _Anforderungen: 8.2, 8.4_
   - _Abhängig von: 4.3_
 
-- [ ] 5.2 Ansicht des Engagements für beide Seiten [Frontend]
+- [x] 5.2 Ansicht des Engagements für beide Seiten [Frontend]
   - Mit Laufzeit und Betrag.
   - _Anforderungen: 8.1, 8.3_
   - _Abhängig von: 5.1_

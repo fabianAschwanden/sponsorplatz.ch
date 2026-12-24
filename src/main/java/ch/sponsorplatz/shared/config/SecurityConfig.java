@@ -147,6 +147,7 @@ public class SecurityConfig {
                         .requestMatchers("/og/**").permitAll()
                         .requestMatchers("/payment/webhook/**").permitAll()
                         .requestMatchers("/payment/erfolg", "/payment/abgebrochen", "/payment/fehler").permitAll()
+                        .requestMatchers("/organisationen/*/engagements", "/organisationen/*/engagements/**").permitAll()
                         // REST-API: permitAll auf HTTP-Ebene, ApiKeyFilter prüft X-API-Key
                         .requestMatchers("/api/**").permitAll()
                         // Spring-Boot-Error-Dispatch: ein nicht-2xx-Response auf irgendeiner
@@ -278,6 +279,7 @@ public class SecurityConfig {
                         .requestMatchers("/og/**").permitAll()
                         .requestMatchers("/payment/webhook/**").permitAll()
                         .requestMatchers("/payment/erfolg", "/payment/abgebrochen", "/payment/fehler").permitAll()
+                        .requestMatchers("/organisationen/*/engagements", "/organisationen/*/engagements/**").permitAll()
                         // REST-API: permitAll auf HTTP-Ebene, ApiKeyFilter prüft X-API-Key
                         .requestMatchers("/api/**").permitAll()
                         // Spring-Boot-Error-Dispatch — siehe dev-Chain für die Begründung.

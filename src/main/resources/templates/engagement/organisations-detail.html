@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="de-CH" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="#{engagement.detail.titel} + ' — ' + ${org.name}">Engagement</title>
+    <link rel="stylesheet" th:href="@{/css/main.css}">
+    <th:block th:replace="~{fragments/styles :: styles}"></th:block>
+</head>
+<body class="app-body">
+<div class="app-layout engagement-layout">
+    <aside th:replace="~{fragments/sidebar :: app-sidebar('engagements', null)}"></aside>
+    <main class="app-main">
+        <header class="app-page-head">
+            <div>
+                <p class="app-page-rubrik" th:text="${org.name}">Organisation</p>
+                <h1 th:text="#{engagement.detail.titel}">Engagement</h1>
+            </div>
+        </header>
+        <a class="app-btn-secondary app-btn"
+           th:href="@{/organisationen/{slug}/engagements(slug=${org.slug})}"
+           th:text="#{engagement.detail.zurueck}">Zurück zu Engagements</a>
+        <section class="app-card">
+            <dl class="app-datenliste">
+                <dt th:text="#{engagement.detail.verein}">Verein</dt>
+                <dd th:text="${engagement.vereinName}">Verein</dd>
+                <dt th:text="#{engagement.detail.sponsor}">Sponsor</dt>
+                <dd th:text="${engagement.sponsorName}">Sponsor</dd>
+                <dt th:text="#{engagement.detail.paket}">Paket</dt>
+                <dd th:text="${engagement.paketName}">Paket</dd>
+                <dt th:text="#{engagement.detail.laufzeit}">Laufzeit</dt>
+                <dd>
+                    <span th:if="${engagement.laufzeitVon != null}"
+                          th:text="${#temporals.format(engagement.laufzeitVon, 'dd.MM.yyyy')}">01.01.2026</span>
+                    <span th:if="${engagement.laufzeitVon == null}" th:text="#{engagement.detail.nichtAngegeben}">Nicht angegeben</span>
+                    <span aria-hidden="true"> – </span>
+                    <span th:if="${engagement.laufzeitBis != null}"
+                          th:text="${#temporals.format(engagement.laufzeitBis, 'dd.MM.yyyy')}">31.12.2026</span>
+                    <span th:if="${engagement.laufzeitBis == null}" th:text="#{engagement.detail.nichtAngegeben}">Nicht angegeben</span>
+                </dd>
+                <dt th:text="#{engagement.detail.betrag}">Betrag</dt>
+                <dd th:if="${engagement.betragChf != null}"
+                    th:text="'CHF ' + ${#numbers.formatDecimal(engagement.betragChf, 0, 'POINT', 2, 'POINT')}">CHF 750.00</dd>
+                <dd th:if="${engagement.betragChf == null}" th:text="#{engagement.detail.nichtAngegeben}">Nicht angegeben</dd>
+            </dl>
+        </section>
+        <section class="app-card">
+            <h2 class="app-section-title" th:text="#{engagement.detail.gegenleistungen}">Gegenleistungen zum Zeitpunkt der Zusage</h2>
+            <p th:if="${engagement.gegenleistungen.isEmpty()}" th:text="#{engagement.detail.keineGegenleistungen}">
+                Für dieses Paket sind keine strukturierten Gegenleistungen hinterlegt.
+            </p>
+            <ul th:unless="${engagement.gegenleistungen.isEmpty()}">
+                <li th:each="g : ${engagement.gegenleistungen}">
+                    <strong th:text="#{${'pilot.gegenleistung.' + g.typCode}}">Gegenleistung</strong>
+                    <span th:text="${g.reichweitePersonen}">100</span>
+                    <span th:if="${g.reichweiteText != null}" th:text="${g.reichweiteText}">Mitglieder</span>
+                    <span th:text="${g.verfuegbarkeit}">Während der Saison</span>
+                </li>
+            </ul>
+        </section>
+    </main>
+</div>
+</body>
+</html>
