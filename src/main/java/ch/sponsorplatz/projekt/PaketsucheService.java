@@ -1,5 +1,6 @@
 package ch.sponsorplatz.projekt;
 
+import ch.sponsorplatz.gegenleistung.application.AktivierbarkeitsFilter;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketAnwendung;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungView;
 import ch.sponsorplatz.organisation.MitgliedschaftRepository;
@@ -15,6 +16,7 @@ import ch.sponsorplatz.shared.exception.NotFoundException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +40,7 @@ public class PaketsucheService {
     private final MitgliedschaftRepository mitgliedschaften;
     private final StufenPruefung stufenPruefung;
     private final GegenleistungPaketAnwendung gegenleistungen;
+    private final AktivierbarkeitsFilter aktivierbarkeitsFilter;
     private final SuchbegriffParser parser;
 
     public PaketsucheService(
@@ -45,11 +48,13 @@ public class PaketsucheService {
             MitgliedschaftRepository mitgliedschaften,
             StufenPruefung stufenPruefung,
             GegenleistungPaketAnwendung gegenleistungen,
+            AktivierbarkeitsFilter aktivierbarkeitsFilter,
             SuchbegriffParser parser) {
         this.pakete = pakete;
         this.mitgliedschaften = mitgliedschaften;
         this.stufenPruefung = stufenPruefung;
         this.gegenleistungen = gegenleistungen;
+        this.aktivierbarkeitsFilter = aktivierbarkeitsFilter;
         this.parser = parser;
     }
 
@@ -75,21 +80,29 @@ public class PaketsucheService {
                 .toList();
         VereinsSportart effektiveSportart = sportart != null ? sportart : erkennung.sportart();
 
-        Page<SponsoringPaket> paketSeite = pakete.findAll(
-                PaketsucheSpezifikation.mitFiltern(
+        Specification<SponsoringPaket> spezifikation = PaketsucheSpezifikation.mitFiltern(
+                        aktivierbarkeitsFilter,
                         bereiche,
                         postleitzahlen,
                         effektiveSportart,
                         nurAktivierbare,
-                        erkennung.freitext()),
-                PageRequest.of(seite, SEITENGROESSE, Sort.by(Sort.Direction.DESC, "createdAt")));
+                        erkennung.freitext());
 
-        List<UUID> paketIds = paketSeite.getContent().stream().map(SponsoringPaket::getId).toList();
+        Page<SponsoringPaket> paketSeite = pakete.findAll(
+                spezifikation,
+                PageRequest.of(seite, SEITENGROESSE, Sort.by(Sort.Direction.DESC, "createdAt")));
+        List<SponsoringPaket> paketTreffer = paketSeite.getContent();
+        long anzahlTreffer = paketSeite.getTotalElements();
+
+        List<UUID> paketIds = paketTreffer.stream().map(SponsoringPaket::getId).toList();
         Map<UUID, List<GegenleistungView>> aktiveGegenleistungen = gegenleistungen.findeAktiveNachPaketen(paketIds);
-        List<PaketsucheTreffer> treffer = paketSeite.getContent().stream()
+        List<PaketsucheTreffer> treffer = paketTreffer.stream()
                 .map(paket -> treffer(paket, erlaubteRegionen, aktiveGegenleistungen))
                 .toList();
         List<PaketsucheFilterChip> filter = erkennteFilter(erkennung, sportart);
+        int anzahlSeiten = anzahlTreffer == 0
+                ? 0
+                : Math.toIntExact((anzahlTreffer - 1) / SEITENGROESSE + 1);
 
         return new PaketsucheSeite(
                 treffer,
@@ -100,8 +113,8 @@ public class PaketsucheService {
                 effektiveSportart,
                 nurAktivierbare,
                 seite,
-                paketSeite.getTotalPages(),
-                paketSeite.getTotalElements());
+                anzahlSeiten,
+                anzahlTreffer);
     }
 
     private void pruefeSponsorzugriff(String email) {

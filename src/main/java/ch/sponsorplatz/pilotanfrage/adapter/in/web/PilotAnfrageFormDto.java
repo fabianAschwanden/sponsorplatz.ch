@@ -1,6 +1,6 @@
 package ch.sponsorplatz.pilotanfrage.adapter.in.web;
 
-import ch.sponsorplatz.gegenleistung.domain.GegenleistungCode;
+import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketAnwendung;
 import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageEingabe;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageBereich;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageRolle;
@@ -106,7 +106,7 @@ public class PilotAnfrageFormDto {
     @AssertTrue(message = "{pilot.validierung.auswahl}")
     public boolean isAuswahlenGueltig() {
         return gegenleistungen != null && interessen != null
-                && gegenleistungen.stream().allMatch(GegenleistungCode::istBekannt)
+                && gegenleistungen.stream().allMatch(GegenleistungPaketAnwendung::istBekannterTypCode)
                 && interessen.stream().allMatch(INTERESSEN_CODES::contains);
     }
 

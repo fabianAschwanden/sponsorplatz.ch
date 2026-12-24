@@ -1,7 +1,7 @@
 package ch.sponsorplatz.projekt;
 
 import ch.sponsorplatz.gegenleistung.application.GegenleistungEingabe;
-import ch.sponsorplatz.gegenleistung.domain.GegenleistungCode;
+import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketAnwendung;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -100,7 +100,7 @@ public class SponsoringPaketFormDto {
                 ? List.of()
                 : Arrays.stream(entwurf.gegenleistungen().split(","))
                         .map(String::trim)
-                        .filter(GegenleistungCode::istBekannt)
+                        .filter(GegenleistungPaketAnwendung::istBekannterTypCode)
                         .map(code -> new GegenleistungFormDto(code, null, null, null))
                         .toList();
         form.setGegenleistungenListe(new ArrayList<>(gegenleistungen));

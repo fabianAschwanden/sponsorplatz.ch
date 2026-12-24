@@ -67,14 +67,14 @@ final class HexagonRegeln {
 
     /**
      * {@code application} hängt nur von {@code domain} und {@code application} ab. Erlaubt sind zusätzlich die
-     * Stereotypen und die Transaktions-Annotation von Spring, {@code jakarta.annotation} und SLF4J, entsprechend den
-     * im UriNet Archiv erlaubten Gegenstücken von Quarkus.
+     * Stereotypen und die Transaktions-Annotation von Spring, {@code jakarta.annotation}, Criteria-Typen als
+     * anwendungsseitiger Filter-Port und SLF4J.
      */
     ArchRule applicationNurDomain() {
         return classes().that().resideInAnyPackage(schicht("application"))
                 .should().onlyDependOnClassesThat().resideInAnyPackage(mit(schichten("domain", "application"), "java..",
                         "org.springframework.stereotype..", "org.springframework.transaction.annotation..",
-                        "jakarta.annotation..", "org.slf4j.."))
+                        "jakarta.annotation..", "jakarta.persistence.criteria..", "org.slf4j.."))
                 .allowEmptyShould(true)
                 .because("application hängt nur von domain ab (tech.md Regel 13, structure.md)");
     }

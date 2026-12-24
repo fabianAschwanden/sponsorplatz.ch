@@ -2,7 +2,6 @@ package ch.sponsorplatz.projekt;
 
 import ch.sponsorplatz.gegenleistung.application.GegenleistungView;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketUebersicht;
-import ch.sponsorplatz.gegenleistung.domain.GegenleistungPaket;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -55,10 +54,6 @@ public record SponsoringPaketView(
     }
 
     private static GegenleistungPaketUebersicht uebersicht(List<GegenleistungView> gegenleistungen) {
-        List<GegenleistungView> kopie = List.copyOf(gegenleistungen);
-        var aktivierbarkeit = GegenleistungPaket.berechneAktivierbarkeit(
-                kopie.stream().map(GegenleistungView::aktiv).toList());
-        return new GegenleistungPaketUebersicht(kopie, aktivierbarkeit.aktiveAnzahl(),
-                aktivierbarkeit.passiveAnzahl(), aktivierbarkeit.aktivierbar());
+        return GegenleistungPaketUebersicht.aus(gegenleistungen);
     }
 }

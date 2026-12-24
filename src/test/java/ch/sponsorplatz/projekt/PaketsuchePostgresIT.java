@@ -179,14 +179,30 @@ class PaketsuchePostgresIT {
             gegenleistungen.speichere(paket.getId(),
                     List.of(new GegenleistungEingabe("stand", 20, null, "Am Beispielanlass")));
         }
+        for (int nummer = 0; nummer < 4; nummer++) {
+            SponsoringPaket paket = erstellePaket(projekt, "Beispielpaket passiv " + nummer);
+            gegenleistungen.speichere(paket.getId(),
+                    List.of(new GegenleistungEingabe("bande", 20, null, "Während der Beispielsaison")));
+        }
 
         PaketsucheSeite erste = paketsuche.suche(sponsorEmail, null, "pilot", null, true, 0);
         PaketsucheSeite zweite = paketsuche.suche(sponsorEmail, null, "pilot", null, true, 1);
+        PaketsucheSeite alle = paketsuche.suche(sponsorEmail, null, "pilot", null, false, 0);
+        PaketsucheSeite nurPassiveOhneFilter = paketsuche.suche(
+                sponsorEmail, "Logo", "pilot", null, false, 0);
+        PaketsucheSeite nurPassiveMitFilter = paketsuche.suche(
+                sponsorEmail, "Logo", "pilot", null, true, 0);
 
         assertThat(erste.treffer()).hasSize(20);
         assertThat(erste.hatNaechsteSeite()).isTrue();
+        assertThat(erste.anzahlTreffer()).isEqualTo(21);
         assertThat(zweite.treffer()).hasSize(1);
         assertThat(zweite.hatVorherigeSeite()).isTrue();
+        assertThat(zweite.anzahlTreffer()).isEqualTo(21);
+        assertThat(alle.anzahlTreffer()).isEqualTo(26);
+        assertThat(nurPassiveOhneFilter.treffer()).hasSize(1);
+        assertThat(nurPassiveMitFilter.treffer()).isEmpty();
+        assertThat(nurPassiveMitFilter.anzahlTreffer()).isZero();
     }
 
     private AppUser speichereBenutzer(String email, PlatformRolle rolle) {

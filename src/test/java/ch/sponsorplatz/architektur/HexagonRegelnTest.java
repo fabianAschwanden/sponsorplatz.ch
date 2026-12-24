@@ -64,6 +64,15 @@ class HexagonRegelnTest {
             .should().dependOnClassesThat().resideInAPackage("ch.sponsorplatz.gegenleistung..")
             .because("Nur der Engagement-Ausgangsadapter kopiert Gegenleistungen über seinen Port");
 
+    @ArchTest
+    static final ArchRule fremdePaketeNutzenNurGegenleistungApplication = noClasses()
+            .that().resideOutsideOfPackage("ch.sponsorplatz.gegenleistung..")
+            .should().dependOnClassesThat().resideInAnyPackage(
+                    "ch.sponsorplatz.gegenleistung.adapter..",
+                    "ch.sponsorplatz.gegenleistung.domain..")
+            .allowEmptyShould(true)
+            .because("Fremde Fachbereiche nutzen Gegenleistungen ausschliesslich über application-Ports");
+
     /** Die Liste hier und die Tabelle in structure.md nennen dieselben Fachbereiche. */
     @Test
     void fachbereicheStehenInStructureMd() throws IOException {
