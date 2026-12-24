@@ -89,6 +89,7 @@ public class PilotAnfrageFormDto {
     private boolean einwilligung;
     private boolean updates;
     private String homepage;
+    private String einladungToken;
 
     @AssertTrue(message = "{pilot.validierung.bereich}")
     public boolean isBereichOderSponsorArtGueltig() {
@@ -184,4 +185,6 @@ public class PilotAnfrageFormDto {
     public void setUpdates(boolean updates) { this.updates = updates; }
     public String getHomepage() { return homepage; }
     public void setHomepage(String homepage) { this.homepage = homepage; }
+    public String getEinladungToken() { return einladungToken; }
+    public void setEinladungToken(String einladungToken) { this.einladungToken = einladungToken; }
 }

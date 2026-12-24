@@ -73,7 +73,7 @@ Nachweis wie in Spec 01, `tasks.md`.
   - _Anforderungen: 11.1, 11.2, 11.3_
   - _Abhängig von: 5.1_
 
-- [ ] 5.5 Vereine einladen [Backend] [Frontend]
+- [x] 5.5 Vereine einladen [Backend] [Frontend]
   - Die Einladung führt in die Pilot-Anfrage.
   - _Anforderungen: 12.1, 12.2_
   - _Abhängig von: 2.5_

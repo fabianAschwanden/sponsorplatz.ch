@@ -19,6 +19,9 @@
         <p th:if="${markeVorgemerkt}" th:text="#{pilot.bestaetigung.markeVorgemerkt}">
             Das Interesse ist vorgemerkt. Ein Zugang für Marken ist derzeit noch nicht freigeschaltet.
         </p>
+        <p th:if="${einladungUngueltig}" th:text="#{pilot.bestaetigung.einladungUngueltig}">
+            Die Einladung war nicht mehr gültig. Eure Anfrage wurde ohne Bezug zum Sponsor gespeichert.
+        </p>
         <a class="btn btn-primary" th:href="@{/}" th:text="#{pilot.zurStartseite}">Zur Startseite</a>
     </section>
 </main>

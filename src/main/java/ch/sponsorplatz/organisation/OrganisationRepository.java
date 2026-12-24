@@ -1,6 +1,7 @@
 package ch.sponsorplatz.organisation;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -8,6 +9,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import jakarta.persistence.LockModeType;
 
 public interface OrganisationRepository extends JpaRepository<Organisation, UUID> {
 
@@ -21,6 +23,11 @@ public interface OrganisationRepository extends JpaRepository<Organisation, UUID
      */
     @Query("SELECT o FROM Organisation o LEFT JOIN FETCH o.uebergeordneteOrg WHERE o.slug = :slug")
     Optional<Organisation> findBySlug(@Param("slug") String slug);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT o FROM Organisation o WHERE o.id = :id")
+    Optional<Organisation> findeNachIdFuerUpdate(@Param("id") UUID id);
+
     @Query("""
             SELECT o FROM Organisation o
             WHERE o.slug = :slug AND o.status IN :stati

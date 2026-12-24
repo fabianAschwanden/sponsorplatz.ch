@@ -1,6 +1,8 @@
 package ch.sponsorplatz.pilotanfrage.adapter.in.web;
 
 import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageService;
+import ch.sponsorplatz.pilotanfrage.application.PilotEinladungFormView;
+import ch.sponsorplatz.pilotanfrage.application.PilotEinladungService;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageBereich;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageRolle;
 import ch.sponsorplatz.pilotanfrage.domain.PilotEinwilligungstext;
@@ -27,15 +29,19 @@ public class PilotAnfrageController {
 
     private static final String FORMULAR = "pilotanfrage/formular";
     private final PilotAnfrageService pilotAnfrageService;
+    private final PilotEinladungService pilotEinladungService;
 
-    public PilotAnfrageController(PilotAnfrageService pilotAnfrageService) {
+    public PilotAnfrageController(
+            PilotAnfrageService pilotAnfrageService, PilotEinladungService pilotEinladungService) {
         this.pilotAnfrageService = pilotAnfrageService;
+        this.pilotEinladungService = pilotEinladungService;
     }
 
     @GetMapping
     public String formular(
             @RequestParam(required = false) String rolle,
             @RequestParam(required = false) String name,
+            @RequestParam(required = false) String einladung,
             Model model) {
         erzwingeDeutsch();
         if (!model.containsAttribute("pilotForm")) {
@@ -44,6 +50,16 @@ public class PilotAnfrageController {
                 form.setRolle(PilotAnfrageRolle.SPONSOR);
             }
             form.setOrganisationsName(name == null ? null : name.substring(0, Math.min(name.length(), 150)));
+            PilotEinladungFormView einladungsView = pilotEinladungService.ladeFormular(einladung);
+            if (einladungsView.gueltig()) {
+                form.setOrganisationsName(einladungsView.vereinsName());
+                form.setEmail(einladungsView.email());
+                form.setEinladungToken(einladungsView.token());
+                model.addAttribute("einladungSponsorName", einladungsView.sponsorName());
+                model.addAttribute("einladungNachricht", einladungsView.nachricht());
+            } else if (einladung != null && !einladung.isBlank()) {
+                model.addAttribute("einladungUngueltig", true);
+            }
             model.addAttribute("pilotForm", form);
         }
         fuegeFormularModelHinzu((PilotAnfrageFormDto) model.getAttribute("pilotForm"), model);
@@ -68,10 +84,14 @@ public class PilotAnfrageController {
         if (binding.hasErrors()) {
             return formularMitEinwilligungstexten(form, model);
         }
-        var ergebnis = pilotAnfrageService.speichereMitRueckmeldung(form.zuEingabe(), request.getRemoteAddr());
+        var ergebnis = pilotAnfrageService.speichereMitRueckmeldung(
+                form.zuEingabe(), request.getRemoteAddr(), form.getEinladungToken());
         if (!ergebnis.gespeichert()) {
             response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
             return "shared/formular-drosselung";
+        }
+        if (ergebnis.einladungUngueltig()) {
+            return "redirect:/pilot/bestaetigung?einladungUngueltig=true";
         }
         return ergebnis.markeVorgemerkt()
                 ? "redirect:/pilot/bestaetigung?markeVorgemerkt=true"
@@ -86,6 +106,16 @@ public class PilotAnfrageController {
         model.addAttribute("einwilligungHinweis", PilotEinwilligungstext.hinweis());
         model.addAttribute("bereiche", PilotAnfrageBereich.values());
         model.addAttribute("sponsorArten", PilotSponsorArt.values());
+        String token = form.getEinladungToken();
+        if (token != null && !token.isBlank()) {
+            PilotEinladungFormView einladungsView = pilotEinladungService.ladeFormular(token);
+            if (einladungsView.gueltig()) {
+                model.addAttribute("einladungSponsorName", einladungsView.sponsorName());
+                model.addAttribute("einladungNachricht", einladungsView.nachricht());
+            } else {
+                model.addAttribute("einladungUngueltig", true);
+            }
+        }
     }
 
     private String formularMitEinwilligungstexten(PilotAnfrageFormDto form, Model model) {
@@ -94,9 +124,13 @@ public class PilotAnfrageController {
     }
 
     @GetMapping("/bestaetigung")
-    public String bestaetigung(@RequestParam(defaultValue = "false") boolean markeVorgemerkt, Model model) {
+    public String bestaetigung(
+            @RequestParam(defaultValue = "false") boolean markeVorgemerkt,
+            @RequestParam(defaultValue = "false") boolean einladungUngueltig,
+            Model model) {
         erzwingeDeutsch();
         model.addAttribute("markeVorgemerkt", markeVorgemerkt);
+        model.addAttribute("einladungUngueltig", einladungUngueltig);
         return "pilotanfrage/bestaetigung";
     }
 

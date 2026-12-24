@@ -5,14 +5,18 @@ import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageBereich;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageRolle;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageStatus;
 import ch.sponsorplatz.pilotanfrage.domain.PilotSponsorArt;
+import ch.sponsorplatz.organisation.Organisation;
 import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageVerwaltungView;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
@@ -110,6 +114,10 @@ public class PilotAnfrageEntity {
     @Column(name = "einwilligung_id")
     private UUID einwilligungId;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "eingeladen_von_sponsor_org_id")
+    private Organisation eingeladenVonSponsor;
+
     protected PilotAnfrageEntity() {
     }
 
@@ -154,13 +162,19 @@ public class PilotAnfrageEntity {
                 paketname, gegenleistungen, mitgliederzahl, naechsterAnlass, interessen, zielgruppe,
                 marktgebiet, programme, uid, funktion, telefon, updates, eingereichtAm, aktualisiertAm);
         return new PilotAnfrageVerwaltungView(
-                id, anfrage, PilotAnfrageStatus.valueOf(status), ablehnungsgrund, organisationId);
+                id, anfrage, PilotAnfrageStatus.valueOf(status), ablehnungsgrund, organisationId,
+                eingeladenVonSponsor == null ? null : eingeladenVonSponsor.getId(),
+                eingeladenVonSponsor == null ? null : eingeladenVonSponsor.getName());
     }
 
     public void speichereEntscheid(PilotAnfrageStatus neuerStatus, String grund, UUID neueOrganisationId) {
         status = neuerStatus.name();
         ablehnungsgrund = grund;
         organisationId = neueOrganisationId;
+    }
+
+    public void setzeEinladendenSponsor(Organisation sponsor) {
+        eingeladenVonSponsor = sponsor;
     }
 
     private String leerZuNull(String wert) {

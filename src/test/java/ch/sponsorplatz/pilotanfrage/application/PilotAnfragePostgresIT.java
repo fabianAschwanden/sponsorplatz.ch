@@ -9,8 +9,12 @@ import ch.sponsorplatz.benutzer.PlatformRolle;
 import ch.sponsorplatz.einladung.EinladungRepository;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungEingabe;
 import ch.sponsorplatz.organisation.OrgStatus;
+import ch.sponsorplatz.organisation.OrgTyp;
 import ch.sponsorplatz.organisation.MitgliedschaftService;
+import ch.sponsorplatz.organisation.Organisation;
+import ch.sponsorplatz.organisation.OrganisationRepository;
 import ch.sponsorplatz.organisation.Rolle;
+import ch.sponsorplatz.organisation.SponsorBranche;
 import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageVerwaltungService;
 import ch.sponsorplatz.projekt.ProjektService;
 import ch.sponsorplatz.projekt.SponsoringPaketService;
@@ -34,8 +38,10 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.awaitility.Awaitility;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -72,6 +78,7 @@ class PilotAnfragePostgresIT {
     }
 
     @Autowired private PilotAnfrageService pilotAnfrageService;
+    @Autowired private PilotEinladungService pilotEinladungService;
     @Autowired private PilotAnfrageVerwaltungService verwaltungService;
     @Autowired private PilotPaketEntwurfService paketEntwurfService;
     @Autowired private ProjektService projektService;
@@ -80,6 +87,7 @@ class PilotAnfragePostgresIT {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private PlatformTransactionManager transactionManager;
     @Autowired private AppUserRepository appUserRepository;
+    @Autowired private OrganisationRepository organisationRepository;
     @Autowired private EinladungRepository einladungRepository;
     @Autowired private MitgliedschaftService mitgliedschaftService;
     @Autowired private MutableClock clock;
@@ -89,6 +97,7 @@ class PilotAnfragePostgresIT {
     @BeforeEach
     void setzeDatenbankUndUhrZurueck() {
         jdbc.update("delete from paket_entwurf");
+        jdbc.update("delete from pilot_einladung");
         jdbc.update("delete from pilot_anfrage");
         jdbc.update("delete from einwilligung");
         jdbc.update("delete from formular_drosselung");
@@ -124,6 +133,100 @@ class PilotAnfragePostgresIT {
                         + "where e.bezug_art = 'PILOT_ANFRAGE' and p.email = ?",
                 Integer.class, "pilot-postgres@example.test"))
                 .isEqualTo(3);
+    }
+
+    @Test
+    void einladungWirdImPostgresGespeichertUndEinmaligMitEinwilligungVerknuepft() {
+        TestSponsor sponsor = neuerSponsor();
+        String kontaktEmail = "eingeladen-" + UUID.randomUUID() + "@example.test";
+        pilotEinladungService.erstelle(sponsor.id(), sponsor.email(),
+                new PilotEinladungEingabe("Eingeladener Beispielverein", kontaktEmail, "Willkommen"));
+
+        org.mockito.ArgumentCaptor<String> mailText = org.mockito.ArgumentCaptor.forClass(String.class);
+        Awaitility.await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
+                verify(mailVersand).sendePlain(eq(kontaktEmail), anyString(), anyString()));
+        verify(mailVersand).sendePlain(eq(kontaktEmail), anyString(), mailText.capture());
+        assertThat(mailText.getValue()).contains("/pilot?einladung=").doesNotContain(kontaktEmail, "Willkommen");
+        String token = java.util.regex.Pattern.compile("/pilot\\?einladung=([A-Za-z0-9_-]+)")
+                .matcher(mailText.getValue())
+                .results()
+                .findFirst()
+                .orElseThrow()
+                .group(1);
+        String gespeicherterHash = jdbc.queryForObject(
+                "select token_hash from pilot_einladung", String.class);
+        assertThat(gespeicherterHash).hasSize(64).isNotEqualTo(token);
+        assertThat(pilotEinladungService.ladeFormular(token)).satisfies(view -> {
+            assertThat(view.gueltig()).isTrue();
+            assertThat(view.vereinsName()).isEqualTo("Eingeladener Beispielverein");
+            assertThat(view.email()).isEqualTo(kontaktEmail);
+            assertThat(view.sponsorName()).isEqualTo("Beispielsponsor");
+        });
+
+        assertThat(pilotAnfrageService.speichereMitRueckmeldung(
+                eingabe(kontaktEmail, "Eingeladener Beispielverein"), "198.51.100.71", token).gespeichert())
+                .isTrue();
+        UUID anfrageId = jdbc.queryForObject(
+                "select id from pilot_anfrage where email = ?", UUID.class, kontaktEmail);
+        assertThat(jdbc.queryForObject(
+                "select eingeladen_von_sponsor_org_id from pilot_anfrage where id = ?", UUID.class, anfrageId))
+                .isEqualTo(sponsor.id());
+        assertThat(jdbc.queryForObject(
+                "select status from pilot_anfrage where id = ?", String.class, anfrageId)).isEqualTo("NEU");
+        assertThat(jdbc.queryForObject(
+                "select count(*) from einwilligung where bezug_art = 'PILOT_ANFRAGE' and bezug_id = ?",
+                Integer.class, anfrageId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "select email from pilot_einladung", String.class)).isNull();
+        assertThat(jdbc.queryForObject(
+                "select token_hash from pilot_einladung", String.class)).isNull();
+        assertThat(jdbc.queryForObject(
+                "select status from pilot_einladung", String.class)).isEqualTo("ANGENOMMEN");
+
+        String erneutEingereichteEmail = "erneut-" + UUID.randomUUID() + "@example.test";
+        PilotAnfrageSpeicherErgebnis wiederholung = pilotAnfrageService.speichereMitRueckmeldung(
+                eingabe(erneutEingereichteEmail, "Unverbundener Beispielverein"),
+                "198.51.100.73", token);
+        assertThat(wiederholung.gespeichert()).isTrue();
+        assertThat(wiederholung.einladungUngueltig()).isTrue();
+        assertThat(jdbc.queryForObject(
+                "select eingeladen_von_sponsor_org_id from pilot_anfrage where email = ?",
+                UUID.class, erneutEingereichteEmail)).isNull();
+
+        UUID adminId = neuerAdmin();
+        assertThat(verwaltungService.findeAlle(adminId, null))
+                .anySatisfy(view -> assertThat(view.eingeladenVonSponsorName()).isEqualTo("Beispielsponsor"));
+    }
+
+    @Test
+    void abgelaufenerEinladungstokenErstelltEineNormalePilotAnfrageOhneSponsorbezug() {
+        TestSponsor sponsor = neuerSponsor();
+        String email = "abgelaufen-" + UUID.randomUUID() + "@example.test";
+        pilotEinladungService.erstelle(sponsor.id(), sponsor.email(),
+                new PilotEinladungEingabe("Beispielverein abgelaufen", email, null));
+        org.mockito.ArgumentCaptor<String> mailText = org.mockito.ArgumentCaptor.forClass(String.class);
+        Awaitility.await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
+                verify(mailVersand).sendePlain(eq(email), anyString(), anyString()));
+        verify(mailVersand).sendePlain(eq(email), anyString(), mailText.capture());
+        String token = java.util.regex.Pattern.compile("/pilot\\?einladung=([A-Za-z0-9_-]+)")
+                .matcher(mailText.getValue())
+                .results()
+                .findFirst()
+                .orElseThrow()
+                .group(1);
+
+        clock.setInstant(START.plusSeconds(31L * 24 * 60 * 60));
+        PilotAnfrageSpeicherErgebnis ergebnis = pilotAnfrageService.speichereMitRueckmeldung(
+                eingabe(email, "Beispielverein abgelaufen"), "198.51.100.72", token);
+
+        assertThat(ergebnis.gespeichert()).isTrue();
+        assertThat(ergebnis.einladungUngueltig()).isTrue();
+        assertThat(jdbc.queryForObject(
+                "select eingeladen_von_sponsor_org_id from pilot_anfrage where email = ?", UUID.class, email))
+                .isNull();
+        assertThat(jdbc.queryForObject("select email from pilot_einladung", String.class)).isNull();
+        assertThat(jdbc.queryForObject("select token_hash from pilot_einladung", String.class)).isNull();
+        assertThat(jdbc.queryForObject("select status from pilot_einladung", String.class)).isEqualTo("ABGELAUFEN");
     }
 
     @Test
@@ -455,6 +558,28 @@ class PilotAnfragePostgresIT {
         admin.setPasswortHash("test-hash");
         admin.setPlatformRolle(PlatformRolle.PLATFORM_ADMIN);
         return appUserRepository.saveAndFlush(admin).getId();
+    }
+
+    private TestSponsor neuerSponsor() {
+        AppUser sponsor = new AppUser();
+        sponsor.setEmail("sponsor-" + UUID.randomUUID() + "@example.test");
+        sponsor.setAnzeigename("Beispielsponsor");
+        sponsor.setPasswortHash("test-hash");
+        sponsor = appUserRepository.saveAndFlush(sponsor);
+
+        Organisation organisation = new Organisation();
+        organisation.setName("Beispielsponsor");
+        organisation.setSlug("beispielsponsor-" + UUID.randomUUID());
+        organisation.setTyp(OrgTyp.UNTERNEHMEN);
+        organisation.setSponsorBranche(SponsorBranche.VERSICHERUNG);
+        organisation.setStatus(OrgStatus.VERIFIED);
+        organisation = organisationRepository.saveAndFlush(organisation);
+        mitgliedschaftService.fuegeHinzu(
+                organisation.getId(), sponsor.getId(), Rolle.ORG_EDITOR, null);
+        return new TestSponsor(organisation.getId(), sponsor.getEmail());
+    }
+
+    private record TestSponsor(UUID id, String email) {
     }
 
     @TestConfiguration(proxyBeanMethods = false)

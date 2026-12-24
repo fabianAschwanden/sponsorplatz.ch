@@ -125,7 +125,8 @@ public class PilotAnfrageVerwaltungService {
         return findeBestehendeMarke(view)
                 .map(marke -> new PilotAnfrageVerwaltungView(
                         view.id(), view.anfrage(), view.status(), view.ablehnungsgrund(), view.organisationId(),
-                        marke.name(), marke.hatMitglieder()))
+                        marke.name(), marke.hatMitglieder(),
+                        view.eingeladenVonSponsorId(), view.eingeladenVonSponsorName()))
                 .orElse(view);
     }
 
