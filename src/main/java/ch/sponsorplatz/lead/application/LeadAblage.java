@@ -1,7 +1,9 @@
 package ch.sponsorplatz.lead.application;
 
 import ch.sponsorplatz.lead.domain.Lead;
+import ch.sponsorplatz.lead.domain.LeadStatusAenderung;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -13,6 +15,12 @@ public interface LeadAblage {
     List<LeadUebersicht> findeFuerOrganisation(UUID organisationId);
 
     Optional<LeadWiderrufDaten> findeUndSperreNachWiderrufsTokenHash(String tokenHash);
+
+    Optional<LeadStatusAenderung> findeUndSperreStatus(UUID organisationId, UUID leadId);
+
+    void speichereStatus(UUID leadId, LeadStatusAenderung status);
+
+    int loescheNeueKontakteVor(Instant stichtag);
 
     void loesche(LeadWiderrufDaten lead);
 }

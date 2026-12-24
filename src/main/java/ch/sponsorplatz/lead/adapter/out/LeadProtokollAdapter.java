@@ -21,4 +21,17 @@ public class LeadProtokollAdapter implements LeadProtokollPort {
         auditService.protokolliereInLaufenderTransaktion(
                 AuditAktion.KONTAKT_WIDERRUFEN, "LEAD", null, leadId, "Lead", null);
     }
+
+    @Override
+    public void kontaktStatusGeaendert(UUID leadId) {
+        auditService.protokolliereInLaufenderTransaktion(
+                AuditAktion.KONTAKT_STATUS_GEAENDERT, "LEAD", null, leadId, "Lead", null);
+    }
+
+    @Override
+    public void abgelaufeneKontakteGeloescht(int anzahl) {
+        auditService.protokolliereInLaufenderTransaktion(
+                AuditAktion.KONTAKTE_ABGELAUFEN_GELOESCHT, "LEAD", null, null, "Lead",
+                Integer.toString(anzahl));
+    }
 }

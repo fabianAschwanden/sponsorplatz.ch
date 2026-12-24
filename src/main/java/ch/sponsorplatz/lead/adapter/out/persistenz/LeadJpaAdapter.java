@@ -4,9 +4,12 @@ import ch.sponsorplatz.lead.application.LeadAblage;
 import ch.sponsorplatz.lead.application.LeadWiderrufDaten;
 import ch.sponsorplatz.lead.application.LeadUebersicht;
 import ch.sponsorplatz.lead.domain.Lead;
+import ch.sponsorplatz.lead.domain.LeadStatus;
+import ch.sponsorplatz.lead.domain.LeadStatusAenderung;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -44,6 +47,32 @@ public class LeadJpaAdapter implements LeadAblage {
     public Optional<LeadWiderrufDaten> findeUndSperreNachWiderrufsTokenHash(String tokenHash) {
         return leads.findeUndSperreNachWiderrufsTokenHash(tokenHash)
                 .map(lead -> new LeadWiderrufDaten(lead.id(), lead.einwilligungId()));
+    }
+
+    @Override
+    @Transactional
+    public Optional<LeadStatusAenderung> findeUndSperreStatus(UUID organisationId, UUID leadId) {
+        return leads.findeUndSperreStatus(organisationId, leadId).map(LeadEntity::statusAenderung);
+    }
+
+    @Override
+    @Transactional
+    public void speichereStatus(UUID leadId, LeadStatusAenderung status) {
+        LeadEntity lead = leads.findById(leadId)
+                .orElseThrow(() -> new IllegalStateException("Kontakt wurde während der Änderung entfernt."));
+        lead.setzeStatus(status);
+        leads.save(lead);
+    }
+
+    @Override
+    @Transactional
+    public int loescheNeueKontakteVor(Instant stichtag) {
+        List<LeadEntity> abgelaufeneKontakte =
+                leads.findeUndSperreNeueKontakteVor(LeadStatus.NEU, stichtag);
+        for (LeadEntity lead : abgelaufeneKontakte) {
+            loesche(new LeadWiderrufDaten(lead.id(), lead.einwilligungId()));
+        }
+        return abgelaufeneKontakte.size();
     }
 
     @Override

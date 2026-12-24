@@ -10,7 +10,7 @@ Nachweis wie in Spec 01, `tasks.md`. Die Aufgabe 4.8 des Plans ist geteilt: 4.8a
   - _Abhängig von: Spec 03: 2.5_
 
 ## Welle 7 — Stufe 3: Wirkung
-- [ ] 7.1 Kontakte nachführen [Backend] [Frontend]
+- [x] 7.1 Kontakte nachführen [Backend] [Frontend]
   - Status Beratung und Kunde; Aufbewahrungsfrist.
   - _Anforderungen: 1.3_
   - _Abhängig von: 4.8b_

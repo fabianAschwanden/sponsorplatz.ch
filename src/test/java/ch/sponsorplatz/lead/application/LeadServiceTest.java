@@ -2,6 +2,8 @@ package ch.sponsorplatz.lead.application;
 
 import ch.sponsorplatz.lead.domain.LeadQuelle;
 import ch.sponsorplatz.lead.domain.Lead;
+import ch.sponsorplatz.lead.domain.LeadStatus;
+import ch.sponsorplatz.lead.domain.LeadStatusAenderung;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -70,13 +72,43 @@ class LeadServiceTest {
     @Test
     void mitgliedErhaeltNurDieKontakteDerBesitzendenOrganisation() {
         var lead = new LeadUebersicht(UUID.randomUUID(), LeadQuelle.EMPFEHLUNG, "VEREIN", UUID.randomUUID(),
-                "Beispiel", "Kontakt", null, "kontakt@example.test", Instant.EPOCH);
+                "Beispiel", "Kontakt", null, "kontakt@example.test", Instant.EPOCH, LeadStatus.NEU, Instant.EPOCH);
         when(organisationen.findeIdNachSlug("beispielverein")).thenReturn(Optional.of(ORGANISATION_ID));
         when(organisationen.istDirektesMitglied("mitglied@example.test", ORGANISATION_ID)).thenReturn(true);
         when(ablage.findeFuerOrganisation(ORGANISATION_ID)).thenReturn(List.of(lead));
 
         assertThat(service.findeFuerOrganisation("beispielverein", "mitglied@example.test"))
                 .containsExactly(lead);
+    }
+
+    @Test
+    void besitzendeOrganisationKannStatusAendernUndProtokollieren() {
+        UUID leadId = UUID.randomUUID();
+        Instant geaendertAm = Instant.parse("2026-12-24T10:00:00Z");
+        when(organisationen.findeIdNachSlug("beispielverein")).thenReturn(Optional.of(ORGANISATION_ID));
+        when(organisationen.istMitgliedMitBearbeitungsrecht("editor@example.test", ORGANISATION_ID))
+                .thenReturn(true);
+        when(ablage.findeUndSperreStatus(ORGANISATION_ID, leadId))
+                .thenReturn(Optional.of(new LeadStatusAenderung(LeadStatus.NEU, Instant.EPOCH)));
+
+        service.aktualisiereStatus("beispielverein", "editor@example.test", leadId, LeadStatus.BERATUNG);
+
+        verify(ablage).speichereStatus(
+                leadId, new LeadStatusAenderung(LeadStatus.BERATUNG, geaendertAm));
+        verify(protokoll).kontaktStatusGeaendert(leadId);
+    }
+
+    @Test
+    void mitgliedOhneBearbeitungsrechtErhaelt404UndKeinKontaktWirdGelesen() {
+        UUID leadId = UUID.randomUUID();
+        when(organisationen.findeIdNachSlug("beispielverein")).thenReturn(Optional.of(ORGANISATION_ID));
+        when(organisationen.istMitgliedMitBearbeitungsrecht("viewer@example.test", ORGANISATION_ID))
+                .thenReturn(false);
+
+        assertThatThrownBy(() ->
+                service.aktualisiereStatus("beispielverein", "viewer@example.test", leadId, LeadStatus.BERATUNG))
+                .isInstanceOf(LeadNichtGefundenException.class);
+        verify(ablage, never()).findeUndSperreStatus(ORGANISATION_ID, leadId);
     }
 
     @Test

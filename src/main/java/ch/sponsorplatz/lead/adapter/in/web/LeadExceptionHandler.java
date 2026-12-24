@@ -1,6 +1,7 @@
 package ch.sponsorplatz.lead.adapter.in.web;
 
 import ch.sponsorplatz.lead.application.LeadFunktionDeaktiviertException;
+import ch.sponsorplatz.lead.application.LeadNichtGefundenException;
 import ch.sponsorplatz.lead.application.LeadZugriffVerweigertException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -22,6 +23,11 @@ public class LeadExceptionHandler {
     @ExceptionHandler(LeadFunktionDeaktiviertException.class)
     public ModelAndView handleFunktionDeaktiviert() {
         return fehler(HttpStatus.NOT_FOUND, "Nicht gefunden", "Diese Seite ist nicht verfügbar.");
+    }
+
+    @ExceptionHandler(LeadNichtGefundenException.class)
+    public ModelAndView handleNichtGefunden() {
+        return fehler(HttpStatus.NOT_FOUND, "Nicht gefunden", "Dieser Kontakt ist nicht verfügbar.");
     }
 
     private ModelAndView fehler(HttpStatus status, String titel, String meldung) {

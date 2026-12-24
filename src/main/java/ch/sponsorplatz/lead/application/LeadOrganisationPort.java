@@ -8,4 +8,6 @@ public interface LeadOrganisationPort {
     Optional<UUID> findeIdNachSlug(String slug);
 
     boolean istDirektesMitglied(String email, UUID organisationId);
+
+    boolean istMitgliedMitBearbeitungsrecht(String email, UUID organisationId);
 }

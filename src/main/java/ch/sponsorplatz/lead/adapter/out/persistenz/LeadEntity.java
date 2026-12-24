@@ -3,6 +3,8 @@ package ch.sponsorplatz.lead.adapter.out.persistenz;
 import ch.sponsorplatz.lead.application.LeadUebersicht;
 import ch.sponsorplatz.lead.domain.Lead;
 import ch.sponsorplatz.lead.domain.LeadQuelle;
+import ch.sponsorplatz.lead.domain.LeadStatus;
+import ch.sponsorplatz.lead.domain.LeadStatusAenderung;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -51,6 +53,13 @@ public class LeadEntity {
     @Column(name = "erstellt_am", nullable = false)
     private Instant erstelltAm;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
+    private LeadStatus status;
+
+    @Column(name = "status_geaendert_am", nullable = false)
+    private Instant statusGeaendertAm;
+
     @Column(name = "widerrufs_token_hash", nullable = false, length = 64)
     private String widerrufsTokenHash;
 
@@ -69,12 +78,24 @@ public class LeadEntity {
         email = lead.email();
         this.einwilligungId = einwilligungId;
         erstelltAm = lead.erstelltAm();
+        status = LeadStatus.NEU;
+        statusGeaendertAm = lead.erstelltAm();
         widerrufsTokenHash = lead.widerrufsTokenHash();
     }
 
     LeadUebersicht uebersicht() {
         return new LeadUebersicht(
-                id, quelle, bezugArt, bezugId, vorname, nachname, telefon, email, erstelltAm);
+                id, quelle, bezugArt, bezugId, vorname, nachname, telefon, email, erstelltAm,
+                status, statusGeaendertAm);
+    }
+
+    LeadStatusAenderung statusAenderung() {
+        return new LeadStatusAenderung(status, statusGeaendertAm);
+    }
+
+    void setzeStatus(LeadStatusAenderung statusAenderung) {
+        status = statusAenderung.status();
+        statusGeaendertAm = statusAenderung.geaendertAm();
     }
 
     UUID id() {
