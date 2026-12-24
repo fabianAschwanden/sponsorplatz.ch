@@ -1,0 +1,89 @@
+package ch.sponsorplatz.lead.application;
+
+import ch.sponsorplatz.lead.domain.LeadQuelle;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class LeadServiceTest {
+
+    private static final UUID ORGANISATION_ID = UUID.randomUUID();
+
+    private LeadAblage ablage;
+    private LeadOrganisationPort organisationen;
+    private LeadProtokollPort protokoll;
+    private LeadDrosselungPort drosselung;
+    private LeadFunktionPort funktion;
+    private LeadWiderrufsTokenPort token;
+    private LeadZeitPort zeit;
+    private LeadService service;
+
+    @BeforeEach
+    void setUp() {
+        ablage = mock(LeadAblage.class);
+        organisationen = mock(LeadOrganisationPort.class);
+        protokoll = mock(LeadProtokollPort.class);
+        drosselung = mock(LeadDrosselungPort.class);
+        funktion = mock(LeadFunktionPort.class);
+        token = mock(LeadWiderrufsTokenPort.class);
+        zeit = mock(LeadZeitPort.class);
+        when(funktion.istAktiv()).thenReturn(true);
+        when(zeit.jetzt()).thenReturn(Instant.parse("2026-12-24T10:00:00Z"));
+        service = new LeadService(ablage, organisationen, protokoll, drosselung, funktion, token, zeit);
+    }
+
+    @Test
+    void erstelltKeinenKontaktOhneEinwilligung() {
+        assertThatThrownBy(() -> service.legeKontaktAn(eingabe(), false))
+                .isInstanceOf(IllegalArgumentException.class);
+        verify(ablage, never()).speichere(org.mockito.ArgumentMatchers.any());
+        verify(token, never()).erzeuge();
+    }
+
+    @Test
+    void fremdeOrganisationErhaeltKeinenKontakt() {
+        when(organisationen.findeIdNachSlug("beispielverein")).thenReturn(Optional.of(ORGANISATION_ID));
+        when(organisationen.istDirektesMitglied("fremd@example.test", ORGANISATION_ID)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.findeFuerOrganisation("beispielverein", "fremd@example.test"))
+                .isInstanceOf(LeadZugriffVerweigertException.class);
+        verify(ablage, never()).findeFuerOrganisation(ORGANISATION_ID);
+    }
+
+    @Test
+    void mitgliedErhaeltNurDieKontakteDerBesitzendenOrganisation() {
+        var lead = new LeadUebersicht(UUID.randomUUID(), LeadQuelle.EMPFEHLUNG, "VEREIN", UUID.randomUUID(),
+                "Beispiel", "Kontakt", null, "kontakt@example.test", Instant.EPOCH);
+        when(organisationen.findeIdNachSlug("beispielverein")).thenReturn(Optional.of(ORGANISATION_ID));
+        when(organisationen.istDirektesMitglied("mitglied@example.test", ORGANISATION_ID)).thenReturn(true);
+        when(ablage.findeFuerOrganisation(ORGANISATION_ID)).thenReturn(List.of(lead));
+
+        assertThat(service.findeFuerOrganisation("beispielverein", "mitglied@example.test"))
+                .containsExactly(lead);
+    }
+
+    @Test
+    void abgeschalteteFunktionVerhindertErstellung() {
+        when(funktion.istAktiv()).thenReturn(false);
+
+        assertThatThrownBy(() -> service.legeKontaktAn(eingabe(), true))
+                .isInstanceOf(LeadFunktionDeaktiviertException.class);
+        verify(ablage, never()).speichere(org.mockito.ArgumentMatchers.any());
+    }
+
+    private static LeadEingabe eingabe() {
+        return new LeadEingabe(ORGANISATION_ID, LeadQuelle.VORTEILSSEITE, "VEREIN", UUID.randomUUID(),
+                "Beispiel", "Kontakt", null, "kontakt@example.test");
+    }
+}

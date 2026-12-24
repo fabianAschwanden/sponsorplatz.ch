@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="de-CH" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{lead.widerruf.titel}">Einwilligung widerrufen</title>
+    <link rel="stylesheet" th:href="@{/css/main.css}">
+    <th:block th:replace="~{fragments/styles :: styles}"></th:block>
+</head>
+<body class="public-body">
+<main class="public-main">
+    <section class="public-auth-card" aria-labelledby="widerruf-titel">
+        <h1 id="widerruf-titel" th:text="#{lead.widerruf.titel}">Einwilligung widerrufen</h1>
+        <p th:text="#{lead.widerruf.hinweis}">
+            Du kannst deine Einwilligung widerrufen. Dabei werden der Kontakt und die Einwilligung gelöscht.
+        </p>
+        <form method="post">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+            <button type="submit" class="app-btn" th:text="#{lead.widerruf.absenden}">Einwilligung widerrufen</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

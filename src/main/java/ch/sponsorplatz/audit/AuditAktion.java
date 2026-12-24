@@ -64,6 +64,7 @@ public final class AuditAktion {
             "VORTEILSSEITE_FREIGABE_VEREIN_ZURUECKGEZOGEN";
     public static final String VORTEILSSEITE_FREIGABE_PARTNER_ZURUECKGEZOGEN =
             "VORTEILSSEITE_FREIGABE_PARTNER_ZURUECKGEZOGEN";
+    public static final String KONTAKT_WIDERRUFEN = "KONTAKT_WIDERRUFEN";
 
     private AuditAktion() {}
 }

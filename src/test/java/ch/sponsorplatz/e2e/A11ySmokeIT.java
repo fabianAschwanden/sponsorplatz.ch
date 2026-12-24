@@ -131,11 +131,13 @@ class A11ySmokeIT {
     private Browser browser;
     private BrowserContext context;
     private BrowserContext authContext;
+    private BrowserContext leadAuthContext;
     private String axeSource;
     private String dynamischeVorteilsseitePfad;
     private String vorteilsseitePflegePfad;
     private String vorteilsseiteTeilenPfad;
     private String gegenleistungBearbeitenPfad;
+    private String leadListePfad;
     private SponsorArtSeitenPfade sponsorArtSeitenPfade;
 
     @Autowired private AppUserRepository benutzer;
@@ -145,6 +147,7 @@ class A11ySmokeIT {
     @Autowired private GegenleistungPaketAnwendung gegenleistungen;
     @Autowired private SponsorArtAnwendung sponsorArten;
     @Autowired private VorteilsseiteAblage vorteilsseiten;
+    @Autowired private E2EFixtures fixtures;
 
     @Value("${server.port:18086}")
     private int port;
@@ -154,10 +157,15 @@ class A11ySmokeIT {
         dynamischeVorteilsseitePfad = erstelleDynamischeVorteilsseite();
         gegenleistungBearbeitenPfad = erstelleGegenleistungBearbeitenPfad();
         sponsorArtSeitenPfade = erstelleSponsorArtSeitenPfade();
+        if (organisationen.findBySlug("muster-versicherung").isEmpty()) {
+            fixtures.seedeTestSponsor();
+        }
+        leadListePfad = "/organisationen/muster-versicherung/kontakte";
         playwright = Playwright.create();
         browser = playwright.chromium().launch();
         context = browser.newContext();
         authContext = browser.newContext();
+        leadAuthContext = browser.newContext();
         try (var in = getClass().getResourceAsStream(AXE_RESOURCE)) {
             if (in == null) {
                 throw new IllegalStateException(
@@ -167,6 +175,7 @@ class A11ySmokeIT {
             axeSource = new String(in.readAllBytes());
         }
         loginAuthContext();
+        loginLeadAuthContext();
     }
 
     /**
@@ -183,9 +192,20 @@ class A11ySmokeIT {
         }
     }
 
+    private void loginLeadAuthContext() {
+        try (Page page = leadAuthContext.newPage()) {
+            page.navigate("http://localhost:" + port + "/login");
+            page.locator("#username").fill(E2EFixtures.SPONSOR_EMAIL);
+            page.locator("#password").fill(E2EFixtures.SPONSOR_PASSWORT);
+            page.locator("button[type=submit]").first().click();
+            page.waitForFunction("() => !location.pathname.endsWith('/login')");
+        }
+    }
+
     @AfterAll
     void tearDownBrowser() {
         if (authContext != null) authContext.close();
+        if (leadAuthContext != null) leadAuthContext.close();
         if (context != null) context.close();
         if (browser != null) browser.close();
         if (playwright != null) playwright.close();
@@ -396,6 +416,24 @@ class A11ySmokeIT {
     @DisplayName("A11Y-13: /pilot/bestaetigung hat keine kritischen WCAG-Verstösse")
     void pilotBestaetigung() {
         pruefeSeite("/pilot/bestaetigung");
+    }
+
+    @Test
+    @DisplayName("Widerrufsseite ist öffentlich, enthält keine Kontaktdaten und ist zugänglich")
+    void widerrufsseite() {
+        String pfad = "/widerruf/" + "a".repeat(43);
+        pruefeSeite(pfad);
+        pruefeOeffentlicheSeiteAmHandy(pfad, ColorScheme.LIGHT);
+        pruefeOeffentlicheSeiteAmHandy(pfad, ColorScheme.DARK);
+    }
+
+    @Test
+    @DisplayName("Kontaktliste ist für Mitglieder auf Desktop und Handy hell und dunkel zugänglich")
+    void kontaktlisteDesktopUndHandyHellUndDunkel() {
+        pruefeAuthSeiteMitFarbschema(leadListePfad, ColorScheme.LIGHT, leadAuthContext);
+        pruefeAuthSeiteMitFarbschema(leadListePfad, ColorScheme.DARK, leadAuthContext);
+        pruefeAuthSeiteAmHandyOhneHorizontalScrollen(leadListePfad, ColorScheme.LIGHT, leadAuthContext);
+        pruefeAuthSeiteAmHandyOhneHorizontalScrollen(leadListePfad, ColorScheme.DARK, leadAuthContext);
     }
 
     @Test
@@ -645,9 +683,14 @@ class A11ySmokeIT {
     }
 
     private void pruefeAuthSeiteMitFarbschema(String pfad, ColorScheme farbschema) {
+        pruefeAuthSeiteMitFarbschema(pfad, farbschema, authContext);
+    }
+
+    private void pruefeAuthSeiteMitFarbschema(
+            String pfad, ColorScheme farbschema, BrowserContext authentifizierterKontext) {
         try (BrowserContext farbContext = browser.newContext(new Browser.NewContextOptions()
                 .setColorScheme(farbschema))) {
-            farbContext.addCookies(authContext.cookies());
+            farbContext.addCookies(authentifizierterKontext.cookies());
             pruefeMitContext(pfad, farbContext);
         }
     }
@@ -676,10 +719,15 @@ class A11ySmokeIT {
     }
 
     private void pruefeAuthSeiteAmHandyOhneHorizontalScrollen(String pfad, ColorScheme farbschema) {
+        pruefeAuthSeiteAmHandyOhneHorizontalScrollen(pfad, farbschema, authContext);
+    }
+
+    private void pruefeAuthSeiteAmHandyOhneHorizontalScrollen(
+            String pfad, ColorScheme farbschema, BrowserContext authentifizierterKontext) {
         try (BrowserContext handy = browser.newContext(new Browser.NewContextOptions()
                 .setViewportSize(360, 800)
                 .setColorScheme(farbschema))) {
-            handy.addCookies(authContext.cookies());
+            handy.addCookies(authentifizierterKontext.cookies());
             try (Page page = handy.newPage()) {
                 page.navigate("http://localhost:" + port + pfad);
                 String dimensionen = (String) page.evaluate(

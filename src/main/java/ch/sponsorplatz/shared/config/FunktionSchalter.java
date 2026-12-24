@@ -5,7 +5,8 @@ public record FunktionSchalter(
         boolean vertrag,
         boolean rechnung,
         boolean aufgaben,
-        boolean matching) {
+        boolean matching,
+        boolean kontakte) {
 
     public boolean istAktiv(Bereich bereich) {
         return switch (bereich) {
@@ -14,6 +15,7 @@ public record FunktionSchalter(
             case RECHNUNG -> rechnung;
             case AUFGABEN -> aufgaben;
             case MATCHING -> matching;
+            case KONTAKTE -> kontakte;
         };
     }
 
@@ -22,6 +24,7 @@ public record FunktionSchalter(
         VERTRAG,
         RECHNUNG,
         AUFGABEN,
-        MATCHING
+        MATCHING,
+        KONTAKTE
     }
 }

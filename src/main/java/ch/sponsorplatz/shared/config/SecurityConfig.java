@@ -87,8 +87,9 @@ public class SecurityConfig {
             @Value("${sponsorplatz.funktion.vertrag:false}") boolean vertrag,
             @Value("${sponsorplatz.funktion.rechnung:false}") boolean rechnung,
             @Value("${sponsorplatz.funktion.aufgaben:false}") boolean aufgaben,
-            @Value("${sponsorplatz.funktion.matching:false}") boolean matching) {
-        return new FunktionSchalter(zahlung, vertrag, rechnung, aufgaben, matching);
+            @Value("${sponsorplatz.funktion.matching:false}") boolean matching,
+            @Value("${sponsorplatz.funktion.kontakte:false}") boolean kontakte) {
+        return new FunktionSchalter(zahlung, vertrag, rechnung, aufgaben, matching, kontakte);
     }
 
     @Bean
@@ -127,6 +128,7 @@ public class SecurityConfig {
                         .requestMatchers("/plz/**").permitAll()
                         .requestMatchers("/impressum", "/datenschutz", "/agb").permitAll()
                         .requestMatchers("/kontakt", "/pilot", "/pilot/**").permitAll()
+                        .requestMatchers("/widerruf/**").permitAll()
                         .requestMatchers("/login", "/login/2fa", "/registrieren", "/verifizieren").permitAll()
                         .requestMatchers("/passwort-vergessen", "/passwort-reset").permitAll()
                         .requestMatchers("/oauth2/**", "/login/oauth2/**").permitAll()
@@ -242,6 +244,7 @@ public class SecurityConfig {
                         .requestMatchers("/plz/**").permitAll()
                         .requestMatchers("/impressum", "/datenschutz", "/agb").permitAll()
                         .requestMatchers("/kontakt", "/pilot", "/pilot/**").permitAll()
+                        .requestMatchers("/widerruf/**").permitAll()
                         .requestMatchers("/login", "/login/2fa", "/registrieren", "/verifizieren").permitAll()
                         .requestMatchers("/passwort-vergessen", "/passwort-reset").permitAll()
                         .requestMatchers("/oauth2/**", "/login/oauth2/**").permitAll()

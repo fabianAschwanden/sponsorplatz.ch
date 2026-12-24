@@ -1,0 +1,99 @@
+package ch.sponsorplatz.lead.application;
+
+import ch.sponsorplatz.lead.domain.Lead;
+import ch.sponsorplatz.lead.domain.LeadEinwilligung;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+public class LeadService implements LeadEingangPort {
+
+    private final LeadAblage ablage;
+    private final LeadOrganisationPort organisationen;
+    private final LeadProtokollPort protokoll;
+    private final LeadDrosselungPort drosselung;
+    private final LeadFunktionPort funktion;
+    private final LeadWiderrufsTokenPort token;
+    private final LeadZeitPort zeit;
+
+    public LeadService(
+            LeadAblage ablage,
+            LeadOrganisationPort organisationen,
+            LeadProtokollPort protokoll,
+            LeadDrosselungPort drosselung,
+            LeadFunktionPort funktion,
+            LeadWiderrufsTokenPort token,
+            LeadZeitPort zeit) {
+        this.ablage = ablage;
+        this.organisationen = organisationen;
+        this.protokoll = protokoll;
+        this.drosselung = drosselung;
+        this.funktion = funktion;
+        this.token = token;
+        this.zeit = zeit;
+    }
+
+    @Override
+    @Transactional
+    public LeadAnlageErgebnis legeKontaktAn(LeadEingabe eingabe, boolean einwilligung) {
+        pruefeFunktion();
+        if (!einwilligung) {
+            throw new IllegalArgumentException("Eine ausdrückliche Einwilligung ist erforderlich.");
+        }
+        Instant jetzt = zeit.jetzt();
+        var widerrufsToken = token.erzeuge();
+        var lead = new Lead(
+                UUID.randomUUID(),
+                eingabe.besitzendeOrganisationId(),
+                eingabe.quelle(),
+                eingabe.bezugArt(),
+                eingabe.bezugId(),
+                eingabe.vorname(),
+                eingabe.nachname(),
+                eingabe.telefon(),
+                eingabe.email(),
+                jetzt,
+                widerrufsToken.hash(),
+                LeadEinwilligung.beratungsanfrage(jetzt));
+        UUID id = ablage.speichere(lead);
+        return new LeadAnlageErgebnis(id, widerrufsToken.klartext());
+    }
+
+    @Transactional(readOnly = true)
+    public List<LeadUebersicht> findeFuerOrganisation(String slug, String email) {
+        pruefeFunktion();
+        UUID organisationId = organisationen.findeIdNachSlug(slug)
+                .orElseThrow(LeadZugriffVerweigertException::new);
+        if (!organisationen.istDirektesMitglied(email, organisationId)) {
+            throw new LeadZugriffVerweigertException();
+        }
+        return ablage.findeFuerOrganisation(organisationId);
+    }
+
+    @Transactional
+    public boolean widerrufe(String widerrufsToken, String clientAdresse) {
+        pruefeFunktion();
+        if (!drosselung.erlaubeWiderruf(clientAdresse)) {
+            return false;
+        }
+        String hash = token.hashe(widerrufsToken == null ? "" : widerrufsToken);
+        var lead = ablage.findeUndSperreNachWiderrufsTokenHash(hash);
+        if (lead.isEmpty()) {
+            return true;
+        }
+        LeadWiderrufDaten daten = lead.get();
+        ablage.loesche(daten);
+        protokoll.kontaktWiderrufen(daten.leadId());
+        return true;
+    }
+
+    private void pruefeFunktion() {
+        if (!funktion.istAktiv()) {
+            throw new LeadFunktionDeaktiviertException();
+        }
+    }
+}
