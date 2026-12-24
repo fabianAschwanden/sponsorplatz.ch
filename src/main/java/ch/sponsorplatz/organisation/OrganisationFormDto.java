@@ -3,6 +3,7 @@ package ch.sponsorplatz.organisation;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Positive;
 
 import java.util.UUID;
 
@@ -33,6 +34,11 @@ public class OrganisationFormDto {
      * nicht hier als {@code @NotNull}, weil das DTO beide Org-Typen abdeckt.
      */
     private Branche branche;
+
+    private VereinsSportart sportart;
+
+    @Positive(message = "{orgForm.validierung.mitgliederzahl}")
+    private Integer mitgliederzahl;
 
     /** Sponsor-Industrie. Pflicht für UNTERNEHMEN, NULL für VEREIN. */
     private SponsorBranche sponsorBranche;
@@ -102,6 +108,22 @@ public class OrganisationFormDto {
 
     public void setBranche(Branche branche) {
         this.branche = branche;
+    }
+
+    public VereinsSportart getSportart() {
+        return sportart;
+    }
+
+    public void setSportart(VereinsSportart sportart) {
+        this.sportart = sportart;
+    }
+
+    public Integer getMitgliederzahl() {
+        return mitgliederzahl;
+    }
+
+    public void setMitgliederzahl(Integer mitgliederzahl) {
+        this.mitgliederzahl = mitgliederzahl;
     }
 
     public SponsorBranche getSponsorBranche() {

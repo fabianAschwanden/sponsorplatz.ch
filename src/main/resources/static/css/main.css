@@ -461,9 +461,9 @@ body {
 }
 
 .branche-chip-aktiv {
-    background: var(--farbe-akzent);
+    background: var(--farbe-akzent-dunkel);
     color: #fff;
-    border-color: var(--farbe-akzent);
+    border-color: var(--farbe-akzent-dunkel);
 }
 
 .branche-chip-aktiv:hover {
@@ -479,7 +479,7 @@ body {
     border-radius: 1rem;
     font-size: 0.9rem;
     font-weight: 700;
-    background: var(--farbe-akzent);
+    background: var(--farbe-akzent-dunkel);
     color: #fff;
     text-decoration: none;
     transition: background 0.15s ease;
@@ -491,7 +491,7 @@ body {
 }
 
 .health-subhead {
-    color: var(--farbe-text-muted);
+    color: #475569;
     font-size: 0.95rem;
     margin-top: 0.25rem;
 }

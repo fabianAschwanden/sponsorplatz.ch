@@ -112,6 +112,9 @@ public class PilotAnfrageZugangSteps {
         assertThat(jdbc.queryForObject(
                 "select status from organisation where id = ?", String.class, organisationId))
                 .isEqualTo("VERIFIED");
+        assertThat(jdbc.queryForObject(
+                "select sportart from organisation where id = ?", String.class, organisationId))
+                .isEqualTo("BALLSPORT");
         var einladung = einladungRepository.findByOrgIdAndEmail(organisationId, email).orElseThrow();
         assertThat(einladung.getRolle().name()).isEqualTo("ORG_OWNER");
         assertThat(mailVersand.nachrichten().stream()

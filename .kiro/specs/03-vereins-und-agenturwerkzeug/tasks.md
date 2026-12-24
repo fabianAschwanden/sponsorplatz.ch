@@ -35,7 +35,7 @@ Nachweis wie in Spec 01, `tasks.md`.
   - _Abhängig von: 2.4, Spec 02: 2.9, Spec 06: 2.8_
 
 ## Welle 4 — Stufe 1: Angebot und Vorteile (Anteil dieser Spec)
-- [ ] 4.1 Vereinsprofil [Backend] [Frontend]
+- [x] 4.1 Vereinsprofil [Backend] [Frontend]
   - Sportart, Mitgliederzahl, Region aus PLZ; Formular für Anlässe.
   - _Anforderungen: 4.1, 4.2, 4.3_
   - _Abhängig von: Spec 01: 2.2_

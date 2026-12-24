@@ -56,6 +56,17 @@ class RegionServiceTest {
     }
 
     @Test
+    void liefertRegionsnamenAusDerPlzZuordnung() {
+        when(speicher.alleRegionen()).thenReturn(List.of(
+                new RegionDaten(REGION_ID, "pilot", "Beispielregion", List.of(new PlzBereich(8000, 8999)),
+                        Set.of(Stufe.ANGEBOT_UND_VORTEILE))));
+
+        assertThat(service.findeRegionNameZuPlz("8001")).contains("Beispielregion");
+        assertThat(service.findeRegionNameZuPlz("9000")).isEmpty();
+        assertThat(service.findeRegionNameZuPlz("0000")).isEmpty();
+    }
+
+    @Test
     void sperrtBeispielfunktionWennStufeNichtFreigeschaltetIst() {
         when(speicher.alleRegionen()).thenReturn(List.of(
                 new RegionDaten(REGION_ID, "pilot", "Pilot", List.of(new PlzBereich(1000, 9999)),

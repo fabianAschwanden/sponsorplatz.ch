@@ -280,6 +280,8 @@ public class OrganisationService {
         dto.setSlug(org.getSlug());
         dto.setRechtsform(org.getRechtsform());
         dto.setBranche(org.getBranche());
+        dto.setSportart(org.getSportart());
+        dto.setMitgliederzahl(org.getMitgliederzahl());
         dto.setSponsorBranche(org.getSponsorBranche());
         dto.setBeschreibung(org.getBeschreibung());
         dto.setWebsiteUrl(org.getWebsiteUrl());
@@ -362,13 +364,20 @@ public class OrganisationService {
         if (dto.getTyp() == OrgTyp.VEREIN) {
             org.setBranche(dto.getBranche());
             org.setSponsorBranche(null);
+            VereinsprofilDaten profil = new VereinsprofilDaten(dto.getSportart(), dto.getMitgliederzahl());
+            org.setSportart(profil.sportart());
+            org.setMitgliederzahl(profil.mitgliederzahl());
         } else if (dto.getTyp() == OrgTyp.UNTERNEHMEN) {
             org.setBranche(null);
             org.setSponsorBranche(dto.getSponsorBranche());
+            org.setSportart(null);
+            org.setMitgliederzahl(null);
         } else {
             // STIFTUNG / ANDERE: beides darf gesetzt werden, was vom Form kommt
             org.setBranche(dto.getBranche());
             org.setSponsorBranche(dto.getSponsorBranche());
+            org.setSportart(null);
+            org.setMitgliederzahl(null);
         }
         org.setBeschreibung(leereAlsNull(dto.getBeschreibung()));
         org.setWebsiteUrl(leereAlsNull(dto.getWebsiteUrl()));

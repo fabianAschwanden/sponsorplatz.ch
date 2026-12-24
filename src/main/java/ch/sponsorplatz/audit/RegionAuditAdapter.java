@@ -1,13 +1,9 @@
-package ch.sponsorplatz.region.adapter.out;
+package ch.sponsorplatz.audit;
 
-import ch.sponsorplatz.audit.AuditAktion;
-import ch.sponsorplatz.audit.AuditService;
 import ch.sponsorplatz.region.application.RegionAenderungsEreignis;
 import ch.sponsorplatz.region.application.RegionAenderungsart;
 import ch.sponsorplatz.region.application.RegionEreignisPort;
 import org.springframework.stereotype.Component;
-
-import java.util.UUID;
 
 @Component
 public class RegionAuditAdapter implements RegionEreignisPort {

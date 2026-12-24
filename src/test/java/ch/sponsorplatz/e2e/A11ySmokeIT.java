@@ -9,6 +9,9 @@ import ch.sponsorplatz.organisation.OrgTyp;
 import ch.sponsorplatz.organisation.Organisation;
 import ch.sponsorplatz.organisation.OrganisationRepository;
 import ch.sponsorplatz.organisation.SponsorBranche;
+import ch.sponsorplatz.organisation.VereinsSportart;
+import ch.sponsorplatz.projekt.Event;
+import ch.sponsorplatz.projekt.EventRepository;
 import ch.sponsorplatz.projekt.Projekt;
 import ch.sponsorplatz.projekt.ProjektRepository;
 import ch.sponsorplatz.projekt.SponsoringPaket;
@@ -137,12 +140,16 @@ class A11ySmokeIT {
     private String vorteilsseitePflegePfad;
     private String vorteilsseiteTeilenPfad;
     private String gegenleistungBearbeitenPfad;
+    private String vereinsprofilPfad;
+    private String vereinsprofilBearbeitenPfad;
+    private String anlassPfad;
     private String leadListePfad;
     private SponsorArtSeitenPfade sponsorArtSeitenPfade;
 
     @Autowired private AppUserRepository benutzer;
     @Autowired private OrganisationRepository organisationen;
     @Autowired private ProjektRepository projekte;
+    @Autowired private EventRepository anlaesse;
     @Autowired private SponsoringPaketRepository pakete;
     @Autowired private GegenleistungPaketAnwendung gegenleistungen;
     @Autowired private SponsorArtAnwendung sponsorArten;
@@ -156,6 +163,7 @@ class A11ySmokeIT {
     void setUpBrowser() throws IOException {
         dynamischeVorteilsseitePfad = erstelleDynamischeVorteilsseite();
         gegenleistungBearbeitenPfad = erstelleGegenleistungBearbeitenPfad();
+        erstelleVereinsprofilPfade();
         sponsorArtSeitenPfade = erstelleSponsorArtSeitenPfade();
         if (organisationen.findBySlug("muster-versicherung").isEmpty()) {
             fixtures.seedeTestSponsor();
@@ -683,6 +691,54 @@ class A11ySmokeIT {
         pruefeAuthSeiteMitFarbschema("/admin/marken", ColorScheme.DARK);
         pruefeAuthSeiteAmHandyOhneHorizontalScrollen("/admin/marken", ColorScheme.LIGHT);
         pruefeAuthSeiteAmHandyOhneHorizontalScrollen("/admin/marken", ColorScheme.DARK);
+    }
+
+    @Test
+    @DisplayName("Vereinsprofil und Profilformular sind auf Handy und Desktop hell und dunkel zugänglich")
+    void vereinsprofilDesktopHandyHellUndDunkel() {
+        for (String pfad : List.of(vereinsprofilPfad, vereinsprofilBearbeitenPfad)) {
+            for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+                pruefeAuthSeiteMitFarbschema(pfad, farbschema);
+                pruefeAuthSeiteAmHandyOhneHorizontalScrollen(pfad, farbschema);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Anlassformular ist auf Handy und Desktop hell und dunkel zugänglich")
+    void anlassformularDesktopHandyHellUndDunkel() {
+        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            pruefeAuthSeiteMitFarbschema(anlassPfad, farbschema);
+            pruefeAuthSeiteAmHandyOhneHorizontalScrollen(anlassPfad, farbschema);
+        }
+    }
+
+    private void erstelleVereinsprofilPfade() {
+        String eindeutigkeit = UUID.randomUUID().toString();
+        Organisation verein = new Organisation();
+        verein.setName("Beispielverein Barrierefreiheit Profil");
+        verein.setSlug("beispielverein-a11y-profil-" + eindeutigkeit);
+        verein.setTyp(OrgTyp.VEREIN);
+        verein.setBranche(Branche.SPORT);
+        verein.setSportart(VereinsSportart.BALLSPORT);
+        verein.setMitgliederzahl(42);
+        verein.setPostleitzahl("8001");
+        verein.setOrt("Zürich");
+        verein.setStatus(OrgStatus.VERIFIED);
+        verein.setBeispiel(true);
+        Organisation gespeichert = organisationen.saveAndFlush(verein);
+
+        Event anlass = new Event();
+        anlass.setOrg(gespeichert);
+        anlass.setName("Beispielanlass Barrierefreiheit");
+        anlass.setSlug("beispielanlass-a11y-" + eindeutigkeit);
+        anlass.setDatum(LocalDate.now().plusDays(20));
+        anlass.setOrt("Zürich");
+        anlaesse.saveAndFlush(anlass);
+
+        vereinsprofilPfad = "/vereine/" + gespeichert.getSlug();
+        vereinsprofilBearbeitenPfad = "/organisationen/" + gespeichert.getSlug() + "/bearbeiten";
+        anlassPfad = "/organisationen/" + gespeichert.getSlug() + "/events";
     }
 
     private SponsorArtSeitenPfade erstelleSponsorArtSeitenPfade() {

@@ -81,6 +81,8 @@ class RegionPostgresIT {
     void pilotRegionSchaltetStufeEinsFuerDenGesamtenVorgegebenenPlzBereichFrei() {
         assertThat(stufenPruefung.istFreigeschaltet(Stufe.ANGEBOT_UND_VORTEILE, "1000")).isTrue();
         assertThat(stufenPruefung.istFreigeschaltet(Stufe.ANGEBOT_UND_VORTEILE, "9999")).isTrue();
+        assertThat(stufenPruefung.findeRegionNameZuPlz("8000")).contains("Pilot");
+        assertThat(stufenPruefung.findeRegionNameZuPlz("0000")).isEmpty();
         assertThat(stufenPruefung.istFreigeschaltet(Stufe.FINDEN_UND_ZUSAGEN, "8000")).isFalse();
         assertThat(stufenPruefung.istFreigeschaltet(Stufe.ANGEBOT_UND_VORTEILE, "0000")).isFalse();
     }

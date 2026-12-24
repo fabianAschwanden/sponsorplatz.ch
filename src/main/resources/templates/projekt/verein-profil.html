@@ -27,12 +27,12 @@
     <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
 </head>
 <body class="app-body">
-<div class="app-layout">
+<div class="app-layout projekt-detail-layout">
 
     <aside th:replace="~{fragments/sidebar :: app-sidebar('marktplatz', ${anzahlOffeneAnfragen})}"></aside>
 
     <main class="app-main">
-    <nav style="font-size:0.85rem; color:#6b7280; margin-bottom:1rem;">
+    <nav style="font-size:0.85rem; color:#4b5563; margin-bottom:1rem;">
         <a th:href="@{/}" style="color:inherit;">Sponsorplatz</a> &gt;
         <a th:href="@{/marktplatz}" th:text="#{navigation.marktplatz}" style="color:inherit;">Marktplatz</a> &gt;
         <span th:text="${org.name()}">Verein</span>
@@ -47,17 +47,37 @@
                th:text="${org.branche().anzeige}">Branche</a>
             <p class="health-subhead" th:text="${org.branche().beschreibung}">Beschreibung</p>
         </div>
+        <p th:if="${org.sportart()}" class="health-subhead"
+           th:text="#{${'pilot.bereich.' + org.sportart().name()}}">Sportart</p>
     </div>
 
     <dl>
         <dt th:text="#{vereinProfil.feld.typ}">Typ</dt>
         <dd th:text="${org.typ()}">VEREIN</dd>
+        <th:block th:if="${org.mitgliederzahl() != null}">
+            <dt th:text="#{vereinProfil.feld.mitgliederzahl}">Mitgliederzahl</dt>
+            <dd th:text="${org.mitgliederzahl()}"></dd>
+        </th:block>
+        <th:block th:if="${org.typ().name() == 'VEREIN'}">
+            <dt th:text="#{vereinProfil.feld.region}">Region</dt>
+            <dd th:text="${regionName != null ? regionName : #messages.msg('orgForm.region.keine')}"></dd>
+        </th:block>
         <!-- Branche bewusst nicht doppelt: prominent oben im Hero-Chip + Subhead -->
         <dt th:text="#{vereinProfil.feld.rechtsform}">Rechtsform</dt>
         <dd th:text="${org.rechtsform() ?: '-'}">-</dd>
         <dt th:if="${org.websiteUrl()}" th:text="#{vereinProfil.feld.website}">Website</dt>
         <dd th:if="${org.websiteUrl()}"><a th:href="${org.websiteUrl()}" th:text="${org.websiteUrl()}" target="_blank">URL</a></dd>
     </dl>
+
+    <section th:if="${naechsterAnlass != null}" class="card">
+        <h2 th:text="#{vereinProfil.naechsterAnlass}">Nächster Anlass</h2>
+        <h3 th:text="${naechsterAnlass.name()}">Anlass</h3>
+        <p>
+            <time th:datetime="${naechsterAnlass.datum()}"
+                  th:text="${#temporals.format(naechsterAnlass.datum(), 'dd.MM.yyyy')}">01.01.2027</time>
+            · <span th:text="${naechsterAnlass.ort()}">Ort</span>
+        </p>
+    </section>
 
     <div th:if="${org.beschreibung()}">
         <h2 th:text="#{vereinProfil.ueberUns}">Über uns</h2>

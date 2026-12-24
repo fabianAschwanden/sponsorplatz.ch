@@ -11,7 +11,7 @@
 </head>
 <body class="app-body">
 
-<div class="app-layout">
+<div class="app-layout projekt-detail-layout">
     <aside th:replace="~{fragments/sidebar :: app-sidebar('organisationen', ${anzahlOffeneAnfragen})}"></aside>
 
     <main class="app-main">
@@ -75,6 +75,23 @@
                     <p class="app-meldung fehler" th:if="${#fields.hasErrors('branche')}" th:errors="*{branche}"></p>
                 </div>
 
+                <div class="app-form-group" th:if="*{typ?.name()} == 'VEREIN'">
+                    <label for="sportart" th:text="#{orgForm.feld.sportart}">Sportart oder Gesundheitsbereich</label>
+                    <select id="sportart" th:field="*{sportart}">
+                        <option value="" th:text="#{orgForm.feld.waehlen}">— wählen —</option>
+                        <option th:each="bereich : ${bereiche}" th:value="${bereich}"
+                                th:text="#{${'pilot.bereich.' + bereich.name()}}"></option>
+                    </select>
+                </div>
+
+                <div class="app-form-group" th:if="*{typ?.name()} == 'VEREIN'">
+                    <label for="mitgliederzahl" th:text="#{orgForm.feld.mitgliederzahl}">Mitgliederzahl</label>
+                    <input id="mitgliederzahl" type="number" min="1" step="1" th:field="*{mitgliederzahl}">
+                    <small class="app-muted" th:text="#{orgForm.feld.mitgliederzahlHint}">Freiwillig.</small>
+                    <p class="app-meldung fehler" th:if="${#fields.hasErrors('mitgliederzahl')}"
+                       th:errors="*{mitgliederzahl}"></p>
+                </div>
+
                 <!-- Sponsor-Industrie — für UNTERNEHMEN sowie optional für STIFTUNG/ANDERE -->
                 <div class="app-form-group" th:if="*{typ?.name()} == 'UNTERNEHMEN' or *{typ?.name()} == 'STIFTUNG' or *{typ?.name()} == 'ANDERE'">
                     <label for="sponsorBranche">
@@ -120,6 +137,13 @@
                     <div class="app-form-group">
                         <label for="postleitzahl" th:text="#{orgForm.feld.plz}">PLZ</label>
                         <input id="postleitzahl" type="text" th:field="*{postleitzahl}" placeholder="8001">
+                    </div>
+                    <div class="app-form-group" th:if="*{typ?.name()} == 'VEREIN'">
+                        <span class="app-label" th:text="#{orgForm.feld.region}">Region</span>
+                        <p th:if="${regionName != null}" th:text="${regionName}">Region</p>
+                        <p th:unless="${regionName != null}" class="app-muted" th:text="#{orgForm.region.keine}">
+                            Keine Pilot-Region. Ihr könnt das Profil trotzdem speichern.
+                        </p>
                     </div>
                     <div class="app-form-group">
                         <label for="ort" th:text="#{orgForm.feld.ort}">Ort</label>

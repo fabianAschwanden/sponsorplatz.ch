@@ -14,7 +14,11 @@ public interface EventRepository extends JpaRepository<Event, UUID> {
 
     Optional<Event> findBySlug(String slug);
 
+    Optional<Event> findByIdAndOrgId(UUID id, UUID orgId);
+
     List<Event> findByOrgIdOrderByDatumAsc(UUID orgId);
+
+    Optional<Event> findFirstByOrgIdAndDatumGreaterThanEqualOrderByDatumAsc(UUID orgId, LocalDate ab);
 
     List<Event> findByOrgIdInAndDatumGreaterThanEqualOrderByDatumAsc(
             Collection<UUID> orgIds, LocalDate ab);

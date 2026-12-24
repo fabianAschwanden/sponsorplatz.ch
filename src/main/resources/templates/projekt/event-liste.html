@@ -2,51 +2,79 @@
 <html lang="de-CH" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title th:text="${orgName} + ' — ' + #{eventListe.titel}">Events</title>
+    <title th:text="${orgName} + ' — ' + #{eventListe.titel}">Anlässe</title>
     <link rel="stylesheet" th:href="@{/css/main.css}">
     <th:block th:replace="~{fragments/styles :: styles}"></th:block>
     <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
 </head>
 <body class="app-body">
-
-<div class="app-layout">
-
+<div class="app-layout projekt-detail-layout">
     <aside th:replace="~{fragments/sidebar :: app-sidebar('organisationen', ${anzahlOffeneAnfragen})}"></aside>
-
     <main class="app-main">
-    <div class="app-page-head">
-        <h1>
-            <span th:text="#{eventListe.titel}">Events</span> —
-            <span th:text="${orgName}">Org</span>
-        </h1>
-    </div>
+        <div class="app-page-head">
+            <h1><span th:text="#{eventListe.titel}">Anlässe</span> — <span th:text="${orgName}">Verein</span></h1>
+        </div>
 
-    <p th:if="${#lists.isEmpty(events)}" class="muted" th:text="#{eventListe.empty}">Noch keine Events vorhanden.</p>
+        <section class="app-card" th:if="${kannBearbeiten}">
+            <h2 class="app-section-title"
+                th:text="${bearbeitenEventId != null} ? #{eventListe.bearbeiten} : #{eventListe.neu}">
+                Anlass erfassen
+            </h2>
+            <form th:action="${bearbeitenEventId != null}
+                    ? @{/organisationen/{slug}/events/{eventId}/speichern(slug=${orgSlug}, eventId=${bearbeitenEventId})}
+                    : @{/organisationen/{slug}/events/speichern(slug=${orgSlug})}"
+                  method="post" th:object="${eventForm}" class="app-form">
+                <div class="app-form-group">
+                    <label for="event-name" th:text="#{eventListe.feld.name}">Name</label>
+                    <input id="event-name" type="text" th:field="*{name}" maxlength="255" required>
+                    <p class="app-meldung fehler" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
+                </div>
+                <div class="app-form-group">
+                    <label for="event-datum" th:text="#{eventListe.feld.datum}">Datum</label>
+                    <input id="event-datum" type="date" th:field="*{datum}" required>
+                    <p class="app-meldung fehler" th:if="${#fields.hasErrors('datum')}" th:errors="*{datum}"></p>
+                </div>
+                <div class="app-form-group">
+                    <label for="event-ort" th:text="#{eventListe.feld.ort}">Ort</label>
+                    <input id="event-ort" type="text" th:field="*{ort}" maxlength="200" required>
+                    <p class="app-meldung fehler" th:if="${#fields.hasErrors('ort')}" th:errors="*{ort}"></p>
+                </div>
+                <div class="app-form-actions">
+                    <button type="submit" class="app-btn"
+                            th:text="${bearbeitenEventId != null} ? #{eventListe.aendern} : #{eventListe.anlegen}">
+                        Speichern
+                    </button>
+                    <a th:if="${bearbeitenEventId != null}"
+                       th:href="@{/organisationen/{slug}/events(slug=${orgSlug})}"
+                       class="app-btn app-btn-secondary" th:text="#{eventListe.abbrechen}">Abbrechen</a>
+                </div>
+            </form>
+        </section>
 
-    <table class="tabelle" th:unless="${#lists.isEmpty(events)}">
-        <thead>
-            <tr>
-                <th th:text="#{eventListe.feld.name}">Name</th>
-                <th th:text="#{eventListe.feld.datum}">Datum</th>
-                <th th:text="#{eventListe.feld.ort}">Ort</th>
-                <th th:text="#{eventListe.feld.kapazitaet}">Kapazität</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr th:each="e : ${events}">
-                <td>
-                    <span th:text="${e.name()}">Event</span>
-                    <span class="beispiel-badge" th:if="${e.beispiel()}" th:text="#{demo.beispiel}">Beispiel</span>
-                </td>
-                <td th:text="${#temporals.format(e.datum(), 'dd.MM.yyyy')}">01.01.2026</td>
-                <td th:text="${e.ort() ?: '—'}">—</td>
-                <td th:text="${e.kapazitaet() ?: '—'}">—</td>
-            </tr>
-        </tbody>
-    </table>
+        <p th:if="${#lists.isEmpty(events)}" class="app-muted" th:text="#{eventListe.empty}">
+            Noch keine Anlässe vorhanden.
+        </p>
+        <div class="app-card" th:each="event : ${events}">
+            <h2>
+                <span th:text="${event.name()}">Anlass</span>
+                <span class="beispiel-badge" th:if="${event.beispiel()}" th:text="#{demo.beispiel}">Beispiel</span>
+                <span class="app-muted" th:if="${event.istVergangen()}" th:text="#{eventListe.vergangen}">Vergangen</span>
+            </h2>
+            <p>
+                <time th:datetime="${event.datum()}"
+                      th:text="${#temporals.format(event.datum(), 'dd.MM.yyyy')}">01.01.2027</time>
+                · <span th:text="${event.ort()}">Ort</span>
+            </p>
+            <div class="app-form-actions" th:if="${kannBearbeiten}">
+                <a class="app-btn app-btn-secondary"
+                   th:href="@{/organisationen/{slug}/events/{eventId}/bearbeiten(slug=${orgSlug}, eventId=${event.id()})}"
+                   th:text="#{eventListe.bearbeiten}">Bearbeiten</a>
+                <a class="app-btn app-btn-danger"
+                   th:href="@{/organisationen/{slug}/events/{eventId}/loeschen(slug=${orgSlug}, eventId=${event.id()})}"
+                   th:text="#{eventListe.loeschen}">Löschen</a>
+            </div>
+        </div>
     </main>
 </div>
-
 </body>
 </html>
-

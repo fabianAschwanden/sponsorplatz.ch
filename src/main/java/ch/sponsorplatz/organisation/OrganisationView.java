@@ -25,8 +25,23 @@ public record OrganisationView(
         String uebergeordneteOrgName,
         String uebergeordneteOrgSlug,
         String logoUrl,
-        boolean beispiel
+        boolean beispiel,
+        VereinsSportart sportart,
+        Integer mitgliederzahl,
+        String postleitzahl,
+        String ort
 ) {
+
+    public OrganisationView(
+            UUID id, String name, String slug, OrgTyp typ, OrgStatus status, String rechtsform,
+            Branche branche, SponsorBranche sponsorBranche, String beschreibung, String websiteUrl,
+            Instant registriertAm, Instant verifiziertAm, UUID uebergeordneteOrgId,
+            String uebergeordneteOrgName, String uebergeordneteOrgSlug, String logoUrl,
+            boolean beispiel) {
+        this(id, name, slug, typ, status, rechtsform, branche, sponsorBranche, beschreibung, websiteUrl,
+                registriertAm, verifiziertAm, uebergeordneteOrgId, uebergeordneteOrgName,
+            uebergeordneteOrgSlug, logoUrl, beispiel, null, null, null, null);
+    }
 
     public OrganisationView(
             UUID id, String name, String slug, OrgTyp typ, OrgStatus status, String rechtsform,
@@ -34,8 +49,8 @@ public record OrganisationView(
             Instant registriertAm, Instant verifiziertAm, UUID uebergeordneteOrgId,
             String uebergeordneteOrgName, String uebergeordneteOrgSlug, String logoUrl) {
         this(id, name, slug, typ, status, rechtsform, branche, sponsorBranche, beschreibung, websiteUrl,
-                registriertAm, verifiziertAm, uebergeordneteOrgId, uebergeordneteOrgName,
-                uebergeordneteOrgSlug, logoUrl, false);
+            registriertAm, verifiziertAm, uebergeordneteOrgId, uebergeordneteOrgName,
+            uebergeordneteOrgSlug, logoUrl, false, null, null, null, null);
     }
 
     public static OrganisationView von(Organisation org) {
@@ -57,7 +72,11 @@ public record OrganisationView(
                 eltern != null ? eltern.getName() : null,
                 eltern != null ? eltern.getSlug() : null,
                 null,
-                org.isBeispiel()
+                org.isBeispiel(),
+                org.getSportart(),
+                org.getMitgliederzahl(),
+                org.getPostleitzahl(),
+                org.getOrt()
         );
     }
 
@@ -75,7 +94,7 @@ public record OrganisationView(
                 id, name, slug, typ, status, rechtsform, branche, sponsorBranche,
                 beschreibung, websiteUrl, registriertAm, verifiziertAm,
                 uebergeordneteOrgId, uebergeordneteOrgName, uebergeordneteOrgSlug,
-                logoUrl, beispiel);
+                logoUrl, beispiel, sportart, mitgliederzahl, postleitzahl, ort);
     }
 
     /** Prüft ob diese Org eine Unterorganisation ist. */

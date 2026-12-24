@@ -9,6 +9,7 @@ import ch.sponsorplatz.benutzer.AppUser;
 import ch.sponsorplatz.benutzer.AppUserRepository;
 import ch.sponsorplatz.benutzer.PlatformRolle;
 import ch.sponsorplatz.organisation.*;
+import ch.sponsorplatz.organisation.VereinsSportart;
 import ch.sponsorplatz.projekt.*;
 import ch.sponsorplatz.sponsorart.application.SponsorArtAnwendung;
 import ch.sponsorplatz.sponsorart.domain.SponsorArt;
@@ -37,6 +38,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -57,9 +59,20 @@ public class DemoSeedRunner implements CommandLineRunner {
     private static final String MUSTER_AGENTUR_SLUG = "muster-agentur";
     private static final String MUSTERDORF_PROJEKT_SLUG = "turnfest-musterdorf";
     private static final String MUSTERDORF_EVENT_SLUG = "turnfest-musterdorf";
+    private static final Map<String, DemoVereinsprofil> DEMO_VEREINSPROFILE = Map.of(
+            "fc-beispiel-zuerich", new DemoVereinsprofil(VereinsSportart.BALLSPORT, 200, "8001", "Zürich"),
+            "rehafit-bern", new DemoVereinsprofil(VereinsSportart.GESUNDHEIT_PRAEVENTION, 120, "3000", "Bern"),
+            "mindbalance-luzern",
+            new DemoVereinsprofil(VereinsSportart.GESUNDHEIT_PRAEVENTION, 80, "6000", "Luzern"),
+            "vitafresh-basel",
+            new DemoVereinsprofil(VereinsSportart.GESUNDHEIT_PRAEVENTION, 60, "4000", "Basel"),
+            "selbsthilfe-aargau",
+            new DemoVereinsprofil(VereinsSportart.GESUNDHEIT_PRAEVENTION, 90, "5000", "Aarau"),
+            "turnverein-musterdorf",
+            new DemoVereinsprofil(VereinsSportart.TURNEN_GYMNASTIK, 150, "5000", "Aarau"));
     private static final List<String> DEMO_ORGANISATIONS_SLUGS = List.of(
             "fc-beispiel-zuerich", "rehafit-bern", "mindbalance-luzern", "vitafresh-basel",
-            "selbsthilfe-aargau", "muster-versicherung", "apotheke-am-platz", "bio-muster-foods",
+            "selbsthilfe-aargau", "turnverein-musterdorf", "muster-versicherung", "apotheke-am-platz", "bio-muster-foods",
             "beispielmarke", "toppharm-apotheken", "biosuisse-foods");
     static final List<DemoOrganisationUmbenennung> DEMO_ORGANISATIONS_UMBENENNUNGEN = List.of(
             new DemoOrganisationUmbenennung("toppharm-apotheken", "Apotheke am Platz", "apotheke-am-platz"),
@@ -212,7 +225,37 @@ public class DemoSeedRunner implements CommandLineRunner {
 
     private void markiereBekannteDemoOrganisationen() {
         for (String slug : DEMO_ORGANISATIONS_SLUGS) {
-            orgRepository.findBySlug(slug).ifPresent(this::markiereAlsBeispiel);
+            orgRepository.findBySlug(slug).ifPresent(organisation -> {
+                markiereAlsBeispiel(organisation);
+                ergaenzeDemoVereinsprofil(organisation);
+            });
+        }
+    }
+
+    private void ergaenzeDemoVereinsprofil(Organisation organisation) {
+        DemoVereinsprofil profil = DEMO_VEREINSPROFILE.get(organisation.getSlug());
+        if (!organisation.isBeispiel() || profil == null || organisation.getTyp() != OrgTyp.VEREIN) {
+            return;
+        }
+        boolean geaendert = false;
+        if (organisation.getSportart() == null) {
+            organisation.setSportart(profil.sportart());
+            geaendert = true;
+        }
+        if (organisation.getMitgliederzahl() == null) {
+            organisation.setMitgliederzahl(profil.mitgliederzahl());
+            geaendert = true;
+        }
+        if (organisation.getPostleitzahl() == null) {
+            organisation.setPostleitzahl(profil.plz());
+            geaendert = true;
+        }
+        if (organisation.getOrt() == null) {
+            organisation.setOrt(profil.ort());
+            geaendert = true;
+        }
+        if (geaendert) {
+            orgRepository.save(organisation);
         }
     }
 
@@ -237,6 +280,7 @@ public class DemoSeedRunner implements CommandLineRunner {
         Organisation verein = vorhandenerVerein.orElseGet(() -> erstelleVerein(
                 "Turnverein Musterdorf", MUSTERDORF_SLUG, Branche.SPORT,
                 "Fiktiver Verein für Turnen und gemeinschaftliche Bewegung."));
+        ergaenzeDemoVereinsprofil(verein);
         Optional<Organisation> partner = orgRepository.findBySlug(MUSTER_AGENTUR_SLUG)
                 .filter(Organisation::isBeispiel);
         if (partner.isEmpty()) {
@@ -630,6 +674,10 @@ public class DemoSeedRunner implements CommandLineRunner {
         org.setStatus(OrgStatus.VERIFIED);
         org.setBeispiel(true);
         return orgRepository.save(org);
+    }
+
+    private record DemoVereinsprofil(
+            VereinsSportart sportart, int mitgliederzahl, String plz, String ort) {
     }
 
     // Ein Unternehmen trägt die Sponsor-Branche, nicht die Vereins-Branche

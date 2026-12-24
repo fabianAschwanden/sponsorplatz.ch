@@ -54,6 +54,9 @@ class OrganisationControllerTest {
     @MockitoBean
     private ch.sponsorplatz.shared.medien.OrganisationLogoLookup logoLookup;
 
+    @MockitoBean
+    private ch.sponsorplatz.region.application.StufenPruefung stufenPruefung;
+
     /** ORG-08: GET /organisationen → 200 + Liste + Listen-UX (Toolbar/Zähler/Sort/Pager). */
     @Test
     @WithMockUser
@@ -234,6 +237,22 @@ class OrganisationControllerTest {
         mockMvc.perform(get("/organisationen/fc-test/bearbeiten"))
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("id=\"branche\"")));
+    }
+
+    @Test
+    @WithMockUser
+    void editFormZeigtSportartenAusDerPilotBereichsliste() throws Exception {
+        when(accessControl.kannOrgEditierenNachSlug(eq("fc-test"), any())).thenReturn(true);
+        OrganisationFormDto form = new OrganisationFormDto();
+        form.setTyp(OrgTyp.VEREIN);
+        form.setName("Test-Verein");
+        form.setBranche(Branche.SPORT);
+        when(service.findeFormularNachSlug("fc-test")).thenReturn(form);
+
+        mockMvc.perform(get("/organisationen/fc-test/bearbeiten"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Sportart oder Gesundheitsbereich")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Ballsport")));
     }
 
     /**

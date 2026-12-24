@@ -3,18 +3,21 @@ package ch.sponsorplatz.projekt;
 import ch.sponsorplatz.organisation.AccessControl;
 import ch.sponsorplatz.organisation.OrganisationService;
 import ch.sponsorplatz.shared.config.ModelAttributeNames;
+import ch.sponsorplatz.shared.exception.NotFoundException;
+import jakarta.validation.Valid;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
 
-import java.time.LocalDate;
 import java.util.UUID;
 
-/**
- * CRUD fuer Vereins-Events unter /organisationen/{slug}/events.
- * Schreib-Operationen erfordern Edit-Recht auf die Organisation.
- */
 @Controller
 @RequestMapping("/organisationen/{slug}/events")
 public class EventController {
@@ -32,44 +35,95 @@ public class EventController {
     }
 
     @GetMapping
-    public String liste(@PathVariable String slug, Model model) {
-        OrganisationService.OrgKopf kopf = organisationService.findeKopfNachSlug(slug);
-        model.addAttribute(ModelAttributeNames.AKTIVE_SEITE, "events");
-        model.addAttribute("orgSlug", slug);
-        model.addAttribute("orgName", kopf.name());
-        model.addAttribute("events", eventService.findeViewsNachOrg(kopf.id()));
+    public String liste(@PathVariable String slug, Authentication auth, Model model) {
+        if (!accessControl.kannOrgSehenNachSlug(slug, auth)) {
+            throw new NotFoundException("Organisation nicht gefunden.");
+        }
+        model.addAttribute("kannBearbeiten", accessControl.kannOrgEditieren(
+                organisationService.findeIdNachSlug(slug), auth));
+        model.addAttribute("eventForm", new EventFormDto());
+        return ladeListenDaten(slug, auth, model);
+    }
+
+    @GetMapping("/{eventId}/bearbeiten")
+    public String bearbeiten(@PathVariable String slug, @PathVariable UUID eventId,
+                             Authentication auth, Model model) {
+        UUID orgId = pruefeEditRecht(slug, auth);
+        EventView event = eventService.findeViewNachOrgUndId(orgId, eventId);
+        model.addAttribute("bearbeitenEventId", eventId);
+        model.addAttribute("eventForm", EventFormDto.von(event));
+        ladeListenDaten(slug, auth, model);
         return "projekt/event-liste";
     }
 
     @PostMapping("/speichern")
-    public String speichern(@PathVariable String slug,
-                            @RequestParam String name,
-                            @RequestParam(required = false) String beschreibung,
-                            @RequestParam(required = false) String ort,
-                            @RequestParam String datum,
-                            @RequestParam(required = false) String datumEnde,
-                            @RequestParam(required = false) Integer kapazitaet,
-                            Authentication auth) {
-        UUID orgId = organisationService.findeIdNachSlug(slug);
-        if (!accessControl.kannOrgEditieren(orgId, auth)) {
-            throw new org.springframework.security.access.AccessDeniedException("Keine Edit-Berechtigung");
+    public String erstellen(@PathVariable String slug,
+                            @Valid @ModelAttribute("eventForm") EventFormDto formular,
+                            BindingResult bindingResult,
+                            Authentication auth,
+                            Model model) {
+        UUID orgId = pruefeEditRecht(slug, auth);
+        if (bindingResult.hasErrors()) {
+            ladeListenDaten(slug, auth, model);
+            return "projekt/event-liste";
         }
-        eventService.erstelle(orgId, name, beschreibung, ort,
-                LocalDate.parse(datum),
-                datumEnde != null && !datumEnde.isBlank() ? LocalDate.parse(datumEnde) : null,
-                kapazitaet);
+        eventService.erstelle(orgId, formular.getName(), null, formular.getOrt(),
+                formular.getDatum(), null, null);
         return "redirect:/organisationen/" + slug + "/events";
+    }
+
+    @PostMapping("/{eventId}/speichern")
+    public String aktualisieren(@PathVariable String slug,
+                                @PathVariable UUID eventId,
+                                @Valid @ModelAttribute("eventForm") EventFormDto formular,
+                                BindingResult bindingResult,
+                                Authentication auth,
+                                Model model) {
+        UUID orgId = pruefeEditRecht(slug, auth);
+        if (bindingResult.hasErrors()) {
+            model.addAttribute("bearbeitenEventId", eventId);
+            ladeListenDaten(slug, auth, model);
+            return "projekt/event-liste";
+        }
+        eventService.aktualisiere(orgId, eventId, formular.getName(), null, formular.getOrt(),
+                formular.getDatum(), null, null);
+        return "redirect:/organisationen/" + slug + "/events";
+    }
+
+    @GetMapping("/{eventId}/loeschen")
+    public String bestaetigeLoeschen(@PathVariable String slug, @PathVariable UUID eventId,
+                                     Authentication auth, Model model) {
+        UUID orgId = pruefeEditRecht(slug, auth);
+        model.addAttribute("orgSlug", slug);
+        model.addAttribute("orgName", organisationService.findeKopfNachSlug(slug).name());
+        model.addAttribute("event", eventService.findeViewNachOrgUndId(orgId, eventId));
+        return "projekt/event-loeschen";
     }
 
     @PostMapping("/{eventId}/loeschen")
     public String loeschen(@PathVariable String slug,
                            @PathVariable UUID eventId,
                            Authentication auth) {
+        UUID orgId = pruefeEditRecht(slug, auth);
+        eventService.loesche(orgId, eventId);
+        return "redirect:/organisationen/" + slug + "/events";
+    }
+
+    private String ladeListenDaten(String slug, Authentication auth, Model model) {
+        OrganisationService.OrgKopf kopf = organisationService.findeKopfNachSlug(slug);
+        model.addAttribute(ModelAttributeNames.AKTIVE_SEITE, "events");
+        model.addAttribute("orgSlug", slug);
+        model.addAttribute("orgName", kopf.name());
+        model.addAttribute("events", eventService.findeViewsNachOrg(kopf.id()));
+        model.addAttribute("kannBearbeiten", accessControl.kannOrgEditieren(kopf.id(), auth));
+        return "projekt/event-liste";
+    }
+
+    private UUID pruefeEditRecht(String slug, Authentication auth) {
         UUID orgId = organisationService.findeIdNachSlug(slug);
         if (!accessControl.kannOrgEditieren(orgId, auth)) {
-            throw new org.springframework.security.access.AccessDeniedException("Keine Edit-Berechtigung");
+            throw new AccessDeniedException("Keine Bearbeitungsberechtigung für diese Organisation.");
         }
-        eventService.loesche(eventId);
-        return "redirect:/organisationen/" + slug + "/events";
+        return orgId;
     }
 }

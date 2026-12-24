@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.time.LocalDate;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +33,8 @@ import ch.sponsorplatz.organisation.OrgTyp;
 import ch.sponsorplatz.organisation.Organisation;
 import ch.sponsorplatz.organisation.OrganisationService;
 import ch.sponsorplatz.organisation.OrganisationView;
+import ch.sponsorplatz.organisation.VereinsSportart;
+import ch.sponsorplatz.region.application.StufenPruefung;
 import ch.sponsorplatz.shared.config.SecurityConfig;
 import ch.sponsorplatz.shared.exception.GlobalExceptionHandler;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -50,6 +53,12 @@ class VereinProfilControllerTest {
 
     @MockitoBean
     private ProjektService projektService;
+
+    @MockitoBean
+    private EventService eventService;
+
+    @MockitoBean
+    private StufenPruefung stufenPruefung;
 
     @MockitoBean
     private AccessControl accessControl;
@@ -206,5 +215,30 @@ class VereinProfilControllerTest {
         mockMvc.perform(get("/vereine/fc-sportverein"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("<dt>Branche</dt>"))));
+    }
+
+    @Test
+    void oeffentlichesProfilZeigtSportartMitgliederRegionUndNaechstenAnlass() throws Exception {
+        Organisation org = new Organisation();
+        org.setId(UUID.randomUUID());
+        org.setName("Beispielverein");
+        org.setSlug("beispielverein");
+        org.setTyp(OrgTyp.VEREIN);
+        org.setSportart(VereinsSportart.BALLSPORT);
+        org.setMitgliederzahl(42);
+        org.setPostleitzahl("8001");
+        when(orgService.findeViewNachSlug("beispielverein")).thenReturn(Optional.of(OrganisationView.von(org)));
+        when(projektService.findeOeffentlicheViewsNachOrg(org.getId())).thenReturn(List.of());
+        when(stufenPruefung.findeRegionNameZuPlz("8001")).thenReturn(Optional.of("Pilot"));
+        when(eventService.findeNaechstenViewNachOrg(org.getId())).thenReturn(Optional.of(
+                new EventView(UUID.randomUUID(), "Beispielturnier", "beispielturnier", null, "Zürich",
+                        LocalDate.now().plusDays(10), null, null, org.getName(), org.getSlug(), true)));
+
+        mockMvc.perform(get("/vereine/beispielverein"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Ballsport")))
+                .andExpect(content().string(containsString("42")))
+                .andExpect(content().string(containsString("Pilot")))
+                .andExpect(content().string(containsString("Beispielturnier")));
     }
 }
