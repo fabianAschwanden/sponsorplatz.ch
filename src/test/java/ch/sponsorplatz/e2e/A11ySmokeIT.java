@@ -133,6 +133,7 @@ class A11ySmokeIT {
     private String axeSource;
     private String dynamischeVorteilsseitePfad;
     private String vorteilsseitePflegePfad;
+    private String vorteilsseiteTeilenPfad;
     private String gegenleistungBearbeitenPfad;
     private SponsorArtSeitenPfade sponsorArtSeitenPfade;
 
@@ -242,6 +243,15 @@ class A11ySmokeIT {
         pruefeAuthSeiteMitFarbschema(vorteilsseitePflegePfad, ColorScheme.DARK);
         pruefeAuthSeiteAmHandyOhneHorizontalScrollen(vorteilsseitePflegePfad, ColorScheme.LIGHT);
         pruefeAuthSeiteAmHandyOhneHorizontalScrollen(vorteilsseitePflegePfad, ColorScheme.DARK);
+    }
+
+    @Test
+    @DisplayName("Teilen-Kit ist auf Handy und Desktop hell und dunkel zugänglich")
+    void vorteilsseitenTeilenKitHandyUndDesktopHellUndDunkel() {
+        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            pruefeAuthSeiteMitFarbschema(vorteilsseiteTeilenPfad, farbschema);
+            pruefeAuthSeiteAmHandyOhneHorizontalScrollen(vorteilsseiteTeilenPfad, farbschema);
+        }
     }
 
     @Test
@@ -588,6 +598,8 @@ class A11ySmokeIT {
                                 null, 1))));
         vorteilsseitePflegePfad = "/organisationen/" + gespeicherterPartner.getSlug()
                 + "/vorteilsseite/" + kurzlink.wert() + "/pflege";
+        vorteilsseiteTeilenPfad = "/organisationen/" + gespeicherterPartner.getSlug()
+                + "/vorteilsseite/" + kurzlink.wert() + "/teilen";
         return "/v/" + kurzlink.wert();
     }
 

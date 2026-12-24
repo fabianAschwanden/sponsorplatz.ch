@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8" />
+    <style>
+        @page { size: A4; margin: 20mm; }
+        body { color: #172f2a; font-family: sans-serif; text-align: center; }
+        h1 { font-size: 30pt; margin-top: 24mm; }
+        h2 { font-size: 19pt; font-weight: normal; }
+        p { font-size: 15pt; line-height: 1.5; }
+        img { display: block; height: 65mm; margin: 12mm auto; width: 65mm; }
+        .adresse { font-size: 11pt; overflow-wrap: anywhere; }
+        .warnung { border: 2px solid #9a2222; color: #9a2222; font-size: 18pt; font-weight: bold; padding: 5mm; }
+        .wasserzeichen {
+            color: #bd7777;
+            font-size: 42pt;
+            font-weight: bold;
+            left: 8%;
+            opacity: 0.35;
+            position: fixed;
+            top: 44%;
+            transform: rotate(-35deg);
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+<div class="wasserzeichen" th:if="${nichtVerteilen}">Entwurf – nicht verteilen</div>
+<p th:if="${nichtVerteilen}" class="warnung">
+    Entwurf – nicht verteilen<br />
+    <span th:text="${verteilHinweis}">Noch nicht verteilen – die Seite ist noch nicht freigegeben.</span>
+</p>
+<h1 th:text="${vereinName}">Beispielverein</h1>
+<h2 th:text="${partnerinAnzeige}">Versicherungspartnerin</h2>
+<p>Entdecke die Vorteile deiner Vereins-Partnerschaft.</p>
+<img th:src="${qrCodeDataUrl}" alt="QR-Code zur Vorteilsseite" />
+<p>Alle Informationen findest du hier:</p>
+<p class="adresse" th:text="${adresse}">https://example.test/v/abcdefgh</p>
+</body>
+</html>

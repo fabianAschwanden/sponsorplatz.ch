@@ -12,6 +12,9 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -29,6 +32,9 @@ public class VorteilsseiteService {
     private final VorteilsseiteRechtePort rechte;
     private final VorteilsseiteVerbindungPort verbindungen;
     private final VorteilsseiteProtokollPort protokoll;
+    private final VorteilsseiteBasisAdressePort basisAdresse;
+    private final VorteilsseiteQrCodePort qrCode;
+    private final VorteilsseitePdfPort pdf;
     private final Clock clock;
 
     public VorteilsseiteService(
@@ -36,11 +42,17 @@ public class VorteilsseiteService {
             VorteilsseiteRechtePort rechte,
             VorteilsseiteVerbindungPort verbindungen,
             VorteilsseiteProtokollPort protokoll,
+            VorteilsseiteBasisAdressePort basisAdresse,
+            VorteilsseiteQrCodePort qrCode,
+            VorteilsseitePdfPort pdf,
             Clock clock) {
         this.ablage = ablage;
         this.rechte = rechte;
         this.verbindungen = verbindungen;
         this.protokoll = protokoll;
+        this.basisAdresse = basisAdresse;
+        this.qrCode = qrCode;
+        this.pdf = pdf;
         this.clock = clock;
     }
 
@@ -97,6 +109,47 @@ public class VorteilsseiteService {
                 .orElseThrow(VorteilsseiteZugriffVerweigertException::new);
         pruefeBearbeitungsrecht(organisationsId);
         return alsPflegeView(daten, organisationsSlug.equals(daten.partnerSlug()));
+    }
+
+    @Transactional(readOnly = true)
+    public VorteilsseiteTeilenKitView teilenKit(String organisationsSlug, String kurzlink) {
+        VorteilsseiteDaten daten = findeBeteiligteSeite(organisationsSlug, kurzlink);
+        String adresse = URI.create(basisAdresse.basisAdresse())
+                .resolve("/v/" + daten.seite().kurzlink().wert())
+                .toASCIIString();
+        String partnerinAnzeige = daten.seite().darfPartnerinMitNamenNennen()
+                ? daten.partnerName()
+                : NEUTRALE_PARTNERIN;
+        String mailBetreff = "Vorteile für Mitglieder von " + daten.vereinName();
+        String mailText = "Hallo\n\n"
+                + daten.vereinName() + " und " + partnerinAnzeige
+                + " haben die Vorteile für Vereinsmitglieder zusammengestellt.\n"
+                + "Alle Informationen findest du hier:\n" + adresse
+                + "\n\nHerzliche Grüsse\n" + daten.vereinName();
+        String chatText = "Hallo zusammen! " + daten.vereinName() + " und " + partnerinAnzeige
+                + " haben die Vorteile für euch zusammengestellt. Hier findet ihr alle Informationen: " + adresse;
+        boolean nichtVerteilen = daten.seite().status() != VorteilsseiteStatus.FREIGEGEBEN;
+        String verteilHinweis = nichtVerteilen
+                ? "Noch nicht verteilen – die Seite ist noch nicht freigegeben."
+                : "";
+        return new VorteilsseiteTeilenKitView(
+                daten.vereinName(),
+                partnerinAnzeige,
+                daten.seite().kurzlink().wert(),
+                adresse,
+                "Vorteilsseite von " + daten.vereinName() + " · " + partnerinAnzeige + ": " + adresse,
+                chatText,
+                mailBetreff,
+                mailText,
+                "mailto:?subject=" + urlKodieren(mailBetreff) + "&body=" + urlKodieren(mailText),
+                qrCode.erzeugeDataUrl(adresse),
+                nichtVerteilen,
+                verteilHinweis);
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] plakat(String organisationsSlug, String kurzlink) {
+        return pdf.erzeugePlakat(teilenKit(organisationsSlug, kurzlink));
     }
 
     @Transactional
@@ -316,6 +369,10 @@ public class VorteilsseiteService {
                 .map(String::strip)
                 .filter(schritt -> !schritt.isEmpty())
                 .collect(java.util.stream.Collectors.joining("\n"));
+    }
+
+    private static String urlKodieren(String text) {
+        return URLEncoder.encode(text, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
     private VorteilsseiteView alsView(VorteilsseiteDaten daten, boolean vorschau) {

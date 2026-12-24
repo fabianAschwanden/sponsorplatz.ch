@@ -30,7 +30,7 @@ Nachweis wie in Spec 01, `tasks.md`. Die Aufgabe 4.8 des Plans ist geteilt: 4.8a
   - _Anforderungen: 5.1, 5.2, 5.3, 5.4, 5.5_
   - _Abhängig von: 4.5, Spec 04: 4.8b, Spec 03: 2.5_
 
-- [ ] 4.9 Teilen-Kit [Backend] [Frontend]
+- [x] 4.9 Teilen-Kit [Backend] [Frontend]
   - Link, Text für den Chat, Mail-Vorlage, A4-Plakat mit QR-Code als PDF.
   - _Anforderungen: 6.1, 6.2, 6.3_
   - _Abhängig von: 4.5_

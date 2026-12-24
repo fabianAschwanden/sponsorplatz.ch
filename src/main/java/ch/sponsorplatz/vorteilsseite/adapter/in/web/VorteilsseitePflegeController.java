@@ -14,6 +14,10 @@ import ch.sponsorplatz.vorteilsseite.domain.VorteilZielgruppe;
 import jakarta.validation.Valid;
 import org.springframework.context.MessageSource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -36,6 +40,7 @@ public class VorteilsseitePflegeController {
     private static final String VORLAGE_UEBERSICHT = "vorteilsseite/verwaltung";
     private static final String VORLAGE_PFLEGE = "vorteilsseite/pflege";
     private static final String VORLAGE_VORTEIL = "vorteilsseite/vorteil-form";
+    private static final String VORLAGE_TEILEN_KIT = "vorteilsseite/teilen-kit";
 
     private final VorteilsseiteService anwendung;
     private final AppUserService benutzer;
@@ -90,6 +95,31 @@ public class VorteilsseitePflegeController {
         model.addAttribute(ModelAttributeNames.VORTEIL_ARTEN, Arrays.asList(VorteilArt.values()));
         model.addAttribute(ModelAttributeNames.VORTEIL_ZIELGRUPPEN, Arrays.asList(VorteilZielgruppe.values()));
         return VORLAGE_PFLEGE;
+    }
+
+    @GetMapping("/organisationen/{slug}/vorteilsseite/{kurzlink}/teilen")
+    public String teilenKit(
+            @PathVariable String slug, @PathVariable String kurzlink, Model model) {
+        model.addAttribute(ModelAttributeNames.VORTEILSSEITE_TEILEN_KIT,
+                anwendung.teilenKit(slug, kurzlink));
+        model.addAttribute(ModelAttributeNames.ORGANISATIONS_SLUG, slug);
+        return VORLAGE_TEILEN_KIT;
+    }
+
+    @GetMapping(
+            value = "/organisationen/{slug}/vorteilsseite/{kurzlink}/teilen/plakat.pdf",
+            produces = MediaType.APPLICATION_PDF_VALUE)
+    public ResponseEntity<byte[]> ladePlakat(
+            @PathVariable String slug, @PathVariable String kurzlink) {
+        byte[] pdf = anwendung.plakat(slug, kurzlink);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment()
+                                .filename("vorteilsseite-" + kurzlink + ".pdf")
+                                .build()
+                                .toString())
+                .body(pdf);
     }
 
     @PostMapping("/organisationen/{slug}/vorteilsseite/{kurzlink}/einstellungen")
