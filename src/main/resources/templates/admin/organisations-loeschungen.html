@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="de-CH" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="#{admin.orgLoeschung.titel}">Organisations-Löschaufträge</title>
+    <link rel="stylesheet" th:href="@{/css/main.css}">
+    <th:block th:replace="~{fragments/styles :: styles}"></th:block>
+</head>
+<body class="app-body">
+<div class="app-layout">
+    <aside th:replace="~{fragments/sidebar :: app-sidebar('admin', null)}"></aside>
+    <main class="app-main">
+        <header class="app-page-head">
+            <div>
+                <p class="app-page-rubrik" th:text="#{admin.rubrik}">Plattform-Admin</p>
+                <h1 th:text="#{admin.orgLoeschung.titel}">Offene Organisations-Löschaufträge</h1>
+            </div>
+        </header>
+        <nav style="display:flex; gap:0.75rem; margin-bottom:2rem; flex-wrap:wrap;">
+            <a th:href="@{/admin/organisationen}" class="app-btn app-btn-ghost" th:text="#{admin.nav.organisationen}">Organisationen</a>
+        </nav>
+        <div th:if="${fehlermeldungKey != null}" class="app-meldung fehler" role="alert"
+             th:text="#{${fehlermeldungKey}}"></div>
+        <div th:if="${erfolgsMeldung != null}" class="app-meldung erfolg" th:text="${erfolgsMeldung}"></div>
+        <p th:if="${#lists.isEmpty(loeschauftraege)}" class="app-muted" th:text="#{admin.orgLoeschung.keine}">Keine offenen Löschaufträge.</p>
+        <section th:each="auftrag : ${loeschauftraege}" class="app-card">
+            <h2 th:text="${auftrag.organisationsName}">Organisation</h2>
+            <p>
+                <span th:text="#{admin.orgLoeschung.angefordert}">Angefordert am</span>:
+                <time th:text="${#temporals.format(auftrag.angefordertAm, 'dd.MM.yyyy HH:mm')}">01.01.2026</time>
+            </p>
+            <h3 th:text="#{orgLoeschung.engagements}">Engagements</h3>
+            <p th:if="${#lists.isEmpty(auftrag.engagements)}" th:text="#{orgLoeschung.keineEngagements}">Keine Engagements.</p>
+            <ul th:unless="${#lists.isEmpty(auftrag.engagements)}">
+                <li th:each="engagement : ${auftrag.engagements}">
+                    <span th:text="${engagement.status}">ZUGESAGT</span> ·
+                    <span th:text="${engagement.laufzeitVon != null ? #temporals.format(engagement.laufzeitVon, 'dd.MM.yyyy') : '—'}">—</span>
+                    –
+                    <span th:text="${engagement.laufzeitBis != null ? #temporals.format(engagement.laufzeitBis, 'dd.MM.yyyy') : '—'}">—</span>
+                </li>
+            </ul>
+            <form th:action="@{/admin/organisations-loeschungen/{id}/ausfuehren(id=${auftrag.id})}" method="post">
+                <button type="submit" class="app-btn app-btn-danger" th:text="#{admin.orgLoeschung.ausfuehren}">Löschung ausführen</button>
+            </form>
+        </section>
+    </main>
+</div>
+</body>
+</html>

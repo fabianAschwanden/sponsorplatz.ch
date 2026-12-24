@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import ch.sponsorplatz.benutzer.AppUser;
 import ch.sponsorplatz.benutzer.AppUserRepository;
+import ch.sponsorplatz.benutzer.application.DatenExportBeitrag;
 import ch.sponsorplatz.organisation.MitgliedschaftRepository;
 import ch.sponsorplatz.projekt.WatchlistRepository;
 
@@ -25,23 +26,35 @@ public class DatenExportService implements ch.sponsorplatz.benutzer.BenutzerDate
     private final AppUserRepository appUserRepository;
     private final MitgliedschaftRepository mitgliedschaftRepository;
     private final WatchlistRepository watchlistRepository;
+    private final List<DatenExportBeitrag> beitraege;
 
     public DatenExportService(AppUserRepository appUserRepository,
             MitgliedschaftRepository mitgliedschaftRepository,
-            WatchlistRepository watchlistRepository) {
+            WatchlistRepository watchlistRepository,
+            List<DatenExportBeitrag> beitraege) {
         this.appUserRepository = appUserRepository;
         this.mitgliedschaftRepository = mitgliedschaftRepository;
         this.watchlistRepository = watchlistRepository;
+        this.beitraege = beitraege;
     }
 
     public Map<String, Object> exportiere(UUID userId) {
-        AppUser user = appUserRepository.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("User nicht gefunden: " + userId));
-
         Map<String, Object> export = new LinkedHashMap<>();
-        export.put("benutzer", benutzerDaten(user));
-        export.put("mitgliedschaften", mitgliedschaftDaten(userId));
+        AppUser user = appUserRepository.findById(userId).orElse(null);
+        export.put("benutzer", user == null ? Map.of() : benutzerDaten(user));
+        List<ch.sponsorplatz.organisation.Mitgliedschaft> mitgliedschaften =
+                mitgliedschaftRepository.findByUserId(userId);
+        export.put("mitgliedschaften", mitgliedschaftDaten(mitgliedschaften));
         export.put("projekt/watchlist", watchlistDaten(userId));
+        export.put("anfragen", List.of());
+        export.put("nachrichten", List.of());
+        export.put("einwilligungen", List.of());
+        List<UUID> organisationsIds = mitgliedschaften.stream()
+                .map(m -> m.getOrg().getId()).distinct().toList();
+        String email = user == null ? null : user.getEmail();
+        for (DatenExportBeitrag beitrag : beitraege) {
+            export.putAll(beitrag.exportiere(userId, email, organisationsIds));
+        }
         export.put("exportiertAm", java.time.Instant.now().toString());
         return export;
     }
@@ -54,11 +67,19 @@ public class DatenExportService implements ch.sponsorplatz.benutzer.BenutzerDate
         daten.put("platformRolle", user.getPlatformRolle() != null ? user.getPlatformRolle().name() : "KEINE");
         daten.put("emailVerifiziert", user.isEmailVerifiziert());
         daten.put("registriertAm", user.getRegistriertAm() != null ? user.getRegistriertAm().toString() : null);
+        daten.put("profilbildId", user.getProfilbildId() == null ? null : user.getProfilbildId().toString());
+        daten.put("sprache", user.getSprache());
+        daten.put("telefon", user.getTelefon());
+        daten.put("bio", user.getBio());
+        daten.put("ort", user.getOrt());
+        daten.put("website", user.getWebsiteUrl());
+        daten.put("positionTitel", user.getPositionTitel());
         return daten;
     }
 
-    private List<Map<String, String>> mitgliedschaftDaten(UUID userId) {
-        return mitgliedschaftRepository.findByUserId(userId).stream()
+    private List<Map<String, String>> mitgliedschaftDaten(
+            List<ch.sponsorplatz.organisation.Mitgliedschaft> mitgliedschaften) {
+        return mitgliedschaften.stream()
                 .map(m -> Map.of(
                         "organisation", m.getOrg().getName(),
                         "rolle", m.getRolle().name()))

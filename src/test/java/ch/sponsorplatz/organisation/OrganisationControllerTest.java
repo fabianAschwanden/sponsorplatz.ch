@@ -57,6 +57,9 @@ class OrganisationControllerTest {
     @MockitoBean
     private ch.sponsorplatz.region.application.StufenPruefung stufenPruefung;
 
+    @MockitoBean
+    private OrganisationsLoeschauftragService loeschauftragService;
+
     /** ORG-08: GET /organisationen → 200 + Liste + Listen-UX (Toolbar/Zähler/Sort/Pager). */
     @Test
     @WithMockUser
@@ -293,16 +296,6 @@ class OrganisationControllerTest {
             .andExpect(content().string(org.hamcrest.Matchers.containsString("id=\"uebergeordneteOrgId\"")));
     }
 
-    /** ORG-14: POST /organisationen/{slug}/loeschen ohne Verwalten-Recht → 403. */
-    @Test
-    @WithMockUser
-    void loeschenOhneRechtIst403() throws Exception {
-        when(accessControl.kannOrgVerwaltenNachSlug(eq("fc-test"), any())).thenReturn(false);
-
-        mockMvc.perform(post("/organisationen/fc-test/loeschen").with(csrf()))
-            .andExpect(status().isForbidden());
-    }
-
     /**
      * ORG-26: Render-Assert — Org mit Eltern + Sub-Orgs zeigt die Hierarchie-Sektion
      * mit "diese Org"-Marker und allen Sub-Org-Links im HTML. Der Tree wird durch
@@ -343,18 +336,6 @@ class OrganisationControllerTest {
             .andExpect(content().string(org.hamcrest.Matchers.containsString("Konzern AG")))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("(diese Org)")))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("/organisationen/sub-verein")));
-    }
-
-    /** ORG-15: POST /organisationen/{slug}/loeschen mit Verwalten-Recht → 302 Redirect. */
-    @Test
-    @WithMockUser
-    void loeschenMitRechtRedirected() throws Exception {
-        when(accessControl.kannOrgVerwaltenNachSlug(eq("fc-test"), any())).thenReturn(true);
-        when(service.loescheNachSlug("fc-test")).thenReturn("Test-Verein");
-
-        mockMvc.perform(post("/organisationen/fc-test/loeschen").with(csrf()))
-            .andExpect(status().is3xxRedirection())
-            .andExpect(redirectedUrl("/organisationen"));
     }
 
     private Organisation testOrg() {

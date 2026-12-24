@@ -1,5 +1,7 @@
 package ch.sponsorplatz.benutzer;
 
+import ch.sponsorplatz.benutzer.application.KontoLoeschungLetzteEigentuemerschaftException;
+import ch.sponsorplatz.benutzer.application.KontoLoeschungBestaetigungException;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -32,13 +34,16 @@ public class EinstellungenController {
     private final BenutzerDatenExport datenExport;
     private final AppUserService appUserService;
     private final ProfilbildSpeicherung profilbildSpeicherung;
+    private final KontoLoeschungService kontoLoeschungService;
 
     public EinstellungenController(BenutzerDatenExport datenExport,
                                    AppUserService appUserService,
-                                   ProfilbildSpeicherung profilbildSpeicherung) {
+                                   ProfilbildSpeicherung profilbildSpeicherung,
+                                   KontoLoeschungService kontoLoeschungService) {
         this.datenExport = datenExport;
         this.appUserService = appUserService;
         this.profilbildSpeicherung = profilbildSpeicherung;
+        this.kontoLoeschungService = kontoLoeschungService;
     }
 
     @GetMapping
@@ -47,6 +52,8 @@ public class EinstellungenController {
         model.addAttribute("profil", appUserService.findeProfilViewNachEmail(auth.getName()));
         model.addAttribute("profilForm", appUserService.findeProfilFormularNachEmail(auth.getName()));
         model.addAttribute("sprachen", VERFUEGBARE_SPRACHEN);
+        model.addAttribute("oidcKonto", kontoLoeschungService.istOidcKonto(
+                appUserService.findeIdNachEmail(auth.getName())));
         return "benutzer/einstellungen";
     }
 
@@ -61,6 +68,8 @@ public class EinstellungenController {
             model.addAttribute("aktiveSeite", "benutzer/einstellungen");
             model.addAttribute("profil", appUserService.findeProfilViewNachEmail(auth.getName()));
             model.addAttribute("sprachen", VERFUEGBARE_SPRACHEN);
+            model.addAttribute("oidcKonto", kontoLoeschungService.istOidcKonto(
+                    appUserService.findeIdNachEmail(auth.getName())));
             return "benutzer/einstellungen";
         }
 
@@ -101,6 +110,36 @@ public class EinstellungenController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"sponsorplatz-export.json\"")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(export);
+    }
+
+    @PostMapping("/konto-loeschen")
+    public String kontoLoeschen(@RequestParam(required = false) String passwort,
+                                @RequestParam(required = false) String emailBestaetigung,
+                                @RequestParam(defaultValue = "false") boolean bestaetigung,
+                                Authentication auth,
+                                jakarta.servlet.http.HttpServletRequest request,
+                                RedirectAttributes redirect) {
+        if (!bestaetigung) {
+            redirect.addFlashAttribute("fehlermeldungKey", "einstellungen.loeschung.bestaetigungErforderlich");
+            return "redirect:/einstellungen";
+        }
+        UUID userId = appUserService.findeIdNachEmail(auth.getName());
+        try {
+            kontoLoeschungService.loescheKonto(userId, passwort, emailBestaetigung);
+        } catch (KontoLoeschungBestaetigungException e) {
+            redirect.addFlashAttribute("fehlermeldungKey", "einstellungen.loeschung.bestaetigungFehlgeschlagen");
+            return "redirect:/einstellungen";
+        } catch (KontoLoeschungLetzteEigentuemerschaftException e) {
+            redirect.addFlashAttribute("fehlermeldungKey", "einstellungen.loeschung.letzteEigentuemerschaft");
+            redirect.addFlashAttribute("betroffeneOrganisationen", e.organisationen());
+            return "redirect:/einstellungen";
+        }
+        jakarta.servlet.http.HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
+        org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        return "redirect:/";
     }
 
     @PostMapping("/passwort")

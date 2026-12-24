@@ -3,6 +3,7 @@ package ch.sponsorplatz.anfrage;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
+import java.util.Collection;
 import java.util.UUID;
 
 /**
@@ -11,6 +12,10 @@ import java.util.UUID;
 public interface NachrichtRepository extends JpaRepository<Nachricht, UUID> {
 
     List<Nachricht> findByAnfrageIdOrderByCreatedAtAsc(UUID anfrageId);
+
+    List<Nachricht> findByAnfrageIdInOrderByCreatedAtAsc(Collection<UUID> anfrageIds);
+
+    List<Nachricht> findByAbsenderId(UUID absenderId);
 
     long countByAnfrageId(UUID anfrageId);
 }

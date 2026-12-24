@@ -8,7 +8,7 @@ import java.util.UUID;
 
 /**
  * Audit-Log Eintrag — erfasst alle relevanten Plattform-Aktionen.
- * Immutable nach Erstellung (kein Update).
+ * Einträge bleiben erhalten; Personendaten dürfen bei einer Kontolöschung pseudonymisiert werden.
  */
 @Entity
 @Table(name = "audit_log")
@@ -28,19 +28,19 @@ public class AuditLog {
     @Column(name = "bereich", nullable = false, updatable = false, length = 50)
     private String bereich;
 
-    @Column(name = "benutzer_id", updatable = false)
+    @Column(name = "benutzer_id")
     private UUID benutzerId;
 
-    @Column(name = "benutzer_email", updatable = false, length = 255)
+    @Column(name = "benutzer_email", length = 255)
     private String benutzerEmail;
 
-    @Column(name = "ziel_id", updatable = false)
+    @Column(name = "ziel_id")
     private UUID zielId;
 
-    @Column(name = "ziel_typ", updatable = false, length = 50)
+    @Column(name = "ziel_typ", length = 50)
     private String zielTyp;
 
-    @Column(name = "details", updatable = false, columnDefinition = "TEXT")
+    @Column(name = "details", columnDefinition = "TEXT")
     private String details;
 
     /**

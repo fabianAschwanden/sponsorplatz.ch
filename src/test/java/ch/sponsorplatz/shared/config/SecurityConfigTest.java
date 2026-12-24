@@ -70,6 +70,9 @@ class SecurityConfigTest {
     private StufenPruefung stufenPruefung;
 
     @MockitoBean
+    private ch.sponsorplatz.organisation.OrganisationsLoeschauftragService loeschauftragService;
+
+    @MockitoBean
     private VorteilsseiteService vorteilsseiteService;
 
     @MockitoBean

@@ -44,4 +44,7 @@ public class EinwilligungEntity {
     }
 
     public UUID getId() { return id; }
+    public String getZweck() { return zweck; }
+    public String getWortlaut() { return wortlaut; }
+    public java.time.Instant getZeitpunkt() { return zeitpunkt; }
 }

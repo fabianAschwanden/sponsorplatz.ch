@@ -37,7 +37,13 @@ Das Profil `demo` wird abgeschaltet. Die produktive Datenbank beginnt leer oder 
 Verwaltungszugang entsteht aus dem Secret (Spec 01, 8.4).
 
 ## Data Models
-Keine neuen Tabellen. `audit`-Einträge erhalten die Möglichkeit, den Bezug zur Person zu entfernen.
+Für Aufgabe 6.2 wird die additive Tabelle `organisations_loeschauftrag` ergänzt. Sie speichert Organisation,
+Status und Zeitpunkte des Löschauftrags, damit die Verwaltung die verlangten Löschungen nachvollziehbar und
+idempotent ausführen kann. Das weicht von der ursprünglichen Annahme «Keine neuen Tabellen» ab; ein Auftrag mit
+Status und Ausführungszeitpunkt benötigt einen eigenen dauerhaften Datensatz. Bestehende Tabellen und Migrationen
+bleiben unverändert. Bei der Anonymisierung bleiben nur die für den Organisationstyp zwingend erforderlichen
+Branchen-Kategorien erhalten; sie enthalten keine Personendaten und erfüllen die bestehende Datenbank-Constraint.
+`audit`-Einträge erhalten die Möglichkeit, den Bezug zur Person zu entfernen.
 
 ## Error Handling
 - Der Export einer Person ohne Daten liefert eine leere, gültige Datei.

@@ -85,6 +85,8 @@ public interface MitgliedschaftRepository extends JpaRepository<Mitgliedschaft, 
 
     boolean existsByOrgId(UUID orgId);
 
+    long countByOrgIdAndRolle(UUID orgId, Rolle rolle);
+
     /**
      * Direkte Projection auf nur die org_id-Spalte — vermeidet das Laden
      * von Mitgliedschaft + Lazy-Load der Org. Wird vom DashboardService

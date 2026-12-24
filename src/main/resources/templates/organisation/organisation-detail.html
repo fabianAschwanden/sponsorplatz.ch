@@ -190,12 +190,9 @@
             </div>
         </section>
 
-        <form th:action="@{/organisationen/{slug}/loeschen(slug=${org.slug})}"
-              method="post"
-              onsubmit="return confirm(this.querySelector('.confirm-msg').textContent);">
-            <span class="confirm-msg" hidden th:text="#{orgDetail.loeschen.bestaetigung}"></span>
-            <button type="submit" class="app-btn app-btn-danger" th:text="#{orgDetail.loeschen}">Organisation löschen</button>
-        </form>
+        <a th:if="${kannLoeschungVerlangen}"
+           th:href="@{/organisationen/{slug}/loeschauftrag(slug=${org.slug})}"
+           class="app-btn app-btn-danger" th:text="#{orgLoeschung.titel}">Organisationslöschung verlangen</a>
     </main>
 </div>
 
