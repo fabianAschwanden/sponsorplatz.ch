@@ -3,6 +3,7 @@ package ch.sponsorplatz.gegenleistung.adapter.out.persistenz;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungEingabe;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketAnwendung;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungView;
+import ch.sponsorplatz.gegenleistung.domain.GegenleistungPaket;
 import ch.sponsorplatz.shared.config.BetriebsUmgebung;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -88,6 +90,27 @@ class GegenleistungPostgresIT {
         assertThat(aktualisiert.getFirst().reichweitePersonen()).isEqualTo(300);
         assertThat(aktualisiert.getFirst().verfuegbarkeit()).isEqualTo("Ganze Saison");
         assertThat(aktualisiert).extracting(GegenleistungView::position).containsExactly(0, 1);
+    }
+
+    @Test
+    void sammelabfrageStimmtMitDerDomainRegelFuerDieselbenPaketeUeberein() {
+        UUID aktivierbar = legePaketAn();
+        UUID passiv = legePaketAn();
+        anwendung.speichere(aktivierbar,
+                List.of(new GegenleistungEingabe("stand", 50, null, "Einmal")));
+        anwendung.speichere(passiv,
+                List.of(new GegenleistungEingabe("bande", 50, null, "Saison")));
+
+        List<UUID> paketIds = List.of(aktivierbar, passiv);
+        Set<UUID> abfrage = anwendung.findeAktivierbarePaketIds(paketIds);
+        Set<UUID> domain = paketIds.stream()
+                .filter(paketId -> GegenleistungPaket.berechneAktivierbarkeit(
+                        anwendung.findeNachPaket(paketId).stream().map(GegenleistungView::aktiv).toList())
+                        .aktivierbar())
+                .collect(Collectors.toSet());
+
+        assertThat(abfrage).containsExactlyInAnyOrderElementsOf(domain);
+        assertThat(abfrage).containsExactly(aktivierbar);
     }
 
     private UUID legePaketAn() {

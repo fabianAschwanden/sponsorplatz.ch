@@ -15,10 +15,12 @@ import ch.sponsorplatz.shared.exception.NotFoundException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -31,6 +33,7 @@ import java.util.stream.Collectors;
 public class PaketsucheService {
 
     private static final int SEITENGROESSE = 20;
+    private static final int AKTIVIERBARKEIT_BATCHGROESSE = 1_000;
     private static final int MAX_SEITE = 10_000;
     private static final Set<Rolle> SPONSORROLLEN = Set.of(Rolle.ORG_OWNER, Rolle.ORG_EDITOR, Rolle.ORG_VIEWER);
 
@@ -75,21 +78,35 @@ public class PaketsucheService {
                 .toList();
         VereinsSportart effektiveSportart = sportart != null ? sportart : erkennung.sportart();
 
-        Page<SponsoringPaket> paketSeite = pakete.findAll(
-                PaketsucheSpezifikation.mitFiltern(
+        Specification<SponsoringPaket> spezifikation = PaketsucheSpezifikation.mitFiltern(
                         bereiche,
                         postleitzahlen,
                         effektiveSportart,
-                        nurAktivierbare,
-                        erkennung.freitext()),
-                PageRequest.of(seite, SEITENGROESSE, Sort.by(Sort.Direction.DESC, "createdAt")));
+                        erkennung.freitext());
 
-        List<UUID> paketIds = paketSeite.getContent().stream().map(SponsoringPaket::getId).toList();
+        List<SponsoringPaket> paketTreffer;
+        long anzahlTreffer;
+        if (nurAktivierbare) {
+            Suchergebnis suchergebnis = findeAktivierbareTreffer(spezifikation, seite);
+            paketTreffer = suchergebnis.treffer();
+            anzahlTreffer = suchergebnis.anzahlTreffer();
+        } else {
+            Page<SponsoringPaket> paketSeite = pakete.findAll(
+                    spezifikation,
+                    PageRequest.of(seite, SEITENGROESSE, Sort.by(Sort.Direction.DESC, "createdAt")));
+            paketTreffer = paketSeite.getContent();
+            anzahlTreffer = paketSeite.getTotalElements();
+        }
+
+        List<UUID> paketIds = paketTreffer.stream().map(SponsoringPaket::getId).toList();
         Map<UUID, List<GegenleistungView>> aktiveGegenleistungen = gegenleistungen.findeAktiveNachPaketen(paketIds);
-        List<PaketsucheTreffer> treffer = paketSeite.getContent().stream()
+        List<PaketsucheTreffer> treffer = paketTreffer.stream()
                 .map(paket -> treffer(paket, erlaubteRegionen, aktiveGegenleistungen))
                 .toList();
         List<PaketsucheFilterChip> filter = erkennteFilter(erkennung, sportart);
+        int anzahlSeiten = anzahlTreffer == 0
+                ? 0
+                : Math.toIntExact((anzahlTreffer - 1) / SEITENGROESSE + 1);
 
         return new PaketsucheSeite(
                 treffer,
@@ -100,8 +117,40 @@ public class PaketsucheService {
                 effektiveSportart,
                 nurAktivierbare,
                 seite,
-                paketSeite.getTotalPages(),
-                paketSeite.getTotalElements());
+                anzahlSeiten,
+                anzahlTreffer);
+    }
+
+    private Suchergebnis findeAktivierbareTreffer(
+            Specification<SponsoringPaket> spezifikation, int seite) {
+        PageRequest ersteAnfrage = PageRequest.of(
+                0, AKTIVIERBARKEIT_BATCHGROESSE, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Page<SponsoringPaket> kandidaten = pakete.findAll(spezifikation, ersteAnfrage);
+        List<SponsoringPaket> treffer = new ArrayList<>(SEITENGROESSE);
+        long versatz = (long) seite * SEITENGROESSE;
+        long anzahlTreffer = 0;
+
+        for (int kandidatSeite = 0; kandidatSeite < kandidaten.getTotalPages(); kandidatSeite++) {
+            if (kandidatSeite > 0) {
+                kandidaten = pakete.findAll(
+                        spezifikation,
+                        PageRequest.of(kandidatSeite, AKTIVIERBARKEIT_BATCHGROESSE,
+                                Sort.by(Sort.Direction.DESC, "createdAt")));
+            }
+            List<SponsoringPaket> paketKandidaten = kandidaten.getContent();
+            Set<UUID> aktivierbare = gegenleistungen.findeAktivierbarePaketIds(
+                    paketKandidaten.stream().map(SponsoringPaket::getId).toList());
+            for (SponsoringPaket kandidat : paketKandidaten) {
+                if (!aktivierbare.contains(kandidat.getId())) {
+                    continue;
+                }
+                if (anzahlTreffer >= versatz && treffer.size() < SEITENGROESSE) {
+                    treffer.add(kandidat);
+                }
+                anzahlTreffer++;
+            }
+        }
+        return new Suchergebnis(treffer, anzahlTreffer);
     }
 
     private void pruefeSponsorzugriff(String email) {
@@ -184,5 +233,8 @@ public class PaketsucheService {
                         filter.art() == SuchbegriffParser.Art.ORT ? filter.wert() : null,
                         erkennung.suchbegriffOhne(filter)))
                 .toList();
+    }
+
+    private record Suchergebnis(List<SponsoringPaket> treffer, long anzahlTreffer) {
     }
 }

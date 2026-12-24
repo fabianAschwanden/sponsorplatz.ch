@@ -31,7 +31,7 @@ public class GegenleistungTypEntity {
         return code;
     }
 
-    public boolean isAktiv() {
+    boolean isAktiv() {
         return aktiv;
     }
 }

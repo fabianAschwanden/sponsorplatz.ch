@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -50,6 +51,16 @@ public class GegenleistungJpaAdapter implements GegenleistungAblage {
                 .collect(Collectors.groupingBy(
                         GegenleistungEntity::getPaketId,
                         Collectors.mapping(GegenleistungEntity::zuDomain, Collectors.toList())));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<UUID> findeAktivierbarePaketIds(List<UUID> paketIds) {
+        if (paketIds == null || paketIds.isEmpty()) {
+            return Set.of();
+        }
+        // Entspricht der Domain-Regel GegenleistungPaket.berechneAktivierbarkeit: mindestens eine aktive Leistung.
+        return Set.copyOf(gegenleistungen.findeAktivierbarePaketIds(paketIds));
     }
 
     @Override

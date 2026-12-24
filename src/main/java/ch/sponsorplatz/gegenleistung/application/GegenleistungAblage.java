@@ -6,6 +6,7 @@ import ch.sponsorplatz.gegenleistung.domain.GegenleistungTyp;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 public interface GegenleistungAblage {
@@ -15,6 +16,8 @@ public interface GegenleistungAblage {
     List<Gegenleistung> findeNachPaket(UUID paketId);
 
     Map<UUID, List<Gegenleistung>> findeAktiveNachPaketen(List<UUID> paketIds);
+
+    Set<UUID> findeAktivierbarePaketIds(List<UUID> paketIds);
 
     void ersetzeFuerPaket(GegenleistungPaket paket);
 

@@ -1,10 +1,10 @@
 package ch.sponsorplatz.gegenleistung.application;
 
-import ch.sponsorplatz.gegenleistung.domain.GegenleistungPaket;
-import ch.sponsorplatz.gegenleistung.domain.GegenleistungPaketAktivierbarkeit;
+import ch.sponsorplatz.gegenleistung.domain.GegenleistungCode;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -17,15 +17,17 @@ public interface GegenleistungPaketAnwendung {
 
     Map<UUID, List<GegenleistungView>> findeAktiveNachPaketen(List<UUID> paketIds);
 
+    Set<UUID> findeAktivierbarePaketIds(List<UUID> paketIds);
+
     void speichere(UUID paketId, List<GegenleistungEingabe> eingaben);
+
+    static boolean istBekannterTypCode(String code) {
+        return GegenleistungCode.istBekannt(code);
+    }
 
     default GegenleistungPaketUebersicht uebersicht(UUID paketId) {
         List<GegenleistungView> gegenleistungen = findeNachPaket(paketId);
-        GegenleistungPaketAktivierbarkeit aktivierbarkeit = GegenleistungPaket.berechneAktivierbarkeit(
-                gegenleistungen.stream().map(GegenleistungView::aktiv).toList());
-        return new GegenleistungPaketUebersicht(
-                gegenleistungen, aktivierbarkeit.aktiveAnzahl(), aktivierbarkeit.passiveAnzahl(),
-                aktivierbarkeit.aktivierbar());
+        return GegenleistungPaketUebersicht.aus(gegenleistungen);
     }
 
     default GegenleistungPaketUebersicht vorschau(List<GegenleistungEingabe> eingaben) {
@@ -42,10 +44,6 @@ public interface GegenleistungPaketAnwendung {
                             eingabe.reichweiteText(), eingabe.verfuegbarkeit(), 0);
                 })
                 .toList();
-        GegenleistungPaketAktivierbarkeit aktivierbarkeit = GegenleistungPaket.berechneAktivierbarkeit(
-                gegenleistungen.stream().map(GegenleistungView::aktiv).toList());
-        return new GegenleistungPaketUebersicht(
-                gegenleistungen, aktivierbarkeit.aktiveAnzahl(), aktivierbarkeit.passiveAnzahl(),
-                aktivierbarkeit.aktivierbar());
+        return GegenleistungPaketUebersicht.aus(gegenleistungen);
     }
 }

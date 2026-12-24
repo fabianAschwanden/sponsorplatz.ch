@@ -7,6 +7,7 @@ import ch.sponsorplatz.gegenleistung.domain.GegenleistungTyp;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.IntStream;
 
@@ -37,6 +38,11 @@ public class GegenleistungService implements GegenleistungPaketAnwendung {
                 .collect(java.util.stream.Collectors.toUnmodifiableMap(
                         Map.Entry::getKey,
                         eintrag -> eintrag.getValue().stream().map(this::alsView).toList()));
+    }
+
+    @Override
+    public Set<UUID> findeAktivierbarePaketIds(List<UUID> paketIds) {
+        return Set.copyOf(ablage.findeAktivierbarePaketIds(paketIds));
     }
 
     @Override

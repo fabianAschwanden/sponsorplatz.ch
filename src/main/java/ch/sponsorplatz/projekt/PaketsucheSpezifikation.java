@@ -1,7 +1,5 @@
 package ch.sponsorplatz.projekt;
 
-import ch.sponsorplatz.gegenleistung.adapter.out.persistenz.GegenleistungEntity;
-import ch.sponsorplatz.gegenleistung.adapter.out.persistenz.GegenleistungTypEntity;
 import ch.sponsorplatz.organisation.OrgStatus;
 import ch.sponsorplatz.organisation.OrgTyp;
 import ch.sponsorplatz.organisation.VereinsSportart;
@@ -11,15 +9,12 @@ import ch.sponsorplatz.region.domain.PlzBereich;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
-import jakarta.persistence.criteria.Root;
-import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
-import java.util.UUID;
 
 final class PaketsucheSpezifikation {
 
@@ -30,7 +25,6 @@ final class PaketsucheSpezifikation {
             List<PlzBereich> plzBereiche,
             Collection<String> postleitzahlen,
             VereinsSportart sportart,
-            boolean nurAktivierbare,
             String freitext) {
         return (paket, abfrage, cb) -> {
             Join<SponsoringPaket, Projekt> projekt = paket.join("projekt", JoinType.INNER);
@@ -60,17 +54,6 @@ final class PaketsucheSpezifikation {
             }
             if (sportart != null) {
                 bedingungen.add(cb.equal(verein.get("sportart"), sportart));
-            }
-            if (nurAktivierbare) {
-                Subquery<UUID> aktiveGegenleistung = abfrage.subquery(UUID.class);
-                Root<GegenleistungEntity> gegenleistung =
-                        aktiveGegenleistung.from(GegenleistungEntity.class);
-                Join<GegenleistungEntity, GegenleistungTypEntity> typ = gegenleistung.join("typ");
-                aktiveGegenleistung.select(gegenleistung.get("id"))
-                        .where(
-                                cb.equal(gegenleistung.get("paketId"), paket.get("id")),
-                                cb.isTrue(typ.get("aktiv")));
-                bedingungen.add(cb.exists(aktiveGegenleistung));
             }
             if (freitext != null && !freitext.isBlank()) {
                 for (String wort : freitext.split("\\s+")) {

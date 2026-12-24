@@ -28,6 +28,13 @@ public interface GegenleistungRepository extends JpaRepository<GegenleistungEnti
             """)
     List<GegenleistungEntity> findeAktiveNachPaketen(@Param("paketIds") Collection<UUID> paketIds);
 
+    @Query("""
+            select distinct g.paketId from GegenleistungEntity g
+             where g.paketId in :paketIds
+               and g.typ.aktiv = true
+            """)
+    List<UUID> findeAktivierbarePaketIds(@Param("paketIds") Collection<UUID> paketIds);
+
     @Modifying
     @Query("delete from GegenleistungEntity g where g.paketId = :paketId")
     void loescheNachPaket(@Param("paketId") UUID paketId);
