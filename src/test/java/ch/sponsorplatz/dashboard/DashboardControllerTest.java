@@ -38,6 +38,9 @@ import ch.sponsorplatz.benutzer.AppUserService.OnboardingSnapshot;
 import ch.sponsorplatz.benutzer.SponsorplatzUserDetailsService;
 import ch.sponsorplatz.einladung.EinladungsService;
 import ch.sponsorplatz.organisation.MitgliedschaftService;
+import ch.sponsorplatz.pilotanfrage.application.PilotPaketEntwurfService;
+import ch.sponsorplatz.pilotanfrage.application.PilotPaketEntwurfView;
+import ch.sponsorplatz.pilotanfrage.domain.PilotPaketEntwurfStatus;
 import ch.sponsorplatz.projekt.ProjektView;
 import ch.sponsorplatz.shared.config.SecurityConfig;
 
@@ -75,6 +78,9 @@ class DashboardControllerTest {
 
     @MockitoBean
     private AufgabenService aufgabenService;
+
+    @MockitoBean
+    private PilotPaketEntwurfService paketEntwurfService;
 
     /** Charts immer mit leeren (aber nicht-null) Daten füllen, damit das Template rendert. */
     @BeforeEach
@@ -117,6 +123,28 @@ class DashboardControllerTest {
         mockMvc.perform(get("/dashboard"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("dashboard/dashboard"));
+    }
+
+    @Test
+    @WithMockUser("verein@example.test")
+    void dashboardZeigtBereitesProbepaketNachDerEinladung() throws Exception {
+        UUID userId = UUID.randomUUID();
+        UUID organisationId = UUID.randomUUID();
+        when(appUserService.findeOnboardingSnapshotNachEmail("verein@example.test"))
+                .thenReturn(Optional.of(new OnboardingSnapshot(userId, false, true)));
+        when(mitgliedschaftService.findeOrgIdsVonUser(userId)).thenReturn(List.of(organisationId));
+        when(dashboardService.ladeDashboardDaten(anyString())).thenReturn(DashboardDaten.leer());
+        when(paketEntwurfService.findeBereiteFuerOrganisationen(
+                List.of(organisationId), "verein@example.test"))
+                .thenReturn(List.of(new PilotPaketEntwurfView(
+                        UUID.randomUUID(), organisationId, "Probepaket", "stand, trikot",
+                        PilotPaketEntwurfStatus.BEREIT)));
+
+        mockMvc.perform(get("/dashboard"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Probepaket")))
+                .andExpect(content().string(containsString(
+                        "Der Entwurf ist bereit. Ergänzt die fehlenden Angaben im Paketformular eines Projekts und speichert ihn.")));
     }
 
     @Test

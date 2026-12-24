@@ -111,8 +111,9 @@
     <section class="app-card" style="max-width: 800px;" th:if="${pakete != null and !pakete.isEmpty()}">
         <h2 style="font-family:var(--dash-font-head); font-size:1.15rem; margin:0 0 1rem;"
             th:text="#{marktplatzDetail.pakete.titel}">Sponsoring-Pakete</h2>
-        <div th:each="p : ${pakete}"
-             th:replace="~{projekt/fragments/paket :: sponsorAnsicht(${p}, true)}"></div>
+        <th:block th:each="p : ${pakete}">
+            <div th:replace="~{projekt/fragments/paket :: sponsorAnsicht(${p}, true)}"></div>
+        </th:block>
     </section>
 
     <!-- ==================== DATEI-ANHÄNGE (öffentlich für Sponsoren) ==================== -->

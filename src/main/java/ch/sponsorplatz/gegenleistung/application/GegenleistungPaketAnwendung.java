@@ -36,7 +36,7 @@ public interface GegenleistungPaketAnwendung {
                     GegenleistungTypView typ = katalogNachCode.get(eingabe.typCode());
                     return new GegenleistungView(
                             typ.code(), typ.namensSchluessel(), typ.aktiv(),
-                            eingabe.reichweitePersonen() == null ? 0 : eingabe.reichweitePersonen(),
+                            eingabe.reichweitePersonen(),
                             eingabe.reichweiteText(), eingabe.verfuegbarkeit(), 0);
                 })
                 .toList();

@@ -41,6 +41,7 @@ class PilotAnfrageVerwaltungServiceTest {
     @Mock private PilotAnfrageProtokollPort protokoll;
     @Mock private PilotAnfrageVormerkMailPort vormerkMail;
     @Mock private PilotMarkeZugangPort markeZugang;
+    @Mock private PilotPaketEntwurfService paketEntwurf;
     @Mock private StufenPruefung stufenPruefung;
 
     private PilotAnfrageVerwaltungService service;
@@ -48,7 +49,7 @@ class PilotAnfrageVerwaltungServiceTest {
     @BeforeEach
     void setUp() {
         service = new PilotAnfrageVerwaltungService(
-                ablage, rechte, zugang, protokoll, vormerkMail, markeZugang, stufenPruefung,
+                ablage, rechte, zugang, protokoll, vormerkMail, markeZugang, paketEntwurf, stufenPruefung,
                 Clock.fixed(Instant.parse("2026-12-01T10:00:00Z"), ZoneOffset.UTC));
     }
 

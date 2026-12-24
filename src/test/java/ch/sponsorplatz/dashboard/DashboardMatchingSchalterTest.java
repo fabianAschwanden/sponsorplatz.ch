@@ -6,6 +6,7 @@ import ch.sponsorplatz.benutzer.AppUserService.OnboardingSnapshot;
 import ch.sponsorplatz.benutzer.SponsorplatzUserDetailsService;
 import ch.sponsorplatz.einladung.EinladungsService;
 import ch.sponsorplatz.organisation.MitgliedschaftService;
+import ch.sponsorplatz.pilotanfrage.application.PilotPaketEntwurfService;
 import ch.sponsorplatz.projekt.MatchingService;
 import ch.sponsorplatz.projekt.ProjektService;
 import ch.sponsorplatz.shared.config.SecurityConfig;
@@ -66,6 +67,9 @@ class DashboardMatchingSchalterTest {
 
     @MockitoBean
     private AufgabenService aufgabenService;
+
+    @MockitoBean
+    private PilotPaketEntwurfService paketEntwurfService;
 
     @Test
     @org.springframework.security.test.context.support.WithMockUser("matching-off@test.ch")

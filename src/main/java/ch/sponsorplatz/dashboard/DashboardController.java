@@ -21,6 +21,8 @@ import ch.sponsorplatz.benutzer.AppUserService;
 import ch.sponsorplatz.benutzer.AppUserService.OnboardingSnapshot;
 import ch.sponsorplatz.einladung.EinladungsService;
 import ch.sponsorplatz.organisation.MitgliedschaftService;
+import ch.sponsorplatz.pilotanfrage.application.PilotPaketEntwurfService;
+import ch.sponsorplatz.pilotanfrage.application.PilotPaketEntwurfView;
 
 /**
  * Dashboard für angemeldete Benutzer — zeigt persönliche Übersicht
@@ -53,6 +55,7 @@ public class DashboardController {
     private final MitgliedschaftService mitgliedschaftService;
     private final EinladungsService einladungsService;
     private final AufgabenService aufgabenService;
+    private final PilotPaketEntwurfService paketEntwurfService;
 
     public DashboardController(DashboardService dashboardService,
             DashboardChartService dashboardChartService,
@@ -62,7 +65,8 @@ public class DashboardController {
             AppUserService appUserService,
             MitgliedschaftService mitgliedschaftService,
             EinladungsService einladungsService,
-            AufgabenService aufgabenService) {
+            AufgabenService aufgabenService,
+            PilotPaketEntwurfService paketEntwurfService) {
         this.dashboardService = dashboardService;
         this.dashboardChartService = dashboardChartService;
         this.funktionSchalter = funktionSchalter;
@@ -72,6 +76,7 @@ public class DashboardController {
         this.mitgliedschaftService = mitgliedschaftService;
         this.einladungsService = einladungsService;
         this.aufgabenService = aufgabenService;
+        this.paketEntwurfService = paketEntwurfService;
     }
 
     @GetMapping("/dashboard")
@@ -113,15 +118,19 @@ public class DashboardController {
         // Aktive Projekte der eigenen Orgs — Top-N fürs Dashboard-Grid.
         // Für Org-lose User bleibt die Liste leer (Template versteckt die Sektion).
         List<ProjektView> meineProjekte = List.of();
+        List<PilotPaketEntwurfView> meinePaketEntwuerfe = List.of();
         if (snapshot.isPresent()) {
             List<UUID> orgIds = mitgliedschaftService.findeOrgIdsVonUser(snapshot.get().userId());
             if (!orgIds.isEmpty()) {
                 meineProjekte = projektService.findeViewsNachOrgIds(orgIds).stream()
                         .limit(MAX_AKTIVE_PROJEKTE_AUF_DASHBOARD)
                         .toList();
+                meinePaketEntwuerfe = paketEntwurfService.findeBereiteFuerOrganisationen(
+                        orgIds, auth.getName());
             }
         }
         model.addAttribute("meineProjekte", meineProjekte);
+        model.addAttribute("meinePaketEntwuerfe", meinePaketEntwuerfe);
 
         // Matching-Empfehlungen
         List<ProjektView> empfehlungen = List.of();

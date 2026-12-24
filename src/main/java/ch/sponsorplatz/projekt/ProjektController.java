@@ -10,6 +10,7 @@ import jakarta.validation.Valid;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,17 +35,20 @@ public class ProjektController {
     private final OrganisationService orgService;
     private final AccessControl accessControl;
     private final MedienAssetService medienAssetService;
+    private final PaketEntwurfPort paketEntwurfService;
 
     public ProjektController(ProjektService projektService,
                              SponsoringPaketService paketService,
                              OrganisationService orgService,
                              AccessControl accessControl,
-                             MedienAssetService medienAssetService) {
+                             MedienAssetService medienAssetService,
+                             PaketEntwurfPort paketEntwurfService) {
         this.projektService = projektService;
         this.paketService = paketService;
         this.orgService = orgService;
         this.accessControl = accessControl;
         this.medienAssetService = medienAssetService;
+        this.paketEntwurfService = paketEntwurfService;
     }
 
     @GetMapping
@@ -149,6 +153,8 @@ public class ProjektController {
         model.addAttribute("org", org);
         model.addAttribute("projekt", projekt);
         model.addAttribute("pakete", paketService.findeViewsNachProjekt(projekt.id()));
+        model.addAttribute("paketEntwuerfe",
+                paketEntwurfService.findeBereiteFuerOrganisationen(List.of(org.id()), auth.getName()));
         model.addAttribute("medien", medien.bilder());
         model.addAttribute("anhaenge", medien.anhaenge());
         SponsoringPaketFormDto paketForm = new SponsoringPaketFormDto();
@@ -176,8 +182,27 @@ public class ProjektController {
         model.addAttribute("paketForm", paketForm);
         model.addAttribute("paketVorschau", paketService.vorschau(paketForm));
         model.addAttribute("pakete", paketService.findeViewsNachProjekt(projekt.id()));
+        model.addAttribute("paketEntwuerfe",
+                paketEntwurfService.findeBereiteFuerOrganisationen(List.of(org.id()), auth.getName()));
         model.addAttribute("gegenleistungTypen", paketService.katalog());
         return "projekt/projekt-detail";
+    }
+
+    @PostMapping("/{projektSlug}/paket-entwuerfe/{entwurfId}/uebernehmen")
+    public String paketEntwurfUebernehmen(
+            @PathVariable String orgSlug,
+            @PathVariable String projektSlug,
+            @PathVariable UUID entwurfId,
+            Authentication auth,
+            Model model) {
+        pruefeEditRecht(orgSlug, auth);
+        OrganisationView org = ladeOrgView(orgSlug);
+        ProjektView projekt = projektService.findeViewNachSlugOderWirf(projektSlug);
+        pruefeProjektZugehoerigkeit(org, projekt);
+        var entwurf = paketEntwurfService.findeBereitenFuerBearbeitung(
+                org.id(), entwurfId, auth.getName());
+        return ladeProjektDetailFuerPaketForm(
+                orgSlug, projektSlug, SponsoringPaketFormDto.von(entwurf), auth, model);
     }
 
     @PostMapping("/{projektSlug}/veroeffentlichen")
@@ -193,6 +218,7 @@ public class ProjektController {
     }
 
     @PostMapping({"/{projektSlug}/pakete/speichern", "/{projektSlug}/pakete/{paketId}/speichern"})
+    @Transactional
     public String paketSpeichern(@PathVariable String orgSlug,
                                  @PathVariable String projektSlug,
                                  @PathVariable(value = "paketId", required = false) UUID paketId,
@@ -210,10 +236,10 @@ public class ProjektController {
             if (!"vorschau".equals(gegenleistungAktion)) {
                 bearbeiteFormListe(dto, gegenleistungAktion);
             }
-            return ladeProjektDetailFuerPaketForm(orgSlug, projektSlug, dto, model);
+            return ladeProjektDetailFuerPaketForm(orgSlug, projektSlug, dto, auth, model);
         }
         if (br.hasErrors()) {
-            return ladeProjektDetailFuerPaketForm(orgSlug, projektSlug, dto, model);
+            return ladeProjektDetailFuerPaketForm(orgSlug, projektSlug, dto, auth, model);
         }
         if (paketId == null) {
             paketService.erstelleNachProjektSlug(
@@ -223,20 +249,42 @@ public class ProjektController {
                     projektSlug, paketId, dto.getName(), dto.getBeschreibung(), dto.getPreisChf(),
                     dto.zuEingaben());
         }
+        if (dto.getEntwurfId() != null) {
+            OrganisationView org = ladeOrgView(orgSlug);
+            paketEntwurfService.markiereUebernommen(org.id(), dto.getEntwurfId(), auth.getName());
+        }
         redirect.addFlashAttribute(ModelAttributeNames.ERFOLGS_MELDUNG,
                 paketId == null ? "Paket \"" + dto.getName() + "\" hinzugefügt."
                         : "Paket \"" + dto.getName() + "\" geändert.");
         return "redirect:/organisationen/" + orgSlug + "/projekte/" + projektSlug;
     }
 
-    private String ladeProjektDetailFuerPaketForm(
-            String orgSlug, String projektSlug, SponsoringPaketFormDto dto, Model model) {
+    @PostMapping("/{projektSlug}/paket-entwuerfe/{entwurfId}/verwerfen")
+    @Transactional
+    public String paketEntwurfVerwerfen(
+            @PathVariable String orgSlug,
+            @PathVariable String projektSlug,
+            @PathVariable UUID entwurfId,
+            Authentication auth) {
+        pruefeEditRecht(orgSlug, auth);
+        OrganisationView org = ladeOrgView(orgSlug);
         ProjektView projekt = projektService.findeViewNachSlugOderWirf(projektSlug);
-            pruefeProjektZugehoerigkeit(ladeOrgView(orgSlug), projekt);
+        pruefeProjektZugehoerigkeit(org, projekt);
+        paketEntwurfService.verwerfe(org.id(), entwurfId, auth.getName());
+        return "redirect:/organisationen/" + orgSlug + "/projekte/" + projektSlug;
+    }
+
+    private String ladeProjektDetailFuerPaketForm(
+            String orgSlug, String projektSlug, SponsoringPaketFormDto dto, Authentication auth, Model model) {
+        ProjektView projekt = projektService.findeViewNachSlugOderWirf(projektSlug);
+        OrganisationView org = ladeOrgView(orgSlug);
+        pruefeProjektZugehoerigkeit(org, projekt);
         model.addAttribute(ModelAttributeNames.AKTIVE_SEITE, "projekte");
-        model.addAttribute("org", ladeOrgView(orgSlug));
+        model.addAttribute("org", org);
         model.addAttribute("projekt", projekt);
         model.addAttribute("pakete", paketService.findeViewsNachProjekt(projekt.id()));
+        model.addAttribute("paketEntwuerfe", paketEntwurfService.findeBereiteFuerOrganisationen(
+                List.of(org.id()), auth.getName()));
         model.addAttribute("gegenleistungTypen", paketService.katalog());
         model.addAttribute("paketForm", dto);
         model.addAttribute("paketVorschau", paketService.vorschau(dto));
