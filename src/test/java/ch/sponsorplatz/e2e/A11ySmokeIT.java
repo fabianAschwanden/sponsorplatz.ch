@@ -147,6 +147,7 @@ class A11ySmokeIT {
     private String dynamischeVorteilsseitePfad;
     private String vorteilsseitePflegePfad;
     private String vorteilsseiteTeilenPfad;
+    private String vorteilsseiteReichweitePfad;
     private String gegenleistungBearbeitenPfad;
     private String vereinsprofilPfad;
     private String vereinsprofilBearbeitenPfad;
@@ -333,6 +334,15 @@ class A11ySmokeIT {
         for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
             pruefeAuthSeiteMitFarbschema(vorteilsseiteTeilenPfad, farbschema);
             pruefeAuthSeiteAmHandyOhneHorizontalScrollen(vorteilsseiteTeilenPfad, farbschema);
+        }
+    }
+
+    @Test
+    @DisplayName("Reichweitenübersicht ist am Handy und Desktop hell und dunkel zugänglich")
+    void reichweiteHandyUndDesktopHellUndDunkel() {
+        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            pruefeAuthSeiteMitFarbschema(vorteilsseiteReichweitePfad, farbschema);
+            pruefeAuthSeiteAmHandyOhneHorizontalScrollen(vorteilsseiteReichweitePfad, farbschema);
         }
     }
 
@@ -933,6 +943,8 @@ class A11ySmokeIT {
                 + "/vorteilsseite/" + kurzlink.wert() + "/pflege";
         vorteilsseiteTeilenPfad = "/organisationen/" + gespeicherterPartner.getSlug()
                 + "/vorteilsseite/" + kurzlink.wert() + "/teilen";
+        vorteilsseiteReichweitePfad = "/organisationen/" + gespeicherterPartner.getSlug()
+                + "/vorteilsseite/" + kurzlink.wert() + "/reichweite";
         return "/v/" + kurzlink.wert();
     }
 

@@ -9,8 +9,15 @@ import ch.sponsorplatz.organisation.Organisation;
 import ch.sponsorplatz.organisation.OrganisationRepository;
 import ch.sponsorplatz.organisation.Rolle;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseitePdfPort;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteReichweitePort;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteTeilenKitView;
+import ch.sponsorplatz.vorteilsseite.domain.ReichweiteArt;
+import ch.sponsorplatz.vorteilsseite.domain.ReichweiteTag;
+import com.google.zxing.BinaryBitmap;
+import com.google.zxing.MultiFormatReader;
+import com.google.zxing.client.j2se.BufferedImageLuminanceSource;
+import com.google.zxing.common.HybridBinarizer;
 import io.cucumber.java.After;
 import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
@@ -21,12 +28,22 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.web.servlet.MockMvc;
 
+import javax.imageio.ImageIO;
 import java.io.ByteArrayInputStream;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 public class VorteilsseiteTeilenKitSteps {
 
@@ -36,6 +53,9 @@ public class VorteilsseiteTeilenKitSteps {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private VorteilsseiteService service;
     @Autowired private VorteilsseitePdfPort pdf;
+    @Autowired private VorteilsseiteReichweitePort reichweite;
+    @Autowired private MockMvc mockMvc;
+    @Autowired private Clock clock;
 
     private UUID benutzerId;
     private UUID vereinId;
@@ -45,6 +65,9 @@ public class VorteilsseiteTeilenKitSteps {
     private String kurzlink;
     private VorteilsseiteTeilenKitView kit;
     private byte[] plakat;
+    private String vereinszahlen;
+    private String partnerzahlen;
+    private int fremdStatus;
 
     @Angenommen("eine Vorteilsseite mit Bearbeitungsrecht besteht")
     public void vorteilsseiteMitBearbeitungsrechtBesteht() {
@@ -85,6 +108,44 @@ public class VorteilsseiteTeilenKitSteps {
         assertThat(kit.mailText()).contains(kit.vereinName(), kit.adresse());
         assertThat(kit.qrCodeDataUrl()).startsWith("data:image/png;base64,");
         assertThat(new String(plakat, 0, 4, java.nio.charset.StandardCharsets.ISO_8859_1)).isEqualTo("%PDF");
+    }
+
+    @Dann("der Teilen-Link und der QR-Code enthalten keine Angaben zur teilenden Person")
+    public void teilenLinkUndQrCodeSindPersonenfrei() throws Exception {
+        assertThat(kit.adresse()).doesNotContain("?", "utm_", "token", benutzerId.toString());
+        assertThat(qrCodeAdresse()).isEqualTo(kit.adresse() + "?q=1");
+        assertThat(qrCodeAdresse()).doesNotContain("utm_", "token", benutzerId.toString());
+    }
+
+    @Wenn("Verein und Agentur die Reichweite öffnen")
+    public void vereinUndAgenturOeffnenReichweite() throws Exception {
+        UUID seiteId = jdbc.queryForObject(
+                "select id from vorteilsseite where kurzlink = ?", UUID.class, kurzlink);
+        reichweite.zaehle(
+                seiteId, LocalDate.now(clock.withZone(ReichweiteTag.ZEITZONE)), ReichweiteArt.AUFRUF);
+        vereinszahlen = tageszahlen(mockMvc.perform(get(
+                        "/organisationen/{slug}/vorteilsseite/{kurzlink}/reichweite",
+                        vereinSlug, kurzlink)
+                        .with(user(E2EFixtures.SPONSOR_EMAIL)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        partnerzahlen = tageszahlen(mockMvc.perform(get(
+                        "/organisationen/{slug}/vorteilsseite/{kurzlink}/reichweite",
+                        partnerSlug, kurzlink)
+                        .with(user(E2EFixtures.SPONSOR_EMAIL)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        fremdStatus = mockMvc.perform(get(
+                        "/organisationen/{slug}/vorteilsseite/{kurzlink}/reichweite",
+                        "fremde-organisation", kurzlink)
+                        .with(user(E2EFixtures.SPONSOR_EMAIL)))
+                .andReturn().getResponse().getStatus();
+    }
+
+    @Dann("sehen beide Organisationen dieselben Zahlen und fremde Organisationen erhalten 404")
+    public void reichweiteIstGleichUndFremdeSehenNichts() {
+        assertThat(vereinszahlen).isEqualTo(partnerzahlen).contains("<td>1</td>");
+        assertThat(fremdStatus).isEqualTo(404);
     }
 
     @Dann("nennen Link, Chat-Text, Mail-Vorlage und Plakat den Verein und die Adresse der Vorteilsseite")
@@ -165,5 +226,19 @@ public class VorteilsseiteTeilenKitSteps {
         try (PDDocument dokument = PDDocument.load(new ByteArrayInputStream(plakat))) {
             return new PDFTextStripper().getText(dokument).replaceAll("\\s+", " ");
         }
+    }
+
+    private String qrCodeAdresse() throws Exception {
+        String datenUrl = kit.qrCodeDataUrl();
+        byte[] png = Base64.getDecoder().decode(datenUrl.substring("data:image/png;base64,".length()));
+        var bild = ImageIO.read(new ByteArrayInputStream(png));
+        var bitmap = new BinaryBitmap(new HybridBinarizer(new BufferedImageLuminanceSource(bild)));
+        return new MultiFormatReader().decode(bitmap).getText();
+    }
+
+    private static String tageszahlen(String html) {
+        Matcher matcher = Pattern.compile("<tbody>(.*?)</tbody>", Pattern.DOTALL).matcher(html);
+        assertThat(matcher.find()).isTrue();
+        return matcher.group(1);
     }
 }

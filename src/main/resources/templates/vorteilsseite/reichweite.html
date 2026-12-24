@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="de-CH" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{vorteilsseite.reichweite.titel}">Reichweite</title>
+    <th:block th:replace="~{fragments/styles :: styles}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/vorteilsseite-reichweite.css}">
+</head>
+<body class="app-body">
+<div class="app-layout projekt-detail-layout">
+    <aside th:replace="~{fragments/sidebar :: app-sidebar('organisationen', null)}"></aside>
+    <main class="app-main">
+        <header class="app-page-head">
+            <h1 th:text="#{vorteilsseite.reichweite.titel}">Reichweite</h1>
+            <p th:text="|${vorteilsseiteReichweite.vereinName} · ${vorteilsseiteReichweite.partnerName}|">
+                Verein · Agentur
+            </p>
+        </header>
+
+        <section class="app-card">
+            <p th:text="#{vorteilsseite.reichweite.einleitung}">
+                Tageszahlen der letzten 30 Tage. Gespeichert wird nur die Anzahl.
+            </p>
+            <div class="vorteilsseite-reichweite-tabelle-rahmen">
+                <table class="vorteilsseite-reichweite-tabelle">
+                    <caption th:text="#{vorteilsseite.reichweite.tabelle}">
+                        Reichweite je Tag
+                    </caption>
+                    <thead>
+                    <tr>
+                        <th scope="col" th:text="#{vorteilsseite.reichweite.tag}">Tag</th>
+                        <th scope="col" th:text="#{vorteilsseite.reichweite.aufrufe}">Aufrufe</th>
+                        <th scope="col" th:text="#{vorteilsseite.reichweite.qrAufrufe}">Aufrufe über QR-Code</th>
+                        <th scope="col" th:text="#{vorteilsseite.reichweite.beratungsanfragen}">
+                            Beratungsanfragen
+                        </th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="tag : ${vorteilsseiteReichweite.tage}">
+                        <th scope="row" th:text="${tag.tag}">24.12.2026</th>
+                        <td th:text="${tag.aufrufe}">0</td>
+                        <td th:text="${tag.qrAufrufe}">0</td>
+                        <td th:text="${tag.beratungsanfragen}">0</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p>
+                <a th:href="@{/organisationen/{slug}/vorteilsseite/{kurzlink}/pflege(
+                    slug=${organisationsSlug},kurzlink=${vorteilsseiteReichweite.kurzlink})}"
+                   th:text="#{vorteilsseite.reichweite.zurueck}">Zurück zur Vorteilsseite</a>
+            </p>
+        </section>
+    </main>
+</div>
+</body>
+</html>

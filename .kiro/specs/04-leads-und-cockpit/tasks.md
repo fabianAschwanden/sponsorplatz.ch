@@ -35,7 +35,7 @@ Nachweis wie in Spec 01, `tasks.md`. Die Aufgabe 4.8 des Plans ist geteilt: 4.8a
   - _Anforderungen: 5.1, 5.2, 5.3_
   - _Abhängig von: 4.8b, Spec 03: 4.1_
 
-- [ ] 7.6 Weitersagen und Reichweite [Backend] [Frontend]
+- [x] 7.6 Weitersagen und Reichweite [Backend] [Frontend]
   - Reichweite je Seite und Tag ohne Personenbezug.
   - _Anforderungen: 6.1, 6.2, 7.1, 7.2, 7.3_
   - _Abhängig von: Spec 02: 4.5_

@@ -143,6 +143,7 @@ public class VorteilsseiteService {
                 + "\n\nHerzliche Grüsse\n" + daten.vereinName();
         String chatText = "Hallo zusammen! " + daten.vereinName() + " und " + partnerinAnzeige
                 + " haben die Vorteile für euch zusammengestellt. Hier findet ihr alle Informationen: " + adresse;
+        String qrAdresse = adresse + "?q=1";
         boolean nichtVerteilen = daten.seite().status() != VorteilsseiteStatus.FREIGEGEBEN;
         String verteilHinweis = nichtVerteilen
                 ? "Noch nicht verteilen – die Seite ist noch nicht freigegeben."
@@ -157,7 +158,7 @@ public class VorteilsseiteService {
                 mailBetreff,
                 mailText,
                 "mailto:?subject=" + urlKodieren(mailBetreff) + "&body=" + urlKodieren(mailText),
-                qrCode.erzeugeDataUrl(adresse),
+                qrCode.erzeugeDataUrl(qrAdresse),
                 nichtVerteilen,
                 verteilHinweis);
     }
