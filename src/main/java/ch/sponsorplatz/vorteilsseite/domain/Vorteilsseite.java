@@ -36,4 +36,33 @@ public record Vorteilsseite(
     public boolean darfPartnerinMitNamenNennen() {
         return partnerinMitNamen && freigabeVereinAm != null && freigabePartnerAm != null;
     }
+
+    public Vorteilsseite mitInhalt(
+            boolean neuePartnerinMitNamen, String neueEinloesenSchritte, List<Vorteil> neueVorteile) {
+        return new Vorteilsseite(
+                id, vereinId, partnerId, kurzlink, neuePartnerinMitNamen,
+                VorteilsseiteStatus.ENTWURF, null, freigabePartnerAm,
+                neueEinloesenSchritte, neueVorteile);
+    }
+
+    public Vorteilsseite erteileFreigabe(boolean verein, Instant zeitpunkt) {
+        Objects.requireNonNull(zeitpunkt);
+        Instant neueVereinsfreigabe = verein ? zeitpunkt : freigabeVereinAm;
+        Instant neuePartnerfreigabe = verein ? freigabePartnerAm : zeitpunkt;
+        VorteilsseiteStatus neuerStatus = neueVereinsfreigabe != null && neuePartnerfreigabe != null
+                ? VorteilsseiteStatus.FREIGEGEBEN
+                : VorteilsseiteStatus.ENTWURF;
+        return new Vorteilsseite(
+                id, vereinId, partnerId, kurzlink, partnerinMitNamen,
+                neuerStatus, neueVereinsfreigabe, neuePartnerfreigabe, einloesenSchritte, vorteile);
+    }
+
+    public Vorteilsseite zieheFreigabeZurueck(boolean verein) {
+        return new Vorteilsseite(
+                id, vereinId, partnerId, kurzlink, partnerinMitNamen,
+                VorteilsseiteStatus.ENTWURF,
+                verein ? null : freigabeVereinAm,
+                verein ? freigabePartnerAm : null,
+                einloesenSchritte, vorteile);
+    }
 }

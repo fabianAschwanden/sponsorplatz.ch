@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="de-CH" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{vorteilsseite.pflege.uebersicht.titel}">Vorteilsseiten</title>
+    <th:block th:replace="~{fragments/styles :: styles}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/vorteilsseite-pflege.css}">
+</head>
+<body class="app-body">
+<div class="app-layout projekt-detail-layout">
+    <aside th:replace="~{fragments/sidebar :: app-sidebar('organisationen', null)}"></aside>
+    <main class="app-main">
+        <header class="app-page-head">
+            <h1 th:text="#{vorteilsseite.pflege.uebersicht.titel}">Vorteilsseiten</h1>
+            <p th:text="#{vorteilsseite.pflege.uebersicht.einleitung}">
+                Verwalte Vorteilsseiten und ihre Freigaben.
+            </p>
+        </header>
+
+        <p th:if="${erfolgsMeldung}" class="app-alert app-alert-success" role="status"
+           th:text="${erfolgsMeldung}">Änderung gespeichert.</p>
+
+        <section th:if="${vorteilsseiteBereich.partner}" class="app-card">
+            <h2 th:text="#{vorteilsseite.pflege.uebersicht.neu}">Vorteilsseite anlegen</h2>
+            <p th:text="#{vorteilsseite.pflege.uebersicht.verbindungen}">
+                Wähle einen Verein, mit dem ihr bereits verbunden seid.
+            </p>
+            <p th:if="${#lists.isEmpty(vorteilsseiteBereich.verbundeneVereine)}"
+               th:text="#{vorteilsseite.pflege.uebersicht.keineVerbindungen}">
+                Es sind keine verbundenen Vereine verfügbar.
+            </p>
+            <form th:unless="${#lists.isEmpty(vorteilsseiteBereich.verbundeneVereine)}"
+                  th:action="@{/organisationen/{slug}/vorteilsseiten(slug=${organisationsSlug})}"
+                  method="post" class="app-form" th:object="${vorteilsseiteAnlegenForm}">
+                <label for="vereinId" th:text="#{vorteilsseite.pflege.uebersicht.verein}">
+                    Verein
+                </label>
+                <select id="vereinId" th:field="*{vereinId}" required>
+                    <option value="" th:text="#{vorteilsseite.pflege.uebersicht.vereinWaehlen}">
+                        Verein wählen
+                    </option>
+                    <option th:each="verein : ${vorteilsseiteBereich.verbundeneVereine}"
+                            th:value="${verein.id()}" th:text="${verein.name()}">Verein</option>
+                </select>
+                <p class="app-field-error" th:if="${#fields.hasErrors('vereinId')}"
+                   th:errors="*{vereinId}">Bitte wähle einen Verein.</p>
+                <button type="submit" class="app-btn"
+                        th:text="#{vorteilsseite.pflege.uebersicht.anlegen}">Seite anlegen</button>
+            </form>
+        </section>
+
+        <section th:each="seite : ${vorteilsseiteBereich.seiten}" class="app-card vorteilsseite-listeneintrag">
+            <div>
+                <h2 th:text="${seite.vereinName()}">Verein</h2>
+                <p>
+                    <span th:text="#{vorteilsseite.pflege.uebersicht.status}">Status:</span>
+                    <strong th:text="${#messages.msg('vorteilsseite.pflege.status.' + seite.status())}">Entwurf</strong>
+                </p>
+                <p>
+                    <span th:text="#{vorteilsseite.pflege.uebersicht.freigabeVerein}">Verein:</span>
+                    <span th:text="${seite.freigabeVereinAm() == null}
+                        ? #{vorteilsseite.pflege.freigabe.offen}
+                        : #{vorteilsseite.pflege.freigabe.erfolgt}">Offen</span>
+                    <span aria-hidden="true"> · </span>
+                    <span th:text="#{vorteilsseite.pflege.uebersicht.freigabePartner}">Partnerin:</span>
+                    <span th:text="${seite.freigabePartnerAm() == null}
+                        ? #{vorteilsseite.pflege.freigabe.offen}
+                        : #{vorteilsseite.pflege.freigabe.erfolgt}">Offen</span>
+                </p>
+                <p>
+                    <span th:text="#{vorteilsseite.pflege.uebersicht.kurzlink}">Kurzlink:</span>
+                    <a th:href="@{/v/{kurzlink}(kurzlink=${seite.kurzlink()})}"
+                       th:text="|/v/${seite.kurzlink()}|">/v/abcdefgh</a>
+                </p>
+            </div>
+            <div class="vorteilsseite-aktionen">
+                <a class="app-btn app-btn-secondary"
+                   th:href="@{/organisationen/{slug}/vorteilsseite/{kurzlink}/vorschau(
+                        slug=${organisationsSlug},kurzlink=${seite.kurzlink()})}"
+                   th:text="#{vorteilsseite.pflege.uebersicht.vorschau}">Vorschau</a>
+                <a class="app-btn"
+                   th:href="@{/organisationen/{slug}/vorteilsseite/{kurzlink}/pflege(
+                        slug=${organisationsSlug},kurzlink=${seite.kurzlink()})}"
+                   th:text="#{vorteilsseite.pflege.uebersicht.pflegen}">Freigabe verwalten</a>
+            </div>
+        </section>
+
+        <p th:if="${#lists.isEmpty(vorteilsseiteBereich.seiten)}" class="app-empty"
+           th:text="#{vorteilsseite.pflege.uebersicht.keine}">
+            Für diese Organisation gibt es noch keine Vorteilsseite.
+        </p>
+    </main>
+</div>
+</body>
+</html>
