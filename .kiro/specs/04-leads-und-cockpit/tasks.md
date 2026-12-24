@@ -20,7 +20,7 @@ Nachweis wie in Spec 01, `tasks.md`. Die Aufgabe 4.8 des Plans ist geteilt: 4.8a
   - _Anforderungen: 2.1, 2.2, 2.3_
   - _Abhängig von: 7.1, Spec 03: 5.1_
 
-- [ ] 7.3 Erinnerung vor dem Ablauf [Backend]
+- [x] 7.3 Erinnerung vor dem Ablauf [Backend]
   - 90 Tage vor dem Ende eines Engagements.
   - _Anforderungen: 3.1, 3.2_
   - _Abhängig von: Spec 03: 5.1_

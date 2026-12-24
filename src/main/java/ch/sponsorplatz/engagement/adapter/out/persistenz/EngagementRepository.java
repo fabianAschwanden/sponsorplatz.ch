@@ -1,11 +1,15 @@
 package ch.sponsorplatz.engagement.adapter.out.persistenz;
 
+import ch.sponsorplatz.engagement.application.EngagementErinnerung;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -77,4 +81,67 @@ public interface EngagementRepository extends JpaRepository<EngagementEntity, UU
 
     @Query("select e.anfrageId, e.id from EngagementEntity e where e.anfrageId in :anfrageIds")
     List<Object[]> findeIdPaareNachAnfragen(@Param("anfrageIds") Collection<UUID> anfrageIds);
+
+    @Query("""
+            select new ch.sponsorplatz.engagement.application.EngagementErinnerung(
+                e.id, e.sponsor.id, e.sponsor.slug, e.sponsor.name, e.verein.name, e.laufzeitBis,
+                (e.erinnerungGesendetAm is not null), (e.erinnerungMailGesendetAm is not null))
+              from EngagementEntity e
+             where e.status = ch.sponsorplatz.engagement.domain.EngagementStatus.ZUGESAGT
+               and e.laufzeitBis between :heute and :spaetestens
+               and (e.erinnerungGesendetAm is null or e.erinnerungMailGesendetAm is null)
+            """)
+    List<EngagementErinnerung> findeFaelligeErinnerungen(
+            @Param("heute") LocalDate heute, @Param("spaetestens") LocalDate spaetestens);
+
+    @Modifying
+    @Query("""
+            update EngagementEntity e
+               set e.erinnerungGesendetAm = :zeitpunkt
+             where e.id = :engagementId
+               and e.erinnerungGesendetAm is null
+            """)
+    int markiereBenachrichtigungGesendet(
+            @Param("engagementId") UUID engagementId, @Param("zeitpunkt") Instant zeitpunkt);
+
+    @Modifying
+    @Query("""
+            update EngagementEntity e
+               set e.erinnerungMailSperreToken = :token,
+                   e.erinnerungMailSperreBis = :reserviertBis
+             where e.id = :engagementId
+               and e.erinnerungMailGesendetAm is null
+               and (e.erinnerungMailSperreBis is null or e.erinnerungMailSperreBis <= :jetzt)
+            """)
+    int reserviereErinnerungsmail(
+            @Param("engagementId") UUID engagementId,
+            @Param("token") UUID token,
+            @Param("jetzt") Instant jetzt,
+            @Param("reserviertBis") Instant reserviertBis);
+
+    @Modifying
+    @Query("""
+            update EngagementEntity e
+               set e.erinnerungMailGesendetAm = :zeitpunkt,
+                   e.erinnerungMailSperreToken = null,
+                   e.erinnerungMailSperreBis = null
+             where e.id = :engagementId
+               and e.erinnerungMailSperreToken = :token
+               and e.erinnerungMailGesendetAm is null
+            """)
+    int markiereErinnerungsmailGesendet(
+            @Param("engagementId") UUID engagementId,
+            @Param("token") UUID token,
+            @Param("zeitpunkt") Instant zeitpunkt);
+
+    @Modifying
+    @Query("""
+            update EngagementEntity e
+               set e.erinnerungMailSperreToken = null,
+                   e.erinnerungMailSperreBis = null
+             where e.id = :engagementId
+               and e.erinnerungMailSperreToken = :token
+            """)
+    int loeseErinnerungsmailReservierung(
+            @Param("engagementId") UUID engagementId, @Param("token") UUID token);
 }

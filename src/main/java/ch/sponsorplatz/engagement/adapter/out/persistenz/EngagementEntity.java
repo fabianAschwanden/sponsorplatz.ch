@@ -55,6 +55,18 @@ public class EngagementEntity {
     @Column(name = "laufzeit_bis")
     private LocalDate laufzeitBis;
 
+    @Column(name = "erinnerung_gesendet_am")
+    private Instant erinnerungGesendetAm;
+
+    @Column(name = "erinnerung_mail_gesendet_am")
+    private Instant erinnerungMailGesendetAm;
+
+    @Column(name = "erinnerung_mail_sperre_token")
+    private UUID erinnerungMailSperreToken;
+
+    @Column(name = "erinnerung_mail_sperre_bis")
+    private Instant erinnerungMailSperreBis;
+
     @Column(name = "betrag_chf", precision = 12, scale = 2)
     private BigDecimal betragChf;
 
