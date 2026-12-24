@@ -21,8 +21,8 @@ die sie bearbeitet; sie stehen im Export der Organisation.
 ### Löschung
 - **Konto:** Die Person verliert den Zugang; Protokolleinträge bleiben mit einem Platzhalter statt der Person.
   Ist die Person die letzte Eigentümerin einer Organisation, sagt die Plattform das vorher.
-- **Organisation:** Die Plattform nennt laufende Engagements; die Löschung ist ein Auftrag an die Verwaltung,
-  kein Knopf.
+- **Organisation:** Die Plattform zeigt laufende Engagements an, blockiert die Löschung aber nicht; die Löschung
+  ist ein Auftrag an die Verwaltung, kein Knopf (entschieden 25.12.2026).
 
 ### Betreiberangaben
 Name, Sitz und Kontakt des Betreibers sind Konfiguration der Plattform. Fehlt eine Angabe, zeigen die
@@ -58,4 +58,3 @@ Branchen-Kategorien erhalten; sie enthalten keine Personendaten und erfüllen di
 
 ## Open Points
 - E5b, U4, O1 (Tabelle in `requirements.md`).
-- Ob die Löschung einer Organisation Fristen aus laufenden Engagements beachten muss.

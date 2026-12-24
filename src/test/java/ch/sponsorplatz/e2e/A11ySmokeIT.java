@@ -5,6 +5,9 @@ import ch.sponsorplatz.benutzer.AppUserRepository;
 import ch.sponsorplatz.engagement.application.EngagementAbfragen;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungEingabe;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketAnwendung;
+import ch.sponsorplatz.lead.application.LeadEingangPort;
+import ch.sponsorplatz.lead.application.LeadEingabe;
+import ch.sponsorplatz.lead.domain.LeadQuelle;
 import ch.sponsorplatz.organisation.Branche;
 import ch.sponsorplatz.organisation.OrgStatus;
 import ch.sponsorplatz.organisation.OrgTyp;
@@ -51,6 +54,7 @@ import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.io.IOException;
@@ -154,6 +158,7 @@ class A11ySmokeIT {
     private String anlassPfad;
     private String anfrageFormPfad;
     private String leadListePfad;
+    private UUID a11yLeadId;
     private String organisationsLoeschauftragPfad;
     private static final String PILOT_EINLADUNGEN_PFAD = "/crm/muster-versicherung/einladungen";
     private List<String> engagementPfade;
@@ -172,6 +177,8 @@ class A11ySmokeIT {
     @Autowired private VorteilsseiteAblage vorteilsseiten;
     @Autowired private E2EFixtures fixtures;
     @Autowired private RegionVerwaltung regionen;
+    @Autowired private LeadEingangPort leadEingang;
+    @Autowired private JdbcTemplate jdbc;
 
     @Value("${server.port:18086}")
     private int port;
@@ -185,6 +192,16 @@ class A11ySmokeIT {
         if (organisationen.findBySlug("muster-versicherung").isEmpty()) {
             fixtures.seedeTestSponsor();
         }
+        var sponsorId = organisationen.findBySlug("muster-versicherung").orElseThrow().getId();
+        a11yLeadId = leadEingang.legeKontaktAn(new LeadEingabe(
+                sponsorId,
+                LeadQuelle.EMPFEHLUNG,
+                "VEREIN",
+                UUID.randomUUID(),
+                "Beispielvorname",
+                "Beispielnachname",
+                null,
+                "a11y-kontakt@example.test"), true).leadId();
         engagementPfade = erstelleEngagementPfade();
         organisationsLoeschauftragPfad = erstelleOrganisationsLoeschauftragPfad();
         schaltePaketsucheFuerA11yFrei();
@@ -244,6 +261,12 @@ class A11ySmokeIT {
 
     @AfterAll
     void tearDownBrowser() {
+        if (a11yLeadId != null) {
+            UUID einwilligungId = jdbc.queryForObject(
+                    "select einwilligung_id from lead where id = ?", UUID.class, a11yLeadId);
+            jdbc.update("delete from lead where id = ?", a11yLeadId);
+            jdbc.update("delete from einwilligung where id = ?", einwilligungId);
+        }
         if (authContext != null) authContext.close();
         if (leadAuthContext != null) leadAuthContext.close();
         if (context != null) context.close();

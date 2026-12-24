@@ -23,15 +23,16 @@ Bestands.
 | --- | --- |
 | Mitglieder der besitzenden Organisation (G3) | Personen, Status, Quelle |
 | Verein des Engagements | Zahl je Quelle und Status |
-| Marke der Agentur | Zahl je Agentur und Marktgebiet (offen: O3) |
+| Marke der Agentur | Zahl je Agentur und Marktgebiet (entschieden 25.12.2026: nur die Zahl) |
 | alle anderen | nichts |
 
 Die Prüfung sitzt in der `application`-Schicht von `lead`; es gibt keinen Anwendungsfall, der Personen ohne
 Angabe der besitzenden Organisation liefert.
 
 ### Widerruf und Aufbewahrung
-Ein Widerruf löscht den Kontakt; im Protokoll bleibt ein Eintrag ohne Personendaten. Kontakte ohne Beratung
-werden nach einer Frist gelöscht (offen: O4).
+Ein Widerruf löscht den Kontakt samt Einwilligung; im Protokoll bleibt ein Eintrag ohne Personendaten. Kontakte
+im Status `NEU` werden 12 Monate nach ihrer Entstehung täglich gelöscht; im Protokoll bleibt nur die Anzahl.
+Kontakte mit `BERATUNG` oder `KUNDE` bleiben bis zum Widerruf erhalten (entschieden 25.12.2026: O4).
 
 ### Kette
 Betrag aus dem Engagement; Kontakte, Beratungen und Kunden aus `lead` je Engagement. Summen kommen aus SQL.
@@ -71,5 +72,5 @@ Zusatz in der Adresse, der nur die Herkunft «QR» kennzeichnet. Gespeichert wir
 | Erinnerung | Cucumber mit gestellter Uhr |
 
 ## Open Points
-- O3, O4, E5b (Tabelle in `requirements.md`).
+- E5b (Tabelle in `requirements.md`).
 - Ob das bestehende CRM (Vereine als Leads des Sponsors) und `lead` (Personen) in einer Ansicht zusammenkommen.

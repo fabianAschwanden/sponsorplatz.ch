@@ -14,8 +14,8 @@ Schreibweise, Nachweis und Verweise wie in Spec 01; Feature-Dateien tragen `@spe
 ### Offene Entscheide
 | Nr. | Frage | Annahme dieser Spec |
 | --- | --- | --- |
-| O3 | Sieht die Marke die Kontakte ihrer Agenturen als Personen? | nein, nur die Zahl |
-| O4 | Aufbewahrung von Kontakten ohne Beratung | `[offen: Frist; Vorschlag 12 Monate]` |
+| O3 | Sieht die Marke die Kontakte ihrer Agenturen als Personen? | entschieden 25.12.2026: nur die Zahl |
+| O4 | Aufbewahrung von Kontakten ohne Beratung | entschieden 25.12.2026: 12 Monate |
 | E5b | Wo liegen Anfragen von Mitgliedern? | bis zum Entscheid nur erfundene Angaben in Tests |
 
 ## Glossary
@@ -76,7 +76,7 @@ rechnen aber nur über direkte Mitgliedschaften.
 #### Acceptance Criteria
 1. Eine Agentur SOLL alle ihre Anfragen, Engagements und Kontakte an einem Ort sehen.
 2. Die Marke SOLL die Engagements und Kennzahlen ihrer Agenturen zusammengezählt sehen, je Marktgebiet.
-3. Die Marke SOLL die Kontakte einer Agentur nur als Zahl sehen, nicht als Personen. `[offen: O3]`
+3. Die Marke SOLL die Kontakte einer Agentur nur als Zahl sehen, nicht als Personen. `[entschieden 25.12.2026: nur die Zahl]`
 
 ### Requirement 5: Anlass-Seite (M6)
 **User Story:** Als Besucher eines Anlasses möchte ich über einen QR-Code sehen, was es am Stand gibt, und

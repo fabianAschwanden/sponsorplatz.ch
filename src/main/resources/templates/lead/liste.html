@@ -17,6 +17,18 @@
         </header>
         <section class="app-card" aria-labelledby="kontakte-titel">
             <h2 id="kontakte-titel" class="app-section-title" th:text="#{lead.liste.titel}">Kontakte</h2>
+            <form method="get" class="app-form" th:action="@{/organisationen/{slug}/kontakte(slug=${organisationsSlug})}">
+                <label for="kontakt-status-filter" th:text="#{lead.liste.statusFiltern}">Status filtern</label>
+                <select id="kontakt-status-filter" name="status">
+                    <option value="" th:selected="${leadStatusFilter == null}" th:text="#{lead.liste.alleStatus}">
+                        Alle Status
+                    </option>
+                    <option th:each="status : ${leadStati}" th:value="${status}"
+                            th:selected="${status == leadStatusFilter}"
+                            th:text="${#messages.msg('lead.status.' + status)}">Neu</option>
+                </select>
+                <button type="submit" th:text="#{lead.liste.statusFiltern}">Filtern</button>
+            </form>
             <div class="app-table-scroll" th:if="${!#lists.isEmpty(leadListe)}">
                 <table>
                     <caption class="visually-hidden" th:text="#{lead.liste.titel}">Kontakte</caption>
@@ -26,6 +38,7 @@
                         <th scope="col" th:text="#{lead.liste.kontaktweg}">Kontaktweg</th>
                         <th scope="col" th:text="#{lead.liste.quelle}">Quelle</th>
                         <th scope="col" th:text="#{lead.liste.erstelltAm}">Erstellt am</th>
+                        <th scope="col" th:text="#{lead.liste.status}">Status</th>
                     </tr>
                     </thead>
                     <tbody>
@@ -38,13 +51,30 @@
                         </td>
                         <td th:text="${#messages.msg('lead.quelle.' + lead.quelle())}">Vorteilsseite</td>
                         <td th:text="${#temporals.format(lead.erstelltAm(), 'dd.MM.yyyy')}">24.12.2026</td>
+                        <td>
+                            <span th:text="${#messages.msg('lead.status.' + lead.status())}">Neu</span>
+                            <form method="post" th:if="${leadKannAendern}"
+                                  th:action="@{/organisationen/{slug}/kontakte/{leadId}/status(slug=${organisationsSlug},leadId=${lead.id()})}">
+                                <label class="visually-hidden" th:for="|kontakt-status-${lead.id()}|"
+                                       th:text="#{lead.liste.statusAendern}">Status ändern</label>
+                                <select name="status" th:id="|kontakt-status-${lead.id()}|">
+                                    <option th:each="status : ${leadStati}" th:value="${status}"
+                                            th:selected="${status == lead.status()}"
+                                            th:text="${#messages.msg('lead.status.' + status)}">Neu</option>
+                                </select>
+                                <button type="submit" th:text="#{lead.liste.statusSpeichern}">Status speichern</button>
+                            </form>
+                        </td>
                     </tr>
                     </tbody>
                 </table>
             </div>
-            <p th:if="${#lists.isEmpty(leadListe)}" class="app-empty" th:text="#{lead.liste.keine}">
+            <p th:if="${#lists.isEmpty(leadListe) and leadStatusFilter == null}"
+               class="app-empty" th:text="#{lead.liste.keine}">
                 Es sind noch keine Kontakte vorhanden.
             </p>
+            <p th:if="${#lists.isEmpty(leadListe) and leadStatusFilter != null}" class="app-empty"
+               th:text="#{lead.liste.keineGefiltert}">Für diesen Status gibt es keine Kontakte.</p>
         </section>
     </main>
 </div>

@@ -16,6 +16,7 @@ public class LeadOrganisationAdapter implements LeadOrganisationPort {
 
     private static final Set<Rolle> LESERECHTE =
             Set.of(Rolle.ORG_OWNER, Rolle.ORG_EDITOR, Rolle.ORG_VIEWER);
+    private static final Set<Rolle> BEARBEITUNGSRECHTE = Set.of(Rolle.ORG_OWNER, Rolle.ORG_EDITOR);
 
     private final OrganisationRepository organisationen;
     private final AppUserRepository benutzer;
@@ -43,6 +44,17 @@ public class LeadOrganisationAdapter implements LeadOrganisationPort {
         return benutzer.findByEmail(email.toLowerCase(Locale.ROOT))
                 .map(user -> mitgliedschaften.existsByUserIdAndOrgIdAndRolleIn(
                         user.getId(), organisationId, LESERECHTE))
+                .orElse(false);
+    }
+
+    @Override
+    public boolean istMitgliedMitBearbeitungsrecht(String email, UUID organisationId) {
+        if (email == null || organisationId == null) {
+            return false;
+        }
+        return benutzer.findByEmail(email.toLowerCase(Locale.ROOT))
+                .map(user -> mitgliedschaften.existsByUserIdAndOrgIdAndRolleIn(
+                        user.getId(), organisationId, BEARBEITUNGSRECHTE))
                 .orElse(false);
     }
 }

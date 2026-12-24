@@ -2,6 +2,7 @@ package ch.sponsorplatz.lead.application;
 
 import ch.sponsorplatz.lead.domain.Lead;
 import ch.sponsorplatz.lead.domain.LeadEinwilligung;
+import ch.sponsorplatz.lead.domain.LeadStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -72,13 +73,51 @@ public class LeadService implements LeadEingangPort {
 
     @Transactional(readOnly = true)
     public List<LeadUebersicht> findeFuerOrganisation(String slug, String email) {
+        return findeFuerOrganisation(slug, email, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<LeadUebersicht> findeFuerOrganisation(String slug, String email, LeadStatus status) {
         pruefeFunktion();
         UUID organisationId = organisationen.findeIdNachSlug(slug)
                 .orElseThrow(LeadZugriffVerweigertException::new);
         if (!organisationen.istDirektesMitglied(email, organisationId)) {
             throw new LeadZugriffVerweigertException();
         }
-        return ablage.findeFuerOrganisation(organisationId);
+        var kontakte = ablage.findeFuerOrganisation(organisationId);
+        if (status == null) {
+            return kontakte;
+        }
+        return kontakte.stream().filter(kontakt -> kontakt.status() == status).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public boolean kannStatusAendern(String slug, String email) {
+        pruefeFunktion();
+        UUID organisationId = organisationen.findeIdNachSlug(slug)
+                .orElseThrow(LeadZugriffVerweigertException::new);
+        return organisationen.istMitgliedMitBearbeitungsrecht(email, organisationId);
+    }
+
+    @Transactional
+    public void aktualisiereStatus(String slug, String email, UUID leadId, LeadStatus status) {
+        pruefeFunktion();
+        if (status == null) {
+            throw new IllegalArgumentException("Ein Kontaktstatus ist erforderlich.");
+        }
+        UUID organisationId = organisationen.findeIdNachSlug(slug)
+                .orElseThrow(LeadNichtGefundenException::new);
+        if (!organisationen.istMitgliedMitBearbeitungsrecht(email, organisationId)) {
+            throw new LeadNichtGefundenException();
+        }
+        var bisher = ablage.findeUndSperreStatus(organisationId, leadId)
+                .orElseThrow(LeadNichtGefundenException::new);
+        var neu = bisher.setze(status, zeit.jetzt());
+        if (neu.equals(bisher)) {
+            return;
+        }
+        ablage.speichereStatus(leadId, neu);
+        protokoll.kontaktStatusGeaendert(leadId);
     }
 
     @Transactional

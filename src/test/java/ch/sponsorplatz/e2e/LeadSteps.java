@@ -9,6 +9,7 @@ import ch.sponsorplatz.lead.application.LeadService;
 import ch.sponsorplatz.lead.application.LeadWiderrufsTokenPort;
 import ch.sponsorplatz.lead.application.LeadZugriffVerweigertException;
 import ch.sponsorplatz.lead.domain.LeadQuelle;
+import ch.sponsorplatz.lead.domain.LeadStatus;
 import ch.sponsorplatz.organisation.Branche;
 import ch.sponsorplatz.organisation.MitgliedschaftService;
 import ch.sponsorplatz.organisation.OrgStatus;
@@ -114,6 +115,59 @@ public class LeadSteps {
                 .andExpect(status().isForbidden());
         mockMvc.perform(get(pfad).with(user("fremd@example.test")))
                 .andExpect(status().isForbidden());
+    }
+
+    @Dann("kann die besitzende Organisation den Status nachführen und filtern")
+    public void statusKannNachgefuehrtUndGefiltertWerden() throws Exception {
+        UUID leadId = ctx.daten("leadId");
+        String pfad = "/organisationen/" + ORGANISATIONS_SLUG + "/kontakte";
+        MvcResult liste = mockMvc.perform(get(pfad).with(user(E2EFixtures.SPONSOR_EMAIL)))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(liste.getResponse().getContentAsString())
+                .contains("name=\"status\"", "name=\"_csrf\"", "Status speichern");
+
+        mockMvc.perform(post(pfad + "/" + leadId + "/status")
+                        .with(user(E2EFixtures.SPONSOR_EMAIL))
+                        .with(csrf())
+                        .param("status", LeadStatus.BERATUNG.name()))
+                .andExpect(status().is3xxRedirection());
+        assertThat(jdbc.queryForObject("select status from lead where id = ?", String.class, leadId))
+                .isEqualTo(LeadStatus.BERATUNG.name());
+        assertThat(jdbc.queryForObject(
+                "select status_geaendert_am from lead where id = ?", java.sql.Timestamp.class, leadId))
+                .isNotNull();
+        assertThat(jdbc.queryForObject(
+                "select count(*) from audit_log where aktion = 'KONTAKT_STATUS_GEAENDERT' "
+                        + "and ziel_id = ? and benutzer_email is null and details is null",
+                Integer.class, leadId)).isEqualTo(1);
+
+        String gefilterteListe = mockMvc.perform(get(pfad)
+                        .param("status", LeadStatus.BERATUNG.name())
+                        .with(user(E2EFixtures.SPONSOR_EMAIL)))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertThat(gefilterteListe).contains("Beispielnachname");
+        String ungefilterteListe = mockMvc.perform(get(pfad)
+                        .param("status", LeadStatus.NEU.name())
+                        .with(user(E2EFixtures.SPONSOR_EMAIL)))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertThat(ungefilterteListe).doesNotContain("Beispielnachname");
+    }
+
+    @Und("der Verein des Engagements erhält beim Statuswechsel 404")
+    public void vereinDesEngagementsErhaelt404() throws Exception {
+        mockMvc.perform(post("/organisationen/" + ORGANISATIONS_SLUG + "/kontakte/"
+                                + ctx.<UUID>daten("leadId") + "/status")
+                        .with(user("verein@example.test"))
+                        .with(csrf())
+                        .param("status", LeadStatus.KUNDE.name()))
+                .andExpect(status().isNotFound());
     }
 
     @Wenn("ein unbekannter Widerrufs-Token geprüft wird")

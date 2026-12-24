@@ -1,6 +1,7 @@
 package ch.sponsorplatz.lead.adapter.in.web;
 
 import ch.sponsorplatz.lead.application.LeadService;
+import ch.sponsorplatz.lead.domain.LeadStatus;
 import ch.sponsorplatz.shared.config.Funktion;
 import ch.sponsorplatz.shared.config.FunktionSchalter;
 import ch.sponsorplatz.shared.config.ModelAttributeNames;
@@ -14,8 +15,11 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
+import java.util.Arrays;
 import java.util.Locale;
+import java.util.UUID;
 
 @Controller
 @Funktion(FunktionSchalter.Bereich.KONTAKTE)
@@ -28,10 +32,30 @@ public class LeadController {
     }
 
     @GetMapping("/organisationen/{slug}/kontakte")
-    public String liste(@PathVariable String slug, Authentication authentication, Model model) {
-        model.addAttribute(ModelAttributeNames.LEAD_LISTE, leads.findeFuerOrganisation(slug, authentication.getName()));
+    public String liste(
+            @PathVariable String slug,
+            @RequestParam(required = false) LeadStatus status,
+            Authentication authentication,
+            Model model) {
+        model.addAttribute(ModelAttributeNames.LEAD_LISTE,
+                leads.findeFuerOrganisation(slug, authentication.getName(), status));
         model.addAttribute(ModelAttributeNames.AKTIVE_SEITE, "organisationen");
+        model.addAttribute(ModelAttributeNames.ORGANISATIONS_SLUG, slug);
+        model.addAttribute(ModelAttributeNames.LEAD_STATI, Arrays.asList(LeadStatus.values()));
+        model.addAttribute(ModelAttributeNames.LEAD_STATUS_FILTER, status);
+        model.addAttribute(ModelAttributeNames.LEAD_KANN_AENDERN,
+                leads.kannStatusAendern(slug, authentication.getName()));
         return "lead/liste";
+    }
+
+    @PostMapping("/organisationen/{slug}/kontakte/{leadId}/status")
+    public String statusAendern(
+            @PathVariable String slug,
+            @PathVariable UUID leadId,
+            @RequestParam LeadStatus status,
+            Authentication authentication) {
+        leads.aktualisiereStatus(slug, authentication.getName(), leadId, status);
+        return "redirect:/organisationen/" + slug + "/kontakte";
     }
 
     @GetMapping("/widerruf/{token}")
