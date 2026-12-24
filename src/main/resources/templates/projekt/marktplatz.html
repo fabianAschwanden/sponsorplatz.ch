@@ -27,6 +27,7 @@
         <h1 style="font-family:var(--dash-font-head); font-size:2rem; margin:0.25rem 0 0.5rem;"
             th:text="#{marktplatz.h1}">Aktuelle Projekte entdecken</h1>
         <p class="app-muted" th:text="#{marktplatz.subtitel}">Schweizer Vereine suchen Sponsoren…</p>
+        <p sec:authorize="isAuthenticated()"><a th:href="@{/paketsuche}" th:text="#{paketsuche.link}">Pakete suchen</a></p>
     </header>
 
     <form th:action="@{/marktplatz}" method="get" class="public-filter">

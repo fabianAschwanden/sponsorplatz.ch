@@ -8,7 +8,11 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -28,7 +32,22 @@ public class RegionJpaAdapter implements RegionSpeicherPort {
     @Override
     @Transactional(readOnly = true)
     public List<RegionDaten> alleRegionen() {
-        return regionen.findAll().stream().map(this::abbilden).toList();
+        Map<UUID, List<PlzBereich>> bereicheNachRegion = new HashMap<>();
+        plzBereiche.findAll().forEach(plz -> bereicheNachRegion
+                .computeIfAbsent(plz.getRegionId(), ignoriert -> new ArrayList<>())
+                .add(new PlzBereich(plz.getPlzVon(), plz.getPlzBis())));
+        Map<UUID, Set<Stufe>> stufenNachRegion = new HashMap<>();
+        freischaltungen.findAll().forEach(freigabe -> stufenNachRegion
+                .computeIfAbsent(freigabe.getRegionId(), ignoriert -> new HashSet<>())
+                .add(freigabe.getStufe()));
+        return regionen.findAll().stream()
+                .map(region -> new RegionDaten(
+                        region.getId(),
+                        region.getCode(),
+                        region.getName(),
+                        bereicheNachRegion.getOrDefault(region.getId(), List.of()),
+                        stufenNachRegion.getOrDefault(region.getId(), Set.of())))
+                .toList();
     }
 
     @Override

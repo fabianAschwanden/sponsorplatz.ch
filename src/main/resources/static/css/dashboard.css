@@ -1155,6 +1155,24 @@ body.app-body {
         min-width: 0;
     }
 
+    .paketsuche-layout {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "sidebar" "main";
+    }
+
+    .paketsuche-layout .dash-sidebar {
+        position: static;
+        height: auto;
+        overflow: visible;
+    }
+
+    .paketsuche-layout .app-main {
+        min-width: 0;
+        max-width: none;
+        padding: 1rem;
+        box-sizing: border-box;
+    }
+
     .projekt-detail-layout {
         grid-template-columns: minmax(0, 1fr);
         grid-template-areas: "sidebar" "main";

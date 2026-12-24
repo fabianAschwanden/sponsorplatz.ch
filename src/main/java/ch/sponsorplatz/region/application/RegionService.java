@@ -120,6 +120,19 @@ public class RegionService implements RegionVerwaltung, StufenPruefung {
                 .findFirst();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<RegionView> findeFreigeschalteteRegionen(Stufe stufe) {
+        if (stufe == null) {
+            return List.of();
+        }
+        return speicher.alleRegionen().stream()
+                .filter(region -> region.freigeschalteteStufen().contains(stufe))
+                .map(RegionView::von)
+                .sorted(java.util.Comparator.comparing(RegionView::name))
+                .toList();
+    }
+
     private RegionDaten findeRegion(UUID regionId) {
         return speicher.findeRegion(regionId)
                 .orElseThrow(() -> new IllegalArgumentException("Die Region wurde nicht gefunden."));

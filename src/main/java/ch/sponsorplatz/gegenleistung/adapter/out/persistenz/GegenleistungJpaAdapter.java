@@ -41,6 +41,18 @@ public class GegenleistungJpaAdapter implements GegenleistungAblage {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, List<Gegenleistung>> findeAktiveNachPaketen(List<UUID> paketIds) {
+        if (paketIds == null || paketIds.isEmpty()) {
+            return Map.of();
+        }
+        return gegenleistungen.findeAktiveNachPaketen(paketIds).stream()
+                .collect(Collectors.groupingBy(
+                        GegenleistungEntity::getPaketId,
+                        Collectors.mapping(GegenleistungEntity::zuDomain, Collectors.toList())));
+    }
+
+    @Override
     @Transactional
     public void ersetzeFuerPaket(GegenleistungPaket paket) {
         UUID paketId = paket.paketId();

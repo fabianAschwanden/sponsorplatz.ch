@@ -14,6 +14,9 @@ import ch.sponsorplatz.engagement.application.EngagementEingabe;
 import ch.sponsorplatz.organisation.*;
 import ch.sponsorplatz.organisation.VereinsSportart;
 import ch.sponsorplatz.projekt.*;
+import ch.sponsorplatz.region.application.RegionVerwaltung;
+import ch.sponsorplatz.region.application.RegionView;
+import ch.sponsorplatz.region.domain.Stufe;
 import ch.sponsorplatz.sponsorart.application.SponsorArtAnwendung;
 import ch.sponsorplatz.sponsorart.domain.SponsorArt;
 import ch.sponsorplatz.sponsorart.domain.MarkenProgramm;
@@ -118,6 +121,7 @@ public class DemoSeedRunner implements CommandLineRunner {
     private final VorteilsseiteAblage vorteilsseiteAblage;
     private final EngagementAnlegen engagementAnlegen;
     private final EngagementBeispielVeroeffentlichen engagementBeispielVeroeffentlichen;
+    private final RegionVerwaltung regionVerwaltung;
 
     public DemoSeedRunner(AppUserRepository userRepository,
                           OrganisationRepository orgRepository,
@@ -132,7 +136,9 @@ public class DemoSeedRunner implements CommandLineRunner {
                           EventRepository eventRepository,
                           VorteilsseiteAblage vorteilsseiteAblage,
                           EngagementAnlegen engagementAnlegen,
-                          EngagementBeispielVeroeffentlichen engagementBeispielVeroeffentlichen) {
+                          EngagementAnlegen engagementAnlegen,
+                          EngagementBeispielVeroeffentlichen engagementBeispielVeroeffentlichen,
+                          RegionVerwaltung regionVerwaltung) {
         this.userRepository = userRepository;
         this.orgRepository = orgRepository;
         this.mitgliedschaftRepository = mitgliedschaftRepository;
@@ -147,6 +153,7 @@ public class DemoSeedRunner implements CommandLineRunner {
         this.vorteilsseiteAblage = vorteilsseiteAblage;
         this.engagementAnlegen = engagementAnlegen;
         this.engagementBeispielVeroeffentlichen = engagementBeispielVeroeffentlichen;
+        this.regionVerwaltung = regionVerwaltung;
     }
 
     @Override
@@ -158,6 +165,7 @@ public class DemoSeedRunner implements CommandLineRunner {
         }
 
         markiereBekannteDemoOrganisationen();
+        ergaenzeDemoRegionsfreigabe();
         benenneDemoOrganisationenUm();
         erstelleDemoSponsorArten();
         erstelleDemoVorteilsseite();
@@ -206,6 +214,22 @@ public class DemoSeedRunner implements CommandLineRunner {
         anfrage.setAntwort("Beispiel-Zusage.");
         anfrage.setBeantwortetAm(Instant.now());
         return anfrageRepository.save(anfrage);
+    }
+
+    private void ergaenzeDemoRegionsfreigabe() {
+        AppUser demoAdmin = userRepository.findByEmail("demo@sponsorplatz.ch").orElse(null);
+        if (demoAdmin == null) {
+            log.warn("DEMO-Regionsfreigabe übersprungen: Demo-Verwaltung fehlt.");
+            return;
+        }
+        RegionView pilot = regionVerwaltung.alleRegionen(demoAdmin.getId()).stream()
+                .filter(region -> region.code().equals("pilot"))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("Die Pilotregion für die Demo-Suche fehlt."));
+        if (!pilot.freigeschalteteStufen().contains(Stufe.FINDEN_UND_ZUSAGEN)) {
+            regionVerwaltung.schalteStufe(
+                    pilot.id(), Stufe.FINDEN_UND_ZUSAGEN, true, demoAdmin.getId());
+        }
     }
 
     private void erstelleDemoSponsorArten() {

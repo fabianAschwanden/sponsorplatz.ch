@@ -15,6 +15,8 @@ public interface GegenleistungPaketAnwendung {
 
     List<GegenleistungView> findeNachPaket(UUID paketId);
 
+    Map<UUID, List<GegenleistungView>> findeAktiveNachPaketen(List<UUID> paketIds);
+
     void speichere(UUID paketId, List<GegenleistungEingabe> eingaben);
 
     default GegenleistungPaketUebersicht uebersicht(UUID paketId) {

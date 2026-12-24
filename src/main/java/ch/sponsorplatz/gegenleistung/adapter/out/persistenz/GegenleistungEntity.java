@@ -56,4 +56,8 @@ public class GegenleistungEntity {
     public Gegenleistung zuDomain() {
         return new Gegenleistung(typ.zuDomain(), reichweitePersonen, reichweiteText, verfuegbarkeit, position);
     }
+
+    public UUID getPaketId() {
+        return paketId;
+    }
 }

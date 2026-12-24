@@ -30,4 +30,8 @@ public class GegenleistungTypEntity {
     public String getCode() {
         return code;
     }
+
+    public boolean isAktiv() {
+        return aktiv;
+    }
 }
