@@ -7,6 +7,7 @@ import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketAnwendung;
 import ch.sponsorplatz.organisation.*;
 import ch.sponsorplatz.projekt.*;
 import ch.sponsorplatz.sponsorart.application.SponsorArtAnwendung;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteAblage;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -35,11 +36,13 @@ class DemoSeedRunnerTest {
     @Mock private MedienAssetService medienAssetService;
     @Mock private PasswordEncoder encoder;
     @Mock private SponsorArtAnwendung sponsorArtAnwendung;
+    @Mock private EventRepository eventRepository;
+    @Mock private VorteilsseiteAblage vorteilsseiteAblage;
 
     private DemoSeedRunner erstelleRunner() {
         return new DemoSeedRunner(userRepository, orgRepository, mitgliedschaftRepository,
                 projektRepository, paketRepository, anfrageRepository, gegenleistungAnwendung,
-                medienAssetService, encoder, sponsorArtAnwendung);
+                medienAssetService, encoder, sponsorArtAnwendung, eventRepository, vorteilsseiteAblage);
     }
 
     /** SEED-01: DemoSeedRunner erstellt konsistente Daten (Vereine, Projekte, Anfragen). */
@@ -67,6 +70,7 @@ class DemoSeedRunnerTest {
         long unternehmen = orgs.stream().filter(o -> o.getTyp() == OrgTyp.UNTERNEHMEN).count();
         assertThat(vereine).isGreaterThanOrEqualTo(5);
         assertThat(unternehmen).isGreaterThanOrEqualTo(3);
+        assertThat(orgs).allMatch(Organisation::isBeispiel);
 
         // Projekte erstellt
         verify(projektRepository, atLeast(10)).save(any(Projekt.class));
@@ -77,7 +81,7 @@ class DemoSeedRunnerTest {
 
     /** SEED-01b: DemoSeedRunner ist idempotent (überspringt bei existierendem Slug). */
     @Test
-    @DisplayName("SEED-01b: Idempotent — überspringt wenn Org-Slug bereits existiert")
+    @DisplayName("SEED-01b: Markiert vorhandene Demo-Organisationen ohne sie neu anzulegen")
     void idempotentBeiExistierendemSlug() {
         Organisation existing = new Organisation();
         existing.setSlug("fc-beispiel-zuerich");
@@ -86,8 +90,9 @@ class DemoSeedRunnerTest {
         DemoSeedRunner runner = erstelleRunner();
         runner.run();
 
-        // Keine neuen Orgs/Projekte angelegt
-        verify(orgRepository, never()).save(any());
+        // Keine neuen Orgs/Projekte; die erkannte Demo-Organisation erhält nur die Kennzeichnung.
+        assertThat(existing.isBeispiel()).isTrue();
+        verify(orgRepository).save(existing);
         verify(projektRepository, never()).save(any());
     }
 

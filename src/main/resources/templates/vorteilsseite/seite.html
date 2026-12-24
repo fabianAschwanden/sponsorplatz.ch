@@ -20,6 +20,7 @@
     <section class="vorteilsseite-hero wrap" aria-labelledby="vorteilsseite-titel">
         <p class="kicker" th:text="#{vorteilsseite.datenbank.kicker}">Vorteile für Mitglieder</p>
         <h1 id="vorteilsseite-titel" th:text="${vorteilsseite.vereinName}">Beispielverein</h1>
+        <p class="beispiel-badge" th:if="${vorteilsseite.beispiel}" th:text="#{demo.beispiel}">Beispiel</p>
         <p class="lead">
             <span th:text="#{vorteilsseite.datenbank.partnerin}">Unsere Partnerin:</span>
             <span th:text="${vorteilsseite.partnerinAnzeige}">Versicherungspartnerin</span>
@@ -80,6 +81,7 @@
             <article class="vorteil-karte" th:each="vorteil : ${vorteilsseite.vorteile}"
                      th:id="${vorteil.anker}"
                      th:attr="data-zielgruppe=${vorteil.zielgruppe}">
+                <p class="beispiel-badge" th:if="${vorteilsseite.beispiel}" th:text="#{demo.beispiel}">Beispiel</p>
                 <p class="kicker"
                    th:text="${#messages.msg('vorteilsseite.datenbank.art.' + vorteil.art)}">Art</p>
                 <h3 th:text="${vorteil.titel}">Vorteil</h3>
@@ -112,6 +114,21 @@
         <ol>
             <li th:each="schritt : ${vorteilsseite.einloesenSchritte}" th:text="${schritt}">Schritt</li>
         </ol>
+    </section>
+
+    <section class="wrap vorteilsseite-abschnitt" id="weitergeben" th:if="${fuerVorstand}">
+        <details id="kit" open>
+            <summary>
+                <h2 th:text="#{vorteilsseite.datenbank.teilen.titel}">Weitergeben</h2>
+            </summary>
+            <p th:text="#{vorteilsseite.datenbank.teilen.text}">
+                Teilt die Vorteilsseite mit den Mitgliedern.
+            </p>
+            <p>
+                <a th:href="@{/v/{kurzlink}(kurzlink=${vorteilsseite.kurzlink})}"
+                   th:text="#{vorteilsseite.datenbank.teilen.link}">Vorteilsseite öffnen</a>
+            </p>
+        </details>
     </section>
 </main>
 

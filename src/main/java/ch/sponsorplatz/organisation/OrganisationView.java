@@ -24,8 +24,19 @@ public record OrganisationView(
         UUID uebergeordneteOrgId,
         String uebergeordneteOrgName,
         String uebergeordneteOrgSlug,
-        String logoUrl
+        String logoUrl,
+        boolean beispiel
 ) {
+
+    public OrganisationView(
+            UUID id, String name, String slug, OrgTyp typ, OrgStatus status, String rechtsform,
+            Branche branche, SponsorBranche sponsorBranche, String beschreibung, String websiteUrl,
+            Instant registriertAm, Instant verifiziertAm, UUID uebergeordneteOrgId,
+            String uebergeordneteOrgName, String uebergeordneteOrgSlug, String logoUrl) {
+        this(id, name, slug, typ, status, rechtsform, branche, sponsorBranche, beschreibung, websiteUrl,
+                registriertAm, verifiziertAm, uebergeordneteOrgId, uebergeordneteOrgName,
+                uebergeordneteOrgSlug, logoUrl, false);
+    }
 
     public static OrganisationView von(Organisation org) {
         Organisation eltern = org.getUebergeordneteOrg();
@@ -45,7 +56,8 @@ public record OrganisationView(
                 eltern != null ? eltern.getId() : null,
                 eltern != null ? eltern.getName() : null,
                 eltern != null ? eltern.getSlug() : null,
-                null
+                null,
+                org.isBeispiel()
         );
     }
 
@@ -63,7 +75,7 @@ public record OrganisationView(
                 id, name, slug, typ, status, rechtsform, branche, sponsorBranche,
                 beschreibung, websiteUrl, registriertAm, verifiziertAm,
                 uebergeordneteOrgId, uebergeordneteOrgName, uebergeordneteOrgSlug,
-                logoUrl);
+                logoUrl, beispiel);
     }
 
     /** Prüft ob diese Org eine Unterorganisation ist. */

@@ -35,7 +35,7 @@ Nachweis wie in Spec 01, `tasks.md`. Die Aufgabe 4.8 des Plans ist geteilt: 4.8a
   - _Anforderungen: 6.1, 6.2, 6.3_
   - _Abhängig von: 4.5_
 
-- [ ] 4.10 Demodaten [Backend]
+- [x] 4.10 Demodaten [Backend]
   - Turnverein Musterdorf mit Paketen, Anlass und Vorteilsseite; `/kunde/` zeigt ihn.
   - _Anforderungen: 9.1, 9.2_
   - _Abhängig von: 4.5, Spec 03: 4.3_

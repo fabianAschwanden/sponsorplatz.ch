@@ -23,6 +23,18 @@ Funktionalität: Beispiel-Vorteilsseite als Template
     Angenommen ich öffne die Beispiel-Vorteilsseite "/kunde/"
     Dann ist die Beispielseite als Beispiel und noindex gekennzeichnet
 
+  @req-9.1 @req-9.2
+  Szenario: Die freigegebene Demoseite zeigt Turnverein Musterdorf aus der Datenbank
+    Angenommen die freigegebene Vorteilsseite des Turnvereins Musterdorf besteht
+    Wenn ich die Beispiel-Vorteilsseite "/kunde/" öffne
+    Dann zeigt die Datenbankseite den Turnverein als Beispiel
+
+  @req-10.2
+  Szenario: Die Vorwahl für den Vorstand öffnet den Bereich zum Weitergeben
+    Angenommen die freigegebene Vorteilsseite des Turnvereins Musterdorf besteht
+    Wenn ich die Beispiel-Vorteilsseite "/kunde/?fuer=vorstand" öffne
+    Dann ist der Bereich zum Weitergeben geöffnet
+
   @req-1.1 @req-1.2 @req-1.4
   Szenario: Die öffentliche Seite ist anonym und zeigt standardmässig die neutrale Partnerin
     Angenommen eine freigegebene Vorteilsseite mit Kurzlink "abc23456" besteht
@@ -52,6 +64,12 @@ Funktionalität: Beispiel-Vorteilsseite als Template
     Angenommen eine freigegebene Vorteilsseite mit Kurzlink "uvw23456" besteht
     Wenn ich die dynamische Vorteilsseite "uvw23456" öffne
     Dann zeigt die Vorteilsseite beide Wege und die Einlöse-Schritte aus der Datenbank
+
+  @req-9.1
+  Szenario: Eine echte Organisation bekommt kein Beispiel-Badge
+    Angenommen eine freigegebene Vorteilsseite mit Kurzlink "rst23456" besteht
+    Wenn ich die dynamische Vorteilsseite "rst23456" öffne
+    Dann trägt die Seite kein Beispiel-Badge
 
   @req-3.3
   Szenario: Die Vorwahl ändert die Serverantwort nicht

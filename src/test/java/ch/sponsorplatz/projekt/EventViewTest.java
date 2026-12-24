@@ -18,6 +18,7 @@ class EventViewTest {
         Organisation org = new Organisation();
         org.setName("FC Test");
         org.setSlug("fc-test");
+        org.setBeispiel(true);
 
         Event event = new Event();
         event.setId(UUID.randomUUID());
@@ -37,6 +38,7 @@ class EventViewTest {
         assertThat(view.orgSlug()).isEqualTo("fc-test");
         assertThat(view.datum()).isEqualTo(LocalDate.of(2026, 7, 15));
         assertThat(view.kapazitaet()).isEqualTo(200);
+        assertThat(view.beispiel()).isTrue();
     }
 
     @Test

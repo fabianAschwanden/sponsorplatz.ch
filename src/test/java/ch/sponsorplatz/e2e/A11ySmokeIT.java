@@ -16,6 +16,7 @@ import ch.sponsorplatz.projekt.SponsoringPaketRepository;
 import ch.sponsorplatz.sponsorart.application.SponsorArtAnwendung;
 import ch.sponsorplatz.sponsorart.domain.SponsorArt;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteAblage;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteService;
 import ch.sponsorplatz.vorteilsseite.domain.Kurzlink;
 import ch.sponsorplatz.vorteilsseite.domain.Vorteil;
 import ch.sponsorplatz.vorteilsseite.domain.VorteilArt;
@@ -218,8 +219,10 @@ class A11ySmokeIT {
     @Test
     @DisplayName("A11Y-27: /kunde/ zeigt Kartenfarben in hell und dunkel")
     void vorteilsseiteFarbenHellUndDunkel() {
-        pruefeFarbigeKarten("/kunde/", ColorScheme.LIGHT, ".vk", ".form-card");
-        pruefeFarbigeKarten("/kunde/", ColorScheme.DARK, ".vk", ".form-card");
+        pruefeFarbigeKarten("/kunde/", ColorScheme.LIGHT,
+                ".vorteilsseite-uebersicht a", ".vorteil-karte");
+        pruefeFarbigeKarten("/kunde/", ColorScheme.DARK,
+                ".vorteilsseite-uebersicht a", ".vorteil-karte");
     }
 
     @Test
@@ -280,8 +283,8 @@ class A11ySmokeIT {
             assertThat(page.locator("[data-weg-waehlen='anderswo']").getAttribute("aria-pressed"))
                     .isEqualTo("true");
             pruefeSichtbarkeit(page, "[data-weg-hinweis='partnerin']", false);
-            assertThat(page.locator("article[data-zielgruppe='ALLE'] "
-                    + "[data-weg-hinweis='anderswo']").isVisible()).isTrue();
+            pruefeSichtbarkeit(page, "article[data-zielgruppe='ALLE'] "
+                    + "[data-weg-hinweis='anderswo']", true);
             assertThat(page.locator("article[data-zielgruppe='VERSICHERTE'] "
                     + "[data-weg-hinweis='anderswo']").isVisible()).isFalse();
             assertThat(page.locator("article[data-zielgruppe='VERSICHERTE']").isVisible()).isFalse();
@@ -298,13 +301,15 @@ class A11ySmokeIT {
     @Test
     @DisplayName("Die Vorwahl wird entfernt und die Seite bleibt ohne JavaScript vollständig")
     void vorwahlUndProgressiveErweiterung() {
-        try (BrowserContext contextMitVorwahl = browser.newContext();
-             Page pageMitVorwahl = contextMitVorwahl.newPage()) {
-            pageMitVorwahl.navigate("http://localhost:" + port + dynamischeVorteilsseitePfad + "?kunde=nein");
-            assertThat(pageMitVorwahl.url()).endsWith(dynamischeVorteilsseitePfad);
-            assertThat(pageMitVorwahl.locator("[data-weg-waehlen='anderswo']")
-                    .getAttribute("aria-pressed")).isEqualTo("true");
-            pruefeSichtbarkeit(pageMitVorwahl, "[data-weg-nur='partnerin']", false);
+        for (String pfad : List.of(dynamischeVorteilsseitePfad, "/kunde/")) {
+            try (BrowserContext contextMitVorwahl = browser.newContext();
+                 Page pageMitVorwahl = contextMitVorwahl.newPage()) {
+                pageMitVorwahl.navigate("http://localhost:" + port + pfad + "?kunde=nein");
+                assertThat(pageMitVorwahl.url()).endsWith(pfad);
+                assertThat(pageMitVorwahl.locator("[data-weg-waehlen='anderswo']")
+                        .getAttribute("aria-pressed")).isEqualTo("true");
+                pruefeSichtbarkeit(pageMitVorwahl, "[data-weg-nur='partnerin']", false);
+            }
         }
 
         try (BrowserContext ohneJavaScript = browser.newContext(
@@ -565,37 +570,46 @@ class A11ySmokeIT {
     private String erstelleDynamischeVorteilsseite() {
         String eindeutigkeit = UUID.randomUUID().toString();
         Organisation verein = new Organisation();
-        verein.setName("Beispielverein Vorteilsseite");
+        verein.setName("Turnverein Musterdorf");
         verein.setSlug("vorteilsseite-a11y-verein-" + eindeutigkeit);
         verein.setTyp(OrgTyp.VEREIN);
         verein.setBranche(Branche.SPORT);
         verein.setStatus(OrgStatus.VERIFIED);
+        verein.setBeispiel(true);
         Organisation gespeicherterVerein = organisationen.saveAndFlush(verein);
 
         Organisation partner = new Organisation();
-        partner.setName("Muster Partnerin");
+        partner.setName("Muster Agentur");
         partner.setSlug("vorteilsseite-a11y-partner-" + eindeutigkeit);
         partner.setTyp(OrgTyp.UNTERNEHMEN);
         partner.setSponsorBranche(SponsorBranche.ANDERE);
         partner.setStatus(OrgStatus.VERIFIED);
+        partner.setBeispiel(true);
         Organisation gespeicherterPartner = organisationen.saveAndFlush(partner);
 
         UUID seiteId = UUID.randomUUID();
         Instant freigabe = Instant.now();
-        Kurzlink kurzlink = Kurzlink.neu();
+        Kurzlink kurzlink = new Kurzlink(VorteilsseiteService.BEISPIEL_KURZLINK);
         vorteilsseiten.speichere(new Vorteilsseite(
                 seiteId, gespeicherterVerein.getId(), gespeicherterPartner.getId(), kurzlink,
                 false, VorteilsseiteStatus.FREIGEGEBEN, freigabe, freigabe,
                 "Erster Einlöseschritt\nZweiter Einlöseschritt",
                 List.of(
-                        new Vorteil(UUID.randomUUID(), seiteId, VorteilArt.AKTION, "Beispielvorteil eins",
-                                "Ein Beispieltext.", VorteilZielgruppe.ALLE,
-                                "Hinweis bei der Partnerin", "Hinweis für anderswo",
-                                LocalDate.now().plusDays(1), 0),
-                        new Vorteil(UUID.randomUUID(), seiteId, VorteilArt.ANLASS, "Beispielvorteil zwei",
-                                "Noch ein Beispieltext.", VorteilZielgruppe.VERSICHERTE,
-                                "Hinweis bei der Partnerin", "Hinweis für anderswo",
-                                null, 1))));
+                        new Vorteil(UUID.randomUUID(), seiteId, VorteilArt.RAHMENVERTRAG, "Gemeinsam bewegen",
+                                "Ein Beispieltext zum Vereinsalltag.", VorteilZielgruppe.ALLE,
+                                "Hinweis bei der Partnerin", "Hinweis für anderswo", null, 0),
+                        new Vorteil(UUID.randomUUID(), seiteId, VorteilArt.GUTHABEN_BEITRAG, "Beitragshilfe",
+                                "Ein Beispielangebot für Vereinsmitglieder.", VorteilZielgruppe.VERSICHERTE,
+                                "Hinweis bei der Partnerin", "Hinweis für anderswo", null, 1),
+                        new Vorteil(UUID.randomUUID(), seiteId, VorteilArt.PARTNERBETRIEBE, "Partnerbetriebe",
+                                "Angebote bei fiktiven Partnerbetrieben.", VorteilZielgruppe.ALLE,
+                                "Hinweis bei der Partnerin", "Hinweis für anderswo", null, 2),
+                        new Vorteil(UUID.randomUUID(), seiteId, VorteilArt.AKTION, "Bewegungsaktion",
+                                "Eine gemeinsame Beispielaktion.", VorteilZielgruppe.ALLE,
+                                "Hinweis bei der Partnerin", "Hinweis für anderswo", null, 3),
+                        new Vorteil(UUID.randomUUID(), seiteId, VorteilArt.ANLASS, "Begegnung am Turnfest",
+                                "Ein fiktiver Vereinsanlass.", VorteilZielgruppe.ALLE,
+                                "Hinweis bei der Partnerin", "Hinweis für anderswo", null, 4))));
         vorteilsseitePflegePfad = "/organisationen/" + gespeicherterPartner.getSlug()
                 + "/vorteilsseite/" + kurzlink.wert() + "/pflege";
         vorteilsseiteTeilenPfad = "/organisationen/" + gespeicherterPartner.getSlug()

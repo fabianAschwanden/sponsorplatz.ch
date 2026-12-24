@@ -68,6 +68,9 @@ public class Organisation {
     @Column(name = "beschreibung", columnDefinition = "TEXT")
     private String beschreibung;
 
+    @Column(name = "beispiel", nullable = false)
+    private boolean beispiel;
+
     @Column(name = "website_url", length = 500)
     private String websiteUrl;
 
@@ -191,6 +194,14 @@ public class Organisation {
 
     public void setBeschreibung(String beschreibung) {
         this.beschreibung = beschreibung;
+    }
+
+    public boolean isBeispiel() {
+        return beispiel;
+    }
+
+    public void setBeispiel(boolean beispiel) {
+        this.beispiel = beispiel;
     }
 
     public String getWebsiteUrl() {

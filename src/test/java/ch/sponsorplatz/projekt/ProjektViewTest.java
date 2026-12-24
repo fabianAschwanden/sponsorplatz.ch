@@ -20,6 +20,7 @@ class ProjektViewTest {
         org.setName("FC Test");
         org.setSlug("fc-test");
         org.setTyp(OrgTyp.VEREIN);
+        org.setBeispiel(true);
 
         UUID projektId = UUID.randomUUID();
         Projekt projekt = new Projekt();
@@ -49,5 +50,6 @@ class ProjektViewTest {
         assertThat(view.org().id()).isEqualTo(orgId);
         assertThat(view.org().name()).isEqualTo("FC Test");
         assertThat(view.org().slug()).isEqualTo("fc-test");
+        assertThat(view.org().beispiel()).isTrue();
     }
 }

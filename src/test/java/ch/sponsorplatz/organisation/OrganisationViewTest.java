@@ -23,6 +23,7 @@ class OrganisationViewTest {
         org.setSlug("fc-test");
         org.setTyp(OrgTyp.VEREIN);
         org.setStatus(OrgStatus.VERIFIED);
+        org.setBeispiel(true);
         org.setRechtsform("Verein");
         org.setBranche(Branche.SPORT);
         org.setBeschreibung("Beschreibung");
@@ -37,6 +38,7 @@ class OrganisationViewTest {
         assertThat(view.slug()).isEqualTo("fc-test");
         assertThat(view.typ()).isEqualTo(OrgTyp.VEREIN);
         assertThat(view.status()).isEqualTo(OrgStatus.VERIFIED);
+        assertThat(view.beispiel()).isTrue();
         assertThat(view.rechtsform()).isEqualTo("Verein");
         assertThat(view.branche()).isEqualTo(Branche.SPORT);
         assertThat(view.beschreibung()).isEqualTo("Beschreibung");

@@ -52,9 +52,14 @@ public record ProjektView(
     /**
      * Kurzversion einer Organisation für nested Darstellung.
      */
-    public record OrganisationKurzView(UUID id, String name, String slug, Branche branche) {
+    public record OrganisationKurzView(UUID id, String name, String slug, Branche branche, boolean beispiel) {
+        public OrganisationKurzView(UUID id, String name, String slug, Branche branche) {
+            this(id, name, slug, branche, false);
+        }
+
         public static OrganisationKurzView von(ch.sponsorplatz.organisation.Organisation org) {
-            return new OrganisationKurzView(org.getId(), org.getName(), org.getSlug(), org.getBranche());
+            return new OrganisationKurzView(
+                    org.getId(), org.getName(), org.getSlug(), org.getBranche(), org.isBeispiel());
         }
     }
 }

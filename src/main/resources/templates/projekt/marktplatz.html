@@ -87,6 +87,8 @@
                 </div>
                 <div class="neueste-card-body">
                     <span class="neueste-card-badge" th:if="${p.org}" th:text="${p.org.name}">Verein</span>
+                    <span class="beispiel-badge" th:if="${p.org != null and p.org.beispiel}"
+                          th:text="#{demo.beispiel}">Beispiel</span>
                     <span class="neueste-card-name" th:text="${p.name}">Projektname</span>
                     <p class="neueste-card-desc"
                        th:if="${p.beschreibung}"
@@ -107,6 +109,8 @@
            class="public-card">
             <img th:if="${p.coverUrl}" th:src="${p.coverUrl}" alt=""
                  style="width:100%; height:140px; object-fit:cover; border-radius:8px 8px 0 0; margin-bottom:0.5rem;">
+            <span class="beispiel-badge" th:if="${p.org != null and p.org.beispiel}"
+                  th:text="#{demo.beispiel}">Beispiel</span>
             <span class="public-card-name" th:text="${p.name}">Projekt</span>
             <span class="public-card-meta">
                 <span th:if="${p.kategorie}" th:text="${p.kategorie}">Kategorie</span>

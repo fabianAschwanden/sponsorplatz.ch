@@ -42,6 +42,8 @@
                th:text="#{marktplatzDetail.zurueck}">← Marktplatz</a>
         </p>
         <h1 style="font-family:var(--dash-font-head); font-size:2.2rem; margin:0.5rem 0 0.5rem;" th:text="${projekt.name}">Projekt</h1>
+        <span class="beispiel-badge" th:if="${projekt.org != null and projekt.org.beispiel}"
+              th:text="#{demo.beispiel}">Beispiel</span>
         <p class="app-muted">
             <span th:text="#{marktplatzDetail.veranstalter}">Veranstalter:</span>
             <a th:href="@{'/vereine/' + ${projekt.org.slug}}" style="color:inherit;"

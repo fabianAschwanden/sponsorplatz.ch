@@ -34,7 +34,10 @@
         </thead>
         <tbody>
             <tr th:each="e : ${events}">
-                <td th:text="${e.name()}">Event</td>
+                <td>
+                    <span th:text="${e.name()}">Event</span>
+                    <span class="beispiel-badge" th:if="${e.beispiel()}" th:text="#{demo.beispiel}">Beispiel</span>
+                </td>
                 <td th:text="${#temporals.format(e.datum(), 'dd.MM.yyyy')}">01.01.2026</td>
                 <td th:text="${e.ort() ?: '—'}">—</td>
                 <td th:text="${e.kapazitaet() ?: '—'}">—</td>

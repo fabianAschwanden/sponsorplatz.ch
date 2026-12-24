@@ -77,6 +77,6 @@ public class VorteilsseiteJpaAdapter implements VorteilsseiteAblage {
         return new VorteilsseiteDaten(
                 seite,
                 verein.getName(), verein.getSlug(), verein.getStatus().istSichtbar(),
-                partner.getName(), partner.getSlug(), partner.getStatus().istSichtbar());
+                partner.getName(), partner.getSlug(), partner.getStatus().istSichtbar(), verein.isBeispiel());
     }
 }
