@@ -13,6 +13,11 @@ public final class ModelAttributeNames {
     public static final String SPONSOR_MARKEN = "sponsorMarken";
     public static final String MARKEN_SLUG = "markenSlug";
     public static final String VORTEILSSEITE_VIEW = "vorteilsseite";
+    public static final String KONTAKTE_AKTIV = "kontakteAktiv";
+    public static final String VORTEILSSEITE_BERATUNGSFORM = "beratungForm";
+    public static final String VORTEILSSEITE_BERATUNG_WORTLAUT = "beratungWortlaut";
+    public static final String VORTEILSSEITE_BERATUNG_ERFOLG = "beratungErfolg";
+    public static final String WIDERRUFS_LINK = "widerrufsLink";
     public static final String FUER_VORSTAND = "fuerVorstand";
     public static final String VORTEILSSEITE_BEREICH = "vorteilsseiteBereich";
     public static final String VORTEILSSEITE_ANLEGEN_FORM = "vorteilsseiteAnlegenForm";

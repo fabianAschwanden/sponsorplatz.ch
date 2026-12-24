@@ -25,7 +25,7 @@ Nachweis wie in Spec 01, `tasks.md`. Die Aufgabe 4.8 des Plans ist geteilt: 4.8a
   - _Anforderungen: 7.1, 7.2, 7.3_
   - _Abhängig von: 4.5_
 
-- [ ] 4.8a Beratungsanfrage: Formular [Backend] [Frontend]
+- [x] 4.8a Beratungsanfrage: Formular [Backend] [Frontend]
   - Formular, Hinweise, Übergabe an den Fachbereich `lead`; Benachrichtigung ohne Personendaten.
   - _Anforderungen: 5.1, 5.2, 5.3, 5.4, 5.5_
   - _Abhängig von: 4.5, Spec 04: 4.8b, Spec 03: 2.5_

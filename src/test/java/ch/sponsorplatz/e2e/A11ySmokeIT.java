@@ -260,6 +260,15 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("Die Beratungsfehler bleiben am Handy und Desktop hell und dunkel zugänglich")
+    void beratungsfehlerHandyUndDesktopHellUndDunkel() {
+        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            pruefeBeratungsfehler(360, farbschema);
+            pruefeBeratungsfehler(1280, farbschema);
+        }
+    }
+
+    @Test
     @DisplayName("A11Y-32: Vorteilsseitenpflege ist am Handy hell und dunkel zugänglich")
     void vorteilsseitenpflegeHandyHellUndDunkel() {
         pruefeAuthSeiteMitFarbschema(vorteilsseitePflegePfad, ColorScheme.LIGHT);
@@ -842,42 +851,63 @@ class A11ySmokeIT {
     private void pruefeMitContext(String pfad, BrowserContext ctx) {
         try (Page page = ctx.newPage()) {
             page.navigate("http://localhost:" + port + pfad);
-            // Inline injection — CSP blockiert Cross-Origin-Scripts, daher die Quelle direkt.
-            page.addScriptTag(new Page.AddScriptTagOptions().setContent(axeSource));
-
-            Object raw = page.evaluate(
-                    "async () => { const r = await axe.run({"
-                            + " runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] }"
-                            + " }); return r.violations; }");
-
-            List<Map<String, Object>> violations = (List<Map<String, Object>>) raw;
-            List<Map<String, Object>> kritisch = violations.stream()
-                    .filter(v -> BLOCKING_IMPACTS.contains((String) v.get("impact")))
-                    .filter(v -> !ZUGELASSENE_IDS.contains((String) v.get("id")))
-                    .toList();
-
-            if (!kritisch.isEmpty()) {
-                Path screenshot = Path.of("target/a11y-" + pfad.replace("/", "_") + ".png");
-                page.screenshot(new Page.ScreenshotOptions()
-                        .setPath(screenshot)
-                        .setType(ScreenshotType.PNG)
-                        .setFullPage(true));
-            }
-
-            assertThat(kritisch)
-                    .as("Seite %s hat WCAG-2.1-AA-Verstösse (serious/critical) — "
-                            + "Screenshot in target/a11y-%s.png", pfad, pfad.replace("/", "_"))
-                    .extracting(v -> {
-                        Object nodes = v.get("nodes");
-                        String target = "?";
-                        if (nodes instanceof List<?> ns && !ns.isEmpty()
-                                && ns.get(0) instanceof Map<?, ?> firstNode) {
-                            Object tg = firstNode.get("target");
-                            if (tg != null) target = tg.toString();
-                        }
-                        return v.get("id") + " @ " + target + ": " + v.get("description");
-                    })
-                    .isEmpty();
+            pruefeAxe(page, pfad);
         }
+    }
+
+    private void pruefeBeratungsfehler(int breite, ColorScheme farbschema) {
+        try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                .setViewportSize(breite, 800)
+                .setColorScheme(farbschema));
+             Page page = kontext.newPage()) {
+            page.navigate("http://localhost:" + port + dynamischeVorteilsseitePfad);
+            page.locator("#beratung-vorname").fill("Beispiel");
+            page.locator("#beratung-nachname").fill("Mitglied");
+            page.locator("#beratungsformular button[type=submit]").click();
+            page.locator(".vorteilsseite-beratung-fehler").waitFor();
+            assertThat((Boolean) page.evaluate(
+                    "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
+                    .as("Die Fehlerseite darf bei %d px im Farbschema %s nicht horizontal scrollen",
+                            breite, farbschema)
+                    .isTrue();
+            pruefeAxe(page, dynamischeVorteilsseitePfad + "-beratung-fehler");
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private void pruefeAxe(Page page, String pfad) {
+        page.addScriptTag(new Page.AddScriptTagOptions().setContent(axeSource));
+        Object raw = page.evaluate(
+                "async () => { const r = await axe.run({"
+                        + " runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa'] }"
+                        + " }); return r.violations; }");
+        List<Map<String, Object>> violations = (List<Map<String, Object>>) raw;
+        List<Map<String, Object>> kritisch = violations.stream()
+                .filter(v -> BLOCKING_IMPACTS.contains((String) v.get("impact")))
+                .filter(v -> !ZUGELASSENE_IDS.contains((String) v.get("id")))
+                .toList();
+
+        if (!kritisch.isEmpty()) {
+            Path screenshot = Path.of("target/a11y-" + pfad.replace("/", "_") + ".png");
+            page.screenshot(new Page.ScreenshotOptions()
+                    .setPath(screenshot)
+                    .setType(ScreenshotType.PNG)
+                    .setFullPage(true));
+        }
+
+        assertThat(kritisch)
+                .as("Seite %s hat WCAG-2.1-AA-Verstösse (serious/critical) — "
+                        + "Screenshot in target/a11y-%s.png", pfad, pfad.replace("/", "_"))
+                .extracting(v -> {
+                    Object nodes = v.get("nodes");
+                    String target = "?";
+                    if (nodes instanceof List<?> ns && !ns.isEmpty()
+                            && ns.get(0) instanceof Map<?, ?> firstNode) {
+                        Object tg = firstNode.get("target");
+                        if (tg != null) target = tg.toString();
+                    }
+                    return v.get("id") + " @ " + target + ": " + v.get("description");
+                })
+                .isEmpty();
     }
 }

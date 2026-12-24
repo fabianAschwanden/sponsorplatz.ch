@@ -159,6 +159,107 @@
   margin-top: 8px;
 }
 
+.vorteilsseite-beratung {
+  max-width: 760px;
+}
+
+.vorteilsseite-beratung-hinweise {
+  margin-block: 16px 24px;
+  padding-left: 1.5rem;
+}
+
+.vorteilsseite-beratung-hinweise li + li {
+  margin-top: 6px;
+}
+
+.vorteilsseite-beratung-form {
+  display: grid;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.vorteilsseite-beratung-feld {
+  display: grid;
+  gap: 6px;
+}
+
+.vorteilsseite-beratung-feld label,
+.vorteilsseite-beratung-einwilligung label {
+  font-weight: 700;
+}
+
+.vorteilsseite-beratung-feld input {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.vorteilsseite-beratung-feld input:focus-visible,
+.vorteilsseite-beratung-einwilligung input:focus-visible,
+.vorteilsseite-beratung-senden:focus-visible,
+.vorteilsseite-beratung a:focus-visible {
+  outline: 3px solid var(--sponsor);
+  outline-offset: 3px;
+}
+
+.vorteilsseite-beratung-hilfe {
+  color: var(--muted);
+}
+
+.vorteilsseite-beratung-einwilligung {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 10px;
+}
+
+.vorteilsseite-beratung-einwilligung input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.vorteilsseite-beratung-senden {
+  width: fit-content;
+  min-height: 46px;
+  padding: 10px 18px;
+  border: 2px solid var(--ink);
+  background: var(--ink);
+  color: var(--surface);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.vorteilsseite-beratung-fehler,
+.vorteilsseite-beratung-erfolg {
+  padding: 16px;
+  border: 2px solid var(--ink);
+  background: var(--surface);
+}
+
+.vorteilsseite-beratung-fehler-feld {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.vorteilsseite-beratung-fehler-feld:before {
+  content: "!";
+  display: inline-grid;
+  width: 1.2em;
+  height: 1.2em;
+  margin-right: 6px;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+
 @media (max-width: 599px) {
   .vorteilsseite-hero {
     padding-block: 40px;
@@ -169,6 +270,10 @@
   }
 
   .vorteilsseite-weiche button {
+    width: 100%;
+  }
+
+  .vorteilsseite-beratung-senden {
     width: 100%;
   }
 }

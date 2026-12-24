@@ -10,6 +10,7 @@ import ch.sponsorplatz.benutzer.SponsorplatzUserDetailsService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteView;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteZugriffVerweigertException;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeratungService;
 import ch.sponsorplatz.vorteilsseite.adapter.in.web.VorteilsseiteController;
 import ch.sponsorplatz.vorteilsseite.adapter.in.web.VorteilsseiteOeffentlichController;
 import org.junit.jupiter.api.Test;
@@ -66,6 +67,9 @@ class SecurityConfigTest {
 
     @MockitoBean
     private VorteilsseiteService vorteilsseiteService;
+
+    @MockitoBean
+    private VorteilsseiteBeratungService vorteilsseiteBeratungService;
 
     /** SEC-01: GET /login → 200. */
     @Test
@@ -136,6 +140,27 @@ class SecurityConfigTest {
         when(vorteilsseiteService.findeOeffentlicheSeite("unbekannt")).thenReturn(Optional.empty());
 
         mockMvc.perform(get("/v/unbekannt"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deaktivierteBeratungIstNichtSichtbarUndDerPostLiefert404() throws Exception {
+        when(vorteilsseiteService.findeOeffentlicheSeite("abc23456"))
+                .thenReturn(Optional.of(new VorteilsseiteView(
+                        "Beispielverein", "Versicherungspartnerin", "abc23456", 0,
+                        List.of(), List.of(), false)));
+
+        String html = mockMvc.perform(get("/v/abc23456"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(html).doesNotContain("id=\"beratung\"");
+
+        mockMvc.perform(post("/v/abc23456/beratung")
+                        .with(csrf())
+                        .param("vorname", "Beispiel")
+                        .param("nachname", "Mitglied")
+                        .param("telefon", "0791234567")
+                        .param("einwilligung", "true"))
                 .andExpect(status().isNotFound());
     }
 
