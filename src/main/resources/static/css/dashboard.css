@@ -20,6 +20,7 @@
     --dash-violet:        #B8B5FF;
     --dash-violet-light:  #ECEAFF;
     --dash-violet-dark:   #6E68C2;
+    --dash-violet-text:   #5146A5;
     --dash-coral:         #E07A5F;
     --dash-coral-light:   #FBE3DB;
     /* Accessible Coral-Variante (≥4.5:1 auf weiss) — für Text-Nutzung. Das
@@ -1131,11 +1132,60 @@ body.app-body {
     height: 100vh;
 }
 
+@media (max-width: 720px) {
+    .projekt-detail-layout {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "sidebar" "main";
+    }
+
+    .projekt-detail-layout .dash-sidebar {
+        position: static;
+        height: auto;
+        overflow: visible;
+    }
+
+    .projekt-detail-layout .dash-nav {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .projekt-detail-layout .app-main {
+        min-width: 0;
+        max-width: none;
+        padding: 1rem;
+        box-sizing: border-box;
+    }
+
+    .projekt-detail-layout .app-card {
+        min-width: 0;
+    }
+
+    .projekt-detail-layout .app-form,
+    .projekt-detail-layout .app-form-group {
+        min-width: 0;
+    }
+
+    .projekt-detail-layout .app-form-group input,
+    .projekt-detail-layout .app-form-group select,
+    .projekt-detail-layout .app-form-group textarea {
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+}
+
 .app-main {
     grid-area: main;
     padding: 2rem 2.5rem 3rem;
     max-width: 1180px;
     width: 100%;
+}
+
+.app-table-scroll {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
 }
 
 .app-page-head {
@@ -1382,7 +1432,7 @@ body.app-body {
     padding: 0.18rem 0.65rem;
     border-radius: var(--dash-radius-pill);
     background: var(--dash-violet-light);
-    color: var(--dash-violet-dark);
+    color: var(--dash-violet-text);
     font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0.02em;

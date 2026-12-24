@@ -11,7 +11,7 @@
 </head>
 <body class="app-body">
 
-<div class="app-layout">
+<div class="app-layout projekt-detail-layout">
     <aside th:replace="~{fragments/sidebar :: app-sidebar('organisationen', ${anzahlOffeneAnfragen})}"></aside>
 
     <main class="app-main">
@@ -82,7 +82,8 @@
                     <label for="datei" th:text="#{projektDetail.bilder.uploadLabel}">Bild hochladen (JPEG, PNG, WebP, max 5 MB)</label>
                     <input type="file" id="datei" name="datei" accept="image/jpeg,image/png,image/webp" required>
                 </div>
-                <select name="assetTyp" class="app-input" style="width:auto; margin-bottom:0.5rem;">
+                <label for="assetTyp" th:text="#{projektDetail.bilder.typ}">Bildtyp</label>
+                <select id="assetTyp" name="assetTyp" class="app-input" style="width:auto; margin-bottom:0.5rem;">
                     <option value="COVER" th:text="#{projektDetail.bilder.cover}">Cover-Bild</option>
                     <option value="GALERIE" th:text="#{projektDetail.bilder.galerie}">Galerie</option>
                 </select>
@@ -136,7 +137,10 @@
                     th:text="#{projektDetail.pakete.titel}">Sponsoring-Pakete</h2>
             </header>
 
-            <table th:if="${!pakete.isEmpty()}" class="app-table">
+            <div th:if="${!pakete.isEmpty()}" class="app-table-scroll" role="region" tabindex="0"
+                 th:aria-label="#{projektDetail.pakete.tabelleAria}"
+                 aria-label="Pakete und Gegenleistungen">
+            <table class="app-table">
                 <thead>
                 <tr>
                     <th th:text="#{projektDetail.pakete.feld.name}">Name</th>
@@ -173,6 +177,7 @@
                 </tr>
                 </tbody>
             </table>
+            </div>
 
             <p th:if="${pakete.isEmpty()}" class="app-muted" style="margin:0 0 1.5rem;"
                th:text="#{projektDetail.pakete.empty}">Noch keine Pakete definiert.</p>

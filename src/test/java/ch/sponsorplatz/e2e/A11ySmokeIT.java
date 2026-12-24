@@ -1,5 +1,16 @@
 package ch.sponsorplatz.e2e;
 
+import ch.sponsorplatz.gegenleistung.application.GegenleistungEingabe;
+import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketAnwendung;
+import ch.sponsorplatz.organisation.Branche;
+import ch.sponsorplatz.organisation.OrgStatus;
+import ch.sponsorplatz.organisation.OrgTyp;
+import ch.sponsorplatz.organisation.Organisation;
+import ch.sponsorplatz.organisation.OrganisationRepository;
+import ch.sponsorplatz.projekt.Projekt;
+import ch.sponsorplatz.projekt.ProjektRepository;
+import ch.sponsorplatz.projekt.SponsoringPaket;
+import ch.sponsorplatz.projekt.SponsoringPaketRepository;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Page;
@@ -13,6 +24,7 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.TestMethodOrder;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
@@ -21,6 +33,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -57,6 +70,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li>{@code /meine-anfragen} — Anfrage-Übersicht</li>
  *   <li>{@code /einstellungen} — Profil + Sicherheit + 2FA-Eingang</li>
  *   <li>{@code /admin/regionen} — Regionen und Freischaltungsstufen</li>
+ *   <li>{@code /organisationen/{slug}/projekte/{slug}/pakete/{id}/bearbeiten} — Gegenleistungen</li>
  * </ul>
  *
  * <p>{@code /onboarding} wurde aus dem Auth-Suite-Coverage bewusst raus-
@@ -68,7 +82,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>Liegt im {@code e2e}-Paket, läuft via {@code mvn verify -P e2e -Dit.test=A11ySmokeIT}.
  *
- * <p>Test-IDs: A11Y-01..11 (existing pages) + A11Y-12..13 (pilot pages).
+ * <p>Test-IDs: A11Y-01..11 (existing pages), A11Y-12..13 (pilot pages) and A11Y-28 (Gegenleistungen).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT,
         properties = "server.port=18086")
@@ -101,12 +115,19 @@ class A11ySmokeIT {
     private BrowserContext context;
     private BrowserContext authContext;
     private String axeSource;
+    private String gegenleistungBearbeitenPfad;
+
+    @Autowired private OrganisationRepository organisationen;
+    @Autowired private ProjektRepository projekte;
+    @Autowired private SponsoringPaketRepository pakete;
+    @Autowired private GegenleistungPaketAnwendung gegenleistungen;
 
     @Value("${server.port:18086}")
     private int port;
 
     @BeforeAll
     void setUpBrowser() throws IOException {
+        gegenleistungBearbeitenPfad = erstelleGegenleistungBearbeitenPfad();
         playwright = Playwright.create();
         browser = playwright.chromium().launch();
         context = browser.newContext();
@@ -349,6 +370,42 @@ class A11ySmokeIT {
         pruefeAuthSeite("/vertraege-rechnungen");
     }
 
+    @Test
+    @DisplayName("A11Y-28: Gegenleistungen bearbeiten ist auf Desktop und Handy hell und dunkel zugänglich")
+    void gegenleistungenBearbeitenDesktopHandyHellUndDunkel() {
+        pruefeAuthSeiteMitFarbschema(gegenleistungBearbeitenPfad, ColorScheme.LIGHT);
+        pruefeAuthSeiteMitFarbschema(gegenleistungBearbeitenPfad, ColorScheme.DARK);
+        pruefeAuthSeiteAmHandyOhneHorizontalScrollen(gegenleistungBearbeitenPfad, ColorScheme.LIGHT);
+        pruefeAuthSeiteAmHandyOhneHorizontalScrollen(gegenleistungBearbeitenPfad, ColorScheme.DARK);
+    }
+
+    private String erstelleGegenleistungBearbeitenPfad() {
+        String eindeutigkeit = UUID.randomUUID().toString();
+        Organisation verein = new Organisation();
+        verein.setName("Beispielverein Barrierefreiheit");
+        verein.setSlug("beispielverein-a11y-" + eindeutigkeit);
+        verein.setTyp(OrgTyp.VEREIN);
+        verein.setBranche(Branche.SPORT);
+        verein.setStatus(OrgStatus.VERIFIED);
+        Organisation gespeicherterVerein = organisationen.saveAndFlush(verein);
+
+        Projekt projekt = new Projekt();
+        projekt.setOrg(gespeicherterVerein);
+        projekt.setName("Beispielprojekt Barrierefreiheit");
+        projekt.setSlug("beispielprojekt-a11y-" + eindeutigkeit);
+        Projekt gespeichertesProjekt = projekte.saveAndFlush(projekt);
+
+        SponsoringPaket paket = new SponsoringPaket();
+        paket.setProjekt(gespeichertesProjekt);
+        paket.setName("Beispielpaket Barrierefreiheit");
+        SponsoringPaket gespeichertesPaket = pakete.saveAndFlush(paket);
+        gegenleistungen.speichere(gespeichertesPaket.getId(),
+                List.of(new GegenleistungEingabe("stand", 50, "Beispielgäste", "Ein Anlass")));
+
+        return "/organisationen/" + gespeicherterVerein.getSlug() + "/projekte/"
+                + gespeichertesProjekt.getSlug() + "/pakete/" + gespeichertesPaket.getId() + "/bearbeiten";
+    }
+
     private void pruefeAuthSeiteMitFarbschema(String pfad, ColorScheme farbschema) {
         try (BrowserContext farbContext = browser.newContext(new Browser.NewContextOptions()
                 .setColorScheme(farbschema))) {
@@ -370,6 +427,35 @@ class A11ySmokeIT {
                 .setViewportSize(360, 800)
                 .setColorScheme(farbschema))) {
             handy.addCookies(authContext.cookies());
+            pruefeMitContext(pfad, handy);
+        }
+    }
+
+    private void pruefeAuthSeiteAmHandyOhneHorizontalScrollen(String pfad, ColorScheme farbschema) {
+        try (BrowserContext handy = browser.newContext(new Browser.NewContextOptions()
+                .setViewportSize(360, 800)
+                .setColorScheme(farbschema))) {
+            handy.addCookies(authContext.cookies());
+            try (Page page = handy.newPage()) {
+                page.navigate("http://localhost:" + port + pfad);
+                String dimensionen = (String) page.evaluate(
+                        "() => JSON.stringify({"
+                                + "viewport: document.documentElement.clientWidth,"
+                                + "document: document.documentElement.scrollWidth,"
+                                + "ueberlauf: [...document.querySelectorAll('body *')]"
+                                + ".map(e => ({tag: e.tagName, klasse: e.className,"
+                                + " rechts: Math.round(e.getBoundingClientRect().right),"
+                                + " links: Math.round(e.getBoundingClientRect().left)}))"
+                                + ".filter(e => e.rechts > window.innerWidth || e.links < 0)"
+                                + ".sort((a, b) => b.rechts - a.rechts)"
+                                + ".slice(0, 15)"
+                                + "})");
+                assertThat((Boolean) page.evaluate(
+                        "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
+                        .as("Die Seite %s darf am Handy im Farbschema %s nicht horizontal scrollen (%s)",
+                                pfad, farbschema, dimensionen)
+                        .isTrue();
+            }
             pruefeMitContext(pfad, handy);
         }
     }
