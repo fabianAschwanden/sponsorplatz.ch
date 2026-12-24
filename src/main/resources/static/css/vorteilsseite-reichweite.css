@@ -1,0 +1,30 @@
+.vorteilsseite-reichweite-tabelle-rahmen {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.vorteilsseite-reichweite-tabelle {
+    border-collapse: collapse;
+    table-layout: fixed;
+    width: 100%;
+}
+
+.vorteilsseite-reichweite-tabelle caption {
+    font-weight: 700;
+    padding-block: 0.75rem;
+    text-align: left;
+}
+
+.vorteilsseite-reichweite-tabelle th,
+.vorteilsseite-reichweite-tabelle td {
+    border-bottom: 1px solid currentColor;
+    overflow-wrap: anywhere;
+    padding: 0.6rem 0.4rem;
+    text-align: right;
+}
+
+.vorteilsseite-reichweite-tabelle th:first-child,
+.vorteilsseite-reichweite-tabelle td:first-child {
+    text-align: left;
+    width: 24%;
+}

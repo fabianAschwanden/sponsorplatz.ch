@@ -4,6 +4,7 @@ import ch.sponsorplatz.shared.config.ModelAttributeNames;
 import ch.sponsorplatz.shared.config.FunktionSchalter;
 import ch.sponsorplatz.shared.config.Funktion;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeratungService;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteReichweiteService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteView;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteZugriffVerweigertException;
@@ -36,21 +37,30 @@ public class VorteilsseiteOeffentlichController {
 
     private final VorteilsseiteService anwendung;
     private final VorteilsseiteBeratungService beratungsanwendung;
+    private final VorteilsseiteReichweiteService reichweite;
 
     public VorteilsseiteOeffentlichController(
-            VorteilsseiteService anwendung, VorteilsseiteBeratungService beratungsanwendung) {
+            VorteilsseiteService anwendung,
+            VorteilsseiteBeratungService beratungsanwendung,
+            VorteilsseiteReichweiteService reichweite) {
         this.anwendung = anwendung;
         this.beratungsanwendung = beratungsanwendung;
+        this.reichweite = reichweite;
     }
 
     @GetMapping("/v/{kurzlink}")
     public ModelAndView oeffentlicheSeite(
             @PathVariable String kurzlink,
             @RequestParam(value = "fuer", required = false) String fuer,
+            @RequestParam(value = "q", required = false) String qrZusatz,
+            HttpServletRequest request,
             HttpServletResponse response) {
         erzwingeDeutsch();
         VorteilsseiteView seite = anwendung.findeOeffentlicheSeite(kurzlink)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if ("GET".equals(request.getMethod())) {
+            reichweite.erfasseAufruf(kurzlink, qrZusatz, request.getHeader("User-Agent"));
+        }
         return seiteAnzeigen(seite, response, fuer);
     }
 
@@ -87,6 +97,7 @@ public class VorteilsseiteOeffentlichController {
                 form.getTelefon(),
                 form.getEmail(),
                 form.isEinwilligung());
+        reichweite.erfasseBeratungsanfrage(kurzlink, request.getHeader("User-Agent"));
 
         redirectAttributes.addFlashAttribute(ModelAttributeNames.VORTEILSSEITE_BERATUNG_ERFOLG, true);
         if (form.getEmail() == null || form.getEmail().isBlank()) {

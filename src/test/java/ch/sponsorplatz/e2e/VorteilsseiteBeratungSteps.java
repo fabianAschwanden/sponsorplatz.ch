@@ -11,6 +11,7 @@ import ch.sponsorplatz.shared.config.FormularDrosselungService;
 import ch.sponsorplatz.shared.config.ModelAttributeNames;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteAblage;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeratungService;
+import ch.sponsorplatz.vorteilsseite.domain.ReichweiteArt;
 import ch.sponsorplatz.vorteilsseite.domain.Kurzlink;
 import ch.sponsorplatz.vorteilsseite.domain.Vorteilsseite;
 import ch.sponsorplatz.vorteilsseite.domain.VorteilsseiteStatus;
@@ -140,6 +141,15 @@ public class VorteilsseiteBeratungSteps {
                 Integer.class, leadId,
                 beratungsanwendung.einwilligungsWortlaut("Turnverein Beispiel")))
                 .isEqualTo(1);
+    }
+
+    @Dann("die Beratungsanfrage ist in der Reichweite gezählt")
+    public void beratungsanfrageIstGezahlt() {
+        assertThat(jdbc.queryForObject("""
+                select anzahl from reichweite_tag
+                where vorteilsseite_id = ? and art = ?
+                """, Long.class, seiteId, ReichweiteArt.BERATUNGSANFRAGE.name()))
+                .isEqualTo(1L);
     }
 
     @Und("die Agentur erhält eine Benachrichtigung ohne Personendaten")

@@ -123,6 +123,7 @@ class VorteilsseiteServiceTest {
         VorteilsseiteTeilenKitView kit = service.teilenKit("verein-muster", KURZLINK);
 
         assertThat(kit.adresse()).isEqualTo("https://public.example/v/" + KURZLINK);
+        verify(qrCode).erzeugeDataUrl("https://public.example/v/" + KURZLINK + "?q=1");
         assertThat(kit.vereinName()).isEqualTo("Beispielverein");
         assertThat(kit.partnerinAnzeige()).isEqualTo("Muster Partnerin");
         assertThat(kit.linkBeschreibung()).contains("Beispielverein", "Muster Partnerin", kit.adresse());

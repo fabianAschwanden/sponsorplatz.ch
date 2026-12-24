@@ -12,6 +12,7 @@ import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteView;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteZugriffVerweigertException;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeratungService;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteReichweiteService;
 import ch.sponsorplatz.vorteilsseite.adapter.in.web.VorteilsseiteController;
 import ch.sponsorplatz.vorteilsseite.adapter.in.web.VorteilsseiteOeffentlichController;
 import org.junit.jupiter.api.Test;
@@ -77,6 +78,9 @@ class SecurityConfigTest {
 
     @MockitoBean
     private VorteilsseiteBeratungService vorteilsseiteBeratungService;
+
+    @MockitoBean
+    private VorteilsseiteReichweiteService vorteilsseiteReichweiteService;
 
     /** SEC-01: GET /login → 200. */
     @Test

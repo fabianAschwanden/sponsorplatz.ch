@@ -3,11 +3,14 @@ package ch.sponsorplatz.vorteilsseite.adapter.out.persistenz;
 import ch.sponsorplatz.shared.config.BetriebsUmgebung;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteAblage;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteRechtePort;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteReichweitePort;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteReichweiteService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteVerbindungPort;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteVorteilDaten;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteZugriffVerweigertException;
 import ch.sponsorplatz.vorteilsseite.domain.Kurzlink;
+import ch.sponsorplatz.vorteilsseite.domain.ReichweiteArt;
 import ch.sponsorplatz.vorteilsseite.domain.Vorteil;
 import ch.sponsorplatz.vorteilsseite.domain.VorteilArt;
 import ch.sponsorplatz.vorteilsseite.domain.VorteilZielgruppe;
@@ -23,8 +26,11 @@ import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -34,10 +40,20 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import java.io.ByteArrayInputStream;
+import java.sql.Date;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -54,6 +70,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @AutoConfigureMockMvc
 @ActiveProfiles("prod")
+@ExtendWith(OutputCaptureExtension.class)
 class VorteilsseitePostgresIT {
 
     static {
@@ -68,6 +85,8 @@ class VorteilsseitePostgresIT {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private MockMvc mockMvc;
     @Autowired private VorteilsseiteAblage ablage;
+    @Autowired private VorteilsseiteReichweitePort reichweite;
+    @Autowired private VorteilsseiteReichweiteService reichweiteService;
     @Autowired private VorteilsseiteService service;
     @Autowired private VorteilsseiteVerbindungPort verbindungen;
     @MockitoBean private VorteilsseiteRechtePort rechte;
@@ -112,6 +131,136 @@ class VorteilsseitePostgresIT {
                 .andExpect(header().string("X-Robots-Tag", "noindex, nofollow"))
                 .andExpect(result -> assertThat(result.getResponse().getContentAsString())
                         .contains("Beispielverein", "Beispielvorteil", "Konditionen nur als Text."));
+    }
+
+    @Test
+    void zaehltAufrufeUndBeratungsanfragenOhneCookieOderPersonenbezogeneSpalten(
+            CapturedOutput ausgabe) throws Exception {
+        Vorteilsseite seite = neueSeite("abc23656", VorteilsseiteStatus.FREIGEGEBEN);
+        ablage.speichere(seite);
+
+        var normal = mockMvc.perform(get("/v/{kurzlink}", seite.kurzlink().wert())
+                        .header("User-Agent", "ReichweiteKennungNichtLoggen")
+                        .with(request -> {
+                            request.setRemoteAddr("192.0.2.253");
+                            return request;
+                        }))
+                .andExpect(status().isOk())
+                .andReturn();
+        var qr = mockMvc.perform(get("/v/{kurzlink}", seite.kurzlink().wert())
+                        .queryParam("q", "1")
+                        .header("User-Agent", "Mozilla/5.0"))
+                .andExpect(status().isOk())
+                .andReturn();
+        mockMvc.perform(get("/v/{kurzlink}", seite.kurzlink().wert())
+                        .header("User-Agent", "Googlebot/2.1"))
+                .andExpect(status().isOk());
+        when(rechte.kannOrganisationBearbeiten(any())).thenReturn(true);
+        String partnerSlug = jdbc.queryForObject(
+                "select slug from organisation where id = ?", String.class, seite.partnerId());
+        assertThat(service.findeVorschau(partnerSlug, seite.kurzlink().wert())).isPresent();
+
+        assertThat(normal.getResponse().getHeader("Set-Cookie")).isNull();
+        assertThat(qr.getResponse().getHeader("Set-Cookie")).isNull();
+        reichweiteService.erfasseBeratungsanfrage(seite.kurzlink().wert(), "Mozilla/5.0");
+        assertThat(ausgabe.getOut() + ausgabe.getErr())
+                .doesNotContain("192.0.2.253", "ReichweiteKennungNichtLoggen");
+
+        Map<String, Long> zaehlungen = new HashMap<>();
+        jdbc.query("""
+                SELECT art, anzahl
+                FROM reichweite_tag
+                WHERE vorteilsseite_id = ?
+                """, result -> {
+            zaehlungen.put(result.getString("art"), result.getLong("anzahl"));
+        }, seite.id());
+        assertThat(zaehlungen).containsExactlyInAnyOrderEntriesOf(Map.of(
+                "AUFRUF", 1L, "AUFRUF_QR", 1L, "BERATUNGSANFRAGE", 1L));
+        assertThat(jdbc.queryForList("""
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_name = 'reichweite_tag'
+                ORDER BY ordinal_position
+                """, String.class))
+                .containsExactly("vorteilsseite_id", "tag", "art", "anzahl");
+    }
+
+    @Test
+    void gleichzeitigeAufrufeWerdenAtomarHochgezaehlt() throws Exception {
+        Vorteilsseite seite = neueSeite("abc23657", VorteilsseiteStatus.ENTWURF);
+        ablage.speichere(seite);
+        int anzahlThreads = 8;
+        int aufrufeJeThread = 20;
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(anzahlThreads);
+        List<Future<?>> aufgaben = new ArrayList<>();
+
+        try {
+            for (int thread = 0; thread < anzahlThreads; thread++) {
+                aufgaben.add(executor.submit(() -> {
+                    start.await();
+                    for (int aufruf = 0; aufruf < aufrufeJeThread; aufruf++) {
+                        reichweite.zaehle(seite.id(), LocalDate.of(2026, 12, 24), ReichweiteArt.AUFRUF);
+                    }
+                    return null;
+                }));
+            }
+            start.countDown();
+            for (Future<?> aufgabe : aufgaben) {
+                aufgabe.get(30, TimeUnit.SECONDS);
+            }
+        } finally {
+            executor.shutdownNow();
+            executor.awaitTermination(10, TimeUnit.SECONDS);
+        }
+
+        assertThat(jdbc.queryForObject("""
+                SELECT anzahl FROM reichweite_tag
+                WHERE vorteilsseite_id = ? AND tag = ? AND art = 'AUFRUF'
+                """, Long.class, seite.id(), Date.valueOf(LocalDate.of(2026, 12, 24))))
+                .isEqualTo((long) anzahlThreads * aufrufeJeThread);
+    }
+
+    @Test
+    void vereinUndAgenturSehenDieselbeUebersichtUndFremdeOrganisationErhaelt404() throws Exception {
+        Vorteilsseite seite = neueSeite("abc23658", VorteilsseiteStatus.ENTWURF);
+        ablage.speichere(seite);
+        when(rechte.kannOrganisationBearbeiten(any())).thenReturn(true);
+        LocalDate heute = LocalDate.now(ZoneId.of("Europe/Zurich"));
+        reichweite.zaehle(seite.id(), heute, ReichweiteArt.AUFRUF);
+        String vereinSlug = jdbc.queryForObject(
+                "select slug from organisation where id = ?", String.class, seite.vereinId());
+        String partnerSlug = jdbc.queryForObject(
+                "select slug from organisation where id = ?", String.class, seite.partnerId());
+
+        legeBenutzerAn("verein@example.test");
+        legeBenutzerAn("partner@example.test");
+        legeBenutzerAn("fremd@example.test");
+        assertThat(reichweiteService.findeUebersicht(vereinSlug, seite.kurzlink().wert()).tage())
+                .hasSize(30);
+        var vereinsantwort = mockMvc.perform(get(
+                        "/organisationen/{slug}/vorteilsseite/{kurzlink}/reichweite",
+                        vereinSlug, seite.kurzlink().wert())
+                        .with(user("verein@example.test")))
+                .andReturn();
+        assertThat(vereinsantwort.getResponse().getStatus())
+                .as(vereinsantwort.getResponse().getContentAsString())
+                .isEqualTo(200);
+        String vereinsansicht = vereinsantwort.getResponse().getContentAsString();
+        String partneransicht = mockMvc.perform(get(
+                        "/organisationen/{slug}/vorteilsseite/{kurzlink}/reichweite",
+                        partnerSlug, seite.kurzlink().wert())
+                        .with(user("partner@example.test")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(tageszahlen(vereinsansicht)).isEqualTo(tageszahlen(partneransicht));
+        assertThat(tageszahlen(vereinsansicht)).contains("<td>1</td>");
+        mockMvc.perform(get(
+                        "/organisationen/{slug}/vorteilsseite/{kurzlink}/reichweite",
+                        "fremde-organisation", seite.kurzlink().wert())
+                        .with(user("fremd@example.test")))
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -265,7 +414,7 @@ class VorteilsseitePostgresIT {
                     var bitmap = new BinaryBitmap(new HybridBinarizer(
                             new BufferedImageLuminanceSource(bild.getImage())));
                     assertThat(new MultiFormatReader().decode(bitmap).getText())
-                            .isEqualTo("http://localhost:8080/v/" + seite.kurzlink().wert());
+                            .isEqualTo("http://localhost:8080/v/" + seite.kurzlink().wert() + "?q=1");
                     qrCodeGefunden = true;
                 }
             }
@@ -398,5 +547,13 @@ class VorteilsseitePostgresIT {
                 insert into app_user (id, email, passwort_hash, anzeigename)
                 values (?, ?, 'nicht-verwendet', 'Beispiel Benutzer')
                 """, id, email);
+    }
+
+    private static String tageszahlen(String html) {
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile("<tbody>(.*?)</tbody>", java.util.regex.Pattern.DOTALL)
+                .matcher(html);
+        assertThat(matcher.find()).isTrue();
+        return matcher.group(1);
     }
 }
