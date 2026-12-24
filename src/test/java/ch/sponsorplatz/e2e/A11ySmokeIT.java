@@ -151,6 +151,7 @@ class A11ySmokeIT {
     private String anlassPfad;
     private String anfrageFormPfad;
     private String leadListePfad;
+    private static final String PILOT_EINLADUNGEN_PFAD = "/crm/muster-versicherung/einladungen";
     private List<String> engagementPfade;
     private SponsorArtSeitenPfade sponsorArtSeitenPfade;
 
@@ -581,6 +582,32 @@ class A11ySmokeIT {
         pruefeAuthSeiteMitFarbschema(leadListePfad, ColorScheme.DARK, leadAuthContext);
         pruefeAuthSeiteAmHandyOhneHorizontalScrollen(leadListePfad, ColorScheme.LIGHT, leadAuthContext);
         pruefeAuthSeiteAmHandyOhneHorizontalScrollen(leadListePfad, ColorScheme.DARK, leadAuthContext);
+    }
+
+    @Test
+    @DisplayName("Einladungsformular und -liste sind auf Handy und Desktop hell und dunkel zugänglich")
+    void einladungenDesktopUndHandyHellUndDunkel() {
+        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            pruefeAuthSeiteMitFarbschema(PILOT_EINLADUNGEN_PFAD, farbschema, leadAuthContext);
+            pruefeAuthSeiteAmHandyOhneHorizontalScrollen(
+                    PILOT_EINLADUNGEN_PFAD, farbschema, leadAuthContext);
+        }
+    }
+
+    @Test
+    @DisplayName("Einladungsformular und -liste funktionieren ohne JavaScript")
+    void einladungenFunktionierenOhneJavaScript() {
+        try (BrowserContext ohneJavaScript = browser.newContext(
+                     new Browser.NewContextOptions().setJavaScriptEnabled(false));
+             Page page = ohneJavaScript.newPage()) {
+            ohneJavaScript.addCookies(leadAuthContext.cookies());
+            page.navigate("http://localhost:" + port + PILOT_EINLADUNGEN_PFAD);
+            assertThat(page.locator("#vereinsName").isVisible()).isTrue();
+            assertThat(page.locator("#email").isVisible()).isTrue();
+            assertThat(page.locator(
+                    "section[aria-labelledby=einladung-erstellen] button[type=submit]").isVisible()).isTrue();
+            assertThat(page.locator("#einladungen-titel").innerText()).contains("Einladungen");
+        }
     }
 
     @Test

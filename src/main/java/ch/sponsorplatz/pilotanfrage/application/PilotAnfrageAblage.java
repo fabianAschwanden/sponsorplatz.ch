@@ -15,4 +15,10 @@ public interface PilotAnfrageAblage {
             PilotAnfrage anfrage, Einwilligung einwilligung, Instant jetzt, PilotAnfrageStatus startStatus) {
         return speichereOderAktualisiere(anfrage, einwilligung, jetzt);
     }
+
+    default UUID speichereOderAktualisiere(
+            PilotAnfrage anfrage, Einwilligung einwilligung, Instant jetzt,
+            PilotAnfrageStatus startStatus, UUID eingeladenVonSponsorId) {
+        return speichereOderAktualisiere(anfrage, einwilligung, jetzt, startStatus);
+    }
 }

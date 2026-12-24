@@ -73,6 +73,10 @@
                 <dd><a th:href="'mailto:' + ${eintrag.anfrage.email}" th:text="${eintrag.anfrage.email}"></a></dd>
                 <dt th:text="#{admin.pilotanfragen.ort}">PLZ / Ort</dt>
                 <dd th:text="${eintrag.anfrage.plz + ' ' + eintrag.anfrage.ort}">8000 Zürich</dd>
+                <th:block th:if="${eintrag.eingeladenVonSponsorName != null}">
+                    <dt th:text="#{admin.pilotanfragen.eingeladenVon}">Eingeladen von</dt>
+                    <dd th:text="${eintrag.eingeladenVonSponsorName}">Beispielsponsor</dd>
+                </th:block>
                 <th:block th:if="${eintrag.anfrage.bereich != null}">
                     <dt th:text="#{admin.pilotanfragen.bereich}">Bereich</dt>
                     <dd th:text="${eintrag.anfrage.bereich}">BALLSPORT</dd>

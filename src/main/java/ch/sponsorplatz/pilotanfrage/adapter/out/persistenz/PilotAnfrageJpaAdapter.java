@@ -6,6 +6,7 @@ import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageVerwaltungView;
 import ch.sponsorplatz.pilotanfrage.domain.Einwilligung;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrage;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageStatus;
+import ch.sponsorplatz.organisation.OrganisationRepository;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,10 +20,13 @@ public class PilotAnfrageJpaAdapter implements PilotAnfrageAblage, PilotAnfrageV
 
     private final PilotAnfrageRepository anfragen;
     private final EinwilligungRepository einwilligungen;
+    private final OrganisationRepository organisationen;
 
-    public PilotAnfrageJpaAdapter(PilotAnfrageRepository anfragen, EinwilligungRepository einwilligungen) {
+    public PilotAnfrageJpaAdapter(PilotAnfrageRepository anfragen, EinwilligungRepository einwilligungen,
+            OrganisationRepository organisationen) {
         this.anfragen = anfragen;
         this.einwilligungen = einwilligungen;
+        this.organisationen = organisationen;
     }
 
     @Override
@@ -35,6 +39,14 @@ public class PilotAnfrageJpaAdapter implements PilotAnfrageAblage, PilotAnfrageV
     @Transactional
     public UUID speichereOderAktualisiere(
             PilotAnfrage anfrage, Einwilligung einwilligung, Instant jetzt, PilotAnfrageStatus startStatus) {
+        return speichereOderAktualisiere(anfrage, einwilligung, jetzt, startStatus, null);
+    }
+
+    @Override
+    @Transactional
+    public UUID speichereOderAktualisiere(
+            PilotAnfrage anfrage, Einwilligung einwilligung, Instant jetzt,
+            PilotAnfrageStatus startStatus, UUID eingeladenVonSponsorId) {
         Optional<PilotAnfrageEntity> bestehende = anfragen
                 .findFirstByEmailIgnoreCaseAndOrganisationsNameIgnoreCaseAndRolleAndAktualisiertAmAfterOrderByAktualisiertAmDesc(
                         anfrage.email(), anfrage.organisationsName(), anfrage.rolle(), jetzt.minusSeconds(600));
@@ -42,6 +54,9 @@ public class PilotAnfrageJpaAdapter implements PilotAnfrageAblage, PilotAnfrageV
         PilotAnfrageEntity entity = bestehende.orElseGet(() -> anfragen.saveAndFlush(new PilotAnfrageEntity(anfrage)));
         if (neu) {
             entity.setAnfangsstatus(startStatus);
+        }
+        if (eingeladenVonSponsorId != null) {
+            entity.setzeEinladendenSponsor(organisationen.getReferenceById(eingeladenVonSponsorId));
         }
         entity.aktualisiere(anfrage);
         anfragen.saveAndFlush(entity);

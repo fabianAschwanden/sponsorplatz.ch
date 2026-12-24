@@ -1133,6 +1133,33 @@ body.app-body {
 }
 
 @media (max-width: 720px) {
+    .crm-einladungen-layout {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "sidebar" "main";
+    }
+
+    .crm-einladungen-layout .dash-sidebar {
+        position: static;
+        height: auto;
+        overflow: visible;
+    }
+
+    .crm-einladungen-layout .dash-nav {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .crm-einladungen-layout .app-main {
+        min-width: 0;
+        max-width: none;
+        padding: 1rem;
+        box-sizing: border-box;
+    }
+
+    .crm-einladungen-layout .app-card {
+        min-width: 0;
+    }
+
     .engagement-layout {
         grid-template-columns: minmax(0, 1fr);
         grid-template-areas: "sidebar" "main";

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="de-CH" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="#{crm.einladungen.titel} + ' — ' + ${sponsorName}">Vereine einladen</title>
+    <link rel="stylesheet" th:href="@{/css/main.css}">
+    <th:block th:replace="~{fragments/styles :: styles}"></th:block>
+    <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
+</head>
+<body class="app-body">
+<div class="app-layout crm-einladungen-layout">
+    <aside th:replace="~{fragments/sidebar :: app-sidebar('crm', ${anzahlOffeneAnfragen})}"></aside>
+    <main class="app-main">
+        <header class="app-page-head">
+            <div>
+                <p class="app-page-rubrik" th:text="${sponsorName}">Sponsor</p>
+                <h1 th:text="#{crm.einladungen.titel}">Vereine einladen</h1>
+            </div>
+            <a th:href="@{/crm/{slug}(slug=${sponsorSlug})}" class="app-btn app-btn-secondary"
+               th:text="#{crm.einladungen.zurueck}">Zum Portfolio</a>
+        </header>
+
+        <div th:if="${erfolgsMeldung != null}" class="app-meldung erfolg" role="status"
+             th:text="${erfolgsMeldung}"></div>
+        <div th:if="${fehlermeldung != null}" class="app-meldung fehler" role="alert"
+             th:text="${fehlermeldung}"></div>
+        <p class="app-muted" th:text="#{crm.einladungen.hinweis}"></p>
+
+        <section class="app-card" aria-labelledby="einladung-erstellen">
+            <h2 id="einladung-erstellen" th:text="#{crm.einladungen.neu}">Einladung erstellen</h2>
+            <form method="post" th:action="@{/crm/{slug}/einladungen(slug=${sponsorSlug})}"
+                  th:object="${einladungForm}">
+                <div class="error-summary"
+                     th:if="${#fields.hasGlobalErrors() or #fields.hasErrors('*')}" role="alert">
+                    <p th:text="#{crm.einladungen.fehler}">Bitte prüft eure Angaben.</p>
+                    <ul>
+                        <li th:each="fehler : ${#fields.allErrors()}" th:text="${fehler}"></li>
+                    </ul>
+                </div>
+                <label for="vereinsName" th:text="#{crm.einladungen.vereinsName}">Name des Vereins</label>
+                <input id="vereinsName" type="text" th:field="*{vereinsName}" maxlength="150" required>
+                <p class="error" th:if="${#fields.hasErrors('vereinsName')}" th:errors="*{vereinsName}"></p>
+
+                <label for="email" th:text="#{crm.einladungen.email}">E-Mail der Kontaktperson</label>
+                <input id="email" type="email" th:field="*{email}" autocomplete="email" maxlength="254" required>
+                <p class="error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></p>
+
+                <label for="nachricht" th:text="#{crm.einladungen.nachricht}">Kurze Nachricht (optional)</label>
+                <textarea id="nachricht" th:field="*{nachricht}" maxlength="300" rows="3"></textarea>
+                <p class="error" th:if="${#fields.hasErrors('nachricht')}" th:errors="*{nachricht}"></p>
+                <button type="submit" class="app-btn" th:text="#{crm.einladungen.senden}">Einladung senden</button>
+            </form>
+        </section>
+
+        <section aria-labelledby="einladungen-titel">
+            <h2 id="einladungen-titel" th:text="#{crm.einladungen.liste}">Eure Einladungen</h2>
+            <div th:if="${#lists.isEmpty(einladungen)}" class="app-empty"
+                 th:text="#{crm.einladungen.leer}">Noch keine Einladungen.</div>
+            <div th:each="einladung : ${einladungen}" class="app-card" style="margin-bottom:1rem;">
+                <h3 th:text="${einladung.vereinsName}">Beispielverein</h3>
+                <p>
+                    <span class="app-chip" th:text="#{'crm.einladungen.status.' + ${einladung.status}}">Offen</span>
+                    <span class="app-muted"
+                          th:text="#{crm.einladungen.erstellt(${#temporals.format(einladung.erstelltAm, 'dd.MM.yyyy')})}">
+                        Gesendet am 01.01.2026
+                    </span>
+                </p>
+                <p th:if="${einladung.nachricht != null}" th:text="${einladung.nachricht}"></p>
+                <p th:if="${einladung.status.name() == 'OFFEN'}"
+                   th:text="#{crm.einladungen.gueltigBis(${#temporals.format(einladung.gueltigBis, 'dd.MM.yyyy')})}">
+                    Gültig bis 31.01.2026
+                </p>
+                <form th:if="${einladung.status.name() == 'OFFEN'}" method="post"
+                      th:action="@{/crm/{slug}/einladungen/{id}/zurueckziehen(slug=${sponsorSlug}, id=${einladung.id})}">
+                    <button class="app-btn app-btn-secondary" type="submit"
+                            th:text="#{crm.einladungen.zurueckziehen}">Zurückziehen</button>
+                </form>
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

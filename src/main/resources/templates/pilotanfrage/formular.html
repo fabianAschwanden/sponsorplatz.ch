@@ -12,8 +12,19 @@
         <p class="lead" th:text="#{pilot.intro}">
             Füllt die Pflichtangaben aus. Alles Weitere ist freiwillig.
         </p>
+        <p th:if="${einladungSponsorName != null}" class="app-meldung"
+           th:text="#{pilot.einladung.von(${einladungSponsorName})}">
+            Eingeladen von Beispielpartner.
+        </p>
+        <div th:if="${einladungNachricht != null}" class="app-meldung"
+             th:text="${einladungNachricht}"></div>
+        <p th:if="${einladungUngueltig}" class="app-meldung fehler"
+           th:text="#{pilot.einladung.ungueltig}">
+            Die Einladung ist abgelaufen oder wurde bereits verwendet. Ihr könnt die Anfrage ohne Einladung fortsetzen.
+        </p>
 
         <form th:action="@{/pilot}" th:object="${pilotForm}" method="post">
+            <input th:if="${einladungSponsorName != null}" type="hidden" th:field="*{einladungToken}">
             <div class="error-summary" th:if="${#fields.hasGlobalErrors() or #fields.hasErrors('*')}" role="alert">
                 <p th:text="#{pilot.fehler}">Bitte prüft eure Angaben.</p>
                 <ul>
