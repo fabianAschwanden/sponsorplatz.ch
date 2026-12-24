@@ -146,6 +146,7 @@
                     <th th:text="#{projektDetail.pakete.feld.name}">Name</th>
                     <th th:text="#{projektDetail.pakete.feld.preis}">Preis (CHF)</th>
                     <th th:text="#{projektDetail.pakete.gegenleistungen}">Gegenleistungen</th>
+                    <th th:text="#{projektDetail.pakete.aktivierbarkeit}">Aktivierbarkeit</th>
                     <th th:text="#{projektDetail.pakete.feld.aktiv}">Aktiv</th>
                     <th></th>
                 </tr>
@@ -165,6 +166,15 @@
                             </li>
                         </ul>
                         <span th:if="${p.gegenleistungen.isEmpty()}" th:text="#{projektDetail.pakete.gegenleistung.legacy}">Keine strukturierten Angaben</span>
+                        <span th:text="#{projektDetail.pakete.anzahlLeistungen(${p.aktiveGegenleistungen}, ${p.passiveGegenleistungen})}">
+                            1 aktiv, 0 passiv
+                        </span>
+                    </td>
+                    <td>
+                        <span th:if="${p.aktivierbar}" th:text="#{projektDetail.pakete.aktivierbar}">Aktivierbar</span>
+                        <span th:unless="${p.aktivierbar}" th:text="#{projektDetail.pakete.nichtAktivierbar}">
+                            Noch nicht aktivierbar
+                        </span>
                     </td>
                     <td>
                         <span class="app-status" th:classappend="${p.aktiv} ? 'status-active' : 'status-pending'"
@@ -269,12 +279,20 @@
                     </button>
                 </fieldset>
                 <div class="app-form-actions">
+                    <button type="submit" class="app-btn app-btn-secondary" name="gegenleistungAktion"
+                            value="vorschau" th:text="#{projektDetail.pakete.vorschau.aktualisieren}">
+                        Vorschau aktualisieren
+                    </button>
                     <button type="submit" class="app-btn"
                             th:text="${paketForm.id == null} ? #{projektDetail.pakete.btnHinzufuegen} : #{projektDetail.pakete.btnAendern}">
                         Paket speichern
                     </button>
                 </div>
             </form>
+            <section class="app-card" th:if="${paketVorschau != null}" aria-live="polite">
+                <h3 th:text="#{projektDetail.pakete.vorschau.titel}">So sieht ein Sponsor das Paket</h3>
+                <div th:replace="~{projekt/fragments/paket :: sponsorAnsicht(${paketVorschau}, false)}"></div>
+            </section>
         </section>
     </main>
 </div>

@@ -4,6 +4,7 @@ import ch.sponsorplatz.gegenleistung.application.GegenleistungEingabe;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketAnwendung;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungTypView;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungView;
+import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketUebersicht;
 import ch.sponsorplatz.organisation.OrganisationView;
 import ch.sponsorplatz.shared.exception.NotFoundException;
 import org.springframework.stereotype.Service;
@@ -155,8 +156,15 @@ public class SponsoringPaketService {
     }
 
     private SponsoringPaketView alsView(SponsoringPaket paket) {
-        List<GegenleistungView> gegenleistungen = gegenleistungAnwendung.findeNachPaket(paket.getId());
-        return SponsoringPaketView.von(paket, gegenleistungen);
+        return SponsoringPaketView.von(paket, gegenleistungAnwendung.uebersicht(paket.getId()));
+    }
+
+    public SponsoringPaketView vorschau(SponsoringPaketFormDto form) {
+        GegenleistungPaketUebersicht uebersicht = gegenleistungAnwendung.vorschau(form.zuEingaben());
+        return new SponsoringPaketView(
+                form.getId(), form.getName(), form.getBeschreibung(), form.getPreisChf(), true,
+                uebersicht.gegenleistungen(), uebersicht.aktiveAnzahl(), uebersicht.passiveAnzahl(),
+                uebersicht.aktivierbar());
     }
 
     private static void pruefeName(String name) {

@@ -1,0 +1,37 @@
+<th:block xmlns:th="http://www.thymeleaf.org"
+          xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+          th:fragment="sponsorAnsicht(p, anfrageErlaubt)">
+    <article class="app-card" style="max-width:800px;">
+        <strong th:text="${p.name} ?: #{projektDetail.pakete.vorschau.name}">Paket</strong>
+        <p th:if="${p.beschreibung}" class="app-muted" style="margin:0.25rem 0 0; font-size:0.9rem;"
+           th:text="${p.beschreibung}">Beschreibung</p>
+        <p th:if="${p.preisChf != null}" style="margin:0.25rem 0 0; font-size:0.9rem;"
+           th:text="'CHF ' + ${#numbers.formatDecimal(p.preisChf, 0, 'POINT', 2, 'POINT')}">CHF 5'000</p>
+        <p class="app-muted" style="margin:0.5rem 0 0;"
+           th:text="#{marktplatzDetail.pakete.anzahlLeistungen(${p.aktiveGegenleistungen}, ${p.passiveGegenleistungen})}">
+            1 aktiv, 0 passiv
+        </p>
+        <p th:if="${p.aktivierbar}" style="margin:0.25rem 0 0;"
+           th:text="#{marktplatzDetail.pakete.aktivierbar}">Aktivierbar</p>
+        <p th:unless="${p.aktivierbar}" style="margin:0.25rem 0 0;"
+           th:text="#{marktplatzDetail.pakete.nichtAktivierbar}">Noch nicht aktivierbar</p>
+        <ul th:if="${!p.gegenleistungen.isEmpty()}" style="margin:0.5rem 0 0; padding-left:1.2rem; font-size:0.85rem;">
+            <li th:each="g : ${p.gegenleistungen}">
+                <span th:text="${#messages.msg(g.namensSchluessel)}">Standaktion</span>
+                <span th:text="${g.aktiv} ? #{projektDetail.pakete.gegenleistung.aktiv} : #{projektDetail.pakete.gegenleistung.passiv}">aktiv</span>
+                <span th:text="#{projektDetail.pakete.gegenleistung.reichweite(${g.reichweitePersonen})}">Reichweite</span>
+                <span th:if="${g.reichweiteText}" th:text="${g.reichweiteText}"></span>
+                <span th:text="${g.verfuegbarkeit}">Verfügbarkeit</span>
+            </li>
+        </ul>
+        <div th:if="${anfrageErlaubt}" style="margin-top:0.75rem;">
+            <a sec:authorize="isAuthenticated()"
+               th:href="@{/anfragen/neu(paketId=${p.id})}"
+               class="app-btn" th:text="#{marktplatzDetail.anfrageStellen}">Anfrage stellen</a>
+            <a sec:authorize="!isAuthenticated()"
+               th:href="@{/login(redirect=/anfragen/neu?paketId={id}(id=${p.id}))}"
+               class="app-btn-secondary app-btn"
+               th:text="#{marktplatzDetail.anmeldenFuerAnfrage}">Anmelden für Anfrage</a>
+        </div>
+    </article>
+</th:block>

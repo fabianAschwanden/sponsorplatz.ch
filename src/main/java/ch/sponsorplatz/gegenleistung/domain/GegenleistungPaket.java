@@ -14,4 +14,10 @@ public record GegenleistungPaket(UUID paketId, List<Gegenleistung> gegenleistung
         }
         gegenleistungen = List.copyOf(gegenleistungen);
     }
+
+    public static GegenleistungPaketAktivierbarkeit berechneAktivierbarkeit(List<Boolean> aktivitaeten) {
+        int aktive = (int) aktivitaeten.stream().filter(Boolean.TRUE::equals).count();
+        int passive = aktivitaeten.size() - aktive;
+        return new GegenleistungPaketAktivierbarkeit(aktive, passive, aktive > 0);
+    }
 }

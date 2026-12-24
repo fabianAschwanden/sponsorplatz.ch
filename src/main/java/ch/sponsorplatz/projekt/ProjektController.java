@@ -151,7 +151,9 @@ public class ProjektController {
         model.addAttribute("pakete", paketService.findeViewsNachProjekt(projekt.id()));
         model.addAttribute("medien", medien.bilder());
         model.addAttribute("anhaenge", medien.anhaenge());
-        model.addAttribute("paketForm", new SponsoringPaketFormDto());
+        SponsoringPaketFormDto paketForm = new SponsoringPaketFormDto();
+        model.addAttribute("paketForm", paketForm);
+        model.addAttribute("paketVorschau", paketService.vorschau(paketForm));
         model.addAttribute("gegenleistungTypen", paketService.katalog());
         return "projekt/projekt-detail";
     }
@@ -169,8 +171,10 @@ public class ProjektController {
         model.addAttribute(ModelAttributeNames.AKTIVE_SEITE, "projekte");
         model.addAttribute("org", org);
         model.addAttribute("projekt", projekt);
-        model.addAttribute("paketForm", SponsoringPaketFormDto.von(
-                paketService.findeViewNachProjektSlugUndId(projektSlug, paketId)));
+        SponsoringPaketFormDto paketForm = SponsoringPaketFormDto.von(
+                paketService.findeViewNachProjektSlugUndId(projektSlug, paketId));
+        model.addAttribute("paketForm", paketForm);
+        model.addAttribute("paketVorschau", paketService.vorschau(paketForm));
         model.addAttribute("pakete", paketService.findeViewsNachProjekt(projekt.id()));
         model.addAttribute("gegenleistungTypen", paketService.katalog());
         return "projekt/projekt-detail";
@@ -203,7 +207,9 @@ public class ProjektController {
         pruefeProjektZugehoerigkeit(
                 ladeOrgView(orgSlug), projektService.findeViewNachSlugOderWirf(projektSlug));
         if (gegenleistungAktion != null) {
-            bearbeiteFormListe(dto, gegenleistungAktion);
+            if (!"vorschau".equals(gegenleistungAktion)) {
+                bearbeiteFormListe(dto, gegenleistungAktion);
+            }
             return ladeProjektDetailFuerPaketForm(orgSlug, projektSlug, dto, model);
         }
         if (br.hasErrors()) {
@@ -233,6 +239,7 @@ public class ProjektController {
         model.addAttribute("pakete", paketService.findeViewsNachProjekt(projekt.id()));
         model.addAttribute("gegenleistungTypen", paketService.katalog());
         model.addAttribute("paketForm", dto);
+        model.addAttribute("paketVorschau", paketService.vorschau(dto));
         return "projekt/projekt-detail";
     }
 
