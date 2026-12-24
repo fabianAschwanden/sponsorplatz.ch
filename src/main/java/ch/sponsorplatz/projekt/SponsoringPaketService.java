@@ -1,5 +1,9 @@
 package ch.sponsorplatz.projekt;
 
+import ch.sponsorplatz.gegenleistung.application.GegenleistungEingabe;
+import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketAnwendung;
+import ch.sponsorplatz.gegenleistung.application.GegenleistungTypView;
+import ch.sponsorplatz.gegenleistung.application.GegenleistungView;
 import ch.sponsorplatz.organisation.OrganisationView;
 import ch.sponsorplatz.shared.exception.NotFoundException;
 import org.springframework.stereotype.Service;
@@ -16,11 +20,14 @@ public class SponsoringPaketService {
 
     private final SponsoringPaketRepository repository;
     private final ProjektRepository projektRepository;
+    private final GegenleistungPaketAnwendung gegenleistungAnwendung;
 
     public SponsoringPaketService(SponsoringPaketRepository repository,
-                                   ProjektRepository projektRepository) {
+                                   ProjektRepository projektRepository,
+                                   GegenleistungPaketAnwendung gegenleistungAnwendung) {
         this.repository = repository;
         this.projektRepository = projektRepository;
+        this.gegenleistungAnwendung = gegenleistungAnwendung;
     }
 
     @Transactional(readOnly = true)
@@ -75,14 +82,45 @@ public class SponsoringPaketService {
     /** View-Variante — Controller braucht keine Entity-Liste (ARCH-02). */
     @Transactional(readOnly = true)
     public List<SponsoringPaketView> findeViewsNachProjekt(UUID projektId) {
-        return SponsoringPaketView.von(findeNachProjekt(projektId));
+        return findeNachProjekt(projektId).stream().map(this::alsView).toList();
     }
 
     /** Erstellt ein Paket via Projekt-Slug statt Entity (ARCH-02). */
-    public void erstelleNachProjektSlug(String projektSlug, String name, String beschreibung, BigDecimal preisChf) {
+    public void erstelleNachProjektSlug(
+            String projektSlug, String name, String beschreibung, BigDecimal preisChf,
+            List<GegenleistungEingabe> gegenleistungen) {
         Projekt projekt = projektRepository.findBySlug(projektSlug)
                 .orElseThrow(() -> new NotFoundException("Projekt nicht gefunden: " + projektSlug));
-        erstelle(projekt, name, beschreibung, preisChf);
+        erstelle(projekt, name, beschreibung, preisChf, gegenleistungen);
+    }
+
+    public void aktualisiereNachProjektSlug(
+            String projektSlug, UUID paketId, String name, String beschreibung, BigDecimal preisChf,
+            List<GegenleistungEingabe> gegenleistungen) {
+        Projekt projekt = projektRepository.findBySlug(projektSlug)
+                .orElseThrow(() -> new NotFoundException("Projekt nicht gefunden: " + projektSlug));
+        SponsoringPaket paket = repository.findById(paketId)
+                .filter(gefunden -> gefunden.getProjekt().getId().equals(projekt.getId()))
+                .orElseThrow(() -> new NotFoundException("Paket nicht gefunden: " + paketId));
+        pruefeName(name);
+        aktualisiere(paket, name, beschreibung, preisChf);
+        repository.save(paket);
+        gegenleistungAnwendung.speichere(paket.getId(), gegenleistungen);
+    }
+
+    @Transactional(readOnly = true)
+    public SponsoringPaketView findeViewNachProjektSlugUndId(String projektSlug, UUID paketId) {
+        Projekt projekt = projektRepository.findBySlug(projektSlug)
+                .orElseThrow(() -> new NotFoundException("Projekt nicht gefunden: " + projektSlug));
+        SponsoringPaket paket = repository.findById(paketId)
+                .filter(gefunden -> gefunden.getProjekt().getId().equals(projekt.getId()))
+                .orElseThrow(() -> new NotFoundException("Paket nicht gefunden: " + paketId));
+        return alsView(paket);
+    }
+
+    @Transactional(readOnly = true)
+    public List<GegenleistungTypView> katalog() {
+        return gegenleistungAnwendung.katalog();
     }
 
     @Transactional(readOnly = true)
@@ -93,21 +131,20 @@ public class SponsoringPaketService {
     /** View-Variante — Controller braucht keine Entity-Liste (ARCH-02). */
     @Transactional(readOnly = true)
     public List<SponsoringPaketView> findeAktiveViewsNachProjekt(UUID projektId) {
-        return SponsoringPaketView.von(findeAktiveNachProjekt(projektId));
+        return findeAktiveNachProjekt(projektId).stream().map(this::alsView).toList();
     }
 
-    public SponsoringPaket erstelle(Projekt projekt, String name, String beschreibung, BigDecimal preisChf) {
-        if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException("Paketname darf nicht leer sein");
-        }
+    public SponsoringPaket erstelle(Projekt projekt, String name, String beschreibung, BigDecimal preisChf,
+                                    List<GegenleistungEingabe> gegenleistungen) {
+        pruefeName(name);
 
         SponsoringPaket paket = new SponsoringPaket();
         paket.setProjekt(projekt);
-        paket.setName(name.trim());
-        paket.setBeschreibung(beschreibung);
-        paket.setPreisChf(preisChf);
+        aktualisiere(paket, name, beschreibung, preisChf);
         paket.setAktiv(true);
-        return repository.save(paket);
+        SponsoringPaket gespeichert = repository.save(paket);
+        gegenleistungAnwendung.speichere(gespeichert.getId(), gegenleistungen);
+        return gespeichert;
     }
 
     public SponsoringPaket deaktiviere(UUID paketId) {
@@ -115,6 +152,23 @@ public class SponsoringPaketService {
                 .orElseThrow(() -> new NotFoundException("Paket nicht gefunden: " + paketId));
         paket.setAktiv(false);
         return repository.save(paket);
+    }
+
+    private SponsoringPaketView alsView(SponsoringPaket paket) {
+        List<GegenleistungView> gegenleistungen = gegenleistungAnwendung.findeNachPaket(paket.getId());
+        return SponsoringPaketView.von(paket, gegenleistungen);
+    }
+
+    private static void pruefeName(String name) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Paketname darf nicht leer sein");
+        }
+    }
+
+    private static void aktualisiere(SponsoringPaket paket, String name, String beschreibung, BigDecimal preisChf) {
+        paket.setName(name.trim());
+        paket.setBeschreibung(beschreibung);
+        paket.setPreisChf(preisChf);
     }
 }
 

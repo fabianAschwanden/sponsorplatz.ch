@@ -1,0 +1,20 @@
+package ch.sponsorplatz.gegenleistung.application;
+
+import ch.sponsorplatz.gegenleistung.domain.Gegenleistung;
+import ch.sponsorplatz.gegenleistung.domain.GegenleistungPaket;
+import ch.sponsorplatz.gegenleistung.domain.GegenleistungTyp;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+public interface GegenleistungAblage {
+
+    List<GegenleistungTyp> katalog();
+
+    List<Gegenleistung> findeNachPaket(UUID paketId);
+
+    void ersetzeFuerPaket(GegenleistungPaket paket);
+
+    Map<String, GegenleistungTyp> findeTypen();
+}

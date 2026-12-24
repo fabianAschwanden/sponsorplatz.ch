@@ -1,5 +1,6 @@
 package ch.sponsorplatz.projekt;
 
+import ch.sponsorplatz.gegenleistung.application.GegenleistungView;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -13,20 +14,18 @@ public record SponsoringPaketView(
         String name,
         String beschreibung,
         BigDecimal preisChf,
-        boolean aktiv
+        boolean aktiv,
+        List<GegenleistungView> gegenleistungen
 ) {
 
-    public static SponsoringPaketView von(SponsoringPaket paket) {
+    public static SponsoringPaketView von(SponsoringPaket paket, List<GegenleistungView> gegenleistungen) {
         return new SponsoringPaketView(
                 paket.getId(),
                 paket.getName(),
                 paket.getBeschreibung(),
                 paket.getPreisChf(),
-                paket.isAktiv()
+                paket.isAktiv(),
+                List.copyOf(gegenleistungen)
         );
-    }
-
-    public static List<SponsoringPaketView> von(List<SponsoringPaket> pakete) {
-        return pakete.stream().map(SponsoringPaketView::von).toList();
     }
 }

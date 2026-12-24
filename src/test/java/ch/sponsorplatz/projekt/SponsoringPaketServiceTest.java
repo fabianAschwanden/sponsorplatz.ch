@@ -1,5 +1,7 @@
 package ch.sponsorplatz.projekt;
 
+import ch.sponsorplatz.gegenleistung.application.GegenleistungEingabe;
+import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketAnwendung;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -18,12 +20,14 @@ import static org.mockito.Mockito.when;
 class SponsoringPaketServiceTest {
 
     private SponsoringPaketRepository repository;
+    private GegenleistungPaketAnwendung gegenleistungAnwendung;
     private SponsoringPaketService service;
 
     @BeforeEach
     void setUp() {
         repository = mock(SponsoringPaketRepository.class);
-        service = new SponsoringPaketService(repository, mock(ProjektRepository.class));
+        gegenleistungAnwendung = mock(GegenleistungPaketAnwendung.class);
+        service = new SponsoringPaketService(repository, mock(ProjektRepository.class), gegenleistungAnwendung);
     }
 
     /** SP-01: Paket erstellen mit gültigem Namen und Preis. */
@@ -33,20 +37,24 @@ class SponsoringPaketServiceTest {
         projekt.setId(UUID.randomUUID());
         when(repository.save(any(SponsoringPaket.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        SponsoringPaket paket = service.erstelle(projekt, "Gold", "Logo auf Trikot", new BigDecimal("5000.00"));
+        SponsoringPaket paket = service.erstelle(projekt, "Gold", "Logo auf Trikot", new BigDecimal("5000.00"),
+                List.of(new GegenleistungEingabe("stand", 20, "Gäste", "Einmal pro Saison")));
 
         assertThat(paket.getName()).isEqualTo("Gold");
         assertThat(paket.getBeschreibung()).isEqualTo("Logo auf Trikot");
         assertThat(paket.getPreisChf()).isEqualByComparingTo("5000.00");
         assertThat(paket.getProjekt()).isEqualTo(projekt);
         assertThat(paket.isAktiv()).isTrue();
+        verify(gegenleistungAnwendung).speichere(
+                paket.getId(), List.of(new GegenleistungEingabe("stand", 20, "Gäste", "Einmal pro Saison")));
     }
 
     /** SP-02: Erstellen mit leerem Namen wirft. */
     @Test
     void erstelleOhneNameWirft() {
         Projekt projekt = new Projekt();
-        assertThatThrownBy(() -> service.erstelle(projekt, "", null, null))
+        assertThatThrownBy(() -> service.erstelle(projekt, "", null, null,
+                List.of(new GegenleistungEingabe("stand", 1, null, "Einmal"))))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

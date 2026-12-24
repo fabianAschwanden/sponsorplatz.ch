@@ -1,5 +1,7 @@
 package ch.sponsorplatz.seed;
 
+import ch.sponsorplatz.gegenleistung.application.GegenleistungEingabe;
+import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketAnwendung;
 import ch.sponsorplatz.anfrage.AnfrageStatus;
 import ch.sponsorplatz.anfrage.SponsoringAnfrage;
 import ch.sponsorplatz.anfrage.SponsoringAnfrageRepository;
@@ -71,6 +73,7 @@ public class DemoSeedRunner implements CommandLineRunner {
     private final ProjektRepository projektRepository;
     private final SponsoringPaketRepository paketRepository;
     private final SponsoringAnfrageRepository anfrageRepository;
+    private final GegenleistungPaketAnwendung gegenleistungAnwendung;
     private final MedienAssetService medienAssetService;
     private final PasswordEncoder encoder;
 
@@ -80,6 +83,7 @@ public class DemoSeedRunner implements CommandLineRunner {
                           ProjektRepository projektRepository,
                           SponsoringPaketRepository paketRepository,
                           SponsoringAnfrageRepository anfrageRepository,
+                          GegenleistungPaketAnwendung gegenleistungAnwendung,
                           MedienAssetService medienAssetService,
                           PasswordEncoder encoder) {
         this.userRepository = userRepository;
@@ -88,6 +92,7 @@ public class DemoSeedRunner implements CommandLineRunner {
         this.projektRepository = projektRepository;
         this.paketRepository = paketRepository;
         this.anfrageRepository = anfrageRepository;
+        this.gegenleistungAnwendung = gegenleistungAnwendung;
         this.medienAssetService = medienAssetService;
         this.encoder = encoder;
     }
@@ -189,9 +194,8 @@ public class DemoSeedRunner implements CommandLineRunner {
 
         // Sponsoring-Pakete (je 1 pro Projekt)
         List<SponsoringPaket> pakete = new ArrayList<>();
-        for (Projekt p : projekte) {
-            pakete.add(erstellePaket(p, "Gold-Sponsor", "Logo auf Banner, Website und Drucksachen. VIP-Plätze am Event.",
-                    new BigDecimal("5000.00")));
+        for (int i = 0; i < projekte.size(); i++) {
+            pakete.add(erstellePaket(projekte.get(i), i));
         }
 
         // Beispiel-Anfragen (Status-Mix)
@@ -317,14 +321,27 @@ public class DemoSeedRunner implements CommandLineRunner {
         return projektRepository.save(p);
     }
 
-    private SponsoringPaket erstellePaket(Projekt projekt, String name, String beschreibung, BigDecimal preis) {
+    private SponsoringPaket erstellePaket(Projekt projekt, int nummer) {
         SponsoringPaket paket = new SponsoringPaket();
         paket.setProjekt(projekt);
-        paket.setName(name);
-        paket.setBeschreibung(beschreibung);
-        paket.setPreisChf(preis);
+        paket.setName("Gold-Sponsor");
+        paket.setBeschreibung("Sichtbarkeit und Begegnungen am Vereinsanlass.");
+        paket.setPreisChf(new BigDecimal("5000.00"));
         paket.setAktiv(true);
-        return paketRepository.save(paket);
+        SponsoringPaket gespeichert = paketRepository.save(paket);
+        List<GegenleistungEingabe> beispiele = switch (nummer % 3) {
+            case 0 -> List.of(
+                    new GegenleistungEingabe("stand", 500, "Gäste am Anlass", "1 Standaktion pro Anlass"));
+            case 1 -> List.of(
+                    new GegenleistungEingabe("newsletter", 200, "Mitglieder", "1 Versand pro Saison"),
+                    new GegenleistungEingabe("bande", 500, "Besuchende am Platz", "Während der Saison"));
+            default -> List.of(
+                    new GegenleistungEingabe("schnuppertraining", 30, "Teilnehmende", "1 Training pro Saison"),
+                    new GegenleistungEingabe("mitgliedervorteil", 200, "Mitglieder", "Während der Saison"),
+                    new GegenleistungEingabe("website", 1000, "Website-Aufrufe", "Ganzjährig"));
+        };
+        gegenleistungAnwendung.speichere(gespeichert.getId(), beispiele);
+        return gespeichert;
     }
 
     private void erstelleAnfrage(SponsoringPaket paket, Organisation anfragender, Organisation empfaenger,

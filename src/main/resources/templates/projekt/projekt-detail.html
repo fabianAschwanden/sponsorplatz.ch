@@ -11,7 +11,7 @@
 </head>
 <body class="app-body">
 
-<div class="app-layout">
+<div class="app-layout projekt-detail-layout">
     <aside th:replace="~{fragments/sidebar :: app-sidebar('organisationen', ${anzahlOffeneAnfragen})}"></aside>
 
     <main class="app-main">
@@ -82,7 +82,8 @@
                     <label for="datei" th:text="#{projektDetail.bilder.uploadLabel}">Bild hochladen (JPEG, PNG, WebP, max 5 MB)</label>
                     <input type="file" id="datei" name="datei" accept="image/jpeg,image/png,image/webp" required>
                 </div>
-                <select name="assetTyp" class="app-input" style="width:auto; margin-bottom:0.5rem;">
+                <label for="assetTyp" th:text="#{projektDetail.bilder.typ}">Bildtyp</label>
+                <select id="assetTyp" name="assetTyp" class="app-input" style="width:auto; margin-bottom:0.5rem;">
                     <option value="COVER" th:text="#{projektDetail.bilder.cover}">Cover-Bild</option>
                     <option value="GALERIE" th:text="#{projektDetail.bilder.galerie}">Galerie</option>
                 </select>
@@ -136,12 +137,17 @@
                     th:text="#{projektDetail.pakete.titel}">Sponsoring-Pakete</h2>
             </header>
 
-            <table th:if="${!pakete.isEmpty()}" class="app-table">
+            <div th:if="${!pakete.isEmpty()}" class="app-table-scroll" role="region" tabindex="0"
+                 th:aria-label="#{projektDetail.pakete.tabelleAria}"
+                 aria-label="Pakete und Gegenleistungen">
+            <table class="app-table">
                 <thead>
                 <tr>
                     <th th:text="#{projektDetail.pakete.feld.name}">Name</th>
                     <th th:text="#{projektDetail.pakete.feld.preis}">Preis (CHF)</th>
+                    <th th:text="#{projektDetail.pakete.gegenleistungen}">Gegenleistungen</th>
                     <th th:text="#{projektDetail.pakete.feld.aktiv}">Aktiv</th>
+                    <th></th>
                 </tr>
                 </thead>
                 <tbody>
@@ -149,20 +155,43 @@
                     <td th:text="${p.name}">Gold</td>
                     <td th:text="${p.preisChf != null ? p.preisChf : '—'}">5000</td>
                     <td>
+                        <ul th:if="${!p.gegenleistungen.isEmpty()}">
+                            <li th:each="g : ${p.gegenleistungen}">
+                                <span th:text="${#messages.msg(g.namensSchluessel)}">Standaktion</span>
+                                <span th:text="${g.aktiv} ? #{projektDetail.pakete.gegenleistung.aktiv} : #{projektDetail.pakete.gegenleistung.passiv}">Aktiv</span>
+                                <span th:text="#{projektDetail.pakete.gegenleistung.reichweite(${g.reichweitePersonen})}">Reichweite</span>
+                                <span th:if="${g.reichweiteText}" th:text="${g.reichweiteText}"></span>
+                                <span th:text="${g.verfuegbarkeit}">Verfügbarkeit</span>
+                            </li>
+                        </ul>
+                        <span th:if="${p.gegenleistungen.isEmpty()}" th:text="#{projektDetail.pakete.gegenleistung.legacy}">Keine strukturierten Angaben</span>
+                    </td>
+                    <td>
                         <span class="app-status" th:classappend="${p.aktiv} ? 'status-active' : 'status-pending'"
                               th:text="${p.aktiv} ? #{projektDetail.pakete.statusAktiv} : #{projektDetail.pakete.statusInaktiv}">Aktiv</span>
+                    </td>
+                    <td>
+                        <a th:href="@{/organisationen/{orgSlug}/projekte/{projektSlug}/pakete/{paketId}/bearbeiten(orgSlug=${org.slug},projektSlug=${projekt.slug},paketId=${p.id})}"
+                           class="app-btn app-btn-secondary" th:text="#{projektDetail.pakete.bearbeiten}">Bearbeiten</a>
                     </td>
                 </tr>
                 </tbody>
             </table>
+            </div>
 
             <p th:if="${pakete.isEmpty()}" class="app-muted" style="margin:0 0 1.5rem;"
                th:text="#{projektDetail.pakete.empty}">Noch keine Pakete definiert.</p>
 
             <h3 style="font-family:var(--dash-font-head); font-size:1rem; margin:1.5rem 0 1rem;"
-                th:text="#{projektDetail.pakete.neu}">Neues Paket</h3>
-            <form th:action="@{/organisationen/{orgSlug}/projekte/{projektSlug}/pakete/speichern(orgSlug=${org.slug}, projektSlug=${projekt.slug})}"
+                th:text="${paketForm.id == null} ? #{projektDetail.pakete.neu} : #{projektDetail.pakete.bearbeiten}">Neues Paket</h3>
+            <form th:action="${paketForm.id == null} ? @{/organisationen/{orgSlug}/projekte/{projektSlug}/pakete/speichern(orgSlug=${org.slug},projektSlug=${projekt.slug})} : @{/organisationen/{orgSlug}/projekte/{projektSlug}/pakete/{paketId}/speichern(orgSlug=${org.slug},projektSlug=${projekt.slug},paketId=${paketForm.id})}"
                   method="post" th:object="${paketForm}" class="app-form">
+                <div class="app-meldung fehler" th:if="${#fields.hasErrors('*')}" role="alert">
+                    <p th:text="#{projektDetail.pakete.gegenleistung.fehler}">Prüft die Gegenleistungen und ergänzt die fehlenden Angaben.</p>
+                    <ul>
+                        <li th:each="fehler : ${#fields.allErrors()}" th:text="${fehler}"></li>
+                    </ul>
+                </div>
                 <div class="app-form-group">
                     <label for="paketName" th:text="#{projektDetail.pakete.feld.namePlatz}">Name *</label>
                     <input type="text" id="paketName" th:field="*{name}" required>
@@ -176,9 +205,74 @@
                     <label for="paketPreis" th:text="#{projektDetail.pakete.feld.preis}">Preis (CHF)</label>
                     <input type="number" id="paketPreis" th:field="*{preisChf}" step="0.01" min="0">
                 </div>
+                <fieldset class="app-form-group">
+                    <legend th:text="#{projektDetail.pakete.gegenleistungen}">Gegenleistungen</legend>
+                    <div th:each="g, status : *{gegenleistungenListe}" class="app-card"
+                         style="margin:0 0 1rem; padding:1rem;">
+                        <div class="app-form-group">
+                            <label th:for="${'gegenleistungTyp-' + status.index}" th:text="#{projektDetail.pakete.gegenleistung.typ}">Typ</label>
+                            <select th:id="${'gegenleistungTyp-' + status.index}"
+                                    th:field="*{gegenleistungenListe[__${status.index}__].typCode}" required>
+                                <option value="" th:text="#{pilot.bitteWaehlen}">Bitte wählen</option>
+                                <option th:each="typ : ${gegenleistungTypen}" th:value="${typ.code}"
+                                        th:text="${#messages.msg(typ.namensSchluessel) + (typ.aktiv ? ' · ' + #messages.msg('projektDetail.pakete.gegenleistung.aktiv') : ' · ' + #messages.msg('projektDetail.pakete.gegenleistung.passiv'))}"></option>
+                            </select>
+                            <p class="app-meldung fehler"
+                               th:if="${#fields.hasErrors('gegenleistungenListe[' + status.index + '].typCode')}"
+                               th:errors="*{gegenleistungenListe[__${status.index}__].typCode}"></p>
+                        </div>
+                        <div class="app-form-group">
+                            <label th:for="${'gegenleistungReichweite-' + status.index}"
+                                   th:text="#{projektDetail.pakete.gegenleistung.reichweiteLabel}">Reichweite in Personen</label>
+                            <input type="number" min="1" required
+                                   th:id="${'gegenleistungReichweite-' + status.index}"
+                                   th:field="*{gegenleistungenListe[__${status.index}__].reichweitePersonen}">
+                            <p class="app-meldung fehler"
+                               th:if="${#fields.hasErrors('gegenleistungenListe[' + status.index + '].reichweitePersonen')}"
+                               th:errors="*{gegenleistungenListe[__${status.index}__].reichweitePersonen}"></p>
+                        </div>
+                        <div class="app-form-group">
+                            <label th:for="${'gegenleistungReichweiteText-' + status.index}"
+                                   th:text="#{projektDetail.pakete.gegenleistung.reichweiteTextLabel}">Zusatz zur Reichweite (freiwillig)</label>
+                            <input type="text" maxlength="200"
+                                   th:id="${'gegenleistungReichweiteText-' + status.index}"
+                                   th:field="*{gegenleistungenListe[__${status.index}__].reichweiteText}">
+                        </div>
+                        <div class="app-form-group">
+                            <label th:for="${'gegenleistungVerfuegbarkeit-' + status.index}"
+                                   th:text="#{projektDetail.pakete.gegenleistung.verfuegbarkeitLabel}">Verfügbarkeit</label>
+                            <input type="text" maxlength="200" required
+                                   th:id="${'gegenleistungVerfuegbarkeit-' + status.index}"
+                                   th:field="*{gegenleistungenListe[__${status.index}__].verfuegbarkeit}">
+                            <p class="app-meldung fehler"
+                               th:if="${#fields.hasErrors('gegenleistungenListe[' + status.index + '].verfuegbarkeit')}"
+                               th:errors="*{gegenleistungenListe[__${status.index}__].verfuegbarkeit}"></p>
+                        </div>
+                        <div class="app-form-actions">
+                            <button type="submit" class="app-btn app-btn-secondary" name="gegenleistungAktion"
+                                    th:value="${'hoch:' + status.index}" th:disabled="${status.first}"
+                                    th:text="#{projektDetail.pakete.gegenleistung.hoch}">Nach oben</button>
+                            <button type="submit" class="app-btn app-btn-secondary" name="gegenleistungAktion"
+                                    th:value="${'runter:' + status.index}" th:disabled="${status.last}"
+                                    th:text="#{projektDetail.pakete.gegenleistung.runter}">Nach unten</button>
+                            <button type="submit" class="app-btn app-btn-secondary" name="gegenleistungAktion"
+                                    th:value="${'entfernen:' + status.index}"
+                                    th:text="#{projektDetail.pakete.gegenleistung.entfernen}">Entfernen</button>
+                        </div>
+                    </div>
+                    <p class="app-meldung fehler"
+                       th:if="${#fields.hasErrors('gegenleistungenListe')}"
+                       th:errors="*{gegenleistungenListe}"></p>
+                    <button type="submit" class="app-btn app-btn-secondary" name="gegenleistungAktion"
+                            value="hinzufuegen" th:text="#{projektDetail.pakete.gegenleistung.hinzufuegen}">
+                        Gegenleistung hinzufügen
+                    </button>
+                </fieldset>
                 <div class="app-form-actions">
                     <button type="submit" class="app-btn"
-                            th:text="#{projektDetail.pakete.btnHinzufuegen}">Paket hinzufügen</button>
+                            th:text="${paketForm.id == null} ? #{projektDetail.pakete.btnHinzufuegen} : #{projektDetail.pakete.btnAendern}">
+                        Paket speichern
+                    </button>
                 </div>
             </form>
         </section>

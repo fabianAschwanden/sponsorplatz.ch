@@ -24,6 +24,7 @@ import org.springframework.web.servlet.ModelAndView;
 
 import ch.sponsorplatz.benutzer.SponsorplatzUserDetailsService;
 import ch.sponsorplatz.organisation.Branche;
+import ch.sponsorplatz.gegenleistung.application.GegenleistungView;
 import ch.sponsorplatz.shared.config.SecurityConfig;
 import org.springframework.security.test.context.support.WithMockUser;
 
@@ -191,6 +192,34 @@ class MarktplatzControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("projekt/marktplatz-detail"))
                 .andExpect(model().attributeExists("projekt", "pakete", "anhaenge", "galerie"));
+    }
+
+    @Test
+    void detailSeiteZeigtGegenleistungenKompakt() throws Exception {
+        ProjektView projekt = testProjektView();
+        SponsoringPaket paket = new SponsoringPaket();
+        paket.setId(UUID.randomUUID());
+        paket.setName("Gold");
+        List<GegenleistungView> gegenleistungen = List.of(
+                new GegenleistungView("stand", "pilot.gegenleistung.stand", true, 80, null,
+                        "Einmal pro Saison", 0),
+                new GegenleistungView("trikot", "pilot.gegenleistung.trikot", false, 200, null,
+                        "Während der Saison", 1));
+        when(projektService.findeOeffentlicheViewNachSlugOderWirf("sommerfest")).thenReturn(projekt);
+        when(paketService.findeAktiveViewsNachProjekt(projekt.id()))
+                .thenReturn(List.of(SponsoringPaketView.von(paket, gegenleistungen)));
+        when(medienAssetService.findeAnhaengeViews(EntityTyp.PROJEKT, projekt.id())).thenReturn(List.of());
+        when(medienAssetService.findeGalerieViews(EntityTyp.PROJEKT, projekt.id())).thenReturn(List.of());
+        when(medienAssetService.findeCoverUrl(EntityTyp.PROJEKT, projekt.id())).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/marktplatz/sommerfest"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .string(org.hamcrest.Matchers.containsString("Standaktion am Turnier oder Anlass")))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .string(org.hamcrest.Matchers.containsString("80 Personen")))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .string(org.hamcrest.Matchers.containsString("Während der Saison")));
     }
 
     /**

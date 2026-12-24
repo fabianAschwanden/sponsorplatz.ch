@@ -44,7 +44,7 @@ Nachweis wie in Spec 01, `tasks.md`.
   - Agentur, lokaler Partner, Marke; Marktgebiet; Programme.
   - _Anforderungen: 9.1, 9.2, 9.3, 9.4_
 
-- [ ] 4.3 Gegenleistungen [Backend] [Frontend]
+- [x] 4.3 Gegenleistungen [Backend] [Frontend]
   - Katalog mit zehn Typen, Paket aus Gegenleistungen mit Reichweite und Verfügbarkeit.
   - _Anforderungen: 5.1, 5.2, 5.3, 5.4, 5.5_
 
