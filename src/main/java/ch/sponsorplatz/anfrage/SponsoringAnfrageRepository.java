@@ -1,6 +1,7 @@
 package ch.sponsorplatz.anfrage;
 
 import ch.sponsorplatz.organisation.OrgStatus;
+import ch.sponsorplatz.organisation.OrgTyp;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -95,6 +96,24 @@ public interface SponsoringAnfrageRepository extends JpaRepository<SponsoringAnf
             Pageable pageable);
 
     long countByEmpfaengerOrgIdAndStatus(UUID empfaengerOrgId, AnfrageStatus status);
+
+    boolean existsByPaketIdAndAnfragenderOrgIdAndStatus(
+            UUID paketId, UUID anfragenderOrgId, AnfrageStatus status);
+
+    @Query("""
+            select distinct case
+                when a.anfragenderOrg.id = :vereinId then a.empfaengerOrg.id
+                else a.anfragenderOrg.id
+            end
+              from SponsoringAnfrage a
+             where a.status = :status
+               and ((a.anfragenderOrg.id = :vereinId and a.empfaengerOrg.typ = :sponsorTyp)
+                 or (a.empfaengerOrg.id = :vereinId and a.anfragenderOrg.typ = :sponsorTyp))
+            """)
+    List<UUID> findeVerbundeneSponsorIds(
+            @Param("vereinId") UUID vereinId,
+            @Param("status") AnfrageStatus status,
+            @Param("sponsorTyp") OrgTyp sponsorTyp);
 
     /** Alle Anfragen in einem bestimmten Status — für den Aufgaben-Backfill beim App-Start. */
     List<SponsoringAnfrage> findByStatus(AnfrageStatus status);

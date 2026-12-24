@@ -44,9 +44,9 @@ public class BenachrichtigungsService {
 
         try {
             mailService.sendePlain(empfaengerEmail, "Neue Sponsoring-Anfrage auf Sponsorplatz", body);
-            log.info("Benachrichtigung gesendet an {}", empfaengerEmail);
+            log.info("Benachrichtigung für Anfrage {} gesendet", anfrage.getId());
         } catch (MailException ex) {
-            log.error("Fehler beim Senden der Benachrichtigung an {}: {}", empfaengerEmail, ex.getMessage());
+            log.error("Fehler beim Senden der Benachrichtigung für Anfrage {}", anfrage.getId());
         }
     }
 
@@ -58,15 +58,15 @@ public class BenachrichtigungsService {
 
         String body = String.format(
                 "Hallo,%n%nIhre Sponsoring-Anfrage wurde beantwortet.%n%n" +
-                        "Status: %s%nAntwort: %s%n%n" +
+                        "Status: %s%n" +
+                        "Melden Sie sich an und öffnen Sie Ihre Anfragen: /anfragen%n%n" +
                         "Freundliche Grüsse%nSponsorplatz",
-                anfrage.getStatus().name(),
-                anfrage.getAntwort() != null ? anfrage.getAntwort() : "—");
+                anfrage.getStatus().name());
 
         try {
             mailService.sendePlain(empfaengerEmail, "Antwort auf Ihre Sponsoring-Anfrage — Sponsorplatz", body);
         } catch (MailException ex) {
-            log.error("Fehler beim Senden der Antwort-Benachrichtigung: {}", ex.getMessage());
+            log.error("Fehler beim Senden der Antwort-Benachrichtigung für Anfrage {}", anfrage.getId());
         }
     }
 }

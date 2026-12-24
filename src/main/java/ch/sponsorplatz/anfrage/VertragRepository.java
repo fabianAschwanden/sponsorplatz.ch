@@ -9,11 +9,23 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 public interface VertragRepository extends JpaRepository<Vertrag, UUID> {
 
     Optional<Vertrag> findByAnfrageId(UUID anfrageId);
+
+    @Query("""
+            select distinct v.sponsorOrg.id
+              from Vertrag v
+             where v.org.id = :vereinId
+               and v.sponsorOrg is not null
+               and v.status in :stati
+            """)
+    Set<UUID> findeVerbundeneSponsorIds(
+            @Param("vereinId") UUID vereinId,
+            @Param("stati") Collection<VertragsStatus> stati);
 
     /**
      * Renewal-Pipeline (CRM): unterzeichnete Verträge eines Sponsors mit

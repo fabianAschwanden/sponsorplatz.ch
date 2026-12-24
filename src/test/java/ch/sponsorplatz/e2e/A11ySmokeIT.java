@@ -149,6 +149,7 @@ class A11ySmokeIT {
     private String vereinsprofilPfad;
     private String vereinsprofilBearbeitenPfad;
     private String anlassPfad;
+    private String anfrageFormPfad;
     private String leadListePfad;
     private List<String> engagementPfade;
     private SponsorArtSeitenPfade sponsorArtSeitenPfade;
@@ -592,6 +593,15 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("Paket-Anfrageformular ist auf Handy und Desktop hell und dunkel zugänglich")
+    void paketAnfrageformularHandyUndDesktopHellUndDunkel() {
+        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            pruefeAuthSeiteMitFarbschema(anfrageFormPfad, farbschema, leadAuthContext);
+            pruefeAuthSeiteAmHandyOhneHorizontalScrollen(anfrageFormPfad, farbschema, leadAuthContext);
+        }
+    }
+
+    @Test
     @DisplayName("A11Y-14: /pilot am Handy im hellen Farbschema ist zugänglich")
     void pilotHandyHell() {
         pruefePilotAmHandy(ColorScheme.LIGHT);
@@ -923,9 +933,10 @@ class A11ySmokeIT {
         paket = pakete.saveAndFlush(paket);
         gegenleistungen.speichere(paket.getId(),
                 List.of(new GegenleistungEingabe("stand", 50, "Beispielgäste", "Ein Anlass")));
+        anfrageFormPfad = "/anfragen/neu?paketId=" + paket.getId();
 
         var anfrage = anfragen.erstelle(
-                paket, sponsor, verein, "Beispielanfrage", null, null, null);
+                paket, sponsor, verein, "Beispielanfrage", "Beispielkontakt", "kontakt@example.test", null);
         anfragen.annehme(anfrage.getId(), "Beispielzusage");
         UUID engagementId = engagements.findeIdsNachAnfragen(List.of(anfrage.getId()))
                 .get(anfrage.getId());

@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -115,7 +116,9 @@ public class MeineAnfragenController {
      * Sponsor-Orgs (UNTERNEHMEN, VERIFIED/ACTIVE).
      */
     @GetMapping("/anfragen/neu-kontakt")
-    public String kontaktFormular(Authentication auth, Model model) {
+    public String kontaktFormular(@RequestParam(required = false) UUID anfragenderOrgId,
+                                 Authentication auth,
+                                 Model model) {
         UUID userId = appUserService.findeIdNachEmail(auth.getName());
         List<OrganisationView> meineVereinsOrgs =
                 mitgliedschaftService.findeMeineVereinsOrgViews(userId);
@@ -124,19 +127,13 @@ public class MeineAnfragenController {
                     "Kontakt-Anfragen können nur Vereins-Mitglieder mit Edit-Recht stellen.");
         }
 
-        List<OrganisationView> sponsoren = organisationService.findeAktiveSponsorenAlsViews();
         AppUserService.KontaktSnapshot kontakt =
                 appUserService.findeKontaktSnapshotNachEmail(auth.getName());
 
         KontaktAnfrageFormDto form = new KontaktAnfrageFormDto();
         form.setKontaktName(kontakt.anzeigename());
         form.setKontaktEmail(kontakt.email());
-
-        model.addAttribute(ModelAttributeNames.AKTIVE_SEITE, "anfragen");
-        model.addAttribute("kontaktForm", form);
-        model.addAttribute("meineOrgs", meineVereinsOrgs);
-        model.addAttribute("sponsoren", sponsoren);
-        return "anfrage/anfrage-kontakt-neu";
+        return kontaktFormularVorbereiten(anfragenderOrgId, meineVereinsOrgs, form, model);
     }
 
     @PostMapping("/anfragen/kontakt-erstellen")
@@ -159,6 +156,9 @@ public class MeineAnfragenController {
 
         OrganisationService.OrgInfo empfaengerInfo =
                 organisationService.findeInfoNachId(form.getEmpfaengerOrgId());
+        if (!anfrageService.istVerbunden(anfragenderInfo.id(), empfaengerInfo.id())) {
+            throw new AccessDeniedException("Kontakt-Anfragen sind nur an verbundene Sponsoren möglich.");
+        }
         if (empfaengerInfo.typ() != OrgTyp.UNTERNEHMEN) {
             binding.reject("empfaengerOrg.typ", "Empfänger muss ein Unternehmen sein.");
         }
@@ -168,10 +168,10 @@ public class MeineAnfragenController {
 
         if (binding.hasErrors()) {
             UUID userId = appUserService.findeIdNachEmail(auth.getName());
-            model.addAttribute(ModelAttributeNames.AKTIVE_SEITE, "anfragen");
-            model.addAttribute("meineOrgs", mitgliedschaftService.findeMeineVereinsOrgViews(userId));
-            model.addAttribute("sponsoren", organisationService.findeAktiveSponsorenAlsViews());
-            return "anfrage/anfrage-kontakt-neu";
+            List<OrganisationView> meineVereinsOrgs =
+                    mitgliedschaftService.findeMeineVereinsOrgViews(userId);
+            return kontaktFormularVorbereiten(
+                    anfragenderInfo.id(), meineVereinsOrgs, form, model);
         }
 
         UUID erstelltVonUserId = appUserService.findeIdNachEmail(auth.getName());
@@ -237,6 +237,8 @@ public class MeineAnfragenController {
         model.addAttribute("anfrageForm", form);
         model.addAttribute("paketName", paketInfo.paketName());
         model.addAttribute("paketPreisChf", paketInfo.paketPreisChf());
+        model.addAttribute("paketBeschreibung", paketInfo.paketBeschreibung());
+        model.addAttribute("paketUebersicht", paketInfo.uebersicht());
         model.addAttribute("projektName", paketInfo.projektName());
         model.addAttribute("projektSlug", paketInfo.projektSlug());
         model.addAttribute("empfaengerOrg", paketInfo.empfaengerOrg());
@@ -266,18 +268,19 @@ public class MeineAnfragenController {
 
         if (binding.hasErrors()) {
             UUID userId = appUserService.findeIdNachEmail(auth.getName());
-            model.addAttribute(ModelAttributeNames.AKTIVE_SEITE, "anfragen");
-            model.addAttribute("paketName", paketInfo.paketName());
-            model.addAttribute("paketPreisChf", paketInfo.paketPreisChf());
-            model.addAttribute("projektName", paketInfo.projektName());
-            model.addAttribute("projektSlug", paketInfo.projektSlug());
-            model.addAttribute("empfaengerOrg", paketInfo.empfaengerOrg());
-            model.addAttribute("meineOrgs",
+            fuellePaketAnfrageModel(model, paketInfo,
                     mitgliedschaftService.findeMeineOrgsAusser(userId, empfaengerOrgId));
             return "anfrage/anfrage-neu";
         }
 
         UUID erstelltVonUserId = appUserService.findeIdNachEmail(auth.getName());
+        if (anfrageService.hatOffenePaketAnfrage(form.getPaketId(), anfragenderOrgId)) {
+            binding.reject("anfrageNeu.fehler.doppelt");
+            UUID userId = appUserService.findeIdNachEmail(auth.getName());
+            fuellePaketAnfrageModel(model, paketInfo,
+                    mitgliedschaftService.findeMeineOrgsAusser(userId, empfaengerOrgId));
+            return "anfrage/anfrage-neu";
+        }
         anfrageService.erstelleNachIds(form.getPaketId(), anfragenderOrgId,
                 form.getNachricht(), form.getKontaktName(), form.getKontaktEmail(),
                 erstelltVonUserId);
@@ -285,6 +288,49 @@ public class MeineAnfragenController {
         redirect.addFlashAttribute(ModelAttributeNames.ERFOLGS_MELDUNG,
                 "Anfrage an " + paketInfo.empfaengerOrg().name() + " wurde gesendet.");
         return "redirect:/anfragen";
+    }
+
+    private String kontaktFormularVorbereiten(
+            UUID ausgewaehlteVereinsOrgId,
+            List<OrganisationView> meineVereinsOrgs,
+            KontaktAnfrageFormDto form,
+            Model model) {
+        UUID ausgewaehlt = ausgewaehlteVereinsOrgId == null && meineVereinsOrgs.size() == 1
+                ? meineVereinsOrgs.getFirst().id()
+                : ausgewaehlteVereinsOrgId;
+        if (ausgewaehlt != null && meineVereinsOrgs.stream().noneMatch(org -> org.id().equals(ausgewaehlt))) {
+            throw new AccessDeniedException("Keine Berechtigung für die gewählte Org.");
+        }
+
+        List<OrganisationView> sponsoren = List.of();
+        if (ausgewaehlt != null) {
+            Set<UUID> verbundeneIds = anfrageService.findeVerbundeneSponsorIds(ausgewaehlt);
+            sponsoren = organisationService.findeAktiveSponsorenAlsViews().stream()
+                    .filter(sponsor -> verbundeneIds.contains(sponsor.id()))
+                    .toList();
+        }
+        form.setAnfragenderOrgId(ausgewaehlt);
+        model.addAttribute(ModelAttributeNames.AKTIVE_SEITE, "anfragen");
+        model.addAttribute("kontaktForm", form);
+        model.addAttribute("meineOrgs", meineVereinsOrgs);
+        model.addAttribute("sponsoren", sponsoren);
+        model.addAttribute("ausgewaehlteVereinsOrgId", ausgewaehlt);
+        return "anfrage/anfrage-kontakt-neu";
+    }
+
+    private static void fuellePaketAnfrageModel(
+            Model model,
+            SponsoringPaketService.PaketAnfrageInfo paketInfo,
+            List<OrganisationView> meineOrgs) {
+        model.addAttribute(ModelAttributeNames.AKTIVE_SEITE, "anfragen");
+        model.addAttribute("paketName", paketInfo.paketName());
+        model.addAttribute("paketPreisChf", paketInfo.paketPreisChf());
+        model.addAttribute("paketBeschreibung", paketInfo.paketBeschreibung());
+        model.addAttribute("paketUebersicht", paketInfo.uebersicht());
+        model.addAttribute("projektName", paketInfo.projektName());
+        model.addAttribute("projektSlug", paketInfo.projektSlug());
+        model.addAttribute("empfaengerOrg", paketInfo.empfaengerOrg());
+        model.addAttribute("meineOrgs", meineOrgs);
     }
 
     /**

@@ -3,6 +3,7 @@ package ch.sponsorplatz.anfrage;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -24,7 +25,9 @@ import ch.sponsorplatz.organisation.OrgStatus;
 import ch.sponsorplatz.organisation.OrgTyp;
 import ch.sponsorplatz.projekt.SponsoringPaket;
 import ch.sponsorplatz.projekt.SponsoringPaketRepository;
+import ch.sponsorplatz.projekt.SponsoringPaketService;
 import ch.sponsorplatz.shared.exception.NotFoundException;
+import org.springframework.security.access.AccessDeniedException;
 
 @Service
 @Transactional
@@ -41,6 +44,8 @@ public class SponsoringAnfrageService {
     private final AufgabenEngine aufgabenEngine;
     private final OrganisationRepository organisationRepository;
     private final SponsoringPaketRepository sponsoringPaketRepository;
+    private final SponsoringPaketService sponsoringPaketService;
+    private final VertragRepository vertragRepository;
     private final EngagementAnlegen engagementAnlegen;
     private final Clock clock;
 
@@ -52,6 +57,8 @@ public class SponsoringAnfrageService {
             AufgabenEngine aufgabenEngine,
             OrganisationRepository organisationRepository,
             SponsoringPaketRepository sponsoringPaketRepository,
+            SponsoringPaketService sponsoringPaketService,
+            VertragRepository vertragRepository,
             EngagementAnlegen engagementAnlegen,
             Clock clock) {
         this.repository = repository;
@@ -62,6 +69,8 @@ public class SponsoringAnfrageService {
         this.aufgabenEngine = aufgabenEngine;
         this.organisationRepository = organisationRepository;
         this.sponsoringPaketRepository = sponsoringPaketRepository;
+        this.sponsoringPaketService = sponsoringPaketService;
+        this.vertragRepository = vertragRepository;
         this.engagementAnlegen = engagementAnlegen;
         this.clock = clock;
     }
@@ -241,6 +250,19 @@ public class SponsoringAnfrageService {
         if (nachricht == null || nachricht.isBlank()) {
             throw new IllegalArgumentException("Nachricht darf nicht leer sein");
         }
+        if (kontaktName == null || kontaktName.isBlank()) {
+            throw new IllegalArgumentException("Kontaktperson darf nicht leer sein");
+        }
+        if (kontaktEmail == null || kontaktEmail.isBlank()) {
+            throw new IllegalArgumentException("E-Mail der Kontaktperson darf nicht leer sein");
+        }
+        if (paket != null) {
+            sponsoringPaketService.findePaketAnfrageInfo(paket.getId());
+            if (repository.existsByPaketIdAndAnfragenderOrgIdAndStatus(
+                    paket.getId(), anfragenderOrg.getId(), AnfrageStatus.NEU)) {
+                throw new IllegalStateException("Für dieses Paket besteht bereits eine offene Anfrage.");
+            }
+        }
         pruefeOrganisationenSichtbar(anfragenderOrg, empfaengerOrg);
 
         SponsoringAnfrage anfrage = new SponsoringAnfrage();
@@ -293,6 +315,12 @@ public class SponsoringAnfrageService {
             throw new IllegalArgumentException("Wunsch-Betrag darf nicht negativ sein");
         }
         pruefeOrganisationenSichtbar(anfragenderOrg, empfaengerOrg);
+        if (anfragenderOrg.getTyp() != OrgTyp.VEREIN || empfaengerOrg.getTyp() != OrgTyp.UNTERNEHMEN) {
+            throw new AccessDeniedException("Kontakt-Anfragen sind nur von Vereinen an Sponsoren möglich.");
+        }
+        if (!istVerbunden(anfragenderOrg.getId(), empfaengerOrg.getId())) {
+            throw new AccessDeniedException("Kontakt-Anfragen sind nur an verbundene Sponsoren möglich.");
+        }
 
         SponsoringAnfrage anfrage = new SponsoringAnfrage();
         anfrage.setAnfragenderOrg(anfragenderOrg);
@@ -316,6 +344,33 @@ public class SponsoringAnfrageService {
 
         aufgabenEngine.onStatusWechsel(ch.sponsorplatz.aufgabe.TriggerEntityTyp.ANFRAGE, gespeichert.getId(), gespeichert.getStatus().name(), ch.sponsorplatz.aufgabe.AssigneeKontext.ausAnfrageOrgs(gespeichert.getEmpfaengerOrg(), gespeichert.getAnfragenderOrg()));
         return gespeichert;
+    }
+
+    /**
+     * Verbindungen zwischen Verein und Sponsor sind angenommene Anfragen oder
+     * Verträge im Entwurf bzw. unterzeichnete Verträge.
+     */
+    @Transactional(readOnly = true)
+    public Set<UUID> findeVerbundeneSponsorIds(UUID vereinId) {
+        if (vereinId == null) {
+            return Set.of();
+        }
+        Set<UUID> sponsorIds = new HashSet<>(repository.findeVerbundeneSponsorIds(
+                vereinId, AnfrageStatus.ANGENOMMEN, OrgTyp.UNTERNEHMEN));
+        sponsorIds.addAll(vertragRepository.findeVerbundeneSponsorIds(
+                vereinId, List.of(VertragsStatus.ENTWURF, VertragsStatus.UNTERZEICHNET)));
+        return Set.copyOf(sponsorIds);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean istVerbunden(UUID vereinId, UUID sponsorId) {
+        return findeVerbundeneSponsorIds(vereinId).contains(sponsorId);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean hatOffenePaketAnfrage(UUID paketId, UUID sponsorId) {
+        return repository.existsByPaketIdAndAnfragenderOrgIdAndStatus(
+                paketId, sponsorId, AnfrageStatus.NEU);
     }
 
     public SponsoringAnfrage annehme(UUID anfrageId, String antwort) {

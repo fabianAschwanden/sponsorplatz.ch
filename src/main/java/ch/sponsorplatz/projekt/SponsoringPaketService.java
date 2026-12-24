@@ -54,13 +54,22 @@ public class SponsoringPaketService {
         SponsoringPaket paket = repository.findByIdMitProjektUndOrg(paketId)
                 .orElseThrow(() -> new NotFoundException("Paket nicht gefunden: " + paketId));
         Projekt projekt = paket.getProjekt();
+        GegenleistungPaketUebersicht uebersicht = gegenleistungAnwendung.uebersicht(paket.getId());
+        if (!paket.isAktiv()
+                || projekt.getSichtbarkeit() != Sichtbarkeit.OEFFENTLICH
+                || !projekt.getOrg().getStatus().istSichtbar()
+                || !uebersicht.aktivierbar()) {
+            throw new NotFoundException("Paket nicht gefunden: " + paketId);
+        }
         return new PaketAnfrageInfo(
                 paket.getId(),
                 paket.getName(),
                 paket.getPreisChf(),
+                paket.getBeschreibung(),
                 projekt.getName(),
                 projekt.getSlug(),
-                OrganisationView.von(projekt.getOrg()));
+                OrganisationView.von(projekt.getOrg()),
+                uebersicht);
     }
 
     /**
@@ -71,9 +80,23 @@ public class SponsoringPaketService {
             UUID paketId,
             String paketName,
             BigDecimal paketPreisChf,
+            String paketBeschreibung,
             String projektName,
             String projektSlug,
-            OrganisationView empfaengerOrg) {}
+            OrganisationView empfaengerOrg,
+            GegenleistungPaketUebersicht uebersicht) {
+
+        public PaketAnfrageInfo(
+                UUID paketId,
+                String paketName,
+                BigDecimal paketPreisChf,
+                String projektName,
+                String projektSlug,
+                OrganisationView empfaengerOrg) {
+            this(paketId, paketName, paketPreisChf, null, projektName, projektSlug, empfaengerOrg,
+                    new GegenleistungPaketUebersicht(List.of(), 0, 0, false));
+        }
+    }
 
     @Transactional(readOnly = true)
     public List<SponsoringPaket> findeNachProjekt(UUID projektId) {

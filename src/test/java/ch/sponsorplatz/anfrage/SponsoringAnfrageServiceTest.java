@@ -29,6 +29,7 @@ import ch.sponsorplatz.organisation.OrgTyp;
 import ch.sponsorplatz.projekt.Projekt;
 import ch.sponsorplatz.projekt.SponsoringPaket;
 import ch.sponsorplatz.projekt.SponsoringPaketRepository;
+import ch.sponsorplatz.projekt.SponsoringPaketService;
 import ch.sponsorplatz.organisation.MitgliedschaftRepository;
 import ch.sponsorplatz.shared.exception.NotFoundException;
 
@@ -42,6 +43,8 @@ class SponsoringAnfrageServiceTest {
     private AufgabenEngine aufgabenEngine;
     private OrganisationRepository organisationRepository;
     private SponsoringPaketRepository sponsoringPaketRepository;
+    private SponsoringPaketService sponsoringPaketService;
+    private VertragRepository vertragRepository;
     private EngagementAnlegen engagementAnlegen;
     private SponsoringAnfrageService service;
 
@@ -57,10 +60,13 @@ class SponsoringAnfrageServiceTest {
         aufgabenEngine = mock(AufgabenEngine.class);
         organisationRepository = mock(OrganisationRepository.class);
         sponsoringPaketRepository = mock(SponsoringPaketRepository.class);
+        sponsoringPaketService = mock(SponsoringPaketService.class);
+        vertragRepository = mock(VertragRepository.class);
         engagementAnlegen = mock(EngagementAnlegen.class);
         service = new SponsoringAnfrageService(repository, benachrichtigungsService,
                 notificationService, mitgliedschaftRepository, appUserRepository, aufgabenEngine,
-                organisationRepository, sponsoringPaketRepository, engagementAnlegen, java.time.Clock.systemUTC());
+                organisationRepository, sponsoringPaketRepository, sponsoringPaketService,
+                vertragRepository, engagementAnlegen, java.time.Clock.systemUTC());
         when(mitgliedschaftRepository.findByOrgId(any())).thenReturn(Collections.emptyList());
         erstellerUserId = UUID.randomUUID();
         AppUser ersteller = new AppUser();
@@ -102,6 +108,63 @@ class SponsoringAnfrageServiceTest {
 
         assertThatThrownBy(() -> service.erstelle(paket, anfragender, empfaenger, "", null, null, erstellerUserId))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void paketAnfrageVerlangtKontaktpersonUndEmail() {
+        SponsoringPaket paket = new SponsoringPaket();
+        paket.setId(UUID.randomUUID());
+        Organisation sponsor = new Organisation();
+        sponsor.setId(UUID.randomUUID());
+        sponsor.setStatus(OrgStatus.ACTIVE);
+        Organisation verein = new Organisation();
+        verein.setId(UUID.randomUUID());
+        verein.setStatus(OrgStatus.ACTIVE);
+
+        assertThatThrownBy(() -> service.erstelle(
+                paket, sponsor, verein, "Interesse am Paket", "  ", "kontakt@example.ch", erstellerUserId))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Kontaktperson");
+        assertThatThrownBy(() -> service.erstelle(
+                paket, sponsor, verein, "Interesse am Paket", "Kontakt", " ", erstellerUserId))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("E-Mail");
+    }
+
+    @Test
+    void doppelteOffenePaketAnfrageWirdAbgewiesen() {
+        SponsoringPaket paket = new SponsoringPaket();
+        paket.setId(UUID.randomUUID());
+        Organisation sponsor = new Organisation();
+        sponsor.setId(UUID.randomUUID());
+        Organisation verein = new Organisation();
+        verein.setId(UUID.randomUUID());
+        sponsor.setStatus(OrgStatus.ACTIVE);
+        verein.setStatus(OrgStatus.ACTIVE);
+        when(repository.existsByPaketIdAndAnfragenderOrgIdAndStatus(
+                paket.getId(), sponsor.getId(), AnfrageStatus.NEU)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.erstelle(
+                paket, sponsor, verein, "Interesse am Paket", "Beispiel", "kontakt@example.ch", erstellerUserId))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("bereits eine offene Anfrage");
+        verify(repository, never()).save(any(SponsoringAnfrage.class));
+    }
+
+    @Test
+    void verbundeneSponsorenSindAngenommeneAnfragenUndAktiveVertraege() {
+        UUID vereinId = UUID.randomUUID();
+        UUID sponsorAusAnfrage = UUID.randomUUID();
+        UUID sponsorAusVertrag = UUID.randomUUID();
+        when(repository.findeVerbundeneSponsorIds(
+                vereinId, AnfrageStatus.ANGENOMMEN, OrgTyp.UNTERNEHMEN))
+                .thenReturn(java.util.List.of(sponsorAusAnfrage));
+        when(vertragRepository.findeVerbundeneSponsorIds(
+                vereinId, java.util.List.of(VertragsStatus.ENTWURF, VertragsStatus.UNTERZEICHNET)))
+                .thenReturn(java.util.Set.of(sponsorAusVertrag));
+
+        assertThat(service.findeVerbundeneSponsorIds(vereinId))
+                .containsExactlyInAnyOrder(sponsorAusAnfrage, sponsorAusVertrag);
     }
 
     /** ANF-03: Annehmen setzt Status und Zeitstempel. */
@@ -281,5 +344,23 @@ class SponsoringAnfrageServiceTest {
                 erstellerUserId))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("nicht negativ");
+    }
+
+    @Test
+    void kontaktAnfrageOhneVerbindungWirdAbgewiesen() {
+        Organisation verein = new Organisation();
+        verein.setId(UUID.randomUUID());
+        verein.setTyp(OrgTyp.VEREIN);
+        verein.setStatus(OrgStatus.ACTIVE);
+        Organisation sponsor = new Organisation();
+        sponsor.setId(UUID.randomUUID());
+        sponsor.setTyp(OrgTyp.UNTERNEHMEN);
+        sponsor.setStatus(OrgStatus.ACTIVE);
+
+        assertThatThrownBy(() -> service.erstelleKontaktAnfrage(
+                verein, sponsor, "Betreff", "Nachricht",
+                "Kontakt", "kontakt@example.ch", null, erstellerUserId))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        verify(repository, never()).save(any(SponsoringAnfrage.class));
     }
 }

@@ -1,5 +1,7 @@
 package ch.sponsorplatz.e2e;
 
+import ch.sponsorplatz.anfrage.SponsoringAnfrage;
+import ch.sponsorplatz.anfrage.SponsoringAnfrageService;
 import ch.sponsorplatz.organisation.Organisation;
 import ch.sponsorplatz.organisation.OrganisationRepository;
 import ch.sponsorplatz.organisation.OrganisationService;
@@ -47,6 +49,7 @@ public class SponsorAnfrageZuVertragSteps {
     @Autowired private OrganisationRepository orgRepository;
     @Autowired private OrganisationService orgService;
     @Autowired private MitgliedschaftRepository mitgliedschaftRepository;
+    @Autowired private SponsoringAnfrageService anfragen;
     @PersistenceContext private EntityManager em;
 
     // -------- Background --------
@@ -117,6 +120,18 @@ public class SponsorAnfrageZuVertragSteps {
                 .findeEigentuemerNachOrg(verein.getId(), Rolle.ORG_OWNER)
                 .getFirst().getUser().getId();
         orgService.verifiziere(verein.getId(), new Pruefpunkte(true, true, true), benutzerId);
+    }
+
+    @Und("der Verein mit dem Sponsor verbunden ist")
+    public void vereinMitSponsorVerbunden() {
+        Organisation verein = orgRepository.findBySlug(ctx.daten("vereinSlug"))
+                .orElseThrow(() -> new AssertionError("Verein wurde nicht angelegt"));
+        Organisation sponsor = orgRepository.findById(ctx.daten("sponsorOrgId"))
+                .orElseThrow(() -> new AssertionError("Sponsor wurde nicht angelegt"));
+        SponsoringAnfrage anfrage = anfragen.erstelle(
+                null, sponsor, verein, "Beispielanfrage zur Verbindung",
+                "Beispielkontakt", "kontakt@example.test", null);
+        anfragen.annehme(anfrage.getId(), "Beispielzusage");
     }
 
     // -------- Verein stellt Kontakt-Anfrage --------

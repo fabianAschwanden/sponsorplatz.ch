@@ -13,14 +13,16 @@ public class AnfrageFormDto {
 
     private UUID paketId;
 
-    @NotBlank(message = "Nachricht ist Pflicht")
-    @Size(min = 10, max = 2000, message = "Nachricht muss zwischen 10 und 2000 Zeichen lang sein")
+    @NotBlank(message = "{anfrageNeu.fehler.nachrichtPflicht}")
+    @Size(min = 10, max = 2000, message = "{anfrageNeu.fehler.nachrichtLaenge}")
     private String nachricht;
 
+    @NotBlank(message = "{anfrageNeu.fehler.kontaktNamePflicht}")
     @Size(max = 255)
     private String kontaktName;
 
-    @Email(message = "Ungültige E-Mail-Adresse")
+    @NotBlank(message = "{anfrageNeu.fehler.kontaktEmailPflicht}")
+    @Email(message = "{anfrageNeu.fehler.kontaktEmailUngueltig}")
     @Size(max = 255)
     private String kontaktEmail;
 

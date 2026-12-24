@@ -4,6 +4,9 @@ import ch.sponsorplatz.shared.mail.MailVersand;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import org.mockito.ArgumentCaptor;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -49,12 +52,16 @@ class BenachrichtigungsServiceTest {
     @Test
     void anfrageAngenommenSendetMail() {
         SponsoringAnfrage anfrage = new SponsoringAnfrage();
+        anfrage.setId(java.util.UUID.randomUUID());
         anfrage.setKontaktEmail("sponsor@example.com");
         anfrage.setStatus(AnfrageStatus.ANGENOMMEN);
-        anfrage.setAntwort("Gerne, melden Sie sich!");
+        anfrage.setAntwort("Vertraulicher Antworttext");
 
         service.benachrichtigeUeberAntwort(anfrage, "sponsor@example.com");
 
-        verify(mailService).sendePlain(eq("sponsor@example.com"), any(String.class), any(String.class));
+        ArgumentCaptor<String> inhalt = ArgumentCaptor.forClass(String.class);
+        verify(mailService).sendePlain(eq("sponsor@example.com"), any(String.class), inhalt.capture());
+        assertThat(inhalt.getValue()).contains("ANGENOMMEN", "/anfragen")
+                .doesNotContain("Vertraulicher Antworttext");
     }
 }

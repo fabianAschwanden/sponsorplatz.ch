@@ -68,7 +68,7 @@ Nachweis wie in Spec 01, `tasks.md`.
   - _Anforderungen: 10.1, 10.2, 10.3, 10.4_
   - _Abhängig von: 4.1, 4.3, Spec 01: 2.2_
 
-- [ ] 5.4 Geführte Anfrage auf Pakete mit Gegenleistungen [Backend]
+- [x] 5.4 Geführte Anfrage auf Pakete mit Gegenleistungen [Backend]
   - Kontakt-Anfrage des Vereins nur an verbundene Sponsoren.
   - _Anforderungen: 11.1, 11.2, 11.3_
   - _Abhängig von: 5.1_

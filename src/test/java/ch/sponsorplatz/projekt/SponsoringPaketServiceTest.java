@@ -2,6 +2,9 @@ package ch.sponsorplatz.projekt;
 
 import ch.sponsorplatz.gegenleistung.application.GegenleistungEingabe;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketAnwendung;
+import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketUebersicht;
+import ch.sponsorplatz.organisation.Organisation;
+import ch.sponsorplatz.organisation.OrgStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -82,6 +85,52 @@ class SponsoringPaketServiceTest {
 
         assertThat(result).isEmpty();
         verify(repository).findByProjektIdOrderBySortierungAsc(projektId);
+    }
+
+    @Test
+    void paketAnfrageInfoLiefertGegenleistungenNurFuerAktivierbaresOeffentlichesPaket() {
+        SponsoringPaket paket = anfragbaresPaket();
+        GegenleistungPaketUebersicht uebersicht =
+                new GegenleistungPaketUebersicht(List.of(), 1, 0, true);
+        when(repository.findByIdMitProjektUndOrg(paket.getId())).thenReturn(Optional.of(paket));
+        when(gegenleistungAnwendung.uebersicht(paket.getId())).thenReturn(uebersicht);
+
+        SponsoringPaketService.PaketAnfrageInfo info = service.findePaketAnfrageInfo(paket.getId());
+
+        assertThat(info.uebersicht()).isEqualTo(uebersicht);
+        assertThat(info.empfaengerOrg().id()).isEqualTo(paket.getProjekt().getOrg().getId());
+    }
+
+    @Test
+    void paketAnfrageInfoVerwirftNichtAktivierbaresPaket() {
+        SponsoringPaket paket = anfragbaresPaket();
+        when(repository.findByIdMitProjektUndOrg(paket.getId())).thenReturn(Optional.of(paket));
+        when(gegenleistungAnwendung.uebersicht(paket.getId()))
+                .thenReturn(new GegenleistungPaketUebersicht(List.of(), 0, 1, false));
+
+        assertThatThrownBy(() -> service.findePaketAnfrageInfo(paket.getId()))
+                .isInstanceOf(ch.sponsorplatz.shared.exception.NotFoundException.class);
+    }
+
+    private static SponsoringPaket anfragbaresPaket() {
+        Organisation verein = new Organisation();
+        verein.setId(UUID.randomUUID());
+        verein.setName("Beispielverein");
+        verein.setSlug("beispielverein");
+        verein.setStatus(OrgStatus.ACTIVE);
+
+        Projekt projekt = new Projekt();
+        projekt.setName("Beispielanlass");
+        projekt.setSlug("beispielanlass");
+        projekt.setOrg(verein);
+        projekt.setSichtbarkeit(Sichtbarkeit.OEFFENTLICH);
+
+        SponsoringPaket paket = new SponsoringPaket();
+        paket.setId(UUID.randomUUID());
+        paket.setName("Gold");
+        paket.setAktiv(true);
+        paket.setProjekt(projekt);
+        return paket;
     }
 }
 
