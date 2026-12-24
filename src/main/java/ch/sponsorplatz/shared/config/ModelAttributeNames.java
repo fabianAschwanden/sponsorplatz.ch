@@ -24,6 +24,7 @@ public final class ModelAttributeNames {
     public static final String ORGANISATIONS_SLUG = "organisationsSlug";
     public static final String VORTEIL_ARTEN = "vorteilArten";
     public static final String VORTEIL_ZIELGRUPPEN = "vorteilZielgruppen";
+    public static final String LEAD_LISTE = "leadListe";
     public static final String FEHLERMELDUNG = "fehlermeldung";
     public static final String ERFOLGS_MELDUNG = "erfolgsMeldung";
 

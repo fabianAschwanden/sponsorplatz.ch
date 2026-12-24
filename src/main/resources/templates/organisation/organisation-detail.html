@@ -35,6 +35,9 @@
                 <a th:if="${kannEditieren and org.typ == T(ch.sponsorplatz.organisation.OrgTyp).UNTERNEHMEN}"
                    th:href="@{/organisationen/{slug}/sponsorprofil(slug=${org.slug})}" class="app-btn-secondary app-btn"
                    th:text="#{sponsorart.profilLink}">Sponsor-Profil</a>
+                <a sec:authorize="isAuthenticated()" th:if="${kontakteAktiv}"
+                   th:href="@{/organisationen/{slug}/kontakte(slug=${org.slug})}" class="app-btn-secondary app-btn"
+                   th:text="#{orgDetail.aktion.kontakte}">Kontakte</a>
                 <a th:if="${kannEditieren}" th:href="@{/organisationen/{slug}/vorteilsseiten(slug=${org.slug})}"
                    class="app-btn-secondary app-btn" th:text="#{orgDetail.aktion.vorteilsseiten}">Vorteilsseiten</a>
                 <a th:href="@{/organisationen/{slug}/mitglieder(slug=${org.slug})}" class="app-btn-secondary app-btn"

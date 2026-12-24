@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="de-CH" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{lead.widerruf.titel}">Einwilligung widerrufen</title>
+    <link rel="stylesheet" th:href="@{/css/main.css}">
+    <th:block th:replace="~{fragments/styles :: styles}"></th:block>
+</head>
+<body class="public-body">
+<main class="public-main">
+    <section class="public-auth-card" aria-labelledby="widerruf-ergebnis-titel">
+        <h1 id="widerruf-ergebnis-titel" th:text="#{lead.widerruf.titel}">Einwilligung widerrufen</h1>
+        <p role="status" th:text="#{lead.widerruf.ergebnis}">
+            Falls der Link gültig war, wurde der Kontakt gelöscht.
+        </p>
+    </section>
+</main>
+</body>
+</html>

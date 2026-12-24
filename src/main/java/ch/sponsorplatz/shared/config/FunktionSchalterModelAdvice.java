@@ -11,18 +11,21 @@ public class FunktionSchalterModelAdvice {
     private final boolean rechnung;
     private final boolean aufgaben;
     private final boolean matching;
+    private final boolean kontakte;
 
     public FunktionSchalterModelAdvice(
             @Value("${sponsorplatz.funktion.zahlung:false}") boolean zahlung,
             @Value("${sponsorplatz.funktion.vertrag:false}") boolean vertrag,
             @Value("${sponsorplatz.funktion.rechnung:false}") boolean rechnung,
             @Value("${sponsorplatz.funktion.aufgaben:false}") boolean aufgaben,
-            @Value("${sponsorplatz.funktion.matching:false}") boolean matching) {
+            @Value("${sponsorplatz.funktion.matching:false}") boolean matching,
+            @Value("${sponsorplatz.funktion.kontakte:false}") boolean kontakte) {
         this.zahlung = zahlung;
         this.vertrag = vertrag;
         this.rechnung = rechnung;
         this.aufgaben = aufgaben;
         this.matching = matching;
+        this.kontakte = kontakte;
     }
 
     @ModelAttribute("zahlungAktiv")
@@ -48,5 +51,10 @@ public class FunktionSchalterModelAdvice {
     @ModelAttribute("matchingAktiv")
     public boolean matchingAktiv() {
         return matching;
+    }
+
+    @ModelAttribute("kontakteAktiv")
+    public boolean kontakteAktiv() {
+        return kontakte;
     }
 }

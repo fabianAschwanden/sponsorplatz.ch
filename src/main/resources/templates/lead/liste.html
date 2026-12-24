@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="de-CH" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{lead.liste.titel}">Kontakte</title>
+    <link rel="stylesheet" th:href="@{/css/main.css}">
+    <th:block th:replace="~{fragments/styles :: styles}"></th:block>
+</head>
+<body class="app-body">
+<div class="app-layout projekt-detail-layout">
+    <aside th:replace="~{fragments/sidebar :: app-sidebar('organisationen', null)}"></aside>
+    <main class="app-main">
+        <header class="app-page-head">
+            <h1 th:text="#{lead.liste.titel}">Kontakte</h1>
+            <p th:text="#{lead.liste.einleitung}">Kontakte mit Einwilligung, die eurer Organisation gehören.</p>
+        </header>
+        <section class="app-card" aria-labelledby="kontakte-titel">
+            <h2 id="kontakte-titel" class="app-section-title" th:text="#{lead.liste.titel}">Kontakte</h2>
+            <div class="app-table-scroll" th:if="${!#lists.isEmpty(leadListe)}">
+                <table>
+                    <caption class="visually-hidden" th:text="#{lead.liste.titel}">Kontakte</caption>
+                    <thead>
+                    <tr>
+                        <th scope="col" th:text="#{lead.liste.name}">Name</th>
+                        <th scope="col" th:text="#{lead.liste.kontaktweg}">Kontaktweg</th>
+                        <th scope="col" th:text="#{lead.liste.quelle}">Quelle</th>
+                        <th scope="col" th:text="#{lead.liste.erstelltAm}">Erstellt am</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="lead : ${leadListe}">
+                        <td th:text="|${lead.vorname()} ${lead.nachname()}|">Beispiel Vorname</td>
+                        <td>
+                            <span th:if="${lead.email() != null}" th:text="${lead.email()}">beispiel@example.test</span>
+                            <span th:if="${lead.email() != null and lead.telefon() != null}" aria-hidden="true"> · </span>
+                            <span th:if="${lead.telefon() != null}" th:text="${lead.telefon()}">+41 00 000 00 00</span>
+                        </td>
+                        <td th:text="${#messages.msg('lead.quelle.' + lead.quelle())}">Vorteilsseite</td>
+                        <td th:text="${#temporals.format(lead.erstelltAm(), 'dd.MM.yyyy')}">24.12.2026</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p th:if="${#lists.isEmpty(leadListe)}" class="app-empty" th:text="#{lead.liste.keine}">
+                Es sind noch keine Kontakte vorhanden.
+            </p>
+        </section>
+    </main>
+</div>
+</body>
+</html>

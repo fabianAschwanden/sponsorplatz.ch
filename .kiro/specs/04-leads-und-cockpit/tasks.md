@@ -4,7 +4,7 @@ Nachweis wie in Spec 01, `tasks.md`. Die Aufgabe 4.8 des Plans ist geteilt: 4.8a
 (Kontakt mit Einwilligung, diese Spec).
 
 ## Welle 4 — Stufe 1: Angebot und Vorteile (Anteil dieser Spec)
-- [ ] 4.8b Kontakt mit Einwilligung [Backend] [Frontend]
+- [x] 4.8b Kontakt mit Einwilligung [Backend] [Frontend]
   - Tabelle `lead` mit Einwilligung, Quelle und Widerruf; Liste für die besitzende Organisation.
   - _Anforderungen: 1.1, 1.2, 1.4, 1.5_
   - _Abhängig von: Spec 03: 2.5_

@@ -9,6 +9,7 @@ import ch.sponsorplatz.anfrage.payment.PaymentRedirectController;
 import ch.sponsorplatz.anfrage.payment.PaymentWebhookController;
 import ch.sponsorplatz.aufgabe.AdminAufgabenDefinitionController;
 import ch.sponsorplatz.aufgabe.AufgabenController;
+import ch.sponsorplatz.lead.adapter.in.web.LeadController;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -30,7 +31,8 @@ class FunktionSchalterInterceptorTest {
             RechnungController.class,
             VertraegeRechnungenController.class,
             AufgabenController.class,
-            AdminAufgabenDefinitionController.class);
+            AdminAufgabenDefinitionController.class,
+            LeadController.class);
 
     @Test
     void jederControllerDerAbgeschaltetenBereicheIstAnnotiert() {
@@ -83,7 +85,7 @@ class FunktionSchalterInterceptorTest {
     @Test
     void abweichendeRequestUrisAendernDenSchalterDesErkanntenControllersNicht() throws Exception {
         FunktionSchalterInterceptor interceptor =
-                new FunktionSchalterInterceptor(new FunktionSchalter(false, false, false, false, false));
+                new FunktionSchalterInterceptor(new FunktionSchalter(false, false, false, false, false, false));
         TestHandler testHandler = new TestHandler();
 
         assertAbgeschaltet(interceptor, testHandler, "zahlung",
@@ -96,6 +98,8 @@ class FunktionSchalterInterceptorTest {
                 "/organisationen/fc-test/rechnungen/1/", "/ORGANISATIONEN/fc-test/rechnungen/1");
         assertAbgeschaltet(interceptor, testHandler, "aufgaben",
                 "/auf%67aben", "//payment/aufgaben", "/aufgaben/", "/AUFGABEN");
+        assertAbgeschaltet(interceptor, testHandler, "kontakte",
+                "/widerruf/test-token", "/organisationen/beispiel/kontakte");
     }
 
     private void assertAbgeschaltet(
@@ -135,6 +139,10 @@ class FunktionSchalterInterceptorTest {
 
         @Funktion(FunktionSchalter.Bereich.AUFGABEN)
         public void aufgaben() {
+        }
+
+        @Funktion(FunktionSchalter.Bereich.KONTAKTE)
+        public void kontakte() {
         }
     }
 }
