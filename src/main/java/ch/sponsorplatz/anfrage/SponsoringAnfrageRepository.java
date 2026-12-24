@@ -150,17 +150,6 @@ public interface SponsoringAnfrageRepository extends JpaRepository<SponsoringAnf
     long countByAnfragenderOrgIdIn(Collection<UUID> anfragenderOrgIds);
 
     /** Alle eingehenden Anfragen über mehrere Orgs — für persönliche Anfragen-Übersicht. */
-    @Query("""
-            select a from SponsoringAnfrage a
-              left join fetch a.paket
-              left join fetch a.anfragenderOrg
-              left join fetch a.empfaengerOrg
-             where a.empfaengerOrg.id in :empfaengerOrgIds
-             order by a.createdAt desc
-            """)
-    List<SponsoringAnfrage> findByEmpfaengerOrgIdInOrderByCreatedAtDesc(
-            @Param("empfaengerOrgIds") Collection<UUID> empfaengerOrgIds);
-
     /** Alle ausgehenden Anfragen über mehrere Orgs — für die Verein→Sponsor-Sicht. */
     @Query("""
             select a from SponsoringAnfrage a
@@ -172,6 +161,17 @@ public interface SponsoringAnfrageRepository extends JpaRepository<SponsoringAnf
             """)
     List<SponsoringAnfrage> findByAnfragenderOrgIdInOrderByCreatedAtDesc(
             @Param("anfragenderOrgIds") Collection<UUID> anfragenderOrgIds);
+
+    @Query("""
+            select a from SponsoringAnfrage a
+              left join fetch a.paket
+              left join fetch a.anfragenderOrg
+              left join fetch a.empfaengerOrg
+             where a.empfaengerOrg.id in :empfaengerOrgIds
+             order by a.createdAt desc
+            """)
+    List<SponsoringAnfrage> findByEmpfaengerOrgIdInOrderByCreatedAtDesc(
+            @Param("empfaengerOrgIds") Collection<UUID> empfaengerOrgIds);
 
     /**
      * Ausgehende Anfragen, die der angegebene User <b>selbst</b> erstellt hat
