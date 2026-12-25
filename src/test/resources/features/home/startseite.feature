@@ -38,3 +38,8 @@ Funktionalität: Startseite als Template
   Szenario: Die Reihenfolge der Freischaltung wird genannt
     Angenommen ich öffne die Startseite mit der Rolle "verein"
     Dann ist die Freischaltungsreihenfolge auf der Startseite beschrieben
+
+  @req-16.6
+  Szenario: Die Startseite hat keine kritischen Zugänglichkeitsbefunde
+    Angenommen ich öffne die Startseite mit der Rolle "verein"
+    Dann hat die Startseite bei axe keine kritischen Zugänglichkeitsbefunde

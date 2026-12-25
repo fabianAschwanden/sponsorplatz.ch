@@ -1,8 +1,11 @@
 package ch.sponsorplatz.home;
 
 import ch.sponsorplatz.shared.config.SecurityConfig;
+import ch.sponsorplatz.shared.config.OeffentlichConfig;
+import ch.sponsorplatz.shared.config.OeffentlichProperties;
 import ch.sponsorplatz.benutzer.AppUserService;
 import ch.sponsorplatz.benutzer.SponsorplatzUserDetailsService;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Test-IDs: INFO-01, INFO-02, PUB-03, PUB-04 in {@code docs/bestand/specs/TESTSTRATEGIE.md}.
  */
 @WebMvcTest(InfoController.class)
-@Import({SecurityConfig.class, InfoControllerTest.MockBeans.class})
+@Import({SecurityConfig.class, OeffentlichConfig.class, InfoControllerTest.MockBeans.class})
 @ActiveProfiles("dev")
 class InfoControllerTest {
 
@@ -41,6 +44,18 @@ class InfoControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private OeffentlichProperties oeffentlichProperties;
+
+    @AfterEach
+    void betreiberZuruecksetzen() {
+        oeffentlichProperties.setOeffentlich(false);
+        oeffentlichProperties.getBetreiber().setName("");
+        oeffentlichProperties.getBetreiber().setAnschrift("");
+        oeffentlichProperties.getBetreiber().setUid("");
+        oeffentlichProperties.getBetreiber().setKontakt("");
+    }
+
     @Test
     @DisplayName("INFO-01: GET /impressum → 200 + impressum-Template, public erreichbar")
     @WithAnonymousUser
@@ -48,6 +63,46 @@ class InfoControllerTest {
         mockMvc.perform(get("/impressum"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("home/impressum"));
+    }
+
+    @Test
+    @DisplayName("Eingestellte Betreiberangaben erscheinen auf Impressum und Datenschutz")
+    @WithAnonymousUser
+    void rechtsseitenZeigenBetreiberangaben() throws Exception {
+        oeffentlichProperties.getBetreiber().setName("Beispielbetreiber");
+        oeffentlichProperties.getBetreiber().setAnschrift("Beispielweg 1\n8000 Beispielstadt");
+        oeffentlichProperties.getBetreiber().setUid("CHE-000.000.000");
+        oeffentlichProperties.getBetreiber().setKontakt("kontakt@example.test");
+
+        mockMvc.perform(get("/impressum"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Beispielbetreiber")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("8000 Beispielstadt")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("CHE-000.000.000")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("mailto:kontakt@example.test")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("private Initiative"))));
+
+        mockMvc.perform(get("/datenschutz"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Beispielbetreiber")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("CHE-000.000.000")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("mailto:kontakt@example.test")));
+    }
+
+    @Test
+    @DisplayName("Ohne optionale UID und E-Mail zeigt die Rechtsseite das Kontaktformular")
+    @WithAnonymousUser
+    void optionaleAngabenBleibenOptional() throws Exception {
+        oeffentlichProperties.getBetreiber().setName("Beispielbetreiber");
+        oeffentlichProperties.getBetreiber().setAnschrift("Beispielweg 1");
+
+        mockMvc.perform(get("/impressum"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Beispielbetreiber")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("href=\"/kontakt\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("UID-Nummer"))));
     }
 
     @Test
@@ -75,6 +130,18 @@ class InfoControllerTest {
         mockMvc.perform(get("/datenschutz"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(
-                        org.hamcrest.Matchers.containsString("kein Tracking")));
+                        org.hamcrest.Matchers.containsString("kein Tracking")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "Verantwortlich für die Datenbearbeitung im Sinne des")));
+    }
+
+    @Test
+    @DisplayName("Ohne Betreiberangaben bleibt der Impressumstext der Pilotphase erhalten")
+    @WithAnonymousUser
+    void impressumOhneAngabenZeigtBisherigenPilottext() throws Exception {
+        mockMvc.perform(get("/impressum"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("private Initiative")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Kontakt-Formular")));
     }
 }

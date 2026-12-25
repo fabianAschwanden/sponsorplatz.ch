@@ -7,6 +7,7 @@ package ch.sponsorplatz.shared.config;
 public final class ModelAttributeNames {
 
     public static final String AKTIVE_SEITE = "aktiveSeite";
+    public static final String BETREIBER = "betreiber";
     public static final String SPONSOR_ART_ANSICHT = "sponsorArtAnsicht";
     public static final String SPONSOR_ARTEN = "sponsorArten";
     public static final String SPONSOR_PROGRAMME = "sponsorProgramme";

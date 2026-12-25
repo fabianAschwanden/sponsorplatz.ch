@@ -186,4 +186,31 @@ class StartseiteAbnahmeIT {
             }
         }
     }
+
+    @Test
+    @DisplayName("Alte Rechtsseiten-Anker führen zu den Rechtsseiten; andere Anker bleiben auf der Startseite")
+    void alteRechtsseitenAnkerWerdenWeitergeleitet() {
+        try (BrowserContext context = browser.newContext();
+             Page page = context.newPage()) {
+            page.navigate(BASIS + "/#impressum");
+            page.waitForURL("**/impressum");
+            assertThat(page.url()).endsWith("/impressum");
+
+            page.navigate(BASIS + "/#datenschutzerklaerung");
+            page.waitForURL("**/datenschutz");
+            assertThat(page.url()).endsWith("/datenschutz");
+
+            page.navigate(BASIS + "/#ablauf");
+            assertThat(page.url()).endsWith("/#ablauf");
+            assertThat(page.locator("#ablauf").isVisible()).isTrue();
+        }
+
+        try (BrowserContext ohneJavaScript = browser.newContext(
+                     new Browser.NewContextOptions().setJavaScriptEnabled(false));
+             Page page = ohneJavaScript.newPage()) {
+            page.navigate(BASIS + "/#impressum");
+            assertThat(page.url()).endsWith("/#impressum");
+            assertThat(page.locator("#impressum").isVisible()).isTrue();
+        }
+    }
 }
