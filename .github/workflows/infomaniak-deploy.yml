@@ -131,6 +131,10 @@ jobs:
           SMTP_USER: ${{ vars.SMTP_USER }}
           MAIL_LIVE: ${{ vars.MAIL_LIVE }}
           MAIL_TEST_EMPFAENGER: ${{ vars.MAIL_TEST_EMPFAENGER }}
+          BETREIBER_NAME: ${{ vars.BETREIBER_NAME }}
+          BETREIBER_ANSCHRIFT: ${{ vars.BETREIBER_ANSCHRIFT }}
+          BETREIBER_UID: ${{ vars.BETREIBER_UID }}
+          BETREIBER_KONTAKT: ${{ vars.BETREIBER_KONTAKT }}
         run: |
           umask 077
           mkdir -p bundle/secrets

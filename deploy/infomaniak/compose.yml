@@ -49,6 +49,12 @@ services:
       # Mail-Live-Modus (N1): aus, solange nicht ausdrücklich eingeschaltet; aus heisst nur an Test-Empfänger
       SPONSORPLATZ_MAIL_LIVE: ${SPONSORPLATZ_MAIL_LIVE:-false}
       SPONSORPLATZ_MAIL_TESTEMPFAENGER: ${SPONSORPLATZ_MAIL_TEST_EMPFAENGER:-}
+      # Öffentlichschaltung und Betreiber (Spec 06 Req 2.2): ohne Name und Anschrift startet die App öffentlich nicht
+      SPONSORPLATZ_OEFFENTLICH: ${SPONSORPLATZ_OEFFENTLICH:-false}
+      SPONSORPLATZ_BETREIBER_NAME: ${SPONSORPLATZ_BETREIBER_NAME:-}
+      SPONSORPLATZ_BETREIBER_ANSCHRIFT: ${SPONSORPLATZ_BETREIBER_ANSCHRIFT:-}
+      SPONSORPLATZ_BETREIBER_UID: ${SPONSORPLATZ_BETREIBER_UID:-}
+      SPONSORPLATZ_BETREIBER_KONTAKT: ${SPONSORPLATZ_BETREIBER_KONTAKT:-}
       # Feste Grenzen statt eines Anteils am Limit: Heap, Metaspace, Codecache und
       # Threads zusammen müssen unter mem_limit bleiben (Messung im PR)
       JAVA_OPTS: >-

@@ -8,6 +8,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import schreibe_env as s  # noqa: E402
 
 HASH = "$2y$05$" + "a" * 53
+BETREIBER = {"BETREIBER_NAME": "Muster GmbH", "BETREIBER_ANSCHRIFT": "Musterweg 1\n6000 Musterstadt"}
 BASIS = {"HOST_APP": "sponsorplatz.apps.urinet.ch", "PREVIEW_USER": "vorschau",
          "PREVIEW_PASSWORD": "ein-langes-passwort"}
 
@@ -26,14 +27,14 @@ class SchreibeEnvTest(unittest.TestCase):
         self.assertEqual(w["BASIS_URL"], "https://sponsorplatz.apps.urinet.ch")
 
     def test_oeffentlich_ohne_vorschau_schutz(self):
-        w = s.werte({"HOST_APP": "sponsorplatz.ch", "SITE_MODE": "oeffentlich"}, hasher)
+        w = s.werte(dict(BETREIBER, HOST_APP="sponsorplatz.ch", SITE_MODE="oeffentlich"), hasher)
         self.assertEqual(w["VORSCHAU_BENUTZER"], "")
         self.assertEqual(w["SPONSORPLATZ_MIDDLEWARES"], s.MIDDLEWARES_OEFFENTLICH)
 
     def test_oeffentlich_mit_demo_wird_abgelehnt(self):
         with self.assertRaises(s.Fehler):
-            s.werte({"HOST_APP": "sponsorplatz.ch", "SITE_MODE": "oeffentlich",
-                     "SPONSORPLATZ_PROFILE": "prod,demo"}, hasher)
+            s.werte(dict(BETREIBER, HOST_APP="sponsorplatz.ch", SITE_MODE="oeffentlich",
+                         SPONSORPLATZ_PROFILE="prod,demo"), hasher)
 
     def test_vorschau_mit_demo_ist_erlaubt(self):
         w = s.werte(dict(BASIS, SPONSORPLATZ_PROFILE="prod,demo"), hasher)
@@ -84,6 +85,31 @@ class SchreibeEnvTest(unittest.TestCase):
         mit = s.werte(dict(BASIS, SMTP_HOST="mail.muster.example", SMTP_USER="post@muster.example"), hasher)
         self.assertEqual((ohne["SMTP_AUTH"], ohne["SMTP_STARTTLS"]), ("false", "false"))
         self.assertEqual((mit["SMTP_AUTH"], mit["SMTP_STARTTLS"]), ("true", "true"))
+
+    def test_vorschau_ohne_betreiber_bleibt_gesperrt_fuer_oeffentlich(self):
+        w = s.werte(dict(BASIS), hasher)
+        self.assertEqual(w["SPONSORPLATZ_OEFFENTLICH"], "false")
+        self.assertEqual(w["SPONSORPLATZ_BETREIBER_NAME"], "")
+
+    def test_oeffentlich_ohne_betreiber_wird_abgelehnt(self):
+        for fehlt in ("BETREIBER_NAME", "BETREIBER_ANSCHRIFT"):
+            umgebung = dict(BETREIBER, HOST_APP="sponsorplatz.ch", SITE_MODE="oeffentlich")
+            umgebung[fehlt] = "  "
+            with self.assertRaises(s.Fehler):
+                s.werte(umgebung, hasher)
+
+    def test_oeffentlich_mit_betreiber(self):
+        w = s.werte(dict(BETREIBER, HOST_APP="sponsorplatz.ch", SITE_MODE="oeffentlich",
+                         BETREIBER_UID="CHE-123.456.789 MWST", BETREIBER_KONTAKT="kontakt@example.ch"), hasher)
+        self.assertEqual(w["SPONSORPLATZ_OEFFENTLICH"], "true")
+        self.assertEqual(w["SPONSORPLATZ_BETREIBER_ANSCHRIFT"], "Musterweg 1, 6000 Musterstadt")
+        self.assertEqual(w["SPONSORPLATZ_BETREIBER_UID"], "CHE-123.456.789 MWST")
+        s.als_text(w)
+
+    def test_betreiber_werte_werden_geprueft(self):
+        for name, wert in (("BETREIBER_UID", "123"), ("BETREIBER_KONTAKT", "keine-adresse")):
+            with self.assertRaises(s.Fehler):
+                s.werte(dict(BASIS, **{name: wert}), hasher)
 
     def test_text_in_einfachen_anfuehrungszeichen(self):
         text = s.als_text({"VORSCHAU_BENUTZER": "vorschau:" + HASH, "LEER": ""})
