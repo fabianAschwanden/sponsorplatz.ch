@@ -64,10 +64,12 @@ class DemoSeedIT {
     private static final List<String> PROJEKT_SLUGS = List.of(
             "sommerfest-2026", "junioren-camp-2026", "aqua-reha-programm", "bewegungstag-fuer-alle",
             "achtsamkeits-retreat", "resilienz-kurs-herbst", "kochkurs-herbst-winter",
-            "schulprojekt-gesund-essen", "peer-beratungs-netzwerk", "jahrestagung-selbsthilfe");
+            "schulprojekt-gesund-essen", "peer-beratungs-netzwerk", "jahrestagung-selbsthilfe",
+            "turnfest-musterdorf");
     private static final List<String> ORGANISATIONS_SLUGS = List.of(
             "fc-beispiel-zuerich", "rehafit-bern", "mindbalance-luzern", "vitafresh-basel",
-            "selbsthilfe-aargau", "muster-versicherung", "apotheke-am-platz", "bio-muster-foods");
+            "selbsthilfe-aargau", "muster-versicherung", "apotheke-am-platz", "bio-muster-foods",
+            "turnverein-musterdorf", "beispielmarke", "muster-agentur");
 
     static {
         BetriebsUmgebung.bereit();

@@ -104,7 +104,10 @@ public class DemoSeedRunner implements CommandLineRunner {
             "selbsthilfe-aargau",
             "muster-versicherung",
             "apotheke-am-platz",
-            "bio-muster-foods"
+            "bio-muster-foods",
+            MUSTERDORF_SLUG,
+            "beispielmarke",
+            MUSTER_AGENTUR_SLUG
     );
 
     private final AppUserRepository userRepository;
@@ -673,7 +676,9 @@ public class DemoSeedRunner implements CommandLineRunner {
     }
 
     private void erstelleDemoBilder() {
-        for (String slug : PROJEKT_BILDER) {
+        List<String> projektBilder = new java.util.ArrayList<>(PROJEKT_BILDER);
+        projektBilder.add(MUSTERDORF_PROJEKT_SLUG);
+        for (String slug : projektBilder) {
             projektRepository.findBySlug(slug).ifPresentOrElse(
                     projekt -> {
                         if (projekt.getOrg().isBeispiel()) {
