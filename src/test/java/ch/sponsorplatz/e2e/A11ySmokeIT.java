@@ -32,7 +32,9 @@ import ch.sponsorplatz.sponsorart.application.SponsorArtAnwendung;
 import ch.sponsorplatz.sponsorart.domain.SponsorArt;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteAblage;
 import ch.sponsorplatz.vorteilsseite.application.BeitragAblagePort;
+import ch.sponsorplatz.vorteilsseite.application.PartnerbetriebAblagePort;
 import ch.sponsorplatz.vorteilsseite.domain.Beitrag;
+import ch.sponsorplatz.vorteilsseite.domain.Partnerbetrieb;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteService;
 import ch.sponsorplatz.vorteilsseite.domain.Kurzlink;
 import ch.sponsorplatz.vorteilsseite.domain.Vorteil;
@@ -182,6 +184,7 @@ class A11ySmokeIT {
     @Autowired private SponsorArtAnwendung sponsorArten;
     @Autowired private VorteilsseiteAblage vorteilsseiten;
     @Autowired private BeitragAblagePort beitraege;
+    @Autowired private PartnerbetriebAblagePort partnerbetriebe;
     @Autowired private E2EFixtures fixtures;
     @Autowired private RegionVerwaltung regionen;
     @Autowired private LeadEingangPort leadEingang;
@@ -999,6 +1002,14 @@ class A11ySmokeIT {
                         new Vorteil(UUID.randomUUID(), seiteId, VorteilArt.ANLASS, "Begegnung am Turnfest",
                                 "Ein fiktiver Vereinsanlass.", VorteilZielgruppe.ALLE,
                                 "Hinweis bei der Partnerin", "Hinweis für anderswo", null, 4))));
+        partnerbetriebe.speichere(new Partnerbetrieb(
+                UUID.randomUUID(),
+                seiteId,
+                "Beispielbetrieb",
+                "Musterdorf",
+                "Ein Beispielvorteil für Vereinsmitglieder.",
+                "https://example.test/vorteil",
+                null));
         Instant erstelltAm = Instant.now();
         beitraege.speichere(new Beitrag(
                 UUID.randomUUID(), seiteId, gespeicherterVerein.getId(),

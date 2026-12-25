@@ -12,6 +12,10 @@ public interface SponsorArtSpeicherPort {
 
     Optional<SponsorProfilDaten> findeProfil(UUID organisationId);
 
+    List<LokalerPartnerView> findeGepruefteLokalePartner();
+
+    Optional<LokalerPartnerView> findeGeprueftenLokalenPartner(UUID organisationId);
+
     List<SponsorMarkeView> findeMarken();
 
     List<SponsorMarkeView> findeMarkenFuerVerwaltung();
@@ -42,6 +46,9 @@ public interface SponsorArtSpeicherPort {
     }
 
     record SponsorMarkeView(UUID id, String slug, String name, boolean pilotZugang) {
+    }
+
+    record LokalerPartnerView(UUID id, String slug, String name) {
     }
 
     record AgenturMarktgebietDaten(

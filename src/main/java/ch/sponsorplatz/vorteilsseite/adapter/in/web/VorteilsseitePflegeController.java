@@ -5,10 +5,14 @@ import ch.sponsorplatz.shared.config.ModelAttributeNames;
 import ch.sponsorplatz.vorteilsseite.application.BeitragEingabe;
 import ch.sponsorplatz.vorteilsseite.application.BeitragFotoUpload;
 import ch.sponsorplatz.vorteilsseite.application.BeitragPflegeView;
+import ch.sponsorplatz.vorteilsseite.application.PartnerbetriebEingabe;
+import ch.sponsorplatz.vorteilsseite.application.PartnerbetriebOrganisationNichtGeprueftException;
+import ch.sponsorplatz.vorteilsseite.application.PartnerbetriebView;
 import ch.sponsorplatz.vorteilsseite.application.VorteilPflegeView;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBereichView;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeitragService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteNichtGefundenException;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseitePartnerbetriebService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseitePflegeView;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteVorteilDaten;
@@ -51,16 +55,19 @@ public class VorteilsseitePflegeController {
 
     private final VorteilsseiteService anwendung;
     private final VorteilsseiteBeitragService beitragsanwendung;
+    private final VorteilsseitePartnerbetriebService partnerbetriebAnwendung;
     private final AppUserService benutzer;
     private final MessageSource nachrichten;
 
     public VorteilsseitePflegeController(
             VorteilsseiteService anwendung,
             VorteilsseiteBeitragService beitragsanwendung,
+            VorteilsseitePartnerbetriebService partnerbetriebAnwendung,
             AppUserService benutzer,
             MessageSource nachrichten) {
         this.anwendung = anwendung;
         this.beitragsanwendung = beitragsanwendung;
+        this.partnerbetriebAnwendung = partnerbetriebAnwendung;
         this.benutzer = benutzer;
         this.nachrichten = nachrichten;
     }
@@ -96,16 +103,65 @@ public class VorteilsseitePflegeController {
     @GetMapping("/organisationen/{slug}/vorteilsseite/{kurzlink}/pflege")
     public String pflege(
             @PathVariable String slug, @PathVariable String kurzlink, Model model) {
-        model.addAttribute(ModelAttributeNames.VORTEILSSEITE_PFLEGE_VIEW, anwendung.pflege(slug, kurzlink));
-        model.addAttribute(ModelAttributeNames.ORGANISATIONS_SLUG, slug);
-        ladeBeitragPflegeModel(slug, kurzlink, model);
-        model.addAttribute(ModelAttributeNames.VORTEILSSEITE_EINSTELLUNGEN_FORM, einstellungen(slug, kurzlink));
-        if (!model.containsAttribute(ModelAttributeNames.VORTEIL_FORM)) {
-            model.addAttribute(ModelAttributeNames.VORTEIL_FORM, new VorteilForm());
-        }
-        model.addAttribute(ModelAttributeNames.VORTEIL_ARTEN, Arrays.asList(VorteilArt.values()));
-        model.addAttribute(ModelAttributeNames.VORTEIL_ZIELGRUPPEN, Arrays.asList(VorteilZielgruppe.values()));
+        ladePflegeModel(slug, kurzlink, model, false);
         return VORLAGE_PFLEGE;
+    }
+
+    @GetMapping("/organisationen/{slug}/vorteilsseite/{kurzlink}/partnerbetrieb/{partnerbetriebId}")
+    public String bearbeitePartnerbetrieb(
+            @PathVariable String slug,
+            @PathVariable String kurzlink,
+            @PathVariable UUID partnerbetriebId,
+            Model model) {
+        PartnerbetriebView partnerbetrieb = partnerbetriebAnwendung
+                .findeZumBearbeiten(slug, kurzlink, partnerbetriebId)
+                .orElseThrow(VorteilsseiteNichtGefundenException::new);
+        ladePflegeModel(slug, kurzlink, model, false);
+        model.addAttribute(ModelAttributeNames.PARTNERBETRIEB_FORM, PartnerbetriebForm.aus(partnerbetrieb));
+        return VORLAGE_PFLEGE;
+    }
+
+    @PostMapping("/organisationen/{slug}/vorteilsseite/{kurzlink}/partnerbetriebe")
+    public String speicherePartnerbetrieb(
+            @PathVariable String slug,
+            @PathVariable String kurzlink,
+            @Valid @ModelAttribute(ModelAttributeNames.PARTNERBETRIEB_FORM) PartnerbetriebForm form,
+            BindingResult binding,
+            Authentication authentication,
+            Model model,
+            RedirectAttributes redirect) {
+        if (binding.hasErrors()) {
+            ladePflegeModel(slug, kurzlink, model, false);
+            return VORLAGE_PFLEGE;
+        }
+        try {
+            partnerbetriebAnwendung.speichere(
+                    slug,
+                    kurzlink,
+                    form.getId(),
+                    new PartnerbetriebEingabe(
+                            form.getName(), form.getOrt(), form.getVorteil(), form.getLink(),
+                            form.getOrganisationId()),
+                    benutzerId(authentication));
+        } catch (PartnerbetriebOrganisationNichtGeprueftException fehler) {
+            binding.rejectValue("organisationId", "vorteilsseite.partnerbetrieb.validierung.organisation");
+            ladePflegeModel(slug, kurzlink, model, false);
+            return VORLAGE_PFLEGE;
+        }
+        erfolgsmeldung(redirect, "vorteilsseite.partnerbetrieb.gespeichert");
+        return redirect(slug, kurzlink);
+    }
+
+    @PostMapping("/organisationen/{slug}/vorteilsseite/{kurzlink}/partnerbetrieb/{partnerbetriebId}/entfernen")
+    public String entfernePartnerbetrieb(
+            @PathVariable String slug,
+            @PathVariable String kurzlink,
+            @PathVariable UUID partnerbetriebId,
+            Authentication authentication,
+            RedirectAttributes redirect) {
+        partnerbetriebAnwendung.entferne(slug, kurzlink, partnerbetriebId, benutzerId(authentication));
+        erfolgsmeldung(redirect, "vorteilsseite.partnerbetrieb.entfernt");
+        return redirect(slug, kurzlink);
     }
 
     @GetMapping("/organisationen/{slug}/vorteilsseite/{kurzlink}/beitrag")
@@ -345,14 +401,29 @@ public class VorteilsseitePflegeController {
     }
 
     private void ladePflegeModel(String slug, String kurzlink, Model model) {
+        ladePflegeModel(slug, kurzlink, model, true);
+    }
+
+    private void ladePflegeModel(String slug, String kurzlink, Model model, boolean nurPartner) {
         VorteilsseitePflegeView seite = anwendung.pflege(slug, kurzlink);
-        pruefePartner(seite);
+        if (nurPartner) {
+            pruefePartner(seite);
+        }
         model.addAttribute(ModelAttributeNames.VORTEILSSEITE_PFLEGE_VIEW, seite);
         model.addAttribute(ModelAttributeNames.ORGANISATIONS_SLUG, slug);
+        model.addAttribute(
+                ModelAttributeNames.VORTEILSSEITE_PARTNERBETRIEB_PFLEGE,
+                partnerbetriebAnwendung.pflege(slug, kurzlink));
         ladeBeitragPflegeModel(slug, kurzlink, model);
         model.addAttribute(ModelAttributeNames.VORTEILSSEITE_EINSTELLUNGEN_FORM, einstellungen(slug, kurzlink));
         model.addAttribute(ModelAttributeNames.VORTEIL_ARTEN, Arrays.asList(VorteilArt.values()));
         model.addAttribute(ModelAttributeNames.VORTEIL_ZIELGRUPPEN, Arrays.asList(VorteilZielgruppe.values()));
+        if (!model.containsAttribute(ModelAttributeNames.VORTEIL_FORM)) {
+            model.addAttribute(ModelAttributeNames.VORTEIL_FORM, new VorteilForm());
+        }
+        if (!model.containsAttribute(ModelAttributeNames.PARTNERBETRIEB_FORM)) {
+            model.addAttribute(ModelAttributeNames.PARTNERBETRIEB_FORM, new PartnerbetriebForm());
+        }
     }
 
     private void ladeBeitragPflegeModel(String slug, String kurzlink, Model model) {

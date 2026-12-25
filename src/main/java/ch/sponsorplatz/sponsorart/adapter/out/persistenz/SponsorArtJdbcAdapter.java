@@ -1,14 +1,17 @@
 package ch.sponsorplatz.sponsorart.adapter.out.persistenz;
 
+import ch.sponsorplatz.organisation.OrgStatus;
 import ch.sponsorplatz.sponsorart.application.SponsorArtSpeicherPort;
 import ch.sponsorplatz.sponsorart.domain.MarkenProgramm;
 import ch.sponsorplatz.sponsorart.domain.SponsorArt;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -17,9 +20,11 @@ import java.util.UUID;
 public class SponsorArtJdbcAdapter implements SponsorArtSpeicherPort {
 
     private final JdbcTemplate jdbc;
+    private final NamedParameterJdbcTemplate namedJdbc;
 
-    public SponsorArtJdbcAdapter(JdbcTemplate jdbc) {
+    public SponsorArtJdbcAdapter(JdbcTemplate jdbc, NamedParameterJdbcTemplate namedJdbc) {
         this.jdbc = jdbc;
+        this.namedJdbc = namedJdbc;
     }
 
     @Override
@@ -37,6 +42,46 @@ public class SponsorArtJdbcAdapter implements SponsorArtSpeicherPort {
                 kopf.markeId(),
                 findeIds("select region_id from sponsor_marktgebiet where organisation_id = ?", organisationId),
                 findeIds("select programm_id from sponsor_programm where sponsor_id = ?", organisationId)));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<LokalerPartnerView> findeGepruefteLokalePartner() {
+        return namedJdbc.query(
+                """
+                        select o.id, o.slug, o.name
+                          from sponsor_profil p
+                          join organisation o on o.id = p.organisation_id
+                         where p.sponsor_art = 'LOKALER_PARTNER'
+                           and o.status in (:sichtbareStati)
+                         order by o.name, o.id
+                        """,
+                Map.of("sichtbareStati", sichtbareStatusWerte()),
+                (rs, row) -> new LokalerPartnerView(
+                        rs.getObject("id", UUID.class),
+                        rs.getString("slug"),
+                        rs.getString("name")));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<LokalerPartnerView> findeGeprueftenLokalenPartner(UUID organisationId) {
+        return namedJdbc.query(
+                """
+                        select o.id, o.slug, o.name
+                          from sponsor_profil p
+                          join organisation o on o.id = p.organisation_id
+                         where p.organisation_id = :organisationId
+                           and p.sponsor_art = 'LOKALER_PARTNER'
+                           and o.status in (:sichtbareStati)
+                        """,
+                Map.of(
+                        "organisationId", organisationId,
+                        "sichtbareStati", sichtbareStatusWerte()),
+                (rs, row) -> new LokalerPartnerView(
+                        rs.getObject("id", UUID.class),
+                        rs.getString("slug"),
+                        rs.getString("name"))).stream().findFirst();
     }
 
     @Override
@@ -228,6 +273,10 @@ public class SponsorArtJdbcAdapter implements SponsorArtSpeicherPort {
 
     private Set<UUID> findeIds(String sql, UUID organisationId) {
         return new HashSet<>(jdbc.query(sql, (rs, row) -> rs.getObject(1, UUID.class), organisationId));
+    }
+
+    private static List<String> sichtbareStatusWerte() {
+        return OrgStatus.SICHTBAR.stream().map(OrgStatus::name).toList();
     }
 
     private record ProfilKopf(SponsorArt art, UUID markeId) {

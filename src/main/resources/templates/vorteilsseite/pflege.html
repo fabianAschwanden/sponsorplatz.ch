@@ -110,6 +110,87 @@
             </form>
         </section>
 
+        <section class="app-card" aria-labelledby="partnerbetriebe-titel">
+            <h2 id="partnerbetriebe-titel" th:text="#{vorteilsseite.partnerbetrieb.pflege.titel}">
+                Partnerbetriebe
+            </h2>
+            <p class="app-help" th:text="#{vorteilsseite.partnerbetrieb.pflege.hinweis}">
+                Änderungen nehmen die Seite bis zur erneuten Freigabe offline.
+            </p>
+            <p th:if="${#lists.isEmpty(vorteilsseitePartnerbetriebPflege.partnerbetriebe)}"
+               th:text="#{vorteilsseite.partnerbetrieb.pflege.keine}">
+                Noch keine Partnerbetriebe.
+            </p>
+            <article class="vorteilsseite-partnerbetrieb-pflege"
+                     th:each="partnerbetrieb : ${vorteilsseitePartnerbetriebPflege.partnerbetriebe}">
+                <div>
+                    <h3 th:text="${partnerbetrieb.name}">Beispielbetrieb</h3>
+                    <p th:text="${partnerbetrieb.ort}">Beispielort</p>
+                    <p th:text="${partnerbetrieb.vorteil}">Beispielvorteil</p>
+                    <a th:if="${partnerbetrieb.link != null}" th:href="${partnerbetrieb.link}"
+                       target="_blank" rel="noopener noreferrer"
+                       th:text="#{vorteilsseite.partnerbetrieb.externerLink}">Externer Link</a>
+                </div>
+                <div class="vorteilsseite-aktionen">
+                    <a class="app-btn app-btn-secondary"
+                       th:href="@{/organisationen/{slug}/vorteilsseite/{kurzlink}/partnerbetrieb/{id}(
+                            slug=${organisationsSlug},kurzlink=${vorteilsseitePflege.kurzlink},id=${partnerbetrieb.id})}"
+                       th:text="#{vorteilsseite.partnerbetrieb.pflege.bearbeiten}">Bearbeiten</a>
+                    <form th:action="@{/organisationen/{slug}/vorteilsseite/{kurzlink}/partnerbetrieb/{id}/entfernen(
+                            slug=${organisationsSlug},kurzlink=${vorteilsseitePflege.kurzlink},id=${partnerbetrieb.id})}"
+                          method="post">
+                        <button type="submit" class="app-btn app-btn-danger"
+                                th:text="#{vorteilsseite.partnerbetrieb.pflege.entfernen}">Entfernen</button>
+                    </form>
+                </div>
+            </article>
+            <form th:action="@{/organisationen/{slug}/vorteilsseite/{kurzlink}/partnerbetriebe(
+                    slug=${organisationsSlug},kurzlink=${vorteilsseitePflege.kurzlink})}"
+                  method="post" class="app-form" th:object="${partnerbetriebForm}">
+                <input type="hidden" th:field="*{id}">
+                <label for="partnerbetrieb-name" th:text="#{vorteilsseite.partnerbetrieb.feld.name}">Name</label>
+                <input id="partnerbetrieb-name" th:field="*{name}" maxlength="120" required>
+                <p class="app-field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
+
+                <label for="partnerbetrieb-ort" th:text="#{vorteilsseite.partnerbetrieb.feld.ort}">Ort</label>
+                <input id="partnerbetrieb-ort" th:field="*{ort}" maxlength="120" required>
+                <p class="app-field-error" th:if="${#fields.hasErrors('ort')}" th:errors="*{ort}"></p>
+
+                <label for="partnerbetrieb-vorteil"
+                       th:text="#{vorteilsseite.partnerbetrieb.feld.vorteil}">Art des Vorteils</label>
+                <textarea id="partnerbetrieb-vorteil" th:field="*{vorteil}" maxlength="500" rows="3" required></textarea>
+                <p class="app-field-error" th:if="${#fields.hasErrors('vorteil')}" th:errors="*{vorteil}"></p>
+
+                <label for="partnerbetrieb-link" th:text="#{vorteilsseite.partnerbetrieb.feld.link}">
+                    Link, optional
+                </label>
+                <input id="partnerbetrieb-link" type="url" th:field="*{link}" maxlength="2048">
+                <p class="app-help" th:text="#{vorteilsseite.partnerbetrieb.linkHinweis}">
+                    Nur https://-Adressen.
+                </p>
+                <p class="app-field-error" th:if="${#fields.hasErrors('linkSicher')}"
+                   th:errors="*{linkSicher}"></p>
+                <p class="app-field-error" th:if="${#fields.hasErrors('link')}" th:errors="*{link}"></p>
+
+                <label for="partnerbetrieb-organisation"
+                       th:text="#{vorteilsseite.partnerbetrieb.feld.organisation}">
+                    Geprüfter lokaler Partner, optional
+                </label>
+                <select id="partnerbetrieb-organisation" th:field="*{organisationId}">
+                    <option value="" th:text="#{vorteilsseite.partnerbetrieb.feld.keineOrganisation}">
+                        Keine Organisation verknüpfen
+                    </option>
+                    <option th:each="partner : ${vorteilsseitePartnerbetriebPflege.lokalePartner}"
+                            th:value="${partner.id}" th:text="${partner.name}">Beispielbetrieb</option>
+                </select>
+                <p class="app-field-error" th:if="${#fields.hasErrors('organisationId')}"
+                   th:errors="*{organisationId}"></p>
+                <button type="submit" class="app-btn" th:text="#{vorteilsseite.partnerbetrieb.pflege.speichern}">
+                    Partnerbetrieb speichern
+                </button>
+            </form>
+        </section>
+
         <section class="app-card" aria-labelledby="beitraege-titel">
             <h2 id="beitraege-titel" th:text="#{vorteilsseite.beitrag.pflege.titel}">Beiträge</h2>
             <p class="app-help" th:text="#{vorteilsseite.beitrag.pflege.hinweis}">

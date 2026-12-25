@@ -2,7 +2,9 @@ package ch.sponsorplatz.e2e;
 
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteAblage;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteService;
+import ch.sponsorplatz.vorteilsseite.application.PartnerbetriebAblagePort;
 import ch.sponsorplatz.vorteilsseite.domain.Kurzlink;
+import ch.sponsorplatz.vorteilsseite.domain.Partnerbetrieb;
 import ch.sponsorplatz.vorteilsseite.domain.Vorteil;
 import ch.sponsorplatz.vorteilsseite.domain.VorteilArt;
 import ch.sponsorplatz.vorteilsseite.domain.VorteilZielgruppe;
@@ -44,12 +46,16 @@ public class VorteilsseiteSteps {
     private VorteilsseiteAblage ablage;
 
     @Autowired
+    private PartnerbetriebAblagePort partnerbetriebe;
+
+    @Autowired
     private Clock clock;
 
     private MvcResult antwort;
     private String vergleichsHtml;
     private String dynamischeSeite;
     private String aktuellerKurzlink;
+    private UUID aktuelleSeiteId;
 
     @Angenommen("ich vergleiche die Beispiel-Vorteilsseiten {string} und {string}")
     public void vorteilsseitenVergleichen(String ersterPfad, String zweiterPfad) throws Exception {
@@ -162,6 +168,34 @@ public class VorteilsseiteSteps {
         dynamischeSeite = antwort.getResponse().getContentAsString();
     }
 
+    @Wenn("ich einen Partnerbetrieb mit Link {string} zur Seite hinzufüge")
+    public void partnerbetriebHinzufuegen(String link) {
+        partnerbetriebe.speichere(new Partnerbetrieb(
+                UUID.randomUUID(),
+                aktuelleSeiteId,
+                "Beispielbetrieb",
+                "Beispielort",
+                "Ein Vorteil für Mitglieder",
+                link,
+                null));
+    }
+
+    @Dann("zeigt die Seite den Einlöseabschnitt und den unveränderten externen Link")
+    public void partnerbetriebUndUnveraenderterLinkWerdenAngezeigt() {
+        assertThat(antwort.getResponse().getStatus()).isEqualTo(200);
+        assertThat(dynamischeSeite)
+                .contains(
+                        "Hier löst du deinen Vorteil ein",
+                        "Beispielbetrieb",
+                        "Beispielort",
+                        "Ein Vorteil für Mitglieder",
+                        "href=\"https://example.test/angebot?quelle=verein\"",
+                        "target=\"_blank\"",
+                        "rel=\"noopener noreferrer\"",
+                        "Externer Link")
+                .doesNotContain("person=", "mitglied=", "tracking=");
+    }
+
     @Dann("ist die Seite ohne Anmeldung noindex und nennt Verein und neutrale Partnerin")
     public void seiteIstOeffentlichMitNeutralerPartnerin() {
         assertThat(antwort.getResponse().getStatus()).isEqualTo(200);
@@ -246,6 +280,7 @@ public class VorteilsseiteSteps {
         UUID vereinId = UUID.randomUUID();
         UUID partnerId = UUID.randomUUID();
         UUID seiteId = UUID.randomUUID();
+        aktuelleSeiteId = seiteId;
         jdbc.update("""
                 insert into organisation (id, typ, name, slug, status, branche)
                 values (?, 'VEREIN', 'Beispielverein Vorteilsseite', ?, 'VERIFIED', 'SPORT')

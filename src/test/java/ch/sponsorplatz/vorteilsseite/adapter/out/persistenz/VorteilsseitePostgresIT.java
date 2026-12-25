@@ -8,6 +8,10 @@ import ch.sponsorplatz.vorteilsseite.application.BeitragFotoUpload;
 import ch.sponsorplatz.vorteilsseite.application.BeitragPflegeView;
 import ch.sponsorplatz.vorteilsseite.application.BeitragView;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeitragService;
+import ch.sponsorplatz.vorteilsseite.application.PartnerbetriebAblagePort;
+import ch.sponsorplatz.vorteilsseite.application.PartnerbetriebEingabe;
+import ch.sponsorplatz.vorteilsseite.application.PartnerbetriebOrganisationNichtGeprueftException;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseitePartnerbetriebService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteRechtePort;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteReichweitePort;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteReichweiteService;
@@ -97,6 +101,8 @@ class VorteilsseitePostgresIT {
     @Autowired private VorteilsseiteReichweiteService reichweiteService;
     @Autowired private VorteilsseiteService service;
     @Autowired private VorteilsseiteBeitragService beitragsService;
+    @Autowired private VorteilsseitePartnerbetriebService partnerbetriebService;
+    @Autowired private PartnerbetriebAblagePort partnerbetriebe;
     @Autowired private VorteilsseiteVerbindungPort verbindungen;
     @MockitoBean private VorteilsseiteRechtePort rechte;
 
@@ -602,6 +608,118 @@ class VorteilsseitePostgresIT {
         mockMvc.perform(get("/medien/{id}", fotoId))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType("image/png"));
+    }
+
+    @Test
+    void partnerbetriebeWerdenErfasstGeaendertUndGeloeschtUndNurGepruefteLokalePartnerVerknuepft()
+            throws Exception {
+        Vorteilsseite seite = neueSeite("abc23888", VorteilsseiteStatus.FREIGEGEBEN);
+        ablage.speichere(seite);
+        when(rechte.kannOrganisationBearbeiten(any())).thenReturn(true);
+        String partnerSlug = slug(seite.partnerId());
+        String vereinSlug = slug(seite.vereinId());
+        UUID benutzerId = UUID.randomUUID();
+
+        UUID lokalerPartnerId = UUID.randomUUID();
+        organisationsIds.add(lokalerPartnerId);
+        legeOrganisationAn(
+                lokalerPartnerId, "UNTERNEHMEN", "Beispielbetrieb", "lokaler-partner-" + lokalerPartnerId,
+                null, "ANDERE");
+        jdbc.update("""
+                insert into sponsor_profil (organisation_id, sponsor_art)
+                values (?, 'LOKALER_PARTNER')
+                """, lokalerPartnerId);
+
+        UUID aktiverPartnerId = UUID.randomUUID();
+        organisationsIds.add(aktiverPartnerId);
+        legeOrganisationAn(
+                aktiverPartnerId, "UNTERNEHMEN", "Aktiver Beispielbetrieb",
+                "aktiver-partner-" + aktiverPartnerId, null, "ANDERE");
+        jdbc.update("update organisation set status = 'ACTIVE' where id = ?", aktiverPartnerId);
+        jdbc.update("""
+                insert into sponsor_profil (organisation_id, sponsor_art)
+                values (?, 'LOKALER_PARTNER')
+                """, aktiverPartnerId);
+
+        UUID partnerbetriebId = partnerbetriebService.speichere(
+                vereinSlug,
+                seite.kurzlink().wert(),
+                null,
+                new PartnerbetriebEingabe(
+                        "Beispielbetrieb", "Beispielort", "Ein Beispielvorteil",
+                        "https://example.test/vorteil?quelle=unveraendert", lokalerPartnerId),
+                benutzerId);
+
+        assertThat(partnerbetriebe.findeNachId(partnerbetriebId)).get().satisfies(partnerbetrieb -> {
+            assertThat(partnerbetrieb.organisationId()).isEqualTo(lokalerPartnerId);
+            assertThat(partnerbetrieb.link()).isEqualTo("https://example.test/vorteil?quelle=unveraendert");
+        });
+        assertThat(ablage.findeNachKurzlink(seite.kurzlink().wert()).orElseThrow().seite().status())
+                .isEqualTo(VorteilsseiteStatus.ENTWURF);
+
+        UUID ungepruefterPartnerId = UUID.randomUUID();
+        organisationsIds.add(ungepruefterPartnerId);
+        legeOrganisationAn(
+                ungepruefterPartnerId, "UNTERNEHMEN", "Ungeprüfter Betrieb",
+                "ungepruefter-partner-" + ungepruefterPartnerId, null, "ANDERE");
+        jdbc.update("update organisation set status = 'PENDING' where id = ?", ungepruefterPartnerId);
+        jdbc.update("""
+                insert into sponsor_profil (organisation_id, sponsor_art)
+                values (?, 'LOKALER_PARTNER')
+                """, ungepruefterPartnerId);
+
+        assertThat(partnerbetriebService.pflege(partnerSlug, seite.kurzlink().wert()).lokalePartner())
+                .extracting(partner -> partner.id())
+                .contains(lokalerPartnerId, aktiverPartnerId)
+                .doesNotContain(ungepruefterPartnerId);
+        assertThatThrownBy(() -> partnerbetriebService.speichere(
+                partnerSlug,
+                seite.kurzlink().wert(),
+                null,
+                new PartnerbetriebEingabe(
+                        "Ungeprüfter Betrieb", "Beispielort", "Ein Beispielvorteil", null,
+                        ungepruefterPartnerId),
+                benutzerId))
+                .isInstanceOf(PartnerbetriebOrganisationNichtGeprueftException.class);
+
+        service.erteileFreigabe(partnerSlug, seite.kurzlink().wert(), benutzerId);
+        service.erteileFreigabe(vereinSlug, seite.kurzlink().wert(), benutzerId);
+        legeBenutzerAn("partner@example.test");
+        mockMvc.perform(get("/v/{kurzlink}", seite.kurzlink().wert()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "Hier löst du deinen Vorteil ein")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "href=\"https://example.test/vorteil?quelle=unveraendert\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("utm_"))));
+
+        partnerbetriebService.speichere(
+                partnerSlug,
+                seite.kurzlink().wert(),
+                partnerbetriebId,
+                new PartnerbetriebEingabe(
+                        "Beispielbetrieb", "Neuer Beispielort", "Ein geänderter Vorteil",
+                        "https://example.test/vorteil?quelle=unveraendert", aktiverPartnerId),
+                benutzerId);
+        assertThat(partnerbetriebe.findeNachId(partnerbetriebId)).get().satisfies(partnerbetrieb -> {
+            assertThat(partnerbetrieb.organisationId()).isEqualTo(aktiverPartnerId);
+            assertThat(partnerbetrieb.ort()).isEqualTo("Neuer Beispielort");
+            assertThat(partnerbetrieb.vorteil()).isEqualTo("Ein geänderter Vorteil");
+        });
+        assertThat(ablage.findeNachKurzlink(seite.kurzlink().wert()).orElseThrow().seite().status())
+                .isEqualTo(VorteilsseiteStatus.ENTWURF);
+        mockMvc.perform(get(
+                        "/organisationen/{slug}/vorteilsseite/{kurzlink}/partnerbetrieb/{id}",
+                        "fremde-organisation", seite.kurzlink().wert(), partnerbetriebId)
+                        .with(user("partner@example.test")))
+                .andExpect(status().isNotFound());
+
+        partnerbetriebService.entferne(
+                partnerSlug, seite.kurzlink().wert(), partnerbetriebId, benutzerId);
+        assertThat(partnerbetriebe.findeNachId(partnerbetriebId)).isEmpty();
+        assertThat(ablage.findeNachKurzlink(seite.kurzlink().wert()).orElseThrow().seite().status())
+                .isEqualTo(VorteilsseiteStatus.ENTWURF);
     }
 
     private String slug(UUID organisationId) {
