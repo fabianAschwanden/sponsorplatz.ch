@@ -11,6 +11,9 @@ public interface PilotMarkeZugangPort {
 
     Optional<PilotMarke> findeMarke(String name);
 
-    record PilotMarke(UUID id, String name, boolean pilotZugang, boolean hatMitglieder) {
+    Optional<PilotMarke> findeMarkeFuerUpdate(String name);
+
+    record PilotMarke(
+            UUID id, String name, boolean pilotZugang, boolean hatMitglieder, boolean hatOffeneEinladungen) {
     }
 }

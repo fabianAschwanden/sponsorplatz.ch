@@ -76,6 +76,8 @@ public class AdminPilotAnfrageController {
                     ModelAttributeNames.FEHLERMELDUNG, meldung("admin.pilotanfragen.fehler.markenzuordnung"));
             case MARKE_HAT_MITGLIEDER -> redirect.addFlashAttribute(
                     ModelAttributeNames.FEHLERMELDUNG, meldung("admin.pilotanfragen.fehler.marke.mitglieder"));
+            case MARKE_HAT_OFFENE_EINLADUNGEN -> redirect.addFlashAttribute(
+                    ModelAttributeNames.FEHLERMELDUNG, meldung("admin.pilotanfragen.fehler.marke.einladung"));
         }
         return "redirect:/admin/pilot-anfragen";
     }

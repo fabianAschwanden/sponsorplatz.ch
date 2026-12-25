@@ -7,6 +7,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -19,6 +20,17 @@ public interface EinladungRepository extends JpaRepository<Einladung, UUID> {
     List<Einladung> findByOrgId(UUID orgId);
 
     boolean existsByOrgIdAndEmail(UUID orgId, String email);
+
+    @Query(value = """
+            select exists (
+                select 1 from einladung
+                 where org_id = :orgId
+                   and angenommen_am is null
+                   and gueltig_bis > :jetzt
+            )
+            """, nativeQuery = true)
+    boolean hatOffeneEinladung(
+            @Param("orgId") UUID orgId, @Param("jetzt") LocalDateTime jetzt);
 
     Optional<Einladung> findByOrgIdAndEmail(UUID orgId, String email);
 

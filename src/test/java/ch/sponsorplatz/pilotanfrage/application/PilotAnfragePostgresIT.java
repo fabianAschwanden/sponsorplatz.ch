@@ -43,11 +43,15 @@ import org.awaitility.Awaitility;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.sql.Timestamp;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -485,6 +489,118 @@ class PilotAnfragePostgresIT {
                 String.class, anfrageId)).contains("Zuordnung bestehende Marke organisation_id=" + markeId);
         assertThat(jdbc.queryForObject(
                 "select count(*) from paket_entwurf where pilot_anfrage_id = ?", Integer.class, anfrageId)).isZero();
+    }
+
+    @Test
+    void zweiteZusageAnMarkeMitOffenerEigentuemereinladungWirdAbgelehnt() {
+        UUID adminId = neuerAdmin();
+        UUID markeId = neueMarke("Marke mit offener Einladung " + UUID.randomUUID(), true);
+        String markenName = jdbc.queryForObject(
+                "select name from organisation where id = ?", String.class, markeId);
+        UUID ersteAnfrage = neueMarkenAnfrage(markenName, "erste-" + UUID.randomUUID() + "@example.test");
+        UUID zweiteAnfrage = neueMarkenAnfrage(markenName, "zweite-" + UUID.randomUUID() + "@example.test");
+        when(regionService.istFreigeschaltet(
+                ch.sponsorplatz.region.domain.Stufe.ANGEBOT_UND_VORTEILE, "8000")).thenReturn(true);
+
+        assertThat(verwaltungService.sageZu(ersteAnfrage, adminId, true))
+                .isEqualTo(PilotAnfrageZusageErgebnis.ZUGESAGT);
+        assertThat(verwaltungService.sageZu(zweiteAnfrage, adminId, true))
+                .isEqualTo(PilotAnfrageZusageErgebnis.MARKE_HAT_OFFENE_EINLADUNGEN);
+
+        assertThat(jdbc.queryForObject(
+                "select status from pilot_anfrage where id = ?", String.class, zweiteAnfrage))
+                .isEqualTo(PilotAnfrageStatus.NEU.name());
+        assertThat(jdbc.queryForObject(
+                "select count(*) from einladung where org_id = ? and rolle = 'ORG_OWNER'", Integer.class, markeId))
+                .isEqualTo(1);
+        var verwaltungsansicht = verwaltungService.findeAlle(adminId, null).stream()
+                .filter(view -> view.id().equals(zweiteAnfrage))
+                .findFirst()
+                .orElseThrow();
+        assertThat(verwaltungsansicht.bestehendeMarkeHatOffeneEinladungen()).isTrue();
+    }
+
+    @Test
+    void nachAblaufDerErstenEigentuemereinladungKannDieNaechsteZusageErfolgen() {
+        UUID adminId = neuerAdmin();
+        UUID markeId = neueMarke("Marke mit abgelaufener Einladung " + UUID.randomUUID(), true);
+        String markenName = jdbc.queryForObject(
+                "select name from organisation where id = ?", String.class, markeId);
+        UUID ersteAnfrage = neueMarkenAnfrage(markenName, "abgelaufen-" + UUID.randomUUID() + "@example.test");
+        UUID zweiteAnfrage = neueMarkenAnfrage(markenName, "danach-" + UUID.randomUUID() + "@example.test");
+        when(regionService.istFreigeschaltet(
+                ch.sponsorplatz.region.domain.Stufe.ANGEBOT_UND_VORTEILE, "8000")).thenReturn(true);
+
+        assertThat(verwaltungService.sageZu(ersteAnfrage, adminId, true))
+                .isEqualTo(PilotAnfrageZusageErgebnis.ZUGESAGT);
+        assertThat(jdbc.update("update einladung set gueltig_bis = ? where org_id = ?",
+                LocalDateTime.ofInstant(START.minusSeconds(1), ZoneOffset.UTC), markeId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "select gueltig_bis from einladung where org_id = ?", LocalDateTime.class, markeId))
+                .isBefore(LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC));
+        assertThat(verwaltungService.sageZu(zweiteAnfrage, adminId, true))
+                .isEqualTo(PilotAnfrageZusageErgebnis.ZUGESAGT);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from einladung where org_id = ? and rolle = 'ORG_OWNER'", Integer.class, markeId))
+                .isEqualTo(2);
+    }
+
+    @Test
+    void nachRueckzugDerErstenEigentuemereinladungKannDieNaechsteZusageErfolgen() {
+        UUID adminId = neuerAdmin();
+        UUID markeId = neueMarke("Marke nach zurückgezogener Einladung " + UUID.randomUUID(), true);
+        String markenName = jdbc.queryForObject(
+                "select name from organisation where id = ?", String.class, markeId);
+        UUID ersteAnfrage = neueMarkenAnfrage(markenName, "zurueckgezogen-" + UUID.randomUUID() + "@example.test");
+        UUID zweiteAnfrage = neueMarkenAnfrage(markenName, "danach-" + UUID.randomUUID() + "@example.test");
+        when(regionService.istFreigeschaltet(
+                ch.sponsorplatz.region.domain.Stufe.ANGEBOT_UND_VORTEILE, "8000")).thenReturn(true);
+
+        assertThat(verwaltungService.sageZu(ersteAnfrage, adminId, true))
+                .isEqualTo(PilotAnfrageZusageErgebnis.ZUGESAGT);
+        jdbc.update("delete from einladung where org_id = ?", markeId);
+
+        assertThat(verwaltungService.sageZu(zweiteAnfrage, adminId, true))
+                .isEqualTo(PilotAnfrageZusageErgebnis.ZUGESAGT);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from einladung where org_id = ? and rolle = 'ORG_OWNER'", Integer.class, markeId))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void paralleleZusageAnDieselbeLeereMarkeErzeugtNurEineEigentuemereinladung() throws Exception {
+        UUID adminId = neuerAdmin();
+        UUID markeId = neueMarke("Parallele Marke " + UUID.randomUUID(), true);
+        String markenName = jdbc.queryForObject(
+                "select name from organisation where id = ?", String.class, markeId);
+        UUID ersteAnfrage = neueMarkenAnfrage(markenName, "parallel-1-" + UUID.randomUUID() + "@example.test");
+        UUID zweiteAnfrage = neueMarkenAnfrage(markenName, "parallel-2-" + UUID.randomUUID() + "@example.test");
+        when(regionService.istFreigeschaltet(
+                ch.sponsorplatz.region.domain.Stufe.ANGEBOT_UND_VORTEILE, "8000")).thenReturn(true);
+        CountDownLatch start = new CountDownLatch(1);
+
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var ersteZusage = executor.submit(() -> {
+                start.await();
+                return verwaltungService.sageZu(ersteAnfrage, adminId, true);
+            });
+            var zweiteZusage = executor.submit(() -> {
+                start.await();
+                return verwaltungService.sageZu(zweiteAnfrage, adminId, true);
+            });
+            start.countDown();
+
+            assertThat(List.of(
+                    ersteZusage.get(30, TimeUnit.SECONDS),
+                    zweiteZusage.get(30, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(
+                            PilotAnfrageZusageErgebnis.ZUGESAGT,
+                            PilotAnfrageZusageErgebnis.MARKE_HAT_OFFENE_EINLADUNGEN);
+        }
+
+        assertThat(jdbc.queryForObject(
+                "select count(*) from einladung where org_id = ? and rolle = 'ORG_OWNER'", Integer.class, markeId))
+                .isEqualTo(1);
     }
 
     private PilotAnfrageEingabe eingabe(String email, String organisationsName) {

@@ -59,9 +59,13 @@ public class PilotAnfrageVerwaltungService {
             UUID anfrageId, UUID benutzerId, boolean bestehendeMarkeBestaetigen) {
         pruefeAdmin(benutzerId);
         PilotAnfrageVerwaltungView anfrage = ladeFuerEntscheid(anfrageId);
-        PilotMarkeZugangPort.PilotMarke bestehendeMarke = findeBestehendeMarke(anfrage).orElse(null);
+        PilotMarkeZugangPort.PilotMarke bestehendeMarke =
+                findeBestehendeMarke(anfrage, true).orElse(null);
         if (bestehendeMarke != null && bestehendeMarke.hatMitglieder()) {
             return PilotAnfrageZusageErgebnis.MARKE_HAT_MITGLIEDER;
+        }
+        if (bestehendeMarke != null && bestehendeMarke.hatOffeneEinladungen()) {
+            return PilotAnfrageZusageErgebnis.MARKE_HAT_OFFENE_EINLADUNGEN;
         }
         if (bestehendeMarke != null && !bestehendeMarkeBestaetigen) {
             return PilotAnfrageZusageErgebnis.MARKENZUORDNUNG_BESTAETIGEN;
@@ -122,22 +126,24 @@ public class PilotAnfrageVerwaltungService {
     }
 
     private PilotAnfrageVerwaltungView ergänzeBestehendeMarke(PilotAnfrageVerwaltungView view) {
-        return findeBestehendeMarke(view)
+        return findeBestehendeMarke(view, false)
                 .map(marke -> new PilotAnfrageVerwaltungView(
                         view.id(), view.anfrage(), view.status(), view.ablehnungsgrund(), view.organisationId(),
-                        marke.name(), marke.hatMitglieder(),
+                        marke.name(), marke.hatMitglieder(), marke.hatOffeneEinladungen(),
                         view.eingeladenVonSponsorId(), view.eingeladenVonSponsorName()))
                 .orElse(view);
     }
 
     private java.util.Optional<PilotMarkeZugangPort.PilotMarke> findeBestehendeMarke(
-            PilotAnfrageVerwaltungView view) {
+            PilotAnfrageVerwaltungView view, boolean sperren) {
         if (view.anfrage().rolle() != ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageRolle.SPONSOR
                 || view.anfrage().sponsorArt()
                 != ch.sponsorplatz.pilotanfrage.domain.PilotSponsorArt.MARKE) {
             return java.util.Optional.empty();
         }
-        return markeZugang.findeMarke(view.anfrage().organisationsName());
+        return sperren
+                ? markeZugang.findeMarkeFuerUpdate(view.anfrage().organisationsName())
+                : markeZugang.findeMarke(view.anfrage().organisationsName());
     }
 
     private void pruefeAdmin(UUID benutzerId) {
