@@ -2,6 +2,7 @@ package ch.sponsorplatz.lead.adapter.out.persistenz;
 
 import ch.sponsorplatz.lead.application.LeadAblage;
 import ch.sponsorplatz.lead.application.LeadCockpitAblage;
+import ch.sponsorplatz.lead.application.LeadAgenturCockpitZeile;
 import ch.sponsorplatz.lead.application.LeadCockpitZeile;
 import ch.sponsorplatz.lead.application.LeadWiderrufDaten;
 import ch.sponsorplatz.lead.application.LeadUebersicht;
@@ -59,6 +60,15 @@ public class LeadJpaAdapter implements LeadAblage, LeadCockpitAblage {
                 .findFirst()
                 .map(zahlen -> new LeadCockpitZeile(
                         null, zahlen.getKontakte(), zahlen.getBeratungen(), zahlen.getKunden()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<LeadAgenturCockpitZeile> findeKontaktzahlenFuerAgenturen(List<UUID> agenturIds) {
+        return leads.zaehleAgenturCockpitKontakte(agenturIds).stream()
+                .map(zahlen -> new LeadAgenturCockpitZeile(
+                        zahlen.getAgenturId(), zahlen.getKontakte(), zahlen.getBeratungen(), zahlen.getKunden()))
+                .toList();
     }
 
     @Override

@@ -16,6 +16,8 @@ public interface SponsorArtSpeicherPort {
 
     List<SponsorMarkeView> findeMarkenFuerVerwaltung();
 
+    List<AgenturMarktgebietDaten> findeAgenturenFuerMarke(UUID markeId);
+
     List<MarkenProgramm> findeProgramme(UUID markeId);
 
     Optional<MarkenProgramm> findeProgramm(UUID programmId);
@@ -40,5 +42,9 @@ public interface SponsorArtSpeicherPort {
     }
 
     record SponsorMarkeView(UUID id, String slug, String name, boolean pilotZugang) {
+    }
+
+    record AgenturMarktgebietDaten(
+            UUID agenturId, String slug, String name, UUID marktgebietId, String marktgebiet) {
     }
 }

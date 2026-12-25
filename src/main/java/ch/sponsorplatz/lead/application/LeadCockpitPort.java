@@ -8,4 +8,6 @@ public interface LeadCockpitPort {
     List<LeadCockpitZeile> findeKontaktzahlen(UUID sponsorId);
 
     LeadCockpitZeile summiereKontaktzahlen(UUID sponsorId);
+
+    List<LeadAgenturCockpitZeile> findeKontaktzahlenFuerAgenturen(List<UUID> agenturIds);
 }

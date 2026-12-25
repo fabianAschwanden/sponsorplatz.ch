@@ -25,7 +25,7 @@ Nachweis wie in Spec 01, `tasks.md`. Die Aufgabe 4.8 des Plans ist geteilt: 4.8a
   - _Anforderungen: 3.1, 3.2_
   - _Abhängig von: Spec 03: 5.1_
 
-- [ ] 7.4 Sicht der Agentur und der Marke [Backend] [Frontend]
+- [x] 7.4 Sicht der Agentur und der Marke [Backend] [Frontend]
   - Je Marktgebiet zusammengezählt.
   - _Anforderungen: 4.1, 4.2, 4.3_
   - _Abhängig von: Spec 03: 5.1_

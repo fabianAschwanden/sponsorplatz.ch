@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="de-CH" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="#{marke.cockpit.titel} + ' — ' + ${org.name}">Marken-Cockpit</title>
+    <link rel="stylesheet" th:href="@{/css/main.css}">
+    <th:block th:replace="~{fragments/styles :: styles}"></th:block>
+</head>
+<body class="app-body">
+<div class="app-layout engagement-layout">
+    <aside th:replace="~{fragments/sidebar :: app-sidebar('cockpit', null)}"></aside>
+    <main class="app-main">
+        <header class="app-page-head">
+            <div>
+                <p class="app-page-rubrik" th:text="${org.name}">Marke</p>
+                <h1 th:text="#{marke.cockpit.titel}">Agentur-Cockpit</h1>
+                <p th:text="#{marke.cockpit.einleitung}">Wirkung der Agenturen, je Marktgebiet und zusammengezählt.</p>
+            </div>
+        </header>
+        <section th:if="${markenCockpit.agenturen.isEmpty()}" class="app-empty">
+            <strong th:text="#{marke.cockpit.leer}">Noch keine Agenturen zugeordnet.</strong>
+        </section>
+        <section th:each="marktgebiet : ${markenCockpit.marktgebiete}" class="app-card marke-marktgebiet">
+            <h2 th:text="${marktgebiet.name.isEmpty() ? #messages.msg('marke.cockpit.ohneMarktgebiet') : marktgebiet.name}">
+                Marktgebiet
+            </h2>
+            <div class="app-table-scroll">
+                <table class="marke-tabelle">
+                    <caption class="visually-hidden"
+                             th:text="#{marke.cockpit.tabelle} + ' — ' + ${marktgebiet.name}">
+                        Agenturen und Kennzahlen nach Marktgebiet
+                    </caption>
+                    <thead>
+                    <tr>
+                        <th scope="col" th:text="#{marke.cockpit.agentur}">Agentur</th>
+                        <th scope="col" th:text="#{marke.cockpit.engagemente}">Engagements</th>
+                        <th scope="col" th:text="#{marke.cockpit.betrag}">Betrag</th>
+                        <th scope="col" th:if="${kontakteAktiv}" th:text="#{marke.cockpit.kontakte}">Kontakte</th>
+                        <th scope="col" th:if="${kontakteAktiv}" th:text="#{marke.cockpit.beratungen}">Beratungen</th>
+                        <th scope="col" th:if="${kontakteAktiv}" th:text="#{marke.cockpit.kunden}">Kunden</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="agentur : ${marktgebiet.agenturen}">
+                        <th scope="row">
+                            <a th:href="@{/organisationen/{slug}/cockpit(slug=${agentur.slug})}"
+                               th:text="${agentur.name}">Agentur</a>
+                        </th>
+                        <td th:attr="data-label=#{marke.cockpit.engagemente}"
+                            th:text="${agentur.kennzahlen.engagemente}">0</td>
+                        <td th:attr="data-label=#{marke.cockpit.betrag}"
+                            th:text="'CHF ' + ${#numbers.formatDecimal(agentur.kennzahlen.betragChf, 0, 'POINT', 2, 'POINT')}">
+                            CHF 0.00
+                        </td>
+                        <td th:if="${kontakteAktiv}" th:attr="data-label=#{marke.cockpit.kontakte}"
+                            th:text="${agentur.kennzahlen.kontakte}">0</td>
+                        <td th:if="${kontakteAktiv}" th:attr="data-label=#{marke.cockpit.beratungen}"
+                            th:text="${agentur.kennzahlen.beratungen}">0</td>
+                        <td th:if="${kontakteAktiv}" th:attr="data-label=#{marke.cockpit.kunden}"
+                            th:text="${agentur.kennzahlen.kunden}">0</td>
+                    </tr>
+                    </tbody>
+                    <tfoot>
+                    <tr>
+                        <th scope="row" th:text="#{marke.cockpit.summe}">Summe</th>
+                        <td th:attr="data-label=#{marke.cockpit.engagemente}"
+                            th:text="${marktgebiet.summe.engagemente}">0</td>
+                        <td th:attr="data-label=#{marke.cockpit.betrag}"
+                            th:text="'CHF ' + ${#numbers.formatDecimal(marktgebiet.summe.betragChf, 0, 'POINT', 2, 'POINT')}">
+                            CHF 0.00
+                        </td>
+                        <td th:if="${kontakteAktiv}" th:attr="data-label=#{marke.cockpit.kontakte}"
+                            th:text="${marktgebiet.summe.kontakte}">0</td>
+                        <td th:if="${kontakteAktiv}" th:attr="data-label=#{marke.cockpit.beratungen}"
+                            th:text="${marktgebiet.summe.beratungen}">0</td>
+                        <td th:if="${kontakteAktiv}" th:attr="data-label=#{marke.cockpit.kunden}"
+                            th:text="${marktgebiet.summe.kunden}">0</td>
+                    </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </section>
+        <section th:if="${!markenCockpit.agenturen.isEmpty()}" class="app-card marke-gesamt">
+            <h2 th:text="#{marke.cockpit.summe}">Gesamtsumme</h2>
+            <dl>
+                <div><dt th:text="#{marke.cockpit.engagemente}">Engagements</dt>
+                    <dd th:text="${markenCockpit.summe.engagemente}">0</dd></div>
+                <div><dt th:text="#{marke.cockpit.betrag}">Betrag</dt>
+                    <dd th:text="'CHF ' + ${#numbers.formatDecimal(markenCockpit.summe.betragChf, 0, 'POINT', 2, 'POINT')}">
+                        CHF 0.00
+                    </dd></div>
+                <div th:if="${kontakteAktiv}"><dt th:text="#{marke.cockpit.kontakte}">Kontakte</dt>
+                    <dd th:text="${markenCockpit.summe.kontakte}">0</dd></div>
+                <div th:if="${kontakteAktiv}"><dt th:text="#{marke.cockpit.beratungen}">Beratungen</dt>
+                    <dd th:text="${markenCockpit.summe.beratungen}">0</dd></div>
+                <div th:if="${kontakteAktiv}"><dt th:text="#{marke.cockpit.kunden}">Kunden</dt>
+                    <dd th:text="${markenCockpit.summe.kunden}">0</dd></div>
+            </dl>
+        </section>
+    </main>
+</div>
+<style>
+    .marke-marktgebiet { margin-bottom: 1rem; }
+    .marke-marktgebiet h2, .marke-gesamt h2 { margin-top: 0; }
+    .marke-tabelle { width: 100%; border-collapse: collapse; text-align: left; }
+    .marke-tabelle th, .marke-tabelle td { padding: .75rem .6rem; border-bottom: 1px solid var(--dash-border); }
+    .marke-tabelle tfoot th, .marke-tabelle tfoot td { border-top: 2px solid var(--dash-border); }
+    .marke-gesamt dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 1rem; }
+    .marke-gesamt dl div { display: flex; flex-direction: column; gap: .25rem; }
+    .marke-gesamt dd { margin: 0; font-weight: 700; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+    @media (max-width: 700px) {
+        .marke-tabelle thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+        .marke-tabelle, .marke-tabelle tbody, .marke-tabelle tfoot, .marke-tabelle tr,
+        .marke-tabelle th, .marke-tabelle td { display: block; width: 100%; }
+        .marke-tabelle tbody tr { padding: .5rem 0; border-bottom: 1px solid var(--dash-border); }
+        .marke-tabelle td, .marke-tabelle tfoot td { display: flex; justify-content: space-between; gap: 1rem; }
+        .marke-tabelle td::before { content: attr(data-label); font-weight: 600; }
+    }
+</style>
+</body>
+</html>

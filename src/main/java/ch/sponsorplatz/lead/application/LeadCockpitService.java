@@ -31,6 +31,15 @@ public class LeadCockpitService implements LeadCockpitPort {
                 .orElse(new LeadCockpitZeile(null, 0, 0, 0));
     }
 
+    @Override
+    public List<LeadAgenturCockpitZeile> findeKontaktzahlenFuerAgenturen(List<UUID> agenturIds) {
+        pruefeFunktion();
+        if (agenturIds.isEmpty()) {
+            return List.of();
+        }
+        return ablage.findeKontaktzahlenFuerAgenturen(agenturIds);
+    }
+
     private void pruefeFunktion() {
         if (!funktion.istAktiv()) {
             throw new LeadFunktionDeaktiviertException();

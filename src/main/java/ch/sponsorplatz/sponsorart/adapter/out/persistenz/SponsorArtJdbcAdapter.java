@@ -73,6 +73,40 @@ public class SponsorArtJdbcAdapter implements SponsorArtSpeicherPort {
 
     @Override
     @Transactional(readOnly = true)
+    public List<AgenturMarktgebietDaten> findeAgenturenFuerMarke(UUID markeId) {
+        return jdbc.query("""
+                WITH RECURSIVE marke_hierarchie(id) AS (
+                    SELECT id
+                      FROM organisation
+                     WHERE id = ?
+                    UNION ALL
+                    SELECT kind.id
+                      FROM organisation kind
+                      JOIN marke_hierarchie eltern ON kind.uebergeordnete_org_id = eltern.id
+                )
+                SELECT p.organisation_id AS agentur_id,
+                       o.slug,
+                       o.name,
+                       mg.region_id AS marktgebiet_id,
+                       r.name AS marktgebiet
+                  FROM sponsor_profil p
+                  JOIN organisation o ON o.id = p.organisation_id
+                  LEFT JOIN sponsor_marktgebiet mg ON mg.organisation_id = p.organisation_id
+                  LEFT JOIN region r ON r.id = mg.region_id
+                 WHERE p.sponsor_art = 'AGENTUR'
+                   AND p.marke_id IN (SELECT id FROM marke_hierarchie)
+                   AND o.status IN ('VERIFIED', 'ACTIVE')
+                 ORDER BY o.name, r.name
+                """, (rs, row) -> new AgenturMarktgebietDaten(
+                rs.getObject("agentur_id", UUID.class),
+                rs.getString("slug"),
+                rs.getString("name"),
+                rs.getObject("marktgebiet_id", UUID.class),
+                rs.getString("marktgebiet")), markeId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<MarkenProgramm> findeProgramme(UUID markeId) {
         return jdbc.query("""
                 select id, marke_id, name, beschreibung, aktiv

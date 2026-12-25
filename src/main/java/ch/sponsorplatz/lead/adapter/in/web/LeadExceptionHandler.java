@@ -16,8 +16,7 @@ public class LeadExceptionHandler {
 
     @ExceptionHandler(LeadZugriffVerweigertException.class)
     public ModelAndView handleZugriffVerweigert() {
-        return fehler(HttpStatus.FORBIDDEN, "Zugriff verweigert",
-                "Sie haben keine Berechtigung, diese Kontakte zu sehen.");
+        return fehler(HttpStatus.NOT_FOUND, "Nicht gefunden", "Diese Seite ist nicht verfügbar.");
     }
 
     @ExceptionHandler(LeadFunktionDeaktiviertException.class)
