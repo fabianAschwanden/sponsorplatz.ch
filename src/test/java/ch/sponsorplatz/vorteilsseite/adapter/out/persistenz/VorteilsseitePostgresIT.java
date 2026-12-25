@@ -630,6 +630,17 @@ class VorteilsseitePostgresIT {
                 values (?, 'LOKALER_PARTNER')
                 """, lokalerPartnerId);
 
+        UUID aktiverPartnerId = UUID.randomUUID();
+        organisationsIds.add(aktiverPartnerId);
+        legeOrganisationAn(
+                aktiverPartnerId, "UNTERNEHMEN", "Aktiver Beispielbetrieb",
+                "aktiver-partner-" + aktiverPartnerId, null, "ANDERE");
+        jdbc.update("update organisation set status = 'ACTIVE' where id = ?", aktiverPartnerId);
+        jdbc.update("""
+                insert into sponsor_profil (organisation_id, sponsor_art)
+                values (?, 'LOKALER_PARTNER')
+                """, aktiverPartnerId);
+
         UUID partnerbetriebId = partnerbetriebService.speichere(
                 vereinSlug,
                 seite.kurzlink().wert(),
@@ -659,7 +670,7 @@ class VorteilsseitePostgresIT {
 
         assertThat(partnerbetriebService.pflege(partnerSlug, seite.kurzlink().wert()).lokalePartner())
                 .extracting(partner -> partner.id())
-                .contains(lokalerPartnerId)
+                .contains(lokalerPartnerId, aktiverPartnerId)
                 .doesNotContain(ungepruefterPartnerId);
         assertThatThrownBy(() -> partnerbetriebService.speichere(
                 partnerSlug,
@@ -689,9 +700,10 @@ class VorteilsseitePostgresIT {
                 partnerbetriebId,
                 new PartnerbetriebEingabe(
                         "Beispielbetrieb", "Neuer Beispielort", "Ein geänderter Vorteil",
-                        "https://example.test/vorteil?quelle=unveraendert", lokalerPartnerId),
+                        "https://example.test/vorteil?quelle=unveraendert", aktiverPartnerId),
                 benutzerId);
         assertThat(partnerbetriebe.findeNachId(partnerbetriebId)).get().satisfies(partnerbetrieb -> {
+            assertThat(partnerbetrieb.organisationId()).isEqualTo(aktiverPartnerId);
             assertThat(partnerbetrieb.ort()).isEqualTo("Neuer Beispielort");
             assertThat(partnerbetrieb.vorteil()).isEqualTo("Ein geänderter Vorteil");
         });
