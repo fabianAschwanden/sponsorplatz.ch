@@ -15,6 +15,10 @@ Regeln:
 - MAIL_LIVE ist «false» (Standard) oder «true». Live verlangt einen Mail-Server
   und schliesst das Profil «demo» aus: Sonst gingen Mails an die erfundenen
   Adressen der Demo-Konten. Ohne Live gehen Mails nur an MAIL_TEST_EMPFAENGER.
+- In «oeffentlich» setzt das Skript SPONSORPLATZ_OEFFENTLICH=true und verlangt
+  BETREIBER_NAME und BETREIBER_ANSCHRIFT (Spec 06 Req 2.2; die App prüft beim
+  Start dasselbe). Zeilen der Anschrift werden mit «, » verbunden, weil die .env
+  keine Zeilenumbrüche erlaubt. BETREIBER_UID und BETREIBER_KONTAKT sind optional.
 """
 import os
 import re
@@ -30,6 +34,7 @@ BCRYPT = re.compile(r"^\$2[aby]\$[0-9]{2}\$[./A-Za-z0-9]{53}$")
 MIDDLEWARES_VORSCHAU = "sponsorplatz-drossel,sponsorplatz-vorschau,sponsorplatz-noindex"
 MIDDLEWARES_OEFFENTLICH = "sponsorplatz-drossel"
 PASSWORT_MIN = 12
+UID = re.compile(r"^CHE-[0-9]{3}\.[0-9]{3}\.[0-9]{3}( (MWST|TVA|IVA))?$")
 
 
 class Fehler(Exception):
@@ -114,6 +119,22 @@ def werte(umgebung: dict, hasher=bcrypt_hash) -> dict:
         raise Fehler("MAIL_TEST_EMPFAENGER ist keine einzelne E-Mail-Adresse")
     aus["SPONSORPLATZ_MAIL_LIVE"] = live
     aus["SPONSORPLATZ_MAIL_TEST_EMPFAENGER"] = test_empfaenger
+
+    name = " ".join((umgebung.get("BETREIBER_NAME") or "").split())
+    anschrift = ", ".join(z.strip() for z in (umgebung.get("BETREIBER_ANSCHRIFT") or "").splitlines() if z.strip())
+    uid = (umgebung.get("BETREIBER_UID") or "").strip()
+    kontakt = (umgebung.get("BETREIBER_KONTAKT") or "").strip()
+    if uid and not UID.match(uid):
+        raise Fehler("BETREIBER_UID hat nicht die Form CHE-123.456.789")
+    if kontakt and not EMAIL.match(kontakt):
+        raise Fehler("BETREIBER_KONTAKT ist keine einzelne E-Mail-Adresse")
+    if modus == "oeffentlich" and not (name and anschrift):
+        raise Fehler("SITE_MODE «oeffentlich» braucht BETREIBER_NAME und BETREIBER_ANSCHRIFT")
+    aus["SPONSORPLATZ_OEFFENTLICH"] = "true" if modus == "oeffentlich" else "false"
+    aus["SPONSORPLATZ_BETREIBER_NAME"] = name
+    aus["SPONSORPLATZ_BETREIBER_ANSCHRIFT"] = anschrift
+    aus["SPONSORPLATZ_BETREIBER_UID"] = uid
+    aus["SPONSORPLATZ_BETREIBER_KONTAKT"] = kontakt
     return aus
 
 

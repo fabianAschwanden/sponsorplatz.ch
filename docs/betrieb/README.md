@@ -76,6 +76,8 @@ Der Workflow prüft die Form jedes Werts, bevor er etwas an den Server schickt (
 | Variable | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` | optional: ohne sie bleibt der Mailversand aus |
 | Variable | `MAIL_LIVE` | `false` (Standard) oder `true`; siehe «Mailversand» |
 | Variable | `MAIL_TEST_EMPFAENGER` | optional: eine Adresse, an die Mails gehen, solange `MAIL_LIVE` aus ist |
+| Variable | `BETREIBER_NAME`, `BETREIBER_ANSCHRIFT` | Pflicht für `SITE_MODE=oeffentlich` (Spec 06 Req 2.2): ohne beide bricht der Deploy ab, und die App startet öffentlich nicht; Zeilen der Anschrift erscheinen mit «, » verbunden |
+| Variable | `BETREIBER_UID`, `BETREIBER_KONTAKT` | optional: UID der Form `CHE-123.456.789`, Kontakt-Adresse (sonst verweist das Impressum aufs Kontaktformular) |
 | Variable | `INFOMANIAK_ANDERE_APPS_HEALTH` | optional: Prüfadressen der anderen Apps, durch Leerzeichen getrennt |
 | Secret | `INFOMANIAK_SSH_KEY` | Deploy-Key der App |
 | Secret | `DB_PASSWORD` | 24 bis 128 Zeichen aus Buchstaben, Ziffern, Unterstrich, Punkt und Bindestrich |
