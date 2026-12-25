@@ -163,6 +163,8 @@ class A11ySmokeIT {
     private String anlassPfad;
     private String anlassSeitePfad;
     private String anlassSeiteVerwaltungPfad;
+    private String regionSchaufensterPfad;
+    private String engagementSchaufensterPflegePfad;
     private String anfrageFormPfad;
     private String leadListePfad;
     private UUID a11yLeadId;
@@ -214,6 +216,8 @@ class A11ySmokeIT {
                 null,
                 "a11y-kontakt@example.test"), true).leadId();
         engagementPfade = erstelleEngagementPfade();
+        engagementSchaufensterPflegePfad = engagementPfade.get(1);
+        regionSchaufensterPfad = konfiguriereSchaufensterFuerA11y();
         organisationsLoeschauftragPfad = erstelleOrganisationsLoeschauftragPfad();
         schaltePaketsucheFuerA11yFrei();
         leadListePfad = "/organisationen/muster-versicherung/kontakte";
@@ -809,6 +813,31 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("Regions-Schaufenster und Vereinspflege sind auf Handy und Desktop hell und dunkel zugänglich")
+    void regionsSchaufensterUndPflegeHandyUndDesktopHellUndDunkel() {
+        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            pruefeOeffentlicheSeiteAmDesktop(regionSchaufensterPfad, farbschema);
+            pruefeOeffentlicheSeiteAmHandy(regionSchaufensterPfad, farbschema);
+            pruefeAuthSeiteMitFarbschema(engagementSchaufensterPflegePfad, farbschema);
+            pruefeAuthSeiteAmHandyOhneHorizontalScrollen(
+                    engagementSchaufensterPflegePfad, farbschema);
+        }
+        try (Page page = context.newPage()) {
+            page.navigate("http://localhost:" + port + regionSchaufensterPfad);
+            assertThat(page.locator("text=Ein sicherer Ort zum Trainieren").isVisible()).isTrue();
+            assertThat(page.locator("text=Sichtbarkeit in der Region").isVisible()).isTrue();
+            assertThat(page.locator("text=Zugang zu neuen Angeboten").isVisible()).isTrue();
+        }
+        try (BrowserContext ohneJavaScript = browser.newContext(
+                     new Browser.NewContextOptions().setJavaScriptEnabled(false));
+             Page page = ohneJavaScript.newPage()) {
+            page.navigate("http://localhost:" + port + regionSchaufensterPfad);
+            assertThat(page.locator("text=Ein sicherer Ort zum Trainieren").isVisible()).isTrue();
+            assertThat(page.locator("text=Zugang zu neuen Angeboten").isVisible()).isTrue();
+        }
+    }
+
+    @Test
     @DisplayName("Cockpit ist am Handy und Desktop hell und dunkel zugänglich")
     void cockpitDesktopHandyHellUndDunkel() {
         for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
@@ -1064,6 +1093,7 @@ class A11ySmokeIT {
         verein.setBranche(Branche.SPORT);
         verein.setStatus(OrgStatus.VERIFIED);
         verein.setBeispiel(true);
+        verein.setPostleitzahl("8000");
         verein = organisationen.saveAndFlush(verein);
 
         Projekt projekt = new Projekt();
@@ -1092,6 +1122,29 @@ class A11ySmokeIT {
         return List.of(
                 "/organisationen/" + verein.getSlug() + "/engagements",
                 "/organisationen/" + verein.getSlug() + "/engagements/" + engagementId);
+    }
+
+    private String konfiguriereSchaufensterFuerA11y() {
+        var admin = benutzer.findByEmail("dev@sponsorplatz.ch").orElseThrow();
+        RegionView pilot = regionen.alleRegionen(admin.getId()).stream()
+                .filter(region -> region.code().equals("pilot"))
+                .findFirst()
+                .orElseThrow();
+        if (!pilot.freigeschalteteStufen().contains(Stufe.UMFELD)) {
+            regionen.schalteStufe(pilot.id(), Stufe.UMFELD, true, admin.getId());
+        }
+        String engagementPfad = engagementPfade.get(1);
+        UUID engagementId = UUID.fromString(engagementPfad.substring(engagementPfad.lastIndexOf('/') + 1));
+        jdbc.update("""
+                update engagement
+                   set veroeffentlicht = true,
+                       schaufenster_freigegeben = true,
+                       schaufenster_bringt_verein = 'Ein sicherer Ort zum Trainieren',
+                       schaufenster_bringt_sponsor = 'Sichtbarkeit in der Region',
+                       schaufenster_bringt_mitglieder = 'Zugang zu neuen Angeboten'
+                 where id = ?
+                """, engagementId);
+        return "/regionen/" + pilot.code() + "/schaufenster";
     }
 
     private void pruefeAuthSeiteMitFarbschema(String pfad, ColorScheme farbschema) {

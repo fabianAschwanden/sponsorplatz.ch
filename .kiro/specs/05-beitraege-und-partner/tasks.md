@@ -16,6 +16,6 @@ Nachweis wie in Spec 01, `tasks.md`.
   - _Anforderungen: 2.1, 2.2_
   - _Abhängig von: Spec 03: 5.1_
 
-- [ ] 8.4 Schaufenster der Region [Backend] [Frontend]
+- [x] 8.4 Schaufenster der Region [Backend] [Frontend]
   - _Anforderungen: 1.1, 1.2, 1.3_
   - _Abhängig von: Spec 03: 5.1, Spec 01: 2.2_

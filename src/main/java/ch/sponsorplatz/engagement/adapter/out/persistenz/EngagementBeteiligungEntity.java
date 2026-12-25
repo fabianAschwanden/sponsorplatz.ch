@@ -2,6 +2,7 @@ package ch.sponsorplatz.engagement.adapter.out.persistenz;
 
 import ch.sponsorplatz.engagement.application.EngagementBeteiligungAnsicht;
 import ch.sponsorplatz.engagement.application.EngagementGegenleistungAnsicht;
+import ch.sponsorplatz.engagement.application.EngagementSchaufensterSponsor;
 import ch.sponsorplatz.engagement.domain.EngagementBeteiligung;
 import ch.sponsorplatz.engagement.domain.EngagementBeteiligungStatus;
 import ch.sponsorplatz.engagement.domain.EngagementGegenleistung;
@@ -111,6 +112,16 @@ public class EngagementBeteiligungEntity {
                         .map(EngagementBeteiligungGegenleistungEntity::zuDomain)
                         .map(EngagementBeteiligungEntity::gegenleistungAnsicht)
                         .toList());
+    }
+
+    boolean istOeffentlicheZusage() {
+        return status == EngagementBeteiligungStatus.ZUGESAGT
+                && sponsor.getStatus() != null
+                && sponsor.getStatus().istSichtbar();
+    }
+
+    EngagementSchaufensterSponsor zuSchaufensterSponsor() {
+        return new EngagementSchaufensterSponsor(sponsor.getName(), sponsor.getSlug(), sponsor.isBeispiel());
     }
 
     private static EngagementGegenleistungAnsicht gegenleistungAnsicht(EngagementGegenleistung gegenleistung) {

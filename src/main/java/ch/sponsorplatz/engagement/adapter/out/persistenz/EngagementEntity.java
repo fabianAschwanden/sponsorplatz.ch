@@ -2,6 +2,9 @@ package ch.sponsorplatz.engagement.adapter.out.persistenz;
 
 import ch.sponsorplatz.engagement.application.EngagementAnsicht;
 import ch.sponsorplatz.engagement.application.EngagementGegenleistungAnsicht;
+import ch.sponsorplatz.engagement.application.EngagementSchaufensterDatensatz;
+import ch.sponsorplatz.engagement.application.EngagementSchaufensterPflegeAnsicht;
+import ch.sponsorplatz.engagement.application.EngagementSchaufensterSponsor;
 import ch.sponsorplatz.engagement.domain.Engagement;
 import ch.sponsorplatz.engagement.domain.EngagementGegenleistung;
 import ch.sponsorplatz.engagement.domain.EngagementStatus;
@@ -76,6 +79,18 @@ public class EngagementEntity {
 
     @Column(name = "veroeffentlicht", nullable = false)
     private boolean veroeffentlicht;
+
+    @Column(name = "schaufenster_freigegeben", nullable = false)
+    private boolean schaufensterFreigegeben;
+
+    @Column(name = "schaufenster_bringt_verein", length = 280)
+    private String schaufensterBringtVerein;
+
+    @Column(name = "schaufenster_bringt_sponsor", length = 280)
+    private String schaufensterBringtSponsor;
+
+    @Column(name = "schaufenster_bringt_mitglieder", length = 280)
+    private String schaufensterBringtMitglieder;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant erstelltAm;
@@ -170,5 +185,47 @@ public class EngagementEntity {
                         .sorted(java.util.Comparator.comparingInt(EngagementGegenleistungEntity::position))
                         .map(EngagementGegenleistungEntity::zuDomain)
                         .toList());
+    }
+
+    EngagementSchaufensterDatensatz zuSchaufensterDatensatz() {
+        List<EngagementSchaufensterSponsor> sichtbareSponsoren = new ArrayList<>();
+        sichtbareSponsoren.add(new EngagementSchaufensterSponsor(
+                sponsor.getName(), sponsor.getSlug(), sponsor.isBeispiel()));
+        beteiligungen.stream()
+                .filter(EngagementBeteiligungEntity::istOeffentlicheZusage)
+                .map(EngagementBeteiligungEntity::zuSchaufensterSponsor)
+                .sorted(java.util.Comparator.comparing(EngagementSchaufensterSponsor::name))
+                .forEach(sichtbareSponsoren::add);
+        return new EngagementSchaufensterDatensatz(
+                id,
+                verein.getName(),
+                verein.getSlug(),
+                verein.getPostleitzahl(),
+                verein.isBeispiel(),
+                sichtbareSponsoren,
+                schaufensterBringtVerein,
+                schaufensterBringtSponsor,
+                schaufensterBringtMitglieder,
+                laufzeitVon,
+                laufzeitBis);
+    }
+
+    EngagementSchaufensterPflegeAnsicht zuSchaufensterPflegeAnsicht() {
+        return new EngagementSchaufensterPflegeAnsicht(
+                schaufensterFreigegeben,
+                schaufensterBringtVerein,
+                schaufensterBringtSponsor,
+                schaufensterBringtMitglieder);
+    }
+
+    void setzeSchaufenster(
+            boolean freigegeben,
+            String bringtVerein,
+            String bringtSponsor,
+            String bringtMitglieder) {
+        schaufensterFreigegeben = freigegeben;
+        schaufensterBringtVerein = bringtVerein;
+        schaufensterBringtSponsor = bringtSponsor;
+        schaufensterBringtMitglieder = bringtMitglieder;
     }
 }

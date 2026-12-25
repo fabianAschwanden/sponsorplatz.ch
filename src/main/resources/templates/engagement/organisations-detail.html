@@ -97,6 +97,40 @@
                 Noch keine weiteren Sponsoren beteiligt.
             </p>
         </section>
+        <section th:if="${darfSchaufensterPflegen}" class="app-card">
+            <h2 class="app-section-title" th:text="#{engagement.schaufenster.pflege.titel}">Schaufenster der Region</h2>
+            <p th:if="${schaufensterGespeichert}" role="status"
+               th:text="#{engagement.schaufenster.pflege.gespeichert}">Die Schaufenster-Angaben wurden gespeichert.</p>
+            <form method="post" th:action="@{/organisationen/{slug}/engagements/{id}/schaufenster(
+                    slug=${org.slug},id=${engagement.id})}" th:object="${schaufensterForm}">
+                <label for="schaufenster-bringt-verein"
+                       th:text="#{engagement.schaufenster.pflege.verein}">Das bringt es dem Verein</label>
+                <textarea id="schaufenster-bringt-verein" th:field="*{bringtVerein}" maxlength="280" rows="3"></textarea>
+                <p class="field-error" th:if="${#fields.hasErrors('bringtVerein')}"
+                   th:errors="*{bringtVerein}">Höchstens 280 Zeichen.</p>
+                <label for="schaufenster-bringt-sponsor"
+                       th:text="#{engagement.schaufenster.pflege.sponsor}">Das bringt es dem Sponsor</label>
+                <textarea id="schaufenster-bringt-sponsor" th:field="*{bringtSponsor}" maxlength="280" rows="3"></textarea>
+                <p class="field-error" th:if="${#fields.hasErrors('bringtSponsor')}"
+                   th:errors="*{bringtSponsor}">Höchstens 280 Zeichen.</p>
+                <label for="schaufenster-bringt-mitglieder"
+                       th:text="#{engagement.schaufenster.pflege.mitglieder}">Das bringt es den Mitgliedern</label>
+                <textarea id="schaufenster-bringt-mitglieder" th:field="*{bringtMitglieder}" maxlength="280" rows="3"></textarea>
+                <p class="field-error" th:if="${#fields.hasErrors('bringtMitglieder')}"
+                   th:errors="*{bringtMitglieder}">Höchstens 280 Zeichen.</p>
+                <label>
+                    <input type="checkbox" th:field="*{freigegeben}">
+                    <span th:text="#{engagement.schaufenster.pflege.freigabe}">
+                        Dieses Engagement im Schaufenster meiner Region zeigen
+                    </span>
+                </label>
+                <p th:text="#{engagement.schaufenster.pflege.hinweis}">
+                    Die bestehende Veröffentlichung bleibt davon unabhängig.
+                </p>
+                <button class="app-btn" type="submit"
+                        th:text="#{engagement.schaufenster.pflege.speichern}">Speichern</button>
+            </form>
+        </section>
         <section th:if="${darfBeteiligungEinladen}" class="app-card">
             <h2 class="app-section-title" th:text="#{engagement.beteiligung.einladen}">Sponsor einladen</h2>
             <form method="post"

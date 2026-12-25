@@ -4,6 +4,7 @@ import ch.sponsorplatz.engagement.adapter.in.web.EngagementOrganisationsControll
 import ch.sponsorplatz.engagement.application.EngagementAbfragen;
 import ch.sponsorplatz.engagement.application.EngagementAnsicht;
 import ch.sponsorplatz.engagement.application.EngagementBeteiligungService;
+import ch.sponsorplatz.engagement.application.EngagementSchaufensterDienst;
 import ch.sponsorplatz.engagement.domain.EngagementStatus;
 import ch.sponsorplatz.organisation.AccessControl;
 import ch.sponsorplatz.organisation.OrgStatus;
@@ -43,6 +44,7 @@ class EngagementOrganisationsControllerTest {
     @Autowired private MockMvc mockMvc;
     @MockitoBean private EngagementAbfragen engagementAbfragen;
     @MockitoBean private EngagementBeteiligungService beteiligungen;
+    @MockitoBean private EngagementSchaufensterDienst schaufenster;
     @MockitoBean private OrganisationService organisationService;
     @MockitoBean private AccessControl accessControl;
     @MockitoBean private SponsorplatzUserDetailsService userDetailsService;
