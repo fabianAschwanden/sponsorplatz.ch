@@ -57,6 +57,28 @@ class SchreibeEnvTest(unittest.TestCase):
         with self.assertRaises(s.Fehler):
             s.werte(dict(BASIS), lambda b, p: "klartext")
 
+    def test_mail_live_ist_standardmaessig_aus(self):
+        w = s.werte(dict(BASIS), hasher)
+        self.assertEqual(w["SPONSORPLATZ_MAIL_LIVE"], "false")
+        self.assertEqual(w["SPONSORPLATZ_MAIL_TEST_EMPFAENGER"], "")
+
+    def test_mail_live_mit_server_und_ohne_demo(self):
+        w = s.werte(dict(BASIS, MAIL_LIVE="true", SMTP_HOST="mail.example.ch"), hasher)
+        self.assertEqual(w["SPONSORPLATZ_MAIL_LIVE"], "true")
+
+    def test_mail_live_wird_abgelehnt(self):
+        for zusatz in [{"MAIL_LIVE": "ja", "SMTP_HOST": "mail.example.ch"},
+                       {"MAIL_LIVE": "true"},
+                       {"MAIL_LIVE": "true", "SMTP_HOST": "mail.example.ch",
+                        "SPONSORPLATZ_PROFILE": "prod,demo"},
+                       {"MAIL_TEST_EMPFAENGER": "a@b.ch, c@d.ch"}]:
+            with self.subTest(zusatz=zusatz), self.assertRaises(s.Fehler):
+                s.werte(dict(BASIS, **zusatz), hasher)
+
+    def test_test_empfaenger_wird_uebernommen(self):
+        w = s.werte(dict(BASIS, MAIL_TEST_EMPFAENGER="test@example.ch"), hasher)
+        self.assertEqual(w["SPONSORPLATZ_MAIL_TEST_EMPFAENGER"], "test@example.ch")
+
     def test_mail_nur_mit_server(self):
         ohne = s.werte(dict(BASIS), hasher)
         mit = s.werte(dict(BASIS, SMTP_HOST="mail.muster.example", SMTP_USER="post@muster.example"), hasher)

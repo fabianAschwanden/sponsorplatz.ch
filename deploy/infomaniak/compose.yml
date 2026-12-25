@@ -46,6 +46,9 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_AUTH: ${SMTP_AUTH:-false}
       SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      # Mail-Live-Modus (N1): aus, solange nicht ausdrücklich eingeschaltet; aus heisst nur an Test-Empfänger
+      SPONSORPLATZ_MAIL_LIVE: ${SPONSORPLATZ_MAIL_LIVE:-false}
+      SPONSORPLATZ_MAIL_TESTEMPFAENGER: ${SPONSORPLATZ_MAIL_TEST_EMPFAENGER:-}
       # Feste Grenzen statt eines Anteils am Limit: Heap, Metaspace, Codecache und
       # Threads zusammen müssen unter mem_limit bleiben (Messung im PR)
       JAVA_OPTS: >-

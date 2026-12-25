@@ -12,6 +12,9 @@ Regeln:
 - In «vorschau» schützen Benutzer und Passwort die Seite; der Hash entsteht hier.
 - In «oeffentlich» darf das Profil «demo» nicht aktiv sein: Der Demo-Seed legt
   Konten mit bekannten Passwörtern an, darunter einen Plattform-Admin.
+- MAIL_LIVE ist «false» (Standard) oder «true». Live verlangt einen Mail-Server
+  und schliesst das Profil «demo» aus: Sonst gingen Mails an die erfundenen
+  Adressen der Demo-Konten. Ohne Live gehen Mails nur an MAIL_TEST_EMPFAENGER.
 """
 import os
 import re
@@ -97,6 +100,20 @@ def werte(umgebung: dict, hasher=bcrypt_hash) -> dict:
     # Ohne Mail-Server bleibt der Versand aus; mit Server immer angemeldet und verschlüsselt
     aus["SMTP_AUTH"] = "true" if smtp_host else "false"
     aus["SMTP_STARTTLS"] = "true" if smtp_host else "false"
+
+    live = umgebung.get("MAIL_LIVE") or "false"
+    if live not in ("true", "false"):
+        raise Fehler("MAIL_LIVE muss «true» oder «false» sein")
+    if live == "true" and not smtp_host:
+        raise Fehler("MAIL_LIVE «true» braucht SMTP_HOST")
+    if live == "true" and "demo" in profil.split(","):
+        raise Fehler("MAIL_LIVE «true» und Profil «demo» schliessen sich aus: "
+                     "Mails gingen an die Adressen der Demo-Konten")
+    test_empfaenger = umgebung.get("MAIL_TEST_EMPFAENGER") or ""
+    if test_empfaenger and not EMAIL.match(test_empfaenger):
+        raise Fehler("MAIL_TEST_EMPFAENGER ist keine einzelne E-Mail-Adresse")
+    aus["SPONSORPLATZ_MAIL_LIVE"] = live
+    aus["SPONSORPLATZ_MAIL_TEST_EMPFAENGER"] = test_empfaenger
     return aus
 
 
