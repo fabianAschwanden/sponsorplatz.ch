@@ -2,7 +2,7 @@
 
 Wie die Plattform auf der VPS läuft, wie sie dorthin kommt und was bei einer Störung zu tun ist. Anforderungen dazu: Spec 01, Requirements 3 bis 9.
 
-Stand: vor dem ersten Deploy. Abschnitte mit dem Vermerk «noch offen» beschreiben den geplanten Weg, nicht einen erprobten.
+Stand 25.12.2026: Die Plattform läuft seit dem 28.11.2026 hinter dem Vorschau-Schutz mit Demodaten. Deploy und Rollback sind erprobt. Abschnitte mit dem Vermerk «noch offen» beschreiben den geplanten Weg, nicht einen erprobten; offen ist vor allem die Sicherung ausserhalb des Servers (Spec 01, Aufgabe 1.11).
 
 ## Aufbau
 
@@ -34,13 +34,23 @@ Der Lauf ist rot, wenn eine Prüfung scheitert. Was die Meldung bedeutet:
 | «hat nicht die erwartete Form» | ein Secret ist zu kurz oder enthält unerlaubte Zeichen | Secret neu setzen |
 | «abgelehnt … Compose-Policy» | Der Server lehnt `compose.yml` ab; auf dem Server ist nichts geändert | `compose.yml` anpassen, nie die Policy |
 | «/livez liefert … nicht 200» | Die Anwendung startet nicht | der Workflow hat schon zurückgerollt; Ursache im Log der Anwendung suchen (Zugang zum Server) |
-| «App N ist nicht gesund» | Eine andere App der VPS antwortet nicht | kein weiterer Deploy, die VPS prüfen |
+| «App N ist nicht gesund» | Eine andere App der VPS antwortete vor dem Deploy nicht innerhalb von 15 Sekunden; auf dem Server ist nichts geändert | einmal nach zwei Minuten wiederholen (`gh run rerun <id>`). Scheitert es erneut: kein weiterer Deploy, die VPS prüfen |
 
 ## Rollback
 
 Der Workflow rollt selbst zurück, wenn nach dem Umschalten eine Prüfung scheitert.
 
 **Ein Rollback setzt die Images zurück, nicht die Datenbank.** Darum gilt für jede Migration: nur additiv. Eine Spalte kommt in einem Deploy dazu; die alte fällt frühestens im nächsten weg, wenn kein Rollback mehr auf sie angewiesen ist. Ein Upgrade von PostgreSQL läuft als eigener Deploy nach einer frischen Sicherung.
+
+Von Hand zurückrollen, etwa wenn ein Fehler erst nach dem Deploy auffällt:
+
+```sh
+gh workflow run infomaniak-rollback.yml --ref main
+gh run watch
+```
+Der Workflow «Infomaniak Rollback» setzt alle Dienste auf die Images des vorherigen Deploys zurück und prüft danach von aussen wie der Deploy (erprobt am 28.11.2026, Aufgabe 1.10). Zurück auf den aktuellen Stand kommt man mit einem neuen Deploy. Deploy und Rollback laufen nie gleichzeitig.
+
+Welcher Stand läuft, zeigt der Kopf `X-App-Version` (kurzer Commit) der Antwort von `/livez`.
 
 Beim allerersten Deploy gibt es keinen Vorgänger und damit keinen Rollback.
 
@@ -63,6 +73,8 @@ Der Workflow prüft die Form jedes Werts, bevor er etwas an den Server schickt (
 | Variable | `PREVIEW_USER` | Benutzer der Vorschau |
 | Variable | `SPONSORPLATZ_ADMIN_EMAIL` | optional: erster Verwaltungszugang |
 | Variable | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` | optional: ohne sie bleibt der Mailversand aus |
+| Variable | `MAIL_LIVE` | `false` (Standard) oder `true`; siehe «Mailversand» |
+| Variable | `MAIL_TEST_EMPFAENGER` | optional: eine Adresse, an die Mails gehen, solange `MAIL_LIVE` aus ist |
 | Variable | `INFOMANIAK_ANDERE_APPS_HEALTH` | optional: Prüfadressen der anderen Apps, durch Leerzeichen getrennt |
 | Secret | `INFOMANIAK_SSH_KEY` | Deploy-Key der App |
 | Secret | `DB_PASSWORD` | 24 bis 128 Zeichen aus Buchstaben, Ziffern, Unterstrich, Punkt und Bindestrich |
@@ -84,7 +96,24 @@ Der Workflow prüft die Form jedes Werts, bevor er etwas an den Server schickt (
 
 - Die Anwendung schreibt jede Nacht um 02:00 einen Dump nach `/daten/sicherung/` und behält drei Tage.
 - Die zentrale Sicherung holt das Volume `daten` täglich ab und legt es verschlüsselt ab. **Noch offen:** Der Sicherungszugang der VPS gibt heute nur Apps mit genau einem Volume heraus; diese App hat zwei. Bis das im Infra-Repo entschieden und ausgerollt ist, verlässt kein Dump den Server.
-- Ein fehlgeschlagener Dump steht nur im Log der Anwendung. **Noch offen:** Meldung, wenn der jüngste Dump älter als 26 Stunden ist.
+- Ist der jüngste Dump älter als 26 Stunden, meldet die Überwachung das (siehe «Überwachung»).
+
+## Überwachung
+Eingerichtet mit Aufgabe 1.12; die Regeln liegen ausserhalb dieses Repos bei der Überwachung der VPS.
+
+| Was | Wie | Meldung |
+| --- | --- | --- |
+| Container laufen | Überwachung der Container auf der VPS | Alarm, wenn ein Dienst der App nicht läuft |
+| Seite von aussen erreichbar | externe Prüfung von `/livez` alle 5 Minuten | Mail und Push nach 10 Minuten ohne Antwort |
+| Sicherung | Alter des jüngsten Dumps in `/daten/sicherung/` | Alarm über 26 Stunden |
+
+Bei einer Meldung: zuerst `curl -sI https://sponsorplatz.apps.urinet.ch/livez` (200 und `X-App-Version`). Antwortet die Seite nicht und lief kurz vorher ein Deploy, zurückrollen; sonst die VPS prüfen.
+
+## Mailversand
+- Ohne `SMTP_HOST` verschickt die Plattform keine Mails.
+- Mit `SMTP_HOST` und `MAIL_LIVE=false` (Standard) gehen Mails nur an den Test-Empfänger: zuerst den aus den Plattform-Einstellungen der Verwaltung, sonst `MAIL_TEST_EMPFAENGER`. Ist keiner gesetzt, wird die Mail übersprungen und nur im Log vermerkt.
+- `MAIL_LIVE=true` schickt Mails an die echten Empfänger. Der Deploy lehnt das ab ohne `SMTP_HOST` und zusammen mit dem Profil `demo`, weil sonst Mails an die Adressen der Demo-Konten gingen. Einschalten erst nach dem Entfernen der Demodaten (Spec 06, Aufgabe 6.4).
+- Die Anwendung meldet beim Start im Log, ob der Live-Modus an ist.
 
 ## Wiederherstellung
 
@@ -105,4 +134,4 @@ Ein Dump passt zu dem Stand der Anwendung, der ihn geschrieben hat, und zu jedem
 
 - `SITE_MODE=vorschau` (Standard): Die Seite verlangt den Vorschau-Zugang, Suchmaschinen sehen `noindex`. Der Deploy prüft beides.
 - Das Profil `demo` legt Konten mit bekannten Passwörtern an, darunter eine Plattform-Verwaltung. Es darf nur hinter dem Vorschau-Schutz laufen. Der Deploy bricht ab, wenn `SITE_MODE=oeffentlich` und `demo` zusammenkommen.
-- Vor dem Öffentlichschalten: Profil `demo` aus, Datenbank ohne Demo-Konten, Verwaltungszugang aus `ADMIN_PASSWORD` (Spec 06).
+- Vor dem Öffentlichschalten: Profil `demo` aus, Datenbank ohne Demo-Konten, Verwaltungszugang aus `ADMIN_PASSWORD`, danach `MAIL_LIVE=true` (Spec 06).
