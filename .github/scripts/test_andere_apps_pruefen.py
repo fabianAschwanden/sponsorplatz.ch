@@ -13,10 +13,14 @@ SKRIPT = os.path.join(os.path.dirname(__file__), "andere_apps_pruefen.sh")
 class Antwort(http.server.BaseHTTPRequestHandler):
     aufrufe = 0
     ausfaelle = 0  # so viele erste Anfragen bekommen 503
+    gesperrt = False  # True: immer 403 wie hinter der Länder-Sperre
 
     def do_GET(self):
         Antwort.aufrufe += 1
-        self.send_response(503 if Antwort.aufrufe <= Antwort.ausfaelle else 200)
+        if Antwort.gesperrt:
+            self.send_response(403)
+        else:
+            self.send_response(503 if Antwort.aufrufe <= Antwort.ausfaelle else 200)
         self.end_headers()
 
     def log_message(self, *args):
@@ -44,6 +48,7 @@ class AndereAppsTest(unittest.TestCase):
     def setUp(self):
         Antwort.aufrufe = 0
         Antwort.ausfaelle = 0
+        Antwort.gesperrt = False
 
     def pruefe(self, adressen, *argumente):
         env = dict(os.environ, ANDERE_APPS=" ".join(adressen), ANDERE_APPS_PAUSE="0")
@@ -68,6 +73,19 @@ class AndereAppsTest(unittest.TestCase):
         self.assertIn("::error::App 2 ist nach dem Deploy nicht gesund", lauf.stdout)
         self.assertIn("Versuch 3 von 3", lauf.stdout)
         self.assertNotIn("127.0.0.1", lauf.stdout + lauf.stderr)
+
+    def test_gesperrte_app_gilt_nicht_als_krank(self):
+        Antwort.gesperrt = True
+        lauf = self.pruefe([self.gut])
+        self.assertEqual(0, lauf.returncode, lauf.stdout)
+        self.assertIn("App 1 gesperrt (HTTP 403", lauf.stdout)
+        self.assertEqual(1, Antwort.aufrufe)
+
+    def test_dauerhafter_serverfehler_scheitert(self):
+        Antwort.ausfaelle = 99
+        lauf = self.pruefe([self.gut])
+        self.assertEqual(1, lauf.returncode)
+        self.assertIn("HTTP 503", lauf.stdout)
 
     def test_ohne_adressen_nichts_zu_pruefen(self):
         self.assertEqual(0, self.pruefe([]).returncode)
