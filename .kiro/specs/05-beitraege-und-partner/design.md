@@ -14,11 +14,13 @@ Schaufenster ist eine weitere öffentliche Seite.
 
 ### Beiträge
 Titel, Text, Datum, ein Foto aus der Medienablage. Der Verein stellt Beiträge ein, die Agentur ebenfalls; jeder
-ändert nur seine eigenen. Die Vorteilsseite zeigt die neuesten drei.
+ändert nur seine eigenen. Beiträge erscheinen ohne Freigabe der Gegenseite (Entscheid Fabian, 25.12.2026). Die
+Vorteilsseite zeigt die neuesten drei.
 
 ### Partnerbetriebe
-Name, Ort, Art des Vorteils, optional ein Link. Ein Partnerbetrieb kann eine Organisation der Plattform sein
-(lokaler Partner) oder nur ein Eintrag. Die Plattform übermittelt den Betrieben nichts über Mitglieder.
+Name, Ort, Art des Vorteils, optional ein Link. Partnerbetriebe werden von Hand erfasst (Entscheid Fabian,
+25.12.2026). Ein Partnerbetrieb kann eine Organisation der Plattform sein (lokaler Partner) oder nur ein
+Eintrag. Die Plattform übermittelt den Betrieben nichts über Mitglieder.
 
 ### Gemeinsames Paket
 Ein Engagement bekommt Beteiligungen: je Sponsor eine Zeile mit eigenen Gegenleistungen. Die Zugehörigkeit der
@@ -44,7 +46,3 @@ ein Betrag.
 ## Testing Strategy
 Cucumber mit `@spec-05`, gegen PostgreSQL. Für Requirement 2.2 je Szenario zwei beteiligte Sponsoren. Für
 Requirement 1.3 prüft ein Szenario, dass die Seite keinen Betrag enthält.
-
-## Open Points
-- Ob die Agentur Beiträge des Vereins freigeben muss, bevor sie erscheinen.
-- Ob Partnerbetriebe aus Programmen einer Marke von Hand oder aus einer Liste kommen.
