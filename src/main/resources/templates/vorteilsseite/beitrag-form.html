@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="de-CH" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:if="${vorteilsseiteBeitragForm.beitragId == null}"
+           th:text="#{vorteilsseite.beitrag.pflege.neu}">Beitrag erstellen</title>
+    <title th:unless="${vorteilsseiteBeitragForm.beitragId == null}"
+           th:text="#{vorteilsseite.beitrag.pflege.bearbeiten}">Beitrag bearbeiten</title>
+    <th:block th:replace="~{fragments/styles :: styles}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/vorteilsseite-pflege.css}">
+</head>
+<body class="app-body">
+<div class="app-layout projekt-detail-layout">
+    <aside th:replace="~{fragments/sidebar :: app-sidebar('organisationen', null)}"></aside>
+    <main class="app-main">
+        <header class="app-page-head">
+            <h1 th:if="${vorteilsseiteBeitragForm.beitragId == null}"
+                th:text="#{vorteilsseite.beitrag.pflege.neu}">Beitrag erstellen</h1>
+            <h1 th:unless="${vorteilsseiteBeitragForm.beitragId == null}"
+                th:text="#{vorteilsseite.beitrag.pflege.bearbeiten}">Beitrag bearbeiten</h1>
+            <p th:text="${vorteilsseitePflege.vereinName}">Verein</p>
+        </header>
+
+        <form th:action="@{/organisationen/{slug}/vorteilsseite/{kurzlink}/beitraege(
+                slug=${organisationsSlug},kurzlink=${vorteilsseitePflege.kurzlink})}"
+              method="post" enctype="multipart/form-data" class="app-form"
+              th:object="${vorteilsseiteBeitragForm}">
+            <input type="hidden" th:field="*{beitragId}">
+            <div class="app-alert app-alert-error" role="alert" tabindex="-1"
+                 aria-labelledby="beitrag-fehler-titel" th:if="${#fields.hasAnyErrors()}">
+                <p id="beitrag-fehler-titel" th:text="#{vorteilsseite.beitrag.fehlerTitel}">
+                    Bitte prüf deine Angaben.
+                </p>
+                <ul>
+                    <li th:each="fehler : ${#fields.allErrors()}" th:text="${fehler}">Angabe fehlt.</li>
+                </ul>
+            </div>
+
+            <label for="beitrag-titel" th:text="#{vorteilsseite.beitrag.feld.titel}">Titel</label>
+            <input id="beitrag-titel" th:field="*{titel}" maxlength="120" required>
+            <p class="app-field-error" th:if="${#fields.hasErrors('titel')}" th:errors="*{titel}"></p>
+
+            <label for="beitrag-text" th:text="#{vorteilsseite.beitrag.feld.text}">Text</label>
+            <textarea id="beitrag-text" th:field="*{text}" maxlength="1500" rows="6" required></textarea>
+            <p class="app-field-error" th:if="${#fields.hasErrors('text')}" th:errors="*{text}"></p>
+
+            <label for="beitrag-datum" th:text="#{vorteilsseite.beitrag.feld.datum}">Datum</label>
+            <input id="beitrag-datum" type="date" th:field="*{datum}" required>
+
+            <label for="beitrag-foto" th:text="#{vorteilsseite.beitrag.feld.fotoAuswahl}">
+                Foto aus der Medienablage
+            </label>
+            <select id="beitrag-foto" th:field="*{fotoId}">
+                <option value="" th:text="#{vorteilsseite.beitrag.feld.keinFoto}">Kein Foto</option>
+                <option th:each="foto : ${vorteilsseiteBeitragPflege.fotos}"
+                        th:value="${foto.id}" th:text="${foto.dateiname}">foto.jpg</option>
+            </select>
+
+            <label for="beitrag-foto-datei" th:text="#{vorteilsseite.beitrag.feld.fotoUpload}">
+                Foto hochladen
+            </label>
+            <input id="beitrag-foto-datei" type="file" th:field="*{fotoDatei}"
+                   accept="image/jpeg,image/png,image/webp,image/svg+xml">
+            <p class="app-help" th:text="#{vorteilsseite.beitrag.feld.fotoUploadHinweis}">
+                Bilder bis 5 MB; zugelassene Typen wie in der Medienablage.
+            </p>
+
+            <label for="beitrag-foto-alt" th:text="#{vorteilsseite.beitrag.feld.fotoAlt}">
+                Alternativtext für das Foto
+            </label>
+            <input id="beitrag-foto-alt" th:field="*{fotoAlternativtext}" maxlength="500">
+            <p class="app-field-error" th:if="${#fields.hasErrors('fotoAlternativtext')}"
+               th:errors="*{fotoAlternativtext}"></p>
+
+            <button type="submit" class="app-btn" th:text="#{allgemein.speichern}">Speichern</button>
+            <a class="app-btn app-btn-secondary"
+               th:href="@{/organisationen/{slug}/vorteilsseite/{kurzlink}/pflege(
+                    slug=${organisationsSlug},kurzlink=${vorteilsseitePflege.kurzlink})}"
+               th:text="#{vorteilsseite.beitrag.pflege.abbrechen}">Abbrechen</a>
+        </form>
+    </main>
+</div>
+</body>
+</html>

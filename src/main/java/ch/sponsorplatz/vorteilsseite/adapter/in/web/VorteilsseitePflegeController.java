@@ -2,8 +2,12 @@ package ch.sponsorplatz.vorteilsseite.adapter.in.web;
 
 import ch.sponsorplatz.benutzer.AppUserService;
 import ch.sponsorplatz.shared.config.ModelAttributeNames;
+import ch.sponsorplatz.vorteilsseite.application.BeitragEingabe;
+import ch.sponsorplatz.vorteilsseite.application.BeitragFotoUpload;
+import ch.sponsorplatz.vorteilsseite.application.BeitragPflegeView;
 import ch.sponsorplatz.vorteilsseite.application.VorteilPflegeView;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBereichView;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeitragService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteNichtGefundenException;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseitePflegeView;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteService;
@@ -30,7 +34,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.UUID;
 
@@ -40,17 +46,21 @@ public class VorteilsseitePflegeController {
     private static final String VORLAGE_UEBERSICHT = "vorteilsseite/verwaltung";
     private static final String VORLAGE_PFLEGE = "vorteilsseite/pflege";
     private static final String VORLAGE_VORTEIL = "vorteilsseite/vorteil-form";
+    private static final String VORLAGE_BEITRAG = "vorteilsseite/beitrag-form";
     private static final String VORLAGE_TEILEN_KIT = "vorteilsseite/teilen-kit";
 
     private final VorteilsseiteService anwendung;
+    private final VorteilsseiteBeitragService beitragsanwendung;
     private final AppUserService benutzer;
     private final MessageSource nachrichten;
 
     public VorteilsseitePflegeController(
             VorteilsseiteService anwendung,
+            VorteilsseiteBeitragService beitragsanwendung,
             AppUserService benutzer,
             MessageSource nachrichten) {
         this.anwendung = anwendung;
+        this.beitragsanwendung = beitragsanwendung;
         this.benutzer = benutzer;
         this.nachrichten = nachrichten;
     }
@@ -88,6 +98,7 @@ public class VorteilsseitePflegeController {
             @PathVariable String slug, @PathVariable String kurzlink, Model model) {
         model.addAttribute(ModelAttributeNames.VORTEILSSEITE_PFLEGE_VIEW, anwendung.pflege(slug, kurzlink));
         model.addAttribute(ModelAttributeNames.ORGANISATIONS_SLUG, slug);
+        ladeBeitragPflegeModel(slug, kurzlink, model);
         model.addAttribute(ModelAttributeNames.VORTEILSSEITE_EINSTELLUNGEN_FORM, einstellungen(slug, kurzlink));
         if (!model.containsAttribute(ModelAttributeNames.VORTEIL_FORM)) {
             model.addAttribute(ModelAttributeNames.VORTEIL_FORM, new VorteilForm());
@@ -95,6 +106,73 @@ public class VorteilsseitePflegeController {
         model.addAttribute(ModelAttributeNames.VORTEIL_ARTEN, Arrays.asList(VorteilArt.values()));
         model.addAttribute(ModelAttributeNames.VORTEIL_ZIELGRUPPEN, Arrays.asList(VorteilZielgruppe.values()));
         return VORLAGE_PFLEGE;
+    }
+
+    @GetMapping("/organisationen/{slug}/vorteilsseite/{kurzlink}/beitrag")
+    public String neuerBeitrag(
+            @PathVariable String slug, @PathVariable String kurzlink, Model model) {
+        model.addAttribute(ModelAttributeNames.VORTEILSSEITE_PFLEGE_VIEW, anwendung.pflege(slug, kurzlink));
+        ladeBeitragPflegeModel(slug, kurzlink, model);
+        model.addAttribute(ModelAttributeNames.VORTEILSSEITE_BEITRAG_FORM, neuerBeitragForm());
+        model.addAttribute(ModelAttributeNames.ORGANISATIONS_SLUG, slug);
+        return VORLAGE_BEITRAG;
+    }
+
+    @GetMapping("/organisationen/{slug}/vorteilsseite/{kurzlink}/beitrag/{beitragId}")
+    public String bearbeiteBeitrag(
+            @PathVariable String slug,
+            @PathVariable String kurzlink,
+            @PathVariable UUID beitragId,
+            Model model) {
+        BeitragPflegeView beitrag = beitragsanwendung.findeZumBearbeiten(slug, kurzlink, beitragId)
+                .orElseThrow(VorteilsseiteNichtGefundenException::new);
+        model.addAttribute(ModelAttributeNames.VORTEILSSEITE_PFLEGE_VIEW, anwendung.pflege(slug, kurzlink));
+        ladeBeitragPflegeModel(slug, kurzlink, model);
+        model.addAttribute(ModelAttributeNames.VORTEILSSEITE_BEITRAG_ID, beitragId);
+        model.addAttribute(ModelAttributeNames.VORTEILSSEITE_BEITRAG_FORM, formular(beitrag));
+        model.addAttribute(ModelAttributeNames.ORGANISATIONS_SLUG, slug);
+        return VORLAGE_BEITRAG;
+    }
+
+    @PostMapping("/organisationen/{slug}/vorteilsseite/{kurzlink}/beitraege")
+    public String legeBeitragAn(
+            @PathVariable String slug,
+            @PathVariable String kurzlink,
+            @Valid @ModelAttribute(ModelAttributeNames.VORTEILSSEITE_BEITRAG_FORM)
+                    VorteilsseiteBeitragForm form,
+            BindingResult binding,
+            Model model,
+            RedirectAttributes redirect) throws IOException {
+        pruefeFotoFormular(form, binding);
+        if (binding.hasErrors()) {
+            if (form.getBeitragId() != null) {
+                model.addAttribute(
+                        ModelAttributeNames.VORTEILSSEITE_PFLEGE_VIEW, anwendung.pflege(slug, kurzlink));
+                ladeBeitragPflegeModel(slug, kurzlink, model);
+                model.addAttribute(ModelAttributeNames.VORTEILSSEITE_BEITRAG_ID, form.getBeitragId());
+                model.addAttribute(ModelAttributeNames.ORGANISATIONS_SLUG, slug);
+                return VORLAGE_BEITRAG;
+            }
+            ladePflegeModel(slug, kurzlink, model);
+            return VORLAGE_PFLEGE;
+        }
+        boolean aktualisiere = form.getBeitragId() != null;
+        beitragsanwendung.speichere(slug, kurzlink, form.getBeitragId(), daten(form), upload(form));
+        erfolgsmeldung(redirect, aktualisiere
+                ? "vorteilsseite.beitrag.gespeichert"
+                : "vorteilsseite.beitrag.angelegt");
+        return redirect(slug, kurzlink);
+    }
+
+    @PostMapping("/organisationen/{slug}/vorteilsseite/{kurzlink}/beitrag/{beitragId}/entfernen")
+    public String entferneBeitrag(
+            @PathVariable String slug,
+            @PathVariable String kurzlink,
+            @PathVariable UUID beitragId,
+            RedirectAttributes redirect) {
+        beitragsanwendung.entferne(slug, kurzlink, beitragId);
+        erfolgsmeldung(redirect, "vorteilsseite.beitrag.entfernt");
+        return redirect(slug, kurzlink);
     }
 
     @GetMapping("/organisationen/{slug}/vorteilsseite/{kurzlink}/teilen")
@@ -271,9 +349,67 @@ public class VorteilsseitePflegeController {
         pruefePartner(seite);
         model.addAttribute(ModelAttributeNames.VORTEILSSEITE_PFLEGE_VIEW, seite);
         model.addAttribute(ModelAttributeNames.ORGANISATIONS_SLUG, slug);
+        ladeBeitragPflegeModel(slug, kurzlink, model);
         model.addAttribute(ModelAttributeNames.VORTEILSSEITE_EINSTELLUNGEN_FORM, einstellungen(slug, kurzlink));
         model.addAttribute(ModelAttributeNames.VORTEIL_ARTEN, Arrays.asList(VorteilArt.values()));
         model.addAttribute(ModelAttributeNames.VORTEIL_ZIELGRUPPEN, Arrays.asList(VorteilZielgruppe.values()));
+    }
+
+    private void ladeBeitragPflegeModel(String slug, String kurzlink, Model model) {
+        model.addAttribute(
+                ModelAttributeNames.VORTEILSSEITE_BEITRAG_PFLEGE,
+                beitragsanwendung.pflege(slug, kurzlink));
+        if (!model.containsAttribute(ModelAttributeNames.VORTEILSSEITE_BEITRAG_FORM)) {
+            model.addAttribute(ModelAttributeNames.VORTEILSSEITE_BEITRAG_FORM, neuerBeitragForm());
+        }
+    }
+
+    private VorteilsseiteBeitragForm neuerBeitragForm() {
+        VorteilsseiteBeitragForm form = new VorteilsseiteBeitragForm();
+        form.setDatum(beitragsanwendung.heute());
+        return form;
+    }
+
+    private static VorteilsseiteBeitragForm formular(BeitragPflegeView view) {
+        VorteilsseiteBeitragForm form = new VorteilsseiteBeitragForm();
+        form.setTitel(view.titel());
+        form.setText(view.text());
+        form.setDatum(view.datum());
+        form.setFotoId(view.fotoId());
+        form.setFotoAlternativtext(view.fotoAlternativtext());
+        form.setBeitragId(view.id());
+        return form;
+    }
+
+    private static BeitragEingabe daten(VorteilsseiteBeitragForm form) {
+        String alternativtext = form.getFotoId() == null
+                && (form.getFotoDatei() == null || form.getFotoDatei().isEmpty())
+                ? null
+                : form.getFotoAlternativtext();
+        return new BeitragEingabe(
+                form.getTitel(), form.getText(), form.getDatum(), form.getFotoId(), alternativtext);
+    }
+
+    private static BeitragFotoUpload upload(VorteilsseiteBeitragForm form) throws IOException {
+        MultipartFile datei = form.getFotoDatei();
+        if (datei == null || datei.isEmpty()) {
+            return null;
+        }
+        String dateiname = datei.getOriginalFilename() == null ? "beitrag-foto" : datei.getOriginalFilename();
+        return new BeitragFotoUpload(dateiname, datei.getContentType(), datei.getBytes());
+    }
+
+    private static void pruefeFotoFormular(VorteilsseiteBeitragForm form, BindingResult binding) {
+        MultipartFile datei = form.getFotoDatei();
+        boolean dateiVorhanden = datei != null && !datei.isEmpty();
+        boolean fotoVorhanden = dateiVorhanden || form.getFotoId() != null;
+        if (dateiVorhanden && form.getFotoId() != null) {
+            binding.rejectValue("fotoId", "vorteilsseite.beitrag.foto.auswahl");
+        }
+        if (fotoVorhanden && (form.getFotoAlternativtext() == null
+                || form.getFotoAlternativtext().isBlank())) {
+            binding.rejectValue("fotoAlternativtext", "vorteilsseite.beitrag.foto.alt.pflicht");
+        }
     }
 
     private UUID benutzerId(Authentication authentication) {

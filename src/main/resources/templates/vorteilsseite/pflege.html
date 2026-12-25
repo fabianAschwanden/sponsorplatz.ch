@@ -110,6 +110,49 @@
             </form>
         </section>
 
+        <section class="app-card" aria-labelledby="beitraege-titel">
+            <h2 id="beitraege-titel" th:text="#{vorteilsseite.beitrag.pflege.titel}">Beiträge</h2>
+            <p class="app-help" th:text="#{vorteilsseite.beitrag.pflege.hinweis}">
+                Eure Beiträge erscheinen ohne Freigabe auf der Vorteilsseite.
+            </p>
+            <p th:if="${#lists.isEmpty(vorteilsseiteBeitragPflege.beitraege)}"
+               th:text="#{vorteilsseite.beitrag.pflege.keine}">Noch keine Beiträge.</p>
+            <article class="vorteilsseite-beitrag-pflege"
+                     th:each="beitrag : ${vorteilsseiteBeitragPflege.beitraege}">
+                <p>
+                    <strong th:text="${beitrag.absenderName}">Absender</strong>
+                    <span th:if="${beitrag.eigenerBeitrag}"
+                          th:text="#{vorteilsseite.beitrag.pflege.eigen}">Euer Beitrag</span>
+                </p>
+                <h3 th:text="${beitrag.titel}">Beitragstitel</h3>
+                <time th:datetime="${#temporals.format(beitrag.datum, 'yyyy-MM-dd')}"
+                      th:text="${#temporals.format(beitrag.datum, 'dd.MM.yyyy')}">26.12.2026</time>
+                <p class="vorteilsseite-beitrag-text" th:text="${beitrag.text}">
+                    Beitragstext mit Zeilenumbrüchen.
+                </p>
+                <img th:if="${beitrag.fotoUrl != null}" th:src="${beitrag.fotoUrl}"
+                     th:alt="${beitrag.fotoAlternativtext}" loading="lazy">
+                <div th:if="${beitrag.eigenerBeitrag}" class="vorteilsseite-aktionen">
+                    <a class="app-btn app-btn-secondary"
+                       th:href="@{/organisationen/{slug}/vorteilsseite/{kurzlink}/beitrag/{id}(
+                            slug=${organisationsSlug},kurzlink=${vorteilsseitePflege.kurzlink},id=${beitrag.id})}"
+                       th:text="#{vorteilsseite.beitrag.pflege.bearbeiten}">Bearbeiten</a>
+                    <form th:action="@{/organisationen/{slug}/vorteilsseite/{kurzlink}/beitrag/{id}/entfernen(
+                            slug=${organisationsSlug},kurzlink=${vorteilsseitePflege.kurzlink},id=${beitrag.id})}"
+                          method="post">
+                        <button type="submit" class="app-btn app-btn-danger"
+                                th:text="#{vorteilsseite.beitrag.pflege.entfernen}">Löschen</button>
+                    </form>
+                </div>
+            </article>
+            <p>
+                <a class="app-btn"
+                   th:href="@{/organisationen/{slug}/vorteilsseite/{kurzlink}/beitrag(
+                    slug=${organisationsSlug},kurzlink=${vorteilsseitePflege.kurzlink})}"
+                   th:text="#{vorteilsseite.beitrag.pflege.neu}">Beitrag erstellen</a>
+            </p>
+        </section>
+
         <section class="app-card">
             <h2 th:text="#{vorteilsseite.pflege.bausteine}">Bausteine</h2>
             <p class="app-help" th:text="#{vorteilsseite.pflege.konditionenHinweis}">

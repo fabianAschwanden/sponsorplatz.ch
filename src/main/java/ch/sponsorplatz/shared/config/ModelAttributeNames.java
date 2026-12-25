@@ -29,6 +29,10 @@ public final class ModelAttributeNames {
     public static final String VORTEILSSEITE_BEREICH = "vorteilsseiteBereich";
     public static final String VORTEILSSEITE_ANLEGEN_FORM = "vorteilsseiteAnlegenForm";
     public static final String VORTEILSSEITE_PFLEGE_VIEW = "vorteilsseitePflege";
+    public static final String VORTEILSSEITE_BEITRAG_PFLEGE = "vorteilsseiteBeitragPflege";
+    public static final String VORTEILSSEITE_BEITRAG_FORM = "vorteilsseiteBeitragForm";
+    public static final String VORTEILSSEITE_BEITRAG_ID = "vorteilsseiteBeitragId";
+    public static final String VORTEILSSEITE_BEITRAEGE = "beitraege";
     public static final String VORTEILSSEITE_TEILEN_KIT = "vorteilsseiteTeilenKit";
     public static final String VORTEILSSEITE_REICHWEITE = "vorteilsseiteReichweite";
     public static final String VORTEILSSEITE_EINSTELLUNGEN_FORM = "vorteilsseiteEinstellungenForm";

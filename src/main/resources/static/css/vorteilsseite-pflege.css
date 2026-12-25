@@ -7,6 +7,18 @@
     flex-wrap: wrap;
 }
 
+.vorteilsseite-beitrag-pflege {
+    display: grid;
+    gap: .6rem;
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--dash-border, #ddd);
+}
+
+.vorteilsseite-beitrag-pflege img {
+    max-width: min(100%, 32rem);
+    height: auto;
+}
+
 .vorteilsseite-listeneintrag h2,
 .vorteilsseite-baustein p {
     margin-top: 0;
