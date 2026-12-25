@@ -30,11 +30,11 @@ class HexagonRegelnTest {
     /** Neue Fachbereiche ohne Bestand: Jede Klasse liegt in einer der drei Schichten. */
     static final List<String> NEU = List.of("ch.sponsorplatz.pilotanfrage", "ch.sponsorplatz.region",
             "ch.sponsorplatz.gegenleistung", "ch.sponsorplatz.sponsorart", "ch.sponsorplatz.vorteilsseite",
-            "ch.sponsorplatz.lead");
+            "ch.sponsorplatz.lead", "ch.sponsorplatz.anlass");
     /** Dazu das Paket des Bestands, in dem nur die Unterpakete hexagonal sind. */
     static final List<String> HEXAGONAL = List.of("ch.sponsorplatz.pilotanfrage", "ch.sponsorplatz.region",
             "ch.sponsorplatz.gegenleistung", "ch.sponsorplatz.sponsorart", "ch.sponsorplatz.vorteilsseite",
-            "ch.sponsorplatz.lead", "ch.sponsorplatz.engagement");
+            "ch.sponsorplatz.lead", "ch.sponsorplatz.anlass", "ch.sponsorplatz.engagement");
 
     private static final HexagonRegeln REGELN = new HexagonRegeln(HEXAGONAL);
 

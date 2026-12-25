@@ -14,7 +14,8 @@ Bestands.
 | --- | --- | --- |
 | `lead` | neu, hexagonal | Kontakt anlegen (nur mit Einwilligung), Liste und Status für die besitzende Organisation, Widerruf, Zählungen für Dritte |
 | `vorteilsseite` | Spec 02, erweitert | Zählung der Reichweite, Teilen ohne Angaben zur Person |
-| `projekt` | Bestand, angepasst | Anlass öffentlich schaltbar, Angebote am Stand, QR-Code |
+| `anlass` | neu, hexagonal | Anlass veröffentlichen, öffentliche Seite, Wettbewerb, QR-Code; Kontaktübergabe über den Lead-Port |
+| `projekt` | Bestand, angepasst | `Event` und `EventRepository` liefern die Anlassdaten und speichern die zusätzlichen Anlassfelder |
 | `engagement` | Spec 03, erweitert | Betrag und Laufzeit als Quelle der Kette und der Erinnerung |
 | `dashboard`, `anfrage` | Bestand, angepasst | Cockpit des Sponsors, Sammelansichten über die Hierarchie |
 
@@ -51,6 +52,11 @@ einmal geht.
 ### Anlass-Seite
 Öffentliche Seite je Anlass mit kurzem Link und QR-Code. Die Teilnahme am Wettbewerb braucht keine Angaben. Wer
 seinen Kontakt hinterlässt, tut das über dasselbe Formular und dieselbe Einwilligung wie auf der Vorteilsseite.
+Die neue hexagonale Fachlogik liegt im Paket `anlass`; dessen Persistence-Adapter verwendet das vorhandene
+`EventRepository`, während die Anwendungslogik für Kontakte ausschliesslich den Lead-Port aufruft. Wettbewerbsteilnahmen
+enthalten nur Anlass-ID, Losnummer und Erstellungszeit. Öffentliche Formulare verwenden einmalige, kurzlebige
+Formular-Token statt Session-CSRF, damit die Seite weder Cookie noch Session benötigt; die vorhandene Drosselung
+erhält die Client-Adresse nur zur kurzlebigen Prüfung.
 
 ### Reichweite
 Ein Zähler je Vorteilsseite, Tag und Art (Aufruf, Aufruf über QR-Code, Beratungsanfrage). Der QR-Code trägt einen
@@ -75,6 +81,7 @@ Zusatz in der Adresse, der nur die Herkunft «QR» kennzeichnet. Gespeichert wir
 | Kontakt, Einwilligung, Widerruf, Zugehörigkeit | Cucumber mit `@spec-04`, gegen PostgreSQL; je Szenario zwei Organisationen |
 | Kette und Sammelansichten | Cucumber mit festen Zahlen |
 | Reichweite ohne Personenbezug | Szenario prüft, dass weder Cookie noch Kennung entsteht; JUnit über das Tabellenschema |
+| Anlass-Seite, QR-Code und Wettbewerb | Cucumber `@req-5.1`–`@req-5.3`, PostgreSQL-Integration für Persistenz und Cookie-Verhalten, axe für öffentliche und Verwaltungsseiten |
 | Erinnerung | Cucumber mit gestellter Uhr |
 
 ## Open Points

@@ -140,6 +140,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/vereine/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/v/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/v/*/beratung").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/a/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/a/*/teilnahme", "/a/*/kontakt").permitAll()
                         .requestMatchers("/kunde", "/kunde/", "/css/vorteilsseite.css", "/js/vorteilsseite.js").permitAll()
                         .requestMatchers("/", "/sponsoren", "/css/**", "/fonts/**", "/images/**", "/js/**", "/favicon.ico", "/sitemap.xml").permitAll()
                         .requestMatchers("/plz/**").permitAll()
@@ -210,7 +212,8 @@ public class SecurityConfig {
                 })
                 .sessionManagement(session -> session.maximumSessions(-1).sessionRegistry(sessionRegistry))
                 .csrf(csrf -> csrf
-                        .ignoringRequestMatchers("/h2-console/**", "/benachrichtigungen/**", "/payment/webhook/**", "/api/**"))
+                        .ignoringRequestMatchers(
+                                "/h2-console/**", "/benachrichtigungen/**", "/payment/webhook/**", "/api/**", "/a/**"))
                 // Filter-Reihenfolge explizit linear: LoginSperre → RateLimit →
                 // ApiKey → UsernamePassword. So ist Brute-Force gegen den
                 // API-Key über RateLimitFilter abgedeckt.
@@ -261,6 +264,8 @@ public class SecurityConfig {
                         // erfordern jetzt Login — die /kontakt-Seite ist der einzige Anfrage-Funnel.
                         .requestMatchers(HttpMethod.GET, "/vereine/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/v/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/a/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/a/*/teilnahme", "/a/*/kontakt").permitAll()
                         .requestMatchers("/kunde", "/kunde/", "/css/vorteilsseite.css", "/js/vorteilsseite.js").permitAll()
                         .requestMatchers("/", "/sponsoren", "/css/**", "/fonts/**", "/images/**", "/js/**", "/favicon.ico", "/sitemap.xml").permitAll()
                         .requestMatchers("/plz/**").permitAll()
@@ -328,7 +333,7 @@ public class SecurityConfig {
                         .permitAll())
                 .sessionManagement(session -> session.maximumSessions(-1).sessionRegistry(sessionRegistry))
                 .csrf(csrf -> csrf
-                        .ignoringRequestMatchers("/benachrichtigungen/**", "/payment/webhook/**", "/api/**"))
+                        .ignoringRequestMatchers("/benachrichtigungen/**", "/payment/webhook/**", "/api/**", "/a/**"))
                 // Filter-Reihenfolge explizit linear: LoginSperre → RateLimit →
                 // ApiKey → UsernamePassword. So ist Brute-Force gegen den
                 // API-Key über RateLimitFilter abgedeckt.

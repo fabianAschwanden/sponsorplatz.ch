@@ -74,7 +74,7 @@ public class E2EFixtures {
                   audit_log, vorteil, vorteilsseite, formular_drosselung, paket_entwurf,
                   pilot_einladung, pilot_anfrage, lead, einwilligung,
                   nachricht, vertrag, rechnung,
-                  engagement_gegenleistung, engagement, sponsoring_anfrage,
+                  event_teilnahme, event, engagement_gegenleistung, engagement, sponsoring_anfrage,
                   gegenleistung, sponsoring_paket, projekt,
                   einladung, mitgliedschaft,
                   organisation, app_user

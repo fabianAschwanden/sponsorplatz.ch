@@ -1,5 +1,6 @@
 package ch.sponsorplatz.e2e;
 
+import ch.sponsorplatz.anlass.application.AnlassService;
 import ch.sponsorplatz.anfrage.SponsoringAnfrageService;
 import ch.sponsorplatz.benutzer.AppUserRepository;
 import ch.sponsorplatz.engagement.application.EngagementAbfragen;
@@ -156,6 +157,8 @@ class A11ySmokeIT {
     private String vereinsprofilPfad;
     private String vereinsprofilBearbeitenPfad;
     private String anlassPfad;
+    private String anlassSeitePfad;
+    private String anlassSeiteVerwaltungPfad;
     private String anfrageFormPfad;
     private String leadListePfad;
     private UUID a11yLeadId;
@@ -179,6 +182,7 @@ class A11ySmokeIT {
     @Autowired private E2EFixtures fixtures;
     @Autowired private RegionVerwaltung regionen;
     @Autowired private LeadEingangPort leadEingang;
+    @Autowired private AnlassService anlassSeiten;
     @Autowired private JdbcTemplate jdbc;
 
     @Value("${server.port:18086}")
@@ -854,6 +858,17 @@ class A11ySmokeIT {
         }
     }
 
+    @Test
+    @DisplayName("Anlass-Seite und Verwaltung sind auf Handy und Desktop hell und dunkel zugänglich")
+    void anlassSeiteUndVerwaltungDesktopHandyHellUndDunkel() {
+        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            pruefeOeffentlicheSeiteAmDesktop(anlassSeitePfad, farbschema);
+            pruefeOeffentlicheSeiteAmHandy(anlassSeitePfad, farbschema);
+            pruefeAuthSeiteMitFarbschema(anlassSeiteVerwaltungPfad, farbschema);
+            pruefeAuthSeiteAmHandyOhneHorizontalScrollen(anlassSeiteVerwaltungPfad, farbschema);
+        }
+    }
+
     private void erstelleVereinsprofilPfade() {
         String eindeutigkeit = UUID.randomUUID().toString();
         Organisation verein = new Organisation();
@@ -876,10 +891,18 @@ class A11ySmokeIT {
         anlass.setDatum(LocalDate.now().plusDays(20));
         anlass.setOrt("Zürich");
         anlaesse.saveAndFlush(anlass);
+        var dev = benutzer.findByEmail("dev@sponsorplatz.ch").orElseThrow();
+        mitgliedschaften.fuegeHinzu(gespeichert.getId(), dev.getId(), Rolle.ORG_OWNER, null);
+        var seite = anlassSeiten.konfiguriere(
+                gespeichert.getId(), gespeichert.getSlug(), anlass.getId(),
+                true, "Beispielangebote am Stand", null, true);
 
         vereinsprofilPfad = "/vereine/" + gespeichert.getSlug();
         vereinsprofilBearbeitenPfad = "/organisationen/" + gespeichert.getSlug() + "/bearbeiten";
         anlassPfad = "/organisationen/" + gespeichert.getSlug() + "/events";
+        anlassSeitePfad = "/a/" + seite.kurzlink();
+        anlassSeiteVerwaltungPfad = "/organisationen/" + gespeichert.getSlug()
+                + "/events/" + anlass.getId() + "/anlass-seite";
     }
 
     private String erstelleOrganisationsLoeschauftragPfad() {

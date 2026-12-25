@@ -1,0 +1,111 @@
+.anlass-hero {
+  padding-block: clamp(32px, 6vw, 72px);
+  border-bottom: 1px solid var(--line);
+}
+.anlass-hero h1 {
+  max-width: 20ch;
+  margin-bottom: 20px;
+}
+.anlass-daten {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin: 0;
+}
+.anlass-daten div {
+  min-width: min(100%, 12rem);
+}
+.anlass-daten dt {
+  color: var(--muted);
+  font-size: .9rem;
+}
+.anlass-daten dd {
+  margin: 4px 0 0;
+  font-weight: 700;
+}
+.anlass-abschnitt {
+  padding-block: clamp(32px, 5vw, 64px);
+  border-bottom: 1px solid var(--line);
+}
+.anlass-abschnitt h2 {
+  margin-bottom: 16px;
+}
+.anlass-angebote {
+  max-width: 70ch;
+  white-space: pre-line;
+}
+.anlass-form {
+  display: grid;
+  gap: 16px;
+  max-width: 42rem;
+  margin-top: 20px;
+}
+.anlass-form-feld {
+  display: grid;
+  gap: 6px;
+}
+.anlass-form input:not([type="checkbox"]) {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius);
+  color: var(--ink);
+  background: var(--surface);
+}
+.anlass-einwilligung {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.anlass-einwilligung input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin-top: 2px;
+}
+.anlass-button {
+  justify-self: start;
+  min-height: 48px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--on-accent);
+  background: var(--verein);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.anlass-button:focus-visible,
+.anlass-form input:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.anlass-erfolg {
+  max-width: 42rem;
+  padding: 16px;
+  border-left: 4px solid var(--verein);
+  background: var(--surface-2);
+}
+.anlass-erfolg strong {
+  display: block;
+  margin-block: 8px;
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 5vw, 2.5rem);
+  letter-spacing: .08em;
+}
+.anlass-form-fehler {
+  color: var(--danger);
+}
+.anlass-form-fehler ul {
+  padding-inline-start: 1.25rem;
+}
+@media (max-width: 600px) {
+  .anlass-daten {
+    display: grid;
+    gap: 16px;
+  }
+  .anlass-button {
+    width: 100%;
+  }
+}

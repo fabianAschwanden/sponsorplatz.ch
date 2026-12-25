@@ -30,7 +30,7 @@ Nachweis wie in Spec 01, `tasks.md`. Die Aufgabe 4.8 des Plans ist geteilt: 4.8a
   - _Anforderungen: 4.1, 4.2, 4.3_
   - _Abhängig von: Spec 03: 5.1_
 
-- [ ] 7.5 Anlass-Seite [Backend] [Frontend]
+- [x] 7.5 Anlass-Seite [Backend] [Frontend]
   - Mit QR-Code und Wettbewerb.
   - _Anforderungen: 5.1, 5.2, 5.3_
   - _Abhängig von: 4.8b, Spec 03: 4.1_

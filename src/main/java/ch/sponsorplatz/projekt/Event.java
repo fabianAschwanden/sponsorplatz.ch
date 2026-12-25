@@ -47,6 +47,27 @@ public class Event {
     @Column(name = "kapazitaet")
     private Integer kapazitaet;
 
+    @Column(name = "oeffentlich", nullable = false)
+    private boolean oeffentlich;
+
+    @Column(name = "kurzlink", length = 24, unique = true)
+    private String kurzlink;
+
+    @Column(name = "angebote_am_stand", columnDefinition = "TEXT")
+    private String angeboteAmStand;
+
+    @Column(name = "engagement_id")
+    private UUID engagementId;
+
+    @Column(name = "wettbewerb_aktiv", nullable = false)
+    private boolean wettbewerbAktiv;
+
+    @Column(name = "wettbewerb_gewinnnummer", length = 12)
+    private String wettbewerbGewinnnummer;
+
+    @Column(name = "wettbewerb_gezogen_am")
+    private Instant wettbewerbGezogenAm;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -93,6 +114,31 @@ public class Event {
 
     public Integer getKapazitaet() { return kapazitaet; }
     public void setKapazitaet(Integer kapazitaet) { this.kapazitaet = kapazitaet; }
+
+    public boolean isOeffentlich() { return oeffentlich; }
+    public void setOeffentlich(boolean oeffentlich) { this.oeffentlich = oeffentlich; }
+
+    public String getKurzlink() { return kurzlink; }
+    public void setKurzlink(String kurzlink) { this.kurzlink = kurzlink; }
+
+    public String getAngeboteAmStand() { return angeboteAmStand; }
+    public void setAngeboteAmStand(String angeboteAmStand) { this.angeboteAmStand = angeboteAmStand; }
+
+    public UUID getEngagementId() { return engagementId; }
+    public void setEngagementId(UUID engagementId) { this.engagementId = engagementId; }
+
+    public boolean isWettbewerbAktiv() { return wettbewerbAktiv; }
+    public void setWettbewerbAktiv(boolean wettbewerbAktiv) { this.wettbewerbAktiv = wettbewerbAktiv; }
+
+    public String getWettbewerbGewinnnummer() { return wettbewerbGewinnnummer; }
+    public void setWettbewerbGewinnnummer(String wettbewerbGewinnnummer) {
+        this.wettbewerbGewinnnummer = wettbewerbGewinnnummer;
+    }
+
+    public Instant getWettbewerbGezogenAm() { return wettbewerbGezogenAm; }
+    public void setWettbewerbGezogenAm(Instant wettbewerbGezogenAm) {
+        this.wettbewerbGezogenAm = wettbewerbGezogenAm;
+    }
 
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
