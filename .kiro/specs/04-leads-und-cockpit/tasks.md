@@ -15,7 +15,7 @@ Nachweis wie in Spec 01, `tasks.md`. Die Aufgabe 4.8 des Plans ist geteilt: 4.8a
   - _Anforderungen: 1.3_
   - _Abhängig von: 4.8b_
 
-- [ ] 7.2 Cockpit [Backend] [Frontend]
+- [x] 7.2 Cockpit [Backend] [Frontend]
   - Betrag, Kontakte, Beratungen, Kunden je Engagement und gesamt.
   - _Anforderungen: 2.1, 2.2, 2.3_
   - _Abhängig von: 7.1, Spec 03: 5.1_

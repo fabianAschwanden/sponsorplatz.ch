@@ -55,6 +55,29 @@ public interface MitgliedschaftRepository extends JpaRepository<Mitgliedschaft, 
                                      @Param("rollen") Collection<Rolle> rollen,
                                      @Param("typ") OrgTyp typ);
 
+    @Query(value = """
+            WITH RECURSIVE berechtigte_org(id, user_id) AS (
+                SELECT m.org_id, m.user_id
+                  FROM mitgliedschaft m
+                  JOIN app_user u ON u.id = m.user_id
+                 WHERE lower(u.email) = lower(:email)
+                   AND m.rolle IN ('ORG_OWNER', 'ORG_EDITOR', 'ORG_VIEWER')
+                UNION
+                SELECT kind.id, eltern.user_id
+                  FROM organisation kind
+                  JOIN berechtigte_org eltern ON kind.uebergeordnete_org_id = eltern.id
+            )
+            SELECT DISTINCT o.slug
+              FROM berechtigte_org b
+              JOIN organisation o ON o.id = b.id
+             WHERE b.user_id = (
+                   SELECT u.id FROM app_user u WHERE lower(u.email) = lower(:email)
+             )
+               AND o.typ = 'UNTERNEHMEN'
+             ORDER BY o.slug
+            """, nativeQuery = true)
+    List<String> findSponsorCockpitSlugs(@Param("email") String email);
+
     @Query("""
             select case when count(m) > 0 then true else false end
               from Mitgliedschaft m

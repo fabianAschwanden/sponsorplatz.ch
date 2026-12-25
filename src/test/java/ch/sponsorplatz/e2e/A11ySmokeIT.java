@@ -159,6 +159,7 @@ class A11ySmokeIT {
     private String anfrageFormPfad;
     private String leadListePfad;
     private UUID a11yLeadId;
+    private String cockpitPfad;
     private String organisationsLoeschauftragPfad;
     private static final String PILOT_EINLADUNGEN_PFAD = "/crm/muster-versicherung/einladungen";
     private List<String> engagementPfade;
@@ -206,6 +207,7 @@ class A11ySmokeIT {
         organisationsLoeschauftragPfad = erstelleOrganisationsLoeschauftragPfad();
         schaltePaketsucheFuerA11yFrei();
         leadListePfad = "/organisationen/muster-versicherung/kontakte";
+        cockpitPfad = "/organisationen/muster-versicherung/cockpit";
         playwright = Playwright.create();
         browser = playwright.chromium().launch();
         context = browser.newContext();
@@ -793,6 +795,15 @@ class A11ySmokeIT {
             pruefeAuthSeiteMitFarbschema(pfad, ColorScheme.DARK);
             pruefeAuthSeiteAmHandyOhneHorizontalScrollen(pfad, ColorScheme.LIGHT);
             pruefeAuthSeiteAmHandyOhneHorizontalScrollen(pfad, ColorScheme.DARK);
+        }
+    }
+
+    @Test
+    @DisplayName("Cockpit ist am Handy und Desktop hell und dunkel zugänglich")
+    void cockpitDesktopHandyHellUndDunkel() {
+        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            pruefeAuthSeiteMitFarbschema(cockpitPfad, farbschema, leadAuthContext);
+            pruefeAuthSeiteAmHandyOhneHorizontalScrollen(cockpitPfad, farbschema, leadAuthContext);
         }
     }
 

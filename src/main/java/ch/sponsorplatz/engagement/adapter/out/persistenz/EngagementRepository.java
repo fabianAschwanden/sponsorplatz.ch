@@ -1,6 +1,7 @@
 package ch.sponsorplatz.engagement.adapter.out.persistenz;
 
 import ch.sponsorplatz.engagement.application.EngagementErinnerung;
+import ch.sponsorplatz.engagement.application.CockpitEngagement;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -81,6 +82,23 @@ public interface EngagementRepository extends JpaRepository<EngagementEntity, UU
 
     @Query("select e.anfrageId, e.id from EngagementEntity e where e.anfrageId in :anfrageIds")
     List<Object[]> findeIdPaareNachAnfragen(@Param("anfrageIds") Collection<UUID> anfrageIds);
+
+    @Query("""
+            select new ch.sponsorplatz.engagement.application.CockpitEngagement(
+                e.id, e.verein.name, e.paket.name, e.betragChf)
+              from EngagementEntity e
+             where e.sponsor.id = :sponsorId
+             order by e.erstelltAm desc
+            """)
+    List<CockpitEngagement> findeCockpitEngagements(@Param("sponsorId") UUID sponsorId);
+
+    @Query("""
+            select sum(e.betragChf)
+              from EngagementEntity e
+             where e.sponsor.id = :sponsorId
+             group by e.sponsor.id
+            """)
+    List<java.math.BigDecimal> summiereCockpitBetrag(@Param("sponsorId") UUID sponsorId);
 
     @Query("""
             select new ch.sponsorplatz.engagement.application.EngagementErinnerung(
