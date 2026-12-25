@@ -34,6 +34,8 @@ public final class ModelAttributeNames {
     public static final String LEAD_STATI = "leadStati";
     public static final String LEAD_STATUS_FILTER = "leadStatusFilter";
     public static final String LEAD_KANN_AENDERN = "leadKannAendern";
+    public static final String AGENTUR_UEBERSICHT = "agenturUebersicht";
+    public static final String MARKEN_COCKPIT = "markenCockpit";
     public static final String PAKETSUCHE_SEITE = "paketsuche";
     public static final String FEHLERMELDUNG = "fehlermeldung";
     public static final String ERFOLGS_MELDUNG = "erfolgsMeldung";

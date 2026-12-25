@@ -16,6 +16,9 @@
                 <p class="app-page-rubrik" th:text="${org.name}">Sponsor</p>
                 <h1 th:text="#{cockpit.titel}">Cockpit</h1>
                 <p th:text="#{cockpit.einleitung}">Wirkung eurer Engagements</p>
+                <a th:if="${agenturUebersicht != null}"
+                   th:href="@{/organisationen/{slug}/agentur(slug=${agenturUebersicht.slug})}"
+                   th:text="#{agentur.uebersicht.titel}">Agenturübersicht</a>
             </div>
         </header>
         <div th:if="${cockpit.zeilen.isEmpty()}" class="app-empty">

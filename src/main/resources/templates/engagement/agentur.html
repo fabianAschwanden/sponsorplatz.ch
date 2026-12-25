@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="de-CH" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="#{agentur.uebersicht.titel} + ' — ' + ${agenturUebersicht.name}">Agenturübersicht</title>
+    <link rel="stylesheet" th:href="@{/css/main.css}">
+    <th:block th:replace="~{fragments/styles :: styles}"></th:block>
+</head>
+<body class="app-body">
+<div class="app-layout engagement-layout">
+    <aside th:replace="~{fragments/sidebar :: app-sidebar('cockpit', null)}"></aside>
+    <main class="app-main">
+        <header class="app-page-head">
+            <div>
+                <p class="app-page-rubrik" th:text="${agenturUebersicht.name}">Agentur</p>
+                <h1 th:text="#{agentur.uebersicht.titel}">Agenturübersicht</h1>
+                <p th:text="#{agentur.uebersicht.einleitung}">Alles zu euren Sponsoring-Aktivitäten an einem Ort.</p>
+            </div>
+        </header>
+        <section class="agentur-karten" th:aria-label="#{agentur.uebersicht.titel}">
+            <a class="app-card agentur-karte" th:href="@{/anfragen}">
+                <h2 th:text="#{agentur.uebersicht.anfragen}">Anfragen</h2>
+                <p th:text="#{agentur.uebersicht.anfragenText}">Gestellte und erhaltene Anfragen ansehen.</p>
+                <span th:text="#{agentur.uebersicht.oeffnen}">Ansicht öffnen</span>
+            </a>
+            <a class="app-card agentur-karte"
+               th:href="@{/organisationen/{slug}/engagements(slug=${agenturUebersicht.slug})}">
+                <h2 th:text="#{agentur.uebersicht.engagements}">Engagements</h2>
+                <p th:text="#{agentur.uebersicht.engagementsText}">Zugesagte Partnerschaften ansehen.</p>
+                <span th:text="#{agentur.uebersicht.oeffnen}">Ansicht öffnen</span>
+            </a>
+            <a class="app-card agentur-karte" th:if="${agenturUebersicht.kontakteAktiv}"
+               th:href="@{/organisationen/{slug}/kontakte(slug=${agenturUebersicht.slug})}">
+                <h2 th:text="#{agentur.uebersicht.kontakte}">Kontakte</h2>
+                <p th:text="#{agentur.uebersicht.kontakteText}">Kontakte mit Einwilligung ansehen und nachführen.</p>
+                <span th:text="#{agentur.uebersicht.oeffnen}">Ansicht öffnen</span>
+            </a>
+        </section>
+    </main>
+</div>
+<style>
+    .agentur-karten { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem; }
+    .agentur-karte { color: inherit; text-decoration: none; display: flex; flex-direction: column; gap: .5rem; }
+    .agentur-karte h2, .agentur-karte p { margin: 0; }
+    .agentur-karte span { margin-top: auto; color: var(--dash-coral-text); font-weight: 600; }
+</style>
+</body>
+</html>

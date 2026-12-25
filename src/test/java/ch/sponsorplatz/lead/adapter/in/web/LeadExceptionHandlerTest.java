@@ -1,6 +1,5 @@
 package ch.sponsorplatz.lead.adapter.in.web;
 
-import ch.sponsorplatz.lead.application.LeadZugriffVerweigertException;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
@@ -13,6 +12,10 @@ class LeadExceptionHandlerTest {
         var antwort = new LeadExceptionHandler().handleZugriffVerweigert();
 
         assertThat(antwort.getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(antwort.getModel()).doesNotContainValue(LeadZugriffVerweigertException.class.getSimpleName());
+        assertThat(antwort.getViewName()).isEqualTo("error");
+        assertThat(antwort.getModel())
+                .containsEntry("status", HttpStatus.NOT_FOUND.value())
+                .containsEntry("error", "Nicht gefunden")
+                .containsEntry("message", "Diese Seite ist nicht verfügbar.");
     }
 }

@@ -58,6 +58,16 @@ public interface LeadRepository extends JpaRepository<LeadEntity, UUID> {
         Long getKunden();
     }
 
+    interface AgenturCockpitProjektion {
+        UUID getAgenturId();
+
+        Long getKontakte();
+
+        Long getBeratungen();
+
+        Long getKunden();
+    }
+
     @Query(value = COCKPIT_ZUORDNUNG + """
             SELECT engagement_id AS "engagementId",
                    COUNT(*) AS "kontakte",
@@ -77,6 +87,32 @@ public interface LeadRepository extends JpaRepository<LeadEntity, UUID> {
              GROUP BY sponsor_id
             """, nativeQuery = true)
     List<CockpitSummenProjektion> summiereCockpitKontakte(@Param("sponsorId") UUID sponsorId);
+
+    @Query(value = """
+            WITH RECURSIVE agentur_hierarchie(agentur_id, organisation_id, tiefe) AS (
+                SELECT o.id, o.id, 0
+                  FROM organisation o
+                 WHERE o.id IN (:agenturIds)
+                UNION ALL
+                SELECT h.agentur_id, kind.id, h.tiefe + 1
+                  FROM organisation kind
+                  JOIN agentur_hierarchie h ON kind.uebergeordnete_org_id = h.organisation_id
+            ),
+            kontakt_hierarchie AS (
+                SELECT l.id, h.agentur_id, l.status,
+                       ROW_NUMBER() OVER (PARTITION BY l.id ORDER BY h.tiefe) AS rang
+                  FROM agentur_hierarchie h
+                  JOIN lead l ON l.besitzende_organisation_id = h.organisation_id
+            )
+            SELECT agentur_id AS "agenturId",
+                   COUNT(*) AS "kontakte",
+                   SUM(CASE WHEN status = 'BERATUNG' THEN 1 ELSE 0 END) AS "beratungen",
+                   SUM(CASE WHEN status = 'KUNDE' THEN 1 ELSE 0 END) AS "kunden"
+              FROM kontakt_hierarchie
+             WHERE rang = 1
+             GROUP BY agentur_id
+            """, nativeQuery = true)
+    List<AgenturCockpitProjektion> zaehleAgenturCockpitKontakte(@Param("agenturIds") List<UUID> agenturIds);
 
     List<LeadEntity> findByBesitzendeOrganisationIdOrderByErstelltAmDesc(UUID organisationId);
 

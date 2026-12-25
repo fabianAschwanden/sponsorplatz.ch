@@ -37,6 +37,12 @@ Kontakte mit `BERATUNG` oder `KUNDE` bleiben bis zum Widerruf erhalten (entschie
 ### Kette
 Betrag aus dem Engagement; Kontakte, Beratungen und Kunden aus `lead` je Engagement. Summen kommen aus SQL.
 
+### Agentur- und Markensicht
+Die Markenansicht ordnet Engagements und Kontaktzahlen den Agenturen zu und gruppiert diese nach ihren
+Marktgebieten. Ist eine Agentur mehreren Marktgebieten zugeordnet, erscheinen ihre vollständigen Kennzahlen in
+jedem dieser Gebiete; die Gesamtsumme zählt jede Agentur dagegen nur einmal. Kontakte werden ausschliesslich als
+Zahlen ausgegeben.
+
 ### Erinnerung
 Ein täglicher Lauf sucht Engagements, die in 90 Tagen enden und noch keine Erinnerung haben, und erzeugt eine
 Benachrichtigung in der Plattform und eine E-Mail. Die Erinnerung wird am Engagement vermerkt, damit sie nur

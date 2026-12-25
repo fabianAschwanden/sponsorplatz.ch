@@ -9,4 +9,6 @@ public interface LeadCockpitAblage {
     List<LeadCockpitZeile> findeKontaktzahlen(UUID sponsorId);
 
     Optional<LeadCockpitZeile> summiereKontaktzahlen(UUID sponsorId);
+
+    List<LeadAgenturCockpitZeile> findeKontaktzahlenFuerAgenturen(List<UUID> agenturIds);
 }

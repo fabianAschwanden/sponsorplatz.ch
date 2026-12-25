@@ -112,9 +112,9 @@ public class LeadSteps {
         mockMvc.perform(get(pfad).with(user(E2EFixtures.SPONSOR_EMAIL)))
                 .andExpect(status().isOk());
         mockMvc.perform(get(pfad).with(user("verein@example.test")))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isNotFound());
         mockMvc.perform(get(pfad).with(user("fremd@example.test")))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isNotFound());
     }
 
     @Dann("kann die besitzende Organisation den Status nachführen und filtern")
