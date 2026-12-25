@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="de-CH" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="#{cockpit.titel} + ' — ' + ${org.name}">Cockpit</title>
+    <link rel="stylesheet" th:href="@{/css/main.css}">
+    <th:block th:replace="~{fragments/styles :: styles}"></th:block>
+</head>
+<body class="app-body">
+<div class="app-layout engagement-layout">
+    <aside th:replace="~{fragments/sidebar :: app-sidebar('cockpit', null)}"></aside>
+    <main class="app-main">
+        <header class="app-page-head">
+            <div>
+                <p class="app-page-rubrik" th:text="${org.name}">Sponsor</p>
+                <h1 th:text="#{cockpit.titel}">Cockpit</h1>
+                <p th:text="#{cockpit.einleitung}">Wirkung eurer Engagements</p>
+            </div>
+        </header>
+        <div th:if="${cockpit.zeilen.isEmpty()}" class="app-empty">
+            <strong th:text="#{cockpit.leer}">Noch keine Engagements.</strong>
+        </div>
+        <section th:unless="${cockpit.zeilen.isEmpty()}" class="app-card cockpit-tabelle-rahmen">
+            <table class="cockpit-tabelle">
+                <caption class="visually-hidden" th:text="#{cockpit.tabelle}">Wirkung nach Engagement</caption>
+                <thead>
+                <tr>
+                    <th scope="col" th:text="#{cockpit.engagement}">Engagement</th>
+                    <th scope="col" th:text="#{cockpit.betrag}">Betrag</th>
+                    <th scope="col" th:if="${kontakteAktiv}" th:text="#{cockpit.kontakte}">Kontakte mit Einwilligung</th>
+                    <th scope="col" th:if="${kontakteAktiv}" th:text="#{cockpit.beratungen}">Beratungen</th>
+                    <th scope="col" th:if="${kontakteAktiv}" th:text="#{cockpit.kunden}">Kunden</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="zeile : ${cockpit.zeilen}">
+                    <th scope="row">
+                        <span th:if="${zeile.ohneEngagement}" th:text="#{cockpit.ohneEngagement}">Ohne Engagement</span>
+                        <span th:unless="${zeile.ohneEngagement}">
+                            <strong th:text="${zeile.paketName}">Paket</strong>
+                            <span class="cockpit-verein" th:text="${zeile.vereinName}">Verein</span>
+                        </span>
+                    </th>
+                    <td th:attr="data-label=#{cockpit.betrag}">
+                        <span th:if="${zeile.betragChf != null}"
+                              th:text="'CHF ' + ${#numbers.formatDecimal(zeile.betragChf, 0, 'POINT', 2, 'POINT')}">CHF 750.00</span>
+                        <span th:if="${zeile.betragChf == null}" th:aria-label="#{cockpit.nichtAngegeben}">–</span>
+                    </td>
+                    <td th:if="${kontakteAktiv}" th:attr="data-label=#{cockpit.kontakte}"
+                        th:text="${zeile.kontakte}">0</td>
+                    <td th:if="${kontakteAktiv}" th:attr="data-label=#{cockpit.beratungen}"
+                        th:text="${zeile.beratungen}">0</td>
+                    <td th:if="${kontakteAktiv}" th:attr="data-label=#{cockpit.kunden}"
+                        th:text="${zeile.kunden}">0</td>
+                </tr>
+                </tbody>
+                <tfoot>
+                <tr>
+                    <th scope="row" th:text="#{cockpit.summe}">Summe der Engagements</th>
+                    <td th:attr="data-label=#{cockpit.betrag}">
+                        <strong th:if="${cockpit.summe.betragChf != null}"
+                                th:text="'CHF ' + ${#numbers.formatDecimal(cockpit.summe.betragChf, 0, 'POINT', 2, 'POINT')}">CHF 750.00</strong>
+                        <strong th:if="${cockpit.summe.betragChf == null}"
+                                th:aria-label="#{cockpit.nichtAngegeben}">–</strong>
+                    </td>
+                    <td th:if="${kontakteAktiv}" th:attr="data-label=#{cockpit.kontakte}"
+                        th:text="${cockpit.summe.kontakte}">0</td>
+                    <td th:if="${kontakteAktiv}" th:attr="data-label=#{cockpit.beratungen}"
+                        th:text="${cockpit.summe.beratungen}">0</td>
+                    <td th:if="${kontakteAktiv}" th:attr="data-label=#{cockpit.kunden}"
+                        th:text="${cockpit.summe.kunden}">0</td>
+                </tr>
+                </tfoot>
+            </table>
+        </section>
+    </main>
+</div>
+<style>
+    .cockpit-tabelle-rahmen { overflow-x: auto; }
+    .cockpit-tabelle { width: 100%; border-collapse: collapse; text-align: left; }
+    .cockpit-tabelle th, .cockpit-tabelle td {
+        padding: .8rem .65rem;
+        border-bottom: 1px solid var(--dash-border);
+        vertical-align: top;
+    }
+    .cockpit-tabelle thead th { font-size: .9rem; }
+    .cockpit-tabelle tbody th { font-weight: 400; }
+    .cockpit-tabelle tfoot th, .cockpit-tabelle tfoot td { border-top: 2px solid var(--dash-border); }
+    .cockpit-verein { display: block; color: var(--dash-text-muted); font-size: .9rem; }
+    .visually-hidden {
+        position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+        overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+    }
+    @media (max-width: 700px) {
+        .cockpit-tabelle thead {
+            position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+            overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+        }
+        .cockpit-tabelle, .cockpit-tabelle tbody, .cockpit-tabelle tfoot,
+        .cockpit-tabelle tr, .cockpit-tabelle th, .cockpit-tabelle td { display: block; width: 100%; }
+        .cockpit-tabelle tbody tr { padding: .5rem 0; border-bottom: 1px solid var(--dash-border); }
+        .cockpit-tabelle tbody th { padding-bottom: .35rem; }
+        .cockpit-tabelle td, .cockpit-tabelle tfoot td {
+            display: flex; justify-content: space-between; gap: 1rem; padding: .35rem .65rem;
+        }
+        .cockpit-tabelle td::before { content: attr(data-label); font-weight: 600; }
+        .cockpit-tabelle tfoot tr { padding-top: .75rem; }
+    }
+</style>
+</body>
+</html>

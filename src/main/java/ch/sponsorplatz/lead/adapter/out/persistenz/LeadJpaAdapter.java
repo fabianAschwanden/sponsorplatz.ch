@@ -1,6 +1,8 @@
 package ch.sponsorplatz.lead.adapter.out.persistenz;
 
 import ch.sponsorplatz.lead.application.LeadAblage;
+import ch.sponsorplatz.lead.application.LeadCockpitAblage;
+import ch.sponsorplatz.lead.application.LeadCockpitZeile;
 import ch.sponsorplatz.lead.application.LeadWiderrufDaten;
 import ch.sponsorplatz.lead.application.LeadUebersicht;
 import ch.sponsorplatz.lead.domain.Lead;
@@ -15,7 +17,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public class LeadJpaAdapter implements LeadAblage {
+public class LeadJpaAdapter implements LeadAblage, LeadCockpitAblage {
 
     private final LeadRepository leads;
     private final LeadEinwilligungRepository einwilligungen;
@@ -40,6 +42,23 @@ public class LeadJpaAdapter implements LeadAblage {
         return leads.findByBesitzendeOrganisationIdOrderByErstelltAmDesc(organisationId).stream()
                 .map(LeadEntity::uebersicht)
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<LeadCockpitZeile> findeKontaktzahlen(UUID sponsorId) {
+        return leads.zaehleCockpitKontakte(sponsorId).stream()
+                .map(LeadJpaAdapter::cockpitZeile)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<LeadCockpitZeile> summiereKontaktzahlen(UUID sponsorId) {
+        return leads.summiereCockpitKontakte(sponsorId).stream()
+                .findFirst()
+                .map(zahlen -> new LeadCockpitZeile(
+                        null, zahlen.getKontakte(), zahlen.getBeratungen(), zahlen.getKunden()));
     }
 
     @Override
@@ -81,5 +100,13 @@ public class LeadJpaAdapter implements LeadAblage {
         leads.deleteById(lead.leadId());
         leads.flush();
         einwilligungen.deleteById(lead.einwilligungId());
+    }
+
+    private static LeadCockpitZeile cockpitZeile(LeadRepository.CockpitKontaktProjektion projektion) {
+        return new LeadCockpitZeile(
+                projektion.getEngagementId(),
+                projektion.getKontakte(),
+                projektion.getBeratungen(),
+                projektion.getKunden());
     }
 }
