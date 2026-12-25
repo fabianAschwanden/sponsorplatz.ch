@@ -98,7 +98,8 @@ Der Workflow prüft die Form jedes Werts, bevor er etwas an den Server schickt (
 ## Sicherung
 
 - Die Anwendung schreibt jede Nacht um 02:00 einen Dump nach `/daten/sicherung/` und behält drei Tage.
-- Die zentrale Sicherung holt das Volume `daten` täglich ab und legt es verschlüsselt ab. **Noch offen:** Der Sicherungszugang der VPS gibt heute nur Apps mit genau einem Volume heraus; diese App hat zwei. Bis das im Infra-Repo entschieden und ausgerollt ist, verlässt kein Dump den Server.
+- Die zentrale Sicherung (Site `sponsorplatz` in maintenance) holt das Volume `daten` täglich über den Sicherungszugang der VPS ab und legt es mit restic verschlüsselt ab. Bei mehreren Volumes gibt der Zugang nur `<app>_daten` heraus; das Volume `db` verlässt den Server nicht, der Dump genügt. **Noch offen bis zum Ausrollen** von Infra-PR #84 und maintenance-PR #51.
+- Die monatliche Restore-Probe von maintenance spielt den jüngsten Dump in ein leeres PostgreSQL 17 ein. Sie prüft die Endmarke, das Alter (höchstens 50 Stunden) und die Zahl der Tabellen.
 - Ist der jüngste Dump älter als 26 Stunden, meldet die Überwachung das (siehe «Überwachung»).
 
 ## Überwachung
@@ -122,14 +123,16 @@ Bei einer Meldung: zuerst `curl -sI https://sponsorplatz.apps.urinet.ch/livez` (
 
 Lokal erprobt mit `deploy/backup/wiederherstellung-lokal.sh`: Das Skript startet die Plattform mit Demodaten, wartet auf den Dump der Anwendung, spielt ihn in eine zweite, leere Installation ein, vergleicht die Zeilenzahlen der Kerntabellen und startet die Anwendung auf dem zurückgespielten Stand. Es braucht nur Docker.
 
-Auf dem Server (noch offen, erst nach der ersten Sicherung zu erproben):
+Auf dem Server. Diesen Weg erprobt die Wiederherstellungs-Probe der Abnahme 6.5 (`docs/abnahme/6.5-checkliste.md`, Abschnitt 3). Er schreibt in Live-Daten: Was seit dem Dump dazukam, geht verloren.
 
-1. Jüngsten Stand des Volumes `daten` aus der Sicherung holen.
-2. Anwendung stoppen, Datenbank laufen lassen.
-3. Dump aus `sicherung/` mit `psql` und `ON_ERROR_STOP` einspielen. Der Dump räumt bestehende Tabellen selbst ab.
-4. `medien/` zurückkopieren.
-5. Anwendung starten. Sie prüft beim Start das Schema gegen die Migrationen und startet nicht, wenn es nicht passt.
-6. Zeilenzahlen der Kerntabellen mit dem Stand vor dem Ausfall vergleichen, soweit bekannt.
+1. **Stand holen:** auf dem Mac mit den restic-Variablen aus dem README von maintenance den Snapshot wählen und als Archiv auf die VPS legen. Infra-README «Daten zurückspielen» zeigt den Aufruf mit `restic dump … latest:/tmp/hosting-ops/sponsorplatz/files/daten /`.
+2. **Vorher sichern:** Den aktuellen Inhalt des Volumes `daten` als Archiv unter `/root` ablegen, wie im Infra-README.
+3. **Anwendung stoppen:** nur den Dienst `app`, die Datenbank läuft weiter. Die Sperre `/srv/apps/sponsorplatz/.lock` halten, damit kein Deploy und keine Sicherung dazwischenkommt.
+4. **Dump einspielen:** den jüngsten `sicherung/sponsorplatz_backup_*.sql` aus dem Archiv mit `psql -v ON_ERROR_STOP=1 -U sponsorplatz -d sponsorplatz` im Dienst `db` einspielen. Der Dump räumt bestehende Tabellen selbst ab (`--clean --if-exists`).
+5. **Medien zurück:** `medien/` aus dem Archiv ins Volume `daten` kopieren und die Besitzer wie vorher setzen.
+6. **Starten und prüfen:** `app` starten. Die Anwendung prüft beim Start das Schema gegen die Migrationen und startet nicht, wenn es nicht passt. Danach `/livez` mit 200, Anmeldung, ein Medienbild und die Zeilenzahlen der Kerntabellen gegen den Stand vor dem Ausfall, soweit bekannt.
+
+Den genauen Ablauf auf dem Server führt Fabian aus; die Befehle stehen nicht in diesem öffentlichen Repo.
 
 Ein Dump passt zu dem Stand der Anwendung, der ihn geschrieben hat, und zu jedem späteren. Zu einem älteren Stand passt er nur, solange die Migrationen dazwischen additiv waren.
 
