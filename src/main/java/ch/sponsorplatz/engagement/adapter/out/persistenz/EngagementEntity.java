@@ -86,6 +86,9 @@ public class EngagementEntity {
     @OneToMany(mappedBy = "engagement", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<EngagementGegenleistungEntity> gegenleistungen = new ArrayList<>();
 
+    @OneToMany(mappedBy = "engagement")
+    private List<EngagementBeteiligungEntity> beteiligungen = new ArrayList<>();
+
     protected EngagementEntity() {
     }
 

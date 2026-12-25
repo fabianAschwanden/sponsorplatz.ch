@@ -36,15 +36,19 @@ public class AgenturMarkeJpaAdapter implements AgenturMarkeAblage {
                   JOIN agentur_hierarchie h ON kind.uebergeordnete_org_id = h.organisation_id
             ),
             engagemente AS (
-                SELECT h.agentur_id, e.id, e.betrag_chf,
-                       ROW_NUMBER() OVER (PARTITION BY e.id ORDER BY h.tiefe) AS rang
+                SELECT h.agentur_id, e.id, e.betrag_chf
                   FROM agentur_hierarchie h
                   JOIN engagement e ON e.sponsor_org_id = h.organisation_id
+                UNION ALL
+                SELECT h.agentur_id, e.id, b.betrag_chf
+                  FROM agentur_hierarchie h
+                  JOIN engagement_beteiligung b ON b.sponsor_org_id = h.organisation_id
+                   AND b.status = 'ZUGESAGT'
+                  JOIN engagement e ON e.id = b.engagement_id
             ),
             summen AS (
-                SELECT agentur_id, COUNT(*) AS engagemente, SUM(betrag_chf) AS betrag_chf
+                SELECT agentur_id, COUNT(DISTINCT id) AS engagemente, SUM(betrag_chf) AS betrag_chf
                   FROM engagemente
-                 WHERE rang = 1
                  GROUP BY agentur_id
             )
             SELECT h.agentur_id,

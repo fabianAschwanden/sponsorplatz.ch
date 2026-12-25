@@ -23,12 +23,27 @@ public interface LeadRepository extends JpaRepository<LeadEntity, UUID> {
                              FROM vorteilsseite v
                              JOIN engagement e
                                ON e.verein_org_id = v.verein_id
-                              AND e.sponsor_org_id = v.partner_id
+                              AND (
+                                  e.sponsor_org_id = v.partner_id
+                                  OR EXISTS (
+                                      SELECT 1
+                                        FROM engagement_beteiligung b
+                                       WHERE b.engagement_id = e.id
+                                         AND b.sponsor_org_id = v.partner_id
+                                         AND b.status = 'ZUGESAGT'
+                                  )
+                              )
                             WHERE l.quelle = 'VORTEILSSEITE'
                               AND l.bezug_art = 'VORTEILSSEITE'
                               AND l.bezug_id = v.id
                               AND v.partner_id = l.besitzende_organisation_id
-                              AND e.sponsor_org_id = :sponsorId
+                              AND (e.sponsor_org_id = :sponsorId OR EXISTS (
+                                  SELECT 1
+                                    FROM engagement_beteiligung b
+                                   WHERE b.engagement_id = e.id
+                                     AND b.sponsor_org_id = :sponsorId
+                                     AND b.status = 'ZUGESAGT'
+                              ))
                               AND e.laufzeit_von IS NOT NULL
                               AND e.laufzeit_bis IS NOT NULL
                               AND CAST(l.erstellt_am AS DATE) BETWEEN e.laufzeit_von AND e.laufzeit_bis

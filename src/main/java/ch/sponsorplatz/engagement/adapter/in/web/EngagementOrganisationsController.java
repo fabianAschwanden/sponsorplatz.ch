@@ -2,12 +2,15 @@ package ch.sponsorplatz.engagement.adapter.in.web;
 
 import ch.sponsorplatz.engagement.application.EngagementAbfragen;
 import ch.sponsorplatz.engagement.application.EngagementAnsicht;
+import ch.sponsorplatz.engagement.application.EngagementBeteiligungAnsicht;
+import ch.sponsorplatz.engagement.application.EngagementBeteiligungService;
 import ch.sponsorplatz.organisation.AccessControl;
 import ch.sponsorplatz.organisation.OrganisationService;
 import ch.sponsorplatz.organisation.OrganisationView;
 import ch.sponsorplatz.shared.config.ModelAttributeNames;
 import ch.sponsorplatz.shared.exception.NotFoundException;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,13 +25,16 @@ import java.util.UUID;
 public class EngagementOrganisationsController {
 
     private final EngagementAbfragen engagementAbfragen;
+    private final EngagementBeteiligungService beteiligungen;
     private final OrganisationService organisationService;
     private final AccessControl accessControl;
 
     public EngagementOrganisationsController(EngagementAbfragen engagementAbfragen,
+                                              EngagementBeteiligungService beteiligungen,
                                               OrganisationService organisationService,
                                               AccessControl accessControl) {
         this.engagementAbfragen = engagementAbfragen;
+        this.beteiligungen = beteiligungen;
         this.organisationService = organisationService;
         this.accessControl = accessControl;
     }
@@ -50,12 +56,37 @@ public class EngagementOrganisationsController {
                          Model model) {
         OrganisationView org = findeBerechtigteOrganisation(orgSlug, auth);
         EngagementAnsicht engagement = engagementAbfragen.findeNachId(engagementId)
-                .filter(e -> e.vereinId().equals(org.id()) || e.sponsorId().equals(org.id()))
+                .filter(e -> istVerwaltung(auth)
+                        || e.vereinId().equals(org.id())
+                        || e.sponsorId().equals(org.id())
+                        || beteiligungen.istSichtbarFuerOrganisation(engagementId, org.id()))
                 .orElseThrow(() -> new NotFoundException("Engagement nicht gefunden."));
+        boolean verwaltung = istVerwaltung(auth);
+        boolean verein = engagement.vereinId().equals(org.id());
+        List<EngagementBeteiligungAnsicht> beteiligungsAnsichten =
+                beteiligungen.findeAnsichten(engagementId, org.id(), verwaltung);
         model.addAttribute(ModelAttributeNames.AKTIVE_SEITE, "engagements");
         model.addAttribute("org", org);
         model.addAttribute("engagement", engagement);
+        model.addAttribute("beteiligungen", beteiligungsAnsichten);
+        model.addAttribute("zeigeHauptbetrag", verwaltung || verein || engagement.sponsorId().equals(org.id()));
+        boolean darfEinladen = verein && accessControl.kannOrgEditieren(org.id(), auth);
+        model.addAttribute("darfBeteiligungEinladen", darfEinladen);
+        if (darfEinladen) {
+            List<ch.sponsorplatz.engagement.application.EngagementBeteiligungGegenleistungTyp> katalog =
+                    beteiligungen.katalog();
+            model.addAttribute("moeglicheSponsoren",
+                    beteiligungen.findeMoeglicheSponsoren(engagementId, org.id(), auth.getName()));
+            model.addAttribute("beteiligungForm", EngagementBeteiligungForm.fuerKatalog(katalog));
+            model.addAttribute("gegenleistungKatalog", katalog);
+        }
         return "engagement/organisations-detail";
+    }
+
+    private static boolean istVerwaltung(Authentication auth) {
+        return auth != null && auth.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .anyMatch("ROLE_PLATFORM_ADMIN"::equals);
     }
 
     private OrganisationView findeBerechtigteOrganisation(String slug, Authentication auth) {

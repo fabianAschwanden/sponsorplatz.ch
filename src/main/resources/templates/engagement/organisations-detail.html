@@ -38,10 +38,11 @@
                           th:text="${#temporals.format(engagement.laufzeitBis, 'dd.MM.yyyy')}">31.12.2026</span>
                     <span th:if="${engagement.laufzeitBis == null}" th:text="#{engagement.detail.nichtAngegeben}">Nicht angegeben</span>
                 </dd>
-                <dt th:text="#{engagement.detail.betrag}">Betrag</dt>
-                <dd th:if="${engagement.betragChf != null}"
+                <dt th:if="${zeigeHauptbetrag}" th:text="#{engagement.detail.betrag}">Betrag</dt>
+                <dd th:if="${zeigeHauptbetrag and engagement.betragChf != null}"
                     th:text="'CHF ' + ${#numbers.formatDecimal(engagement.betragChf, 0, 'POINT', 2, 'POINT')}">CHF 750.00</dd>
-                <dd th:if="${engagement.betragChf == null}" th:text="#{engagement.detail.nichtAngegeben}">Nicht angegeben</dd>
+                <dd th:if="${zeigeHauptbetrag and engagement.betragChf == null}"
+                    th:text="#{engagement.detail.nichtAngegeben}">Nicht angegeben</dd>
             </dl>
         </section>
         <section class="app-card">
@@ -57,6 +58,92 @@
                     <span th:text="${g.verfuegbarkeit}">Während der Saison</span>
                 </li>
             </ul>
+        </section>
+        <div th:if="${erfolgSchluessel != null}" class="app-card" role="status"
+             th:text="${#messages.msg(erfolgSchluessel)}">Die Änderung wurde gespeichert.</div>
+        <section class="app-card">
+            <h2 class="app-section-title" th:text="#{engagement.beteiligung.titel}">Beteiligte Sponsoren</h2>
+            <ul th:if="${!beteiligungen.isEmpty()}">
+                <li th:each="b : ${beteiligungen}">
+                    <h3 th:text="${b.sponsorName}">Sponsor</h3>
+                    <p th:text="#{${'engagement.beteiligung.status.' + b.status.name()}}">Angefragt</p>
+                    <p th:if="${b.betragChf != null}"
+                       th:text="'CHF ' + ${#numbers.formatDecimal(b.betragChf, 0, 'POINT', 2, 'POINT')}">CHF 750.00</p>
+                    <ul th:if="${!b.gegenleistungen.isEmpty()}">
+                        <li th:each="g : ${b.gegenleistungen}">
+                            <strong th:text="#{${'pilot.gegenleistung.' + g.typCode}}">Gegenleistung</strong>
+                            <span th:text="${g.reichweitePersonen}">100</span>
+                            <span th:if="${g.reichweiteText != null}" th:text="${g.reichweiteText}">Mitglieder</span>
+                            <span th:text="${g.verfuegbarkeit}">Während der Saison</span>
+                        </li>
+                    </ul>
+                    <div th:if="${b.status.name() == 'ANGEFRAGT' and org.id == b.sponsorId}">
+                        <form method="post"
+                              th:action="@{/organisationen/{slug}/engagements/{id}/beteiligungen/{bId}/zusagen(
+                                slug=${org.slug},id=${engagement.id},bId=${b.id})}">
+                            <button class="app-btn" type="submit"
+                                    th:text="#{engagement.beteiligung.zusage}">Zusagen</button>
+                        </form>
+                        <form method="post"
+                              th:action="@{/organisationen/{slug}/engagements/{id}/beteiligungen/{bId}/ablehnen(
+                                slug=${org.slug},id=${engagement.id},bId=${b.id})}">
+                            <button class="app-btn-secondary app-btn" type="submit"
+                                    th:text="#{engagement.beteiligung.absage}">Ablehnen</button>
+                        </form>
+                    </div>
+                </li>
+            </ul>
+            <p th:if="${beteiligungen.isEmpty()}" th:text="#{engagement.beteiligung.keine}">
+                Noch keine weiteren Sponsoren beteiligt.
+            </p>
+        </section>
+        <section th:if="${darfBeteiligungEinladen}" class="app-card">
+            <h2 class="app-section-title" th:text="#{engagement.beteiligung.einladen}">Sponsor einladen</h2>
+            <form method="post"
+                  th:action="@{/organisationen/{slug}/engagements/{id}/beteiligungen(
+                    slug=${org.slug},id=${engagement.id})}"
+                  th:object="${beteiligungForm}">
+                <label for="beteiligung-sponsor" th:text="#{engagement.beteiligung.sponsor}">Sponsor</label>
+                <select id="beteiligung-sponsor" th:field="*{sponsorId}" required>
+                    <option value="" th:text="#{engagement.beteiligung.sponsor.auswaehlen}">Sponsor wählen</option>
+                    <option th:each="sponsor : ${moeglicheSponsoren}"
+                            th:value="${sponsor.id}" th:text="${sponsor.name}">Sponsor</option>
+                </select>
+                <label for="beteiligung-betrag" th:text="#{engagement.beteiligung.betrag}">Betrag in CHF (optional)</label>
+                <input id="beteiligung-betrag" type="number" min="0" step="0.01" th:field="*{betragChf}">
+                <fieldset th:if="${!gegenleistungKatalog.isEmpty()}">
+                    <legend th:text="#{engagement.beteiligung.gegenleistungen}">Gegenleistungen</legend>
+                    <div th:each="typ, status : ${gegenleistungKatalog}">
+                        <input type="hidden" th:field="*{gegenleistungen[__${status.index}__].typCode}"
+                               th:value="${typ.code}">
+                        <label>
+                            <input type="checkbox"
+                                   th:field="*{gegenleistungen[__${status.index}__].ausgewaehlt}">
+                            <span th:text="#{${typ.namensSchluessel}}">Gegenleistung</span>
+                        </label>
+                        <label>
+                            <span th:text="#{engagement.beteiligung.reichweite}">Reichweite</span>
+                            <input type="number" min="1"
+                                   th:field="*{gegenleistungen[__${status.index}__].reichweitePersonen}">
+                        </label>
+                        <label>
+                            <span th:text="#{engagement.beteiligung.reichweiteText}">Reichweite (Text)</span>
+                            <input type="text"
+                                   th:field="*{gegenleistungen[__${status.index}__].reichweiteText}">
+                        </label>
+                        <label>
+                            <span th:text="#{engagement.beteiligung.verfuegbarkeit}">Verfügbarkeit</span>
+                            <input type="text"
+                                   th:field="*{gegenleistungen[__${status.index}__].verfuegbarkeit}">
+                        </label>
+                    </div>
+                </fieldset>
+                <p th:if="${moeglicheSponsoren.isEmpty()}" th:text="#{engagement.beteiligung.keineSponsoren}">
+                    Es sind keine weiteren geprüften Sponsoren verfügbar.
+                </p>
+                <button class="app-btn" type="submit" th:disabled="${moeglicheSponsoren.isEmpty()}"
+                        th:text="#{engagement.beteiligung.einladen}">Einladung senden</button>
+            </form>
         </section>
     </main>
 </div>

@@ -3,6 +3,7 @@ package ch.sponsorplatz.engagement;
 import ch.sponsorplatz.engagement.adapter.in.web.EngagementOrganisationsController;
 import ch.sponsorplatz.engagement.application.EngagementAbfragen;
 import ch.sponsorplatz.engagement.application.EngagementAnsicht;
+import ch.sponsorplatz.engagement.application.EngagementBeteiligungService;
 import ch.sponsorplatz.engagement.domain.EngagementStatus;
 import ch.sponsorplatz.organisation.AccessControl;
 import ch.sponsorplatz.organisation.OrgStatus;
@@ -41,6 +42,7 @@ class EngagementOrganisationsControllerTest {
 
     @Autowired private MockMvc mockMvc;
     @MockitoBean private EngagementAbfragen engagementAbfragen;
+    @MockitoBean private EngagementBeteiligungService beteiligungen;
     @MockitoBean private OrganisationService organisationService;
     @MockitoBean private AccessControl accessControl;
     @MockitoBean private SponsorplatzUserDetailsService userDetailsService;
@@ -55,6 +57,7 @@ class EngagementOrganisationsControllerTest {
         when(engagementAbfragen.findeNachOrganisation(vereinId)).thenReturn(List.of(engagement(vereinId, UUID.randomUUID())));
         when(engagementAbfragen.findeNachId(engagementId))
                 .thenReturn(Optional.of(engagement(vereinId, UUID.randomUUID(), engagementId)));
+        when(beteiligungen.findeAnsichten(engagementId, vereinId, false)).thenReturn(List.of());
 
         mockMvc.perform(get("/organisationen/verein/engagements"))
                 .andExpect(status().isOk())
@@ -74,6 +77,7 @@ class EngagementOrganisationsControllerTest {
         when(accessControl.kannSponsorDatenSehen(eq(sponsorId), any())).thenReturn(true);
         when(engagementAbfragen.findeNachId(engagementId))
                 .thenReturn(Optional.of(engagement(vereinId, sponsorId, engagementId)));
+        when(beteiligungen.findeAnsichten(engagementId, sponsorId, false)).thenReturn(List.of());
 
         mockMvc.perform(get("/organisationen/sponsor/engagements/" + engagementId))
                 .andExpect(status().isOk())
