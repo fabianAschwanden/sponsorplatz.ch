@@ -93,6 +93,8 @@ class HomeControllerTest {
 
         assertThat(html.indexOf("id=\"vereine\"")).isLessThan(html.indexOf("id=\"erklaerungen\""));
         assertThat(html.indexOf("id=\"erklaerungen\"")).isLessThan(html.indexOf("id=\"baukasten\""));
+        assertThat(html).contains("<a id=\"datenschutzerklaerung\" href=\"/datenschutz\"",
+                        "<a id=\"impressum\" href=\"/impressum\"");
         assertThat(erklaerungen).contains("Neu hier?", "Was ist Sponsorplatz?",
                         "Was ist ein Sponsoring-Paket?", "Wie läuft es ab?", "Was kostet es?",
                         "Wer prüft die Anmeldungen und warum?", "Was passiert mit unseren Daten?",

@@ -30,16 +30,33 @@
         <h1 th:text="#{info.impressum.titel}">Impressum</h1>
 
         <h2>Verantwortlich</h2>
-        <p>
-            Fabian Aschwanden<br>
-            <a href="mailto:fabian.aschwanden@gmail.com">fabian.aschwanden@gmail.com</a><br>
-            <a th:href="@{/kontakt}">Kontakt-Formular</a>
-        </p>
-        <p style="color: var(--dash-grau); font-size: 0.92em;">
-            Sponsorplatz wird in der Pilotphase als private Initiative ohne kommerzielle
-            Tätigkeit betrieben. Sobald ein gewerblicher Rahmen entsteht, werden hier
-            Postanschrift und UID-Nummer ergänzt.
-        </p>
+        <div th:if="${betreiber.istVorhanden()}">
+            <p th:if="${!#strings.isEmpty(betreiber.name)}" th:text="${betreiber.name}"></p>
+            <p th:if="${!#strings.isEmpty(betreiber.anschrift)}"
+               th:text="${betreiber.anschrift}" style="white-space: pre-line"></p>
+            <p th:if="${!#strings.isEmpty(betreiber.uid)}">
+                <span th:text="#{info.betreiber.uid}">UID</span>:
+                <span th:text="${betreiber.uid}"></span>
+            </p>
+            <p>
+                <a th:if="${!#strings.isEmpty(betreiber.kontakt)}"
+                   th:href="|mailto:${betreiber.kontakt}|" th:text="${betreiber.kontakt}"></a>
+                <a th:if="${#strings.isEmpty(betreiber.kontakt)}"
+                   th:href="@{/kontakt}" th:text="#{info.betreiber.kontaktformular}">Kontakt-Formular</a>
+            </p>
+        </div>
+        <div th:unless="${betreiber.istVorhanden()}">
+            <p>
+                Fabian Aschwanden<br>
+                <a href="mailto:fabian.aschwanden@gmail.com">fabian.aschwanden@gmail.com</a><br>
+                <a th:href="@{/kontakt}">Kontakt-Formular</a>
+            </p>
+            <p style="color: var(--dash-grau); font-size: 0.92em;">
+                Sponsorplatz wird in der Pilotphase als private Initiative ohne kommerzielle
+                Tätigkeit betrieben. Sobald ein gewerblicher Rahmen entsteht, werden hier
+                Postanschrift und UID-Nummer ergänzt.
+            </p>
+        </div>
 
         <h2>Zweck dieses Angebots</h2>
         <p>

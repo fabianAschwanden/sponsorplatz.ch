@@ -11,6 +11,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.List;
 import java.util.Map;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -123,5 +125,29 @@ public class StartseiteSteps {
         assertThat(profil).isGreaterThanOrEqualTo(0);
         assertThat(suche).isGreaterThan(profil);
         assertThat(cockpit).isGreaterThan(suche);
+    }
+
+    @SuppressWarnings("unchecked")
+    @Dann("hat die Startseite bei axe keine kritischen Zugänglichkeitsbefunde")
+    public void startseiteHatKeineKritischenAxeBefunde() throws IOException {
+        Page page = ctx.getPage();
+        page.addScriptTag(new Page.AddScriptTagOptions().setContent(ladeAxe()));
+        List<Map<String, Object>> verstoesse = (List<Map<String, Object>>) page.evaluate(
+                "async () => { const r = await axe.run({"
+                        + " runOnly: { type: 'tag', values: "
+                        + "['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] }"
+                        + " }); return r.violations.filter(v => "
+                        + "['serious', 'critical'].includes(v.impact)); }");
+
+        assertThat(verstoesse).isEmpty();
+    }
+
+    private String ladeAxe() throws IOException {
+        try (var in = getClass().getResourceAsStream("/a11y/axe.min.js")) {
+            if (in == null) {
+                throw new IllegalStateException("axe.min.js fehlt im Test-Classpath.");
+            }
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
     }
 }
