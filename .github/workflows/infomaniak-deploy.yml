@@ -168,15 +168,10 @@ jobs:
           ANDERE_APPS: ${{ vars.INFOMANIAK_ANDERE_APPS_HEALTH }}
         run: |
           # Adressen stehen in einer Variable des Repos und erscheinen nicht im Log
-          fehler=0; nr=0
-          for url in $ANDERE_APPS; do
-            nr=$((nr + 1))
-            if curl -fsS -o /dev/null --max-time 15 "$url"; then echo "ok: App $nr"; else echo "::error::App $nr ist nicht gesund"; fehler=1; fi
-          done
-          if [ "$fehler" -ne 0 ]; then
+          if ! .github/scripts/andere_apps_pruefen.sh; then
             echo "::error::Eine andere App ist schon vor dem Deploy nicht gesund; kein Deploy, Fabian prüft die VPS."
+            exit 1
           fi
-          exit "$fehler"
 
       - name: Deployen
         id: deploy
@@ -263,12 +258,7 @@ jobs:
         env:
           ANDERE_APPS: ${{ vars.INFOMANIAK_ANDERE_APPS_HEALTH }}
         run: |
-          fehler=0; nr=0
-          for url in $ANDERE_APPS; do
-            nr=$((nr + 1))
-            if curl -fsS -o /dev/null --max-time 15 "$url"; then echo "ok: App $nr"; else echo "::error::App $nr ist nach dem Deploy nicht gesund"; fehler=1; fi
-          done
-          exit "$fehler"
+          .github/scripts/andere_apps_pruefen.sh "nach dem Deploy"
 
       - name: Rollback
         # Nur wenn der Server den neuen Stand übernommen hat. Ein abgelehnter Deploy hat nichts geändert.

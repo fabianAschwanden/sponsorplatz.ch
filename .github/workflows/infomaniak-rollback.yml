@@ -29,6 +29,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
+      # nur für das Prüfskript der anderen Apps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
       - name: SSH vorbereiten
         env:
           SSH_KEY: ${{ secrets.INFOMANIAK_SSH_KEY }}
@@ -43,13 +48,10 @@ jobs:
         env:
           ANDERE_APPS: ${{ vars.INFOMANIAK_ANDERE_APPS_HEALTH }}
         run: |
-          fehler=0; nr=0
-          for url in $ANDERE_APPS; do
-            nr=$((nr + 1))
-            if curl -fsS -o /dev/null --max-time 15 "$url"; then echo "ok: App $nr"; else echo "::error::App $nr ist nicht gesund"; fehler=1; fi
-          done
-          if [ "$fehler" -ne 0 ]; then echo "::error::Eine andere App ist schon vorher nicht gesund; kein Rollback, Fabian prüft die VPS."; fi
-          exit "$fehler"
+          if ! .github/scripts/andere_apps_pruefen.sh; then
+            echo "::error::Eine andere App ist schon vorher nicht gesund; kein Rollback, Fabian prüft die VPS."
+            exit 1
+          fi
 
       - name: Stand vor dem Rollback
         id: vorher
@@ -139,12 +141,7 @@ jobs:
         env:
           ANDERE_APPS: ${{ vars.INFOMANIAK_ANDERE_APPS_HEALTH }}
         run: |
-          fehler=0; nr=0
-          for url in $ANDERE_APPS; do
-            nr=$((nr + 1))
-            if curl -fsS -o /dev/null --max-time 15 "$url"; then echo "ok: App $nr"; else echo "::error::App $nr ist nach dem Rollback nicht gesund"; fehler=1; fi
-          done
-          exit "$fehler"
+          .github/scripts/andere_apps_pruefen.sh "nach dem Rollback"
 
       - name: Aufräumen
         if: always()
