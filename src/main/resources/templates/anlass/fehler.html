@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="de-CH" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{anlass.fehler.titel}">Anlass nicht verfügbar</title>
+    <link rel="stylesheet" th:href="@{/css/hallenboden.css}">
+    <link rel="stylesheet" th:href="@{/css/vorteilsseite.css}">
+    <link rel="stylesheet" th:href="@{/css/anlass.css}">
+</head>
+<body>
+<main id="inhalt" class="wrap anlass-abschnitt" tabindex="-1">
+    <h1 th:text="#{anlass.fehler.titel}">Anlass nicht verfügbar</h1>
+    <p th:if="${anlassFehler}" th:text="#{${anlassFehler}}">
+        Der Anlass ist nicht verfügbar.
+    </p>
+    <p th:if="${anlassFehlerText}" th:text="${anlassFehlerText}">
+        Die Anfrage konnte nicht ausgeführt werden.
+    </p>
+    <a th:href="@{/}" th:text="#{anlass.zurStartseite}">Zur Startseite</a>
+</main>
+</body>
+</html>

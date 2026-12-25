@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="de-CH" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta name="robots" content="noindex, nofollow">
+    <title th:text="${anlassSeiteView.name()} + ' · ' + #{anlass.titel}">Anlass</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
+    <script defer th:src="@{/js/farbschema.js}"></script>
+    <link rel="stylesheet" th:href="@{/css/hallenboden.css}">
+    <link rel="stylesheet" th:href="@{/css/vorteilsseite.css}">
+    <link rel="stylesheet" th:href="@{/css/anlass.css}">
+</head>
+<body>
+<a th:replace="~{fragments/oeffentlich :: sprungmarke}"></a>
+<header th:replace="~{fragments/oeffentlich :: kopfzeile}"></header>
+
+<main id="inhalt" tabindex="-1">
+    <section class="anlass-hero wrap" aria-labelledby="anlass-titel">
+        <p class="kicker" th:text="#{anlass.kicker}">Am Anlass</p>
+        <h1 id="anlass-titel" th:text="${anlassSeiteView.name()}">Anlass</h1>
+        <dl class="anlass-daten">
+            <div>
+                <dt th:text="#{anlass.datum}">Datum</dt>
+                <dd><time th:datetime="${anlassSeiteView.datum()}"
+                          th:text="${#temporals.format(anlassSeiteView.datum(), 'dd.MM.yyyy')}">26.12.2026</time></dd>
+            </div>
+            <div>
+                <dt th:text="#{anlass.ort}">Ort</dt>
+                <dd th:text="${anlassSeiteView.ort()}">Ort</dd>
+            </div>
+            <div th:if="${anlassSeiteView.sponsorName() != null}">
+                <dt th:text="#{anlass.sponsor}">Sponsor des Engagements</dt>
+                <dd th:text="${anlassSeiteView.sponsorName()}">Sponsor</dd>
+            </div>
+        </dl>
+    </section>
+
+    <section class="wrap anlass-abschnitt" aria-labelledby="angebote-titel">
+        <h2 id="angebote-titel" th:text="#{anlass.angebote.titel}">Das gibt es am Stand</h2>
+        <p class="anlass-angebote" th:if="${anlassSeiteView.angeboteAmStand() != null}"
+           th:text="${anlassSeiteView.angeboteAmStand()}">Angebote am Stand</p>
+        <p th:if="${anlassSeiteView.angeboteAmStand() == null}" th:text="#{anlass.angebote.leer}">
+            Die Angebote am Stand folgen.
+        </p>
+    </section>
+
+    <section class="wrap anlass-abschnitt anlass-wettbewerb" th:if="${anlassSeiteView.wettbewerbAktiv()}"
+             aria-labelledby="wettbewerb-titel">
+        <h2 id="wettbewerb-titel" th:text="#{anlass.wettbewerb.titel}">Wettbewerb</h2>
+        <p th:text="#{anlass.wettbewerb.einleitung}">
+            Mach mit, ganz ohne Angaben zu deiner Person.
+        </p>
+        <div class="anlass-erfolg" role="status" th:if="${anlassLosnummer != null}">
+            <p th:text="#{anlass.wettbewerb.losnummer}">Deine Losnummer:</p>
+            <strong th:text="${anlassLosnummer}">000000000000</strong>
+            <p th:text="#{anlass.wettbewerb.aufbewahren}">Bewahre die Losnummer auf.</p>
+        </div>
+        <div class="anlass-erfolg" role="status" th:if="${anlassSeiteView.gewinnnummer() != null}">
+            <p th:text="#{anlass.wettbewerb.gewinn}">Gezogene Gewinnnummer:</p>
+            <strong th:text="${anlassSeiteView.gewinnnummer()}">000000000000</strong>
+        </div>
+        <form th:if="${anlassSeiteView.gewinnnummer() == null}"
+              th:attr="action=@{/a/{kurzlink}/teilnahme(kurzlink=${anlassSeiteView.kurzlink()})}"
+              method="post" class="anlass-form">
+            <input type="hidden" name="anlassCsrf" th:value="${anlassSeiteView.teilnahmeCsrfToken()}">
+            <button type="submit" class="anlass-button" th:text="#{anlass.wettbewerb.teilnehmen}">
+                Jetzt teilnehmen
+            </button>
+        </form>
+    </section>
+
+    <section class="wrap anlass-abschnitt anlass-kontakt" th:if="${anlassSeiteView.kontaktMoeglich()}"
+             aria-labelledby="kontakt-titel">
+        <h2 id="kontakt-titel" th:text="#{anlass.kontakt.titel}">Kontakt hinterlassen</h2>
+        <p th:text="#{anlass.kontakt.einleitung}">
+            Freiwillig und unabhängig von der Wettbewerbsteilnahme. Du kannst deine Einwilligung widerrufen.
+        </p>
+        <div class="anlass-erfolg" role="status" th:if="${anlassKontaktErfolg}">
+            <p th:text="#{anlass.kontakt.bestaetigung}">Danke, deine Anfrage ist eingegangen.</p>
+            <p th:if="${anlassWiderrufsLink}">
+                <span th:text="#{anlass.kontakt.widerruf}">Bewahre diesen Widerrufslink auf:</span>
+                <a th:href="${anlassWiderrufsLink}" th:text="${anlassWiderrufsLink}">Widerrufslink</a>
+            </p>
+        </div>
+        <form th:unless="${anlassKontaktErfolg}"
+              th:attr="action=@{/a/{kurzlink}/kontakt(kurzlink=${anlassSeiteView.kurzlink()})}"
+              th:object="${anlassKontaktform}" method="post" class="anlass-form">
+            <input type="hidden" name="anlassCsrf" th:value="${anlassSeiteView.kontaktCsrfToken()}">
+            <div class="anlass-form-fehler" role="alert" th:if="${#fields.hasAnyErrors()}">
+                <p th:text="#{vorteilsseite.beratung.fehlerTitel}">Bitte prüf deine Angaben.</p>
+                <ul><li th:each="fehler : ${#fields.allErrors()}" th:text="${fehler}">Angabe fehlt.</li></ul>
+            </div>
+            <div class="anlass-form-feld">
+                <label for="anlass-vorname" th:text="#{vorteilsseite.beratung.vorname}">Vorname</label>
+                <input id="anlass-vorname" type="text" autocomplete="given-name" maxlength="80"
+                       th:field="*{vorname}" th:errorclass="ungueltig">
+                <p class="anlass-form-fehler" th:if="${#fields.hasErrors('vorname')}"
+                   th:errors="*{vorname}">Vorname fehlt.</p>
+            </div>
+            <div class="anlass-form-feld">
+                <label for="anlass-nachname" th:text="#{vorteilsseite.beratung.nachname}">Nachname</label>
+                <input id="anlass-nachname" type="text" autocomplete="family-name" maxlength="80"
+                       th:field="*{nachname}" th:errorclass="ungueltig">
+                <p class="anlass-form-fehler" th:if="${#fields.hasErrors('nachname')}"
+                   th:errors="*{nachname}">Nachname fehlt.</p>
+            </div>
+            <div class="anlass-form-feld">
+                <label for="anlass-telefon" th:text="#{vorteilsseite.beratung.telefon}">Telefonnummer (optional)</label>
+                <input id="anlass-telefon" type="tel" autocomplete="tel" maxlength="40"
+                       th:field="*{telefon}" th:errorclass="ungueltig">
+                <p class="anlass-form-fehler" th:if="${#fields.hasErrors('telefon')}"
+                   th:errors="*{telefon}">Telefonnummer ist zu lang.</p>
+            </div>
+            <div class="anlass-form-feld">
+                <label for="anlass-email" th:text="#{vorteilsseite.beratung.email}">E-Mail-Adresse (optional)</label>
+                <input id="anlass-email" type="email" autocomplete="email" maxlength="254"
+                       th:field="*{email}" th:errorclass="ungueltig">
+                <p class="anlass-form-fehler" th:if="${#fields.hasErrors('email')}"
+                   th:errors="*{email}">E-Mail-Adresse ist ungültig.</p>
+            </div>
+            <p class="anlass-form-fehler" th:if="${#fields.hasErrors('kontaktwegVorhanden')}"
+               th:errors="*{kontaktwegVorhanden}">Ein Kontaktweg fehlt.</p>
+            <div class="anlass-einwilligung">
+                <input id="anlass-einwilligung" type="checkbox" th:field="*{einwilligung}">
+                <label for="anlass-einwilligung" th:text="${anlassSeiteView.einwilligungsWortlaut()}">
+                    Einwilligungstext
+                </label>
+            </div>
+            <p class="anlass-form-fehler" th:if="${#fields.hasErrors('einwilligungErteilt')}"
+               th:errors="*{einwilligungErteilt}">Die Einwilligung fehlt.</p>
+            <button type="submit" class="anlass-button" th:text="#{anlass.kontakt.absenden}">
+                Kontakt senden
+            </button>
+        </form>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/oeffentlich :: fuss}"></footer>
+</body>
+</html>

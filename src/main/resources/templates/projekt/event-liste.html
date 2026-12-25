@@ -69,6 +69,9 @@
                 <a class="app-btn app-btn-secondary"
                    th:href="@{/organisationen/{slug}/events/{eventId}/bearbeiten(slug=${orgSlug}, eventId=${event.id()})}"
                    th:text="#{eventListe.bearbeiten}">Bearbeiten</a>
+                <a class="app-btn app-btn-secondary"
+                   th:href="@{/organisationen/{slug}/events/{eventId}/anlass-seite(slug=${orgSlug}, eventId=${event.id()})}"
+                   th:text="#{anlass.verwaltung.oeffnen}">Anlass-Seite verwalten</a>
                 <a class="app-btn app-btn-danger"
                    th:href="@{/organisationen/{slug}/events/{eventId}/loeschen(slug=${orgSlug}, eventId=${event.id()})}"
                    th:text="#{eventListe.loeschen}">Löschen</a>

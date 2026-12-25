@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="de-CH" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${anlassVerwaltungsView.name()} + ' — ' + #{anlass.verwaltung.titel}">Anlass-Seite</title>
+    <link rel="stylesheet" th:href="@{/css/main.css}">
+    <th:block th:replace="~{fragments/styles :: styles}"></th:block>
+    <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
+</head>
+<body class="app-body">
+<div class="app-layout projekt-detail-layout">
+    <aside th:replace="~{fragments/sidebar :: app-sidebar('organisationen', ${anzahlOffeneAnfragen})}"></aside>
+    <main class="app-main">
+        <div class="app-page-head">
+            <h1 th:text="#{anlass.verwaltung.titel}">Öffentliche Anlass-Seite</h1>
+            <p>
+                <strong th:text="${anlassVerwaltungsView.name()}">Anlass</strong> ·
+                <time th:datetime="${anlassVerwaltungsView.datum()}"
+                      th:text="${#temporals.format(anlassVerwaltungsView.datum(), 'dd.MM.yyyy')}">26.12.2026</time>
+                · <span th:text="${anlassVerwaltungsView.ort()}">Ort</span>
+            </p>
+        </div>
+
+        <section class="app-card">
+            <form th:action="@{/organisationen/{slug}/events/{eventId}/anlass-seite(
+                        slug=${anlassVerwaltungsView.vereinSlug()}, eventId=${anlassVerwaltungsView.eventId()})}"
+                  th:object="${anlassVerwaltungsform}" method="post" class="app-form">
+                <div class="app-form-group">
+                    <label>
+                        <input type="checkbox" th:field="*{oeffentlich}">
+                        <span th:text="#{anlass.verwaltung.oeffentlich}">Anlass-Seite öffentlich schalten</span>
+                    </label>
+                </div>
+                <div class="app-form-group">
+                    <label for="anlass-angebote" th:text="#{anlass.verwaltung.angebote}">Angebote am Stand</label>
+                    <textarea id="anlass-angebote" th:field="*{angeboteAmStand}"
+                              maxlength="1200" rows="5"></textarea>
+                    <p class="app-meldung fehler" th:if="${#fields.hasErrors('angeboteAmStand')}"
+                       th:errors="*{angeboteAmStand}"></p>
+                </div>
+                <div class="app-form-group">
+                    <label for="anlass-engagement" th:text="#{anlass.verwaltung.engagement}">
+                        Verknüpftes Engagement (optional)
+                    </label>
+                    <select id="anlass-engagement" th:field="*{engagementId}">
+                        <option value="" th:text="#{anlass.verwaltung.keinEngagement}">Keines</option>
+                        <option th:each="engagement : ${anlassVerwaltungsView.engagements()}"
+                                th:value="${engagement.id()}" th:text="${engagement.sponsorName()}">Sponsor</option>
+                    </select>
+                </div>
+                <div class="app-form-group">
+                    <label>
+                        <input type="checkbox" th:field="*{wettbewerbAktiv}">
+                        <span th:text="#{anlass.verwaltung.wettbewerb}">Wettbewerb anbieten</span>
+                    </label>
+                    <p class="app-muted" th:text="#{anlass.verwaltung.wettbewerbHinweis}">
+                        Für die Teilnahme werden keine Angaben zur Person erfasst.
+                    </p>
+                </div>
+                <div class="app-form-actions">
+                    <button type="submit" class="app-btn" th:text="#{anlass.verwaltung.speichern}">Speichern</button>
+                    <a class="app-btn app-btn-secondary"
+                       th:href="@{/organisationen/{slug}/events(slug=${anlassVerwaltungsView.vereinSlug()})}"
+                       th:text="#{anlass.verwaltung.zurueck}">Zurück zu den Anlässen</a>
+                </div>
+            </form>
+        </section>
+
+        <section class="app-card" th:if="${anlassVerwaltungsView.oeffentlich()}">
+            <h2 th:text="#{anlass.verwaltung.qrTitel}">Öffentlicher Link und QR-Code</h2>
+            <p>
+                <a th:href="@{/a/{kurzlink}(kurzlink=${anlassVerwaltungsView.kurzlink()})}"
+                   th:text="|/a/${anlassVerwaltungsView.kurzlink()}|">/a/kurzlink</a>
+            </p>
+            <p>
+                <a class="app-btn app-btn-secondary"
+                   th:href="@{/organisationen/{slug}/events/{eventId}/anlass-seite/qr.png(
+                        slug=${anlassVerwaltungsView.vereinSlug()}, eventId=${anlassVerwaltungsView.eventId()})}"
+                   th:text="#{anlass.verwaltung.qrDownload}">QR-Code als PNG herunterladen</a>
+            </p>
+        </section>
+
+        <section class="app-card" th:if="${anlassVerwaltungsView.wettbewerbAktiv()}">
+            <h2 th:text="#{anlass.verwaltung.wettbewerbTitel}">Wettbewerb</h2>
+            <p>
+                <span th:text="#{anlass.verwaltung.teilnahmen}">Teilnahmen:</span>
+                <strong th:text="${anlassVerwaltungsView.teilnahmen()}">0</strong>
+            </p>
+            <p th:if="${anlassVerwaltungsView.istGewinnnummerVorhanden()}">
+                <span th:text="#{anlass.verwaltung.gewinnnummer}">Gezogene Gewinnnummer:</span>
+                <strong th:text="${anlassVerwaltungsView.gewinnnummer()}">000000000000</strong>
+            </p>
+            <form th:if="${!anlassVerwaltungsView.istGewinnnummerVorhanden()}"
+                  th:action="@{/organisationen/{slug}/events/{eventId}/anlass-seite/ziehung(
+                        slug=${anlassVerwaltungsView.vereinSlug()}, eventId=${anlassVerwaltungsView.eventId()})}"
+                  method="post">
+                <button type="submit" class="app-btn" th:text="#{anlass.verwaltung.ziehen}">Gewinnnummer ziehen</button>
+            </form>
+        </section>
+    </main>
+</div>
+</body>
+</html>
