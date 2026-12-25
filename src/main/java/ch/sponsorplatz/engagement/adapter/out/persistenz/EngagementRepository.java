@@ -61,6 +61,24 @@ public interface EngagementRepository extends JpaRepository<EngagementEntity, UU
             select distinct e from EngagementEntity e
               join fetch e.verein
               join fetch e.sponsor
+              left join fetch e.beteiligungen b
+              left join fetch b.sponsor
+             where e.veroeffentlicht = true
+               and e.schaufensterFreigegeben = true
+               and e.verein.status in (
+                    ch.sponsorplatz.organisation.OrgStatus.VERIFIED,
+                    ch.sponsorplatz.organisation.OrgStatus.ACTIVE)
+               and e.sponsor.status in (
+                    ch.sponsorplatz.organisation.OrgStatus.VERIFIED,
+                    ch.sponsorplatz.organisation.OrgStatus.ACTIVE)
+             order by e.erstelltAm desc
+            """)
+    List<EngagementEntity> findeFreigegebeneFuerSchaufenster();
+
+    @Query("""
+            select distinct e from EngagementEntity e
+              join fetch e.verein
+              join fetch e.sponsor
               join fetch e.paket p
               join fetch p.projekt
               left join fetch e.gegenleistungen

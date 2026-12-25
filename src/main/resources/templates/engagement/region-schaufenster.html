@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="de-CH" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="#{region.schaufenster.titel(${schaufenster.regionName})}">Schaufenster der Region</title>
+    <link rel="stylesheet" th:href="@{/css/main.css}">
+    <link rel="stylesheet" th:href="@{/css/hallenboden.css}">
+    <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
+</head>
+<body>
+<header class="site-header">
+    <div class="wrap header-inner">
+        <a class="brand" th:href="@{/}" th:aria-label="#{region.schaufenster.home}">
+            <img class="mark" th:src="@{/images/logo/icon-ringe.svg}" alt="">
+            <span class="wordmark"><span class="wm-main">Sponsorplatz</span></span>
+        </a>
+        <button id="theme-toggle" class="theme-btn" type="button"
+                th:aria-label="#{region.schaufenster.farbschema}">
+            <span id="theme-state" th:text="#{region.schaufenster.automatisch}">Automatisch</span>
+        </button>
+    </div>
+</header>
+<main class="wrap region-schaufenster">
+    <p class="kicker" th:text="#{region.schaufenster.kicker}">Engagements der Region</p>
+    <h1 th:text="#{region.schaufenster.titel(${schaufenster.regionName})}">Schaufenster Region</h1>
+    <p class="lead" th:text="#{region.schaufenster.einleitung}">Partnerschaften aus eurer Region.</p>
+
+    <p class="region-schaufenster-leer" th:if="${schaufenster.engagements().isEmpty()}"
+       th:text="#{region.schaufenster.leer}">Noch keine Engagements freigegeben.</p>
+
+    <section class="region-schaufenster-liste" th:aria-label="#{region.schaufenster.engagements}">
+        <article class="region-schaufenster-karte" th:each="engagement : ${schaufenster.engagements()}">
+            <p class="kicker" th:if="${engagement.vereinBeispiel()}" th:text="#{demo.beispiel}">Beispiel</p>
+            <h2><a th:href="@{/vereine/{slug}(slug=${engagement.vereinSlug()})}"
+                   th:text="${engagement.vereinName()}">Verein</a></h2>
+            <section>
+                <h3 th:text="#{region.schaufenster.sponsoren}">Sponsoren</h3>
+                <ul>
+                    <li th:each="sponsor : ${engagement.sponsoren()}">
+                        <span th:text="${sponsor.name()}">Sponsor</span>
+                        <span th:if="${sponsor.beispiel()}" th:text="#{demo.beispiel}">Beispiel</span>
+                    </li>
+                </ul>
+            </section>
+            <dl class="region-schaufenster-dreiklang">
+                <th:block th:if="${!#strings.isEmpty(engagement.bringtVerein())}">
+                    <dt th:text="#{region.schaufenster.verein}">Das bringt es dem Verein</dt>
+                    <dd th:text="${engagement.bringtVerein()}">Text</dd>
+                </th:block>
+                <th:block th:if="${!#strings.isEmpty(engagement.bringtSponsor())}">
+                    <dt th:text="#{region.schaufenster.sponsor}">Das bringt es dem Sponsor</dt>
+                    <dd th:text="${engagement.bringtSponsor()}">Text</dd>
+                </th:block>
+                <th:block th:if="${!#strings.isEmpty(engagement.bringtMitglieder())}">
+                    <dt th:text="#{region.schaufenster.mitglieder}">Das bringt es den Mitgliedern</dt>
+                    <dd th:text="${engagement.bringtMitglieder()}">Text</dd>
+                </th:block>
+            </dl>
+            <p class="region-schaufenster-laufzeit">
+                <strong th:text="#{region.schaufenster.laufzeit}">Laufzeit</strong>
+                <span th:if="${engagement.laufzeitVon() != null}"
+                      th:text="${#temporals.format(engagement.laufzeitVon(), 'dd.MM.yyyy')}">01.01.2027</span>
+                <span th:if="${engagement.laufzeitVon() == null}"
+                      th:text="#{region.schaufenster.unbekannt}">Nicht angegeben</span>
+                <span aria-hidden="true">–</span>
+                <span th:if="${engagement.laufzeitBis() != null}"
+                      th:text="${#temporals.format(engagement.laufzeitBis(), 'dd.MM.yyyy')}">31.12.2027</span>
+                <span th:if="${engagement.laufzeitBis() == null}"
+                      th:text="#{region.schaufenster.unbekannt}">Nicht angegeben</span>
+            </p>
+        </article>
+    </section>
+</main>
+<script th:src="@{/js/farbschema.js}" defer></script>
+<style>
+    .region-schaufenster { padding-block: clamp(40px, 8vw, 88px); }
+    .region-schaufenster > .lead { margin-top: 1rem; }
+    .region-schaufenster-liste { display: grid; gap: 1.5rem; margin-top: 2rem; }
+    .region-schaufenster-karte {
+        background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+        box-shadow: var(--shadow-card); padding: clamp(1rem, 3vw, 2rem);
+    }
+    .region-schaufenster-karte h2 { margin-bottom: 1rem; }
+    .region-schaufenster-karte h3 { margin-bottom: .4rem; }
+    .region-schaufenster-karte ul { list-style: disc; margin: 0 0 1rem 1.25rem; }
+    .region-schaufenster-dreiklang { display: grid; grid-template-columns: minmax(0, 1fr); gap: .25rem; }
+    .region-schaufenster-dreiklang dt { font-weight: 700; margin-top: .75rem; }
+    .region-schaufenster-dreiklang dd { margin: 0; overflow-wrap: anywhere; }
+    .region-schaufenster-laufzeit { margin-top: 1rem; display: flex; flex-wrap: wrap; gap: .35rem; }
+</style>
+</body>
+</html>

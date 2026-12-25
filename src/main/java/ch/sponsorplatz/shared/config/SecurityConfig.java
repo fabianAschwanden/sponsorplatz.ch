@@ -138,6 +138,7 @@ public class SecurityConfig {
                         // Marktplatz, Marken-Landing, Org-Listing, Sponsor-Self-Reg
                         // erfordern jetzt Login — die /kontakt-Seite ist der einzige Anfrage-Funnel.
                         .requestMatchers(HttpMethod.GET, "/vereine/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/regionen/*/schaufenster").permitAll()
                         .requestMatchers(HttpMethod.GET, "/v/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/v/*/beratung").permitAll()
                         .requestMatchers(HttpMethod.GET, "/a/**").permitAll()
@@ -263,6 +264,7 @@ public class SecurityConfig {
                         // Marktplatz, Marken-Landing, Org-Listing, Sponsor-Self-Reg
                         // erfordern jetzt Login — die /kontakt-Seite ist der einzige Anfrage-Funnel.
                         .requestMatchers(HttpMethod.GET, "/vereine/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/regionen/*/schaufenster").permitAll()
                         .requestMatchers(HttpMethod.GET, "/v/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/a/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/a/*/teilnahme", "/a/*/kontakt").permitAll()
