@@ -235,6 +235,27 @@
         </div>
     </section>
 
+    <section class="wrap vorteilsseite-abschnitt vorteilsseite-beitraege"
+             aria-labelledby="beitraege-titel" th:if="${!#lists.isEmpty(beitraege)}">
+        <h2 id="beitraege-titel" th:text="#{vorteilsseite.beitrag.oeffentlich.titel}">Neuigkeiten</h2>
+        <article class="vorteilsseite-beitrag" th:each="beitrag : ${beitraege}">
+            <p class="vorteilsseite-beitrag-absender">
+                <strong th:text="${beitrag.verein}
+                    ? #{vorteilsseite.beitrag.absender.verein}
+                    : #{vorteilsseite.beitrag.absender.partner}">Verein oder Partner</strong>
+                <span th:text="${beitrag.absenderName}">Beispielverein</span>
+            </p>
+            <h3 th:text="${beitrag.titel}">Beitragstitel</h3>
+            <time th:datetime="${#temporals.format(beitrag.datum, 'yyyy-MM-dd')}"
+                  th:text="${#temporals.format(beitrag.datum, 'dd.MM.yyyy')}">26.12.2026</time>
+            <p class="vorteilsseite-beitrag-text" th:text="${beitrag.text}">
+                Beitragstext mit Zeilenumbrüchen.
+            </p>
+            <img th:if="${beitrag.fotoUrl != null}" th:src="${beitrag.fotoUrl}"
+                 th:alt="${beitrag.fotoAlternativtext}" loading="lazy">
+        </article>
+    </section>
+
     <section class="wrap vorteilsseite-abschnitt vorteilsseite-einloesen"
              aria-labelledby="vorteilsseite-einloesen-titel"
              data-weg-nur="partnerin"

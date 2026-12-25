@@ -3,7 +3,7 @@ Aufgaben und Nummern aus dem «Umsetzungsplan Plattform auf Infomaniak (v1)», K
 Nachweis wie in Spec 01, `tasks.md`.
 
 ## Welle 8 — Stufe 4: Umfeld
-- [ ] 8.1 Beiträge von Verein und Agentur [Backend] [Frontend]
+- [x] 8.1 Beiträge von Verein und Agentur [Backend] [Frontend]
   - _Anforderungen: 3.1, 3.2_
   - _Abhängig von: Spec 02: 4.5_
 

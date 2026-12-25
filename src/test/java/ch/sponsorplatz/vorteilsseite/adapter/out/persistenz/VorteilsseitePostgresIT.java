@@ -1,7 +1,13 @@
 package ch.sponsorplatz.vorteilsseite.adapter.out.persistenz;
 
 import ch.sponsorplatz.shared.config.BetriebsUmgebung;
+import ch.sponsorplatz.projekt.MedienAssetService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteAblage;
+import ch.sponsorplatz.vorteilsseite.application.BeitragEingabe;
+import ch.sponsorplatz.vorteilsseite.application.BeitragFotoUpload;
+import ch.sponsorplatz.vorteilsseite.application.BeitragPflegeView;
+import ch.sponsorplatz.vorteilsseite.application.BeitragView;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeitragService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteRechtePort;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteReichweitePort;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteReichweiteService;
@@ -9,6 +15,7 @@ import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteVerbindungPort;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteVorteilDaten;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteZugriffVerweigertException;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteNichtGefundenException;
 import ch.sponsorplatz.vorteilsseite.domain.Kurzlink;
 import ch.sponsorplatz.vorteilsseite.domain.ReichweiteArt;
 import ch.sponsorplatz.vorteilsseite.domain.Vorteil;
@@ -84,10 +91,12 @@ class VorteilsseitePostgresIT {
 
     @Autowired private JdbcTemplate jdbc;
     @Autowired private MockMvc mockMvc;
+    @Autowired private MedienAssetService medien;
     @Autowired private VorteilsseiteAblage ablage;
     @Autowired private VorteilsseiteReichweitePort reichweite;
     @Autowired private VorteilsseiteReichweiteService reichweiteService;
     @Autowired private VorteilsseiteService service;
+    @Autowired private VorteilsseiteBeitragService beitragsService;
     @Autowired private VorteilsseiteVerbindungPort verbindungen;
     @MockitoBean private VorteilsseiteRechtePort rechte;
 
@@ -95,9 +104,11 @@ class VorteilsseitePostgresIT {
     private final List<UUID> organisationsIds = new ArrayList<>();
     private final List<UUID> anfrageIds = new ArrayList<>();
     private final List<UUID> benutzerIds = new ArrayList<>();
+    private final List<UUID> medienIds = new ArrayList<>();
 
     @AfterEach
     void bereinigeDaten() {
+        medienIds.forEach(medien::loesche);
         seitenIds.forEach(id -> {
             jdbc.update("delete from audit_log where ziel_id = ?", id);
             jdbc.update("delete from vorteil where vorteilsseite_id = ?", id);
@@ -109,6 +120,7 @@ class VorteilsseitePostgresIT {
         });
         benutzerIds.forEach(id -> jdbc.update("delete from app_user where id = ?", id));
         organisationsIds.forEach(id -> jdbc.update("delete from organisation where id = ?", id));
+        medienIds.clear();
         seitenIds.clear();
         organisationsIds.clear();
         anfrageIds.clear();
@@ -500,6 +512,101 @@ class VorteilsseitePostgresIT {
                 .andExpect(status().isNotFound());
         mockMvc.perform(get("/v/unbekannt"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void vereinUndPartnerBearbeitenNurEigeneBeitraegeUndFremdeOrganisationErhaelt404() throws Exception {
+        Vorteilsseite seite = neueSeite("mnp23456", VorteilsseiteStatus.FREIGEGEBEN);
+        ablage.speichere(seite);
+        when(rechte.kannOrganisationBearbeiten(any())).thenReturn(true);
+        String vereinSlug = slug(seite.vereinId());
+        String partnerSlug = slug(seite.partnerId());
+
+        UUID partnerBeitrag = beitragsService.speichere(
+                partnerSlug, seite.kurzlink().wert(), null,
+                new BeitragEingabe("Partnerbeitrag", "Text vom Partner", null, null, null), null);
+        UUID vereinsBeitrag = beitragsService.speichere(
+                vereinSlug, seite.kurzlink().wert(), null,
+                new BeitragEingabe("Vereinsbeitrag", "Text vom Verein", null, null, null), null);
+
+        assertThat(beitragsService.pflege(vereinSlug, seite.kurzlink().wert()).beitraege())
+                .filteredOn(BeitragPflegeView::eigenerBeitrag)
+                .extracting(BeitragPflegeView::titel)
+                .containsExactly("Vereinsbeitrag");
+        assertThat(beitragsService.pflege(partnerSlug, seite.kurzlink().wert()).beitraege())
+                .filteredOn(BeitragPflegeView::eigenerBeitrag)
+                .extracting(BeitragPflegeView::titel)
+                .containsExactly("Partnerbeitrag");
+
+        assertThatThrownBy(() -> beitragsService.speichere(
+                vereinSlug, seite.kurzlink().wert(), partnerBeitrag,
+                new BeitragEingabe("Fremde Änderung", "Text", null, null, null), null))
+                .isInstanceOf(VorteilsseiteNichtGefundenException.class);
+        assertThatThrownBy(() -> beitragsService.entferne(
+                partnerSlug, seite.kurzlink().wert(), vereinsBeitrag))
+                .isInstanceOf(VorteilsseiteNichtGefundenException.class);
+
+        legeBenutzerAn("fremd@example.test");
+        mockMvc.perform(get(
+                        "/organisationen/{slug}/vorteilsseite/{kurzlink}/beitrag/{beitragId}",
+                        "fremde-organisation", seite.kurzlink().wert(), partnerBeitrag)
+                        .with(user("fremd@example.test")))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void oeffentlicheSeiteZeigtDreiNeuesteBeitraegeUndEscapedTextMitLazyFoto() throws Exception {
+        Vorteilsseite seite = neueSeite("pqr23456", VorteilsseiteStatus.FREIGEGEBEN);
+        ablage.speichere(seite);
+        when(rechte.kannOrganisationBearbeiten(any())).thenReturn(true);
+        String partnerSlug = slug(seite.partnerId());
+        String vereinSlug = slug(seite.vereinId());
+
+        beitragsService.speichere(partnerSlug, seite.kurzlink().wert(), null,
+                new BeitragEingabe("Alter Beitrag", "Nicht mehr aktuell", LocalDate.of(2026, 12, 1),
+                        null, null), null);
+        beitragsService.speichere(vereinSlug, seite.kurzlink().wert(), null,
+                new BeitragEingabe("Beitrag des Vereins", "Vereinstext", LocalDate.of(2026, 12, 23),
+                        null, null), null);
+        beitragsService.speichere(partnerSlug, seite.kurzlink().wert(), null,
+                new BeitragEingabe("Beitrag des Partners", "Partnertext", LocalDate.of(2026, 12, 24),
+                        null, null), null);
+        beitragsService.speichere(vereinSlug, seite.kurzlink().wert(), null,
+                new BeitragEingabe("<script>alert(1)</script>", "<img src=x onerror=alert(1)>",
+                        LocalDate.of(2026, 12, 25), null, "Beispielbild"),
+                new BeitragFotoUpload("beispiel.png", "image/png", new byte[] {1, 2, 3}));
+        UUID fotoId = jdbc.queryForObject(
+                "select foto_id from beitrag where vorteilsseite_id = ? and foto_id is not null",
+                UUID.class, seite.id());
+        medienIds.add(fotoId);
+
+        assertThat(beitragsService.oeffentlicheBeitraege(seite.kurzlink().wert()))
+                .extracting(BeitragView::titel)
+                .containsExactly("<script>alert(1)</script>", "Beitrag des Partners", "Beitrag des Vereins");
+
+        String html = mockMvc.perform(get("/v/{kurzlink}", seite.kurzlink().wert()))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String beitraegeHtml = html.substring(html.indexOf("vorteilsseite-beitraege"));
+        assertThat(beitraegeHtml.indexOf("&lt;script&gt;alert(1)&lt;/script&gt;"))
+                .isLessThan(beitraegeHtml.indexOf("Beitrag des Partners"));
+        assertThat(beitraegeHtml.indexOf("Beitrag des Partners"))
+                .isLessThan(beitraegeHtml.indexOf("Beitrag des Vereins"));
+        assertThat(html).doesNotContain("Alter Beitrag", "<script>alert(1)", "<img src=x onerror=alert(1)>")
+                .contains("&lt;img src=x onerror=alert(1)&gt;", "/medien/" + fotoId,
+                        "alt=\"Beispielbild\"", "loading=\"lazy\"");
+
+        mockMvc.perform(get("/medien/{id}", fotoId))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("image/png"));
+    }
+
+    private String slug(UUID organisationId) {
+        return jdbc.queryForObject(
+                "select slug from organisation where id = ?", String.class, organisationId);
     }
 
     private Vorteilsseite neueSeite(String kurzlink, VorteilsseiteStatus status) {

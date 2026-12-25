@@ -106,6 +106,28 @@
   margin: 4px 0 0;
 }
 
+.vorteilsseite-beitrag {
+  display: grid;
+  gap: 10px;
+  padding-block: 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.vorteilsseite-beitrag-text {
+  white-space: pre-line;
+}
+
+.vorteilsseite-beitrag img {
+  max-width: 100%;
+  height: auto;
+}
+
+.vorteilsseite-beitrag-absender {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .vorteilsseite-weiche {
   margin: 0;
   padding: 18px;
