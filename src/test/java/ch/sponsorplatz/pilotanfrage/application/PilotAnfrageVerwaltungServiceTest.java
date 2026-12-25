@@ -127,8 +127,8 @@ class PilotAnfrageVerwaltungServiceTest {
         when(rechte.istPlattformAdmin(ADMIN_ID)).thenReturn(true);
         when(ablage.findeNachIdFuerUpdate(ANFRAGE_ID)).thenReturn(Optional.of(
                 new PilotAnfrageVerwaltungView(ANFRAGE_ID, markenAnfrage, PilotAnfrageStatus.NEU, null, null)));
-        when(markeZugang.findeMarke("Beispielmarke")).thenReturn(Optional.of(
-                new PilotMarkeZugangPort.PilotMarke(UUID.randomUUID(), "Beispielmarke", true, true)));
+        when(markeZugang.findeMarkeFuerUpdate("Beispielmarke")).thenReturn(Optional.of(
+                new PilotMarkeZugangPort.PilotMarke(UUID.randomUUID(), "Beispielmarke", true, true, false)));
 
         assertThat(service.sageZu(ANFRAGE_ID, ADMIN_ID, true))
                 .isEqualTo(PilotAnfrageZusageErgebnis.MARKE_HAT_MITGLIEDER);
@@ -145,8 +145,8 @@ class PilotAnfrageVerwaltungServiceTest {
         when(rechte.istPlattformAdmin(ADMIN_ID)).thenReturn(true);
         when(ablage.findeNachIdFuerUpdate(ANFRAGE_ID)).thenReturn(Optional.of(
                 new PilotAnfrageVerwaltungView(ANFRAGE_ID, markenAnfrage, PilotAnfrageStatus.NEU, null, null)));
-        when(markeZugang.findeMarke("Beispielmarke")).thenReturn(Optional.of(
-                new PilotMarkeZugangPort.PilotMarke(markeId, "Beispielmarke", true, false)));
+        when(markeZugang.findeMarkeFuerUpdate("Beispielmarke")).thenReturn(Optional.of(
+                new PilotMarkeZugangPort.PilotMarke(markeId, "Beispielmarke", true, false, false)));
 
         assertThat(service.sageZu(ANFRAGE_ID, ADMIN_ID, false))
                 .isEqualTo(PilotAnfrageZusageErgebnis.MARKENZUORDNUNG_BESTAETIGEN);
@@ -162,8 +162,8 @@ class PilotAnfrageVerwaltungServiceTest {
         when(rechte.istPlattformAdmin(ADMIN_ID)).thenReturn(true);
         when(ablage.findeNachIdFuerUpdate(ANFRAGE_ID)).thenReturn(Optional.of(
                 new PilotAnfrageVerwaltungView(ANFRAGE_ID, markenAnfrage, PilotAnfrageStatus.NEU, null, null)));
-        when(markeZugang.findeMarke("Beispielmarke")).thenReturn(Optional.of(
-                new PilotMarkeZugangPort.PilotMarke(markeId, "Beispielmarke", true, false)));
+        when(markeZugang.findeMarkeFuerUpdate("Beispielmarke")).thenReturn(Optional.of(
+                new PilotMarkeZugangPort.PilotMarke(markeId, "Beispielmarke", true, false, false)));
         when(stufenPruefung.istFreigeschaltet(Stufe.ANGEBOT_UND_VORTEILE, "8000")).thenReturn(true);
         when(zugang.erstelleOrganisationUndLadeEin(
                 any(PilotAnfrage.class), any(), any(), eq(markeId))).thenReturn(markeId);
@@ -186,12 +186,31 @@ class PilotAnfrageVerwaltungServiceTest {
         when(ablage.findeAlle(null)).thenReturn(List.of(
                 new PilotAnfrageVerwaltungView(ANFRAGE_ID, markenAnfrage, PilotAnfrageStatus.NEU, null, null)));
         when(markeZugang.findeMarke("Beispielmarke")).thenReturn(Optional.of(
-                new PilotMarkeZugangPort.PilotMarke(markeId, "Beispielmarke", true, false)));
+                new PilotMarkeZugangPort.PilotMarke(markeId, "Beispielmarke", true, false, false)));
 
         assertThat(service.findeAlle(ADMIN_ID, null)).singleElement().satisfies(view -> {
             assertThat(view.bestehendeMarkeName()).isEqualTo("Beispielmarke");
             assertThat(view.bestehendeMarkeHatMitglieder()).isFalse();
+            assertThat(view.bestehendeMarkeHatOffeneEinladungen()).isFalse();
         });
+    }
+
+    @Test
+    void bestehendeMarkeMitOffenerEinladungWirdNichtZugeordnet() {
+        PilotAnfrage markenAnfrage = markenanfrage();
+        UUID markeId = UUID.randomUUID();
+        when(rechte.istPlattformAdmin(ADMIN_ID)).thenReturn(true);
+        when(ablage.findeNachIdFuerUpdate(ANFRAGE_ID)).thenReturn(Optional.of(
+                new PilotAnfrageVerwaltungView(ANFRAGE_ID, markenAnfrage, PilotAnfrageStatus.NEU, null, null)));
+        when(markeZugang.findeMarkeFuerUpdate("Beispielmarke")).thenReturn(Optional.of(
+                new PilotMarkeZugangPort.PilotMarke(markeId, "Beispielmarke", true, false, true)));
+
+        assertThat(service.sageZu(ANFRAGE_ID, ADMIN_ID, true))
+                .isEqualTo(PilotAnfrageZusageErgebnis.MARKE_HAT_OFFENE_EINLADUNGEN);
+
+        verify(ablage, never()).speichereEntscheid(any(), any(), any(), nullable(UUID.class));
+        verify(zugang, never()).erstelleOrganisationUndLadeEin(any(), any(), any(), nullable(UUID.class));
+        verify(protokoll, never()).protokolliere(any(), any(), any(), nullable(UUID.class), anyBoolean());
     }
 
     private PilotAnfrage markenanfrage() {

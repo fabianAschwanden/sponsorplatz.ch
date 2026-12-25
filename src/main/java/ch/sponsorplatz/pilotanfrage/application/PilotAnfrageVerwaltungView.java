@@ -13,13 +13,14 @@ public record PilotAnfrageVerwaltungView(
         UUID organisationId,
         String bestehendeMarkeName,
         Boolean bestehendeMarkeHatMitglieder,
+        Boolean bestehendeMarkeHatOffeneEinladungen,
         UUID eingeladenVonSponsorId,
         String eingeladenVonSponsorName) {
 
     public PilotAnfrageVerwaltungView(
             UUID id, PilotAnfrage anfrage, PilotAnfrageStatus status,
             String ablehnungsgrund, UUID organisationId) {
-        this(id, anfrage, status, ablehnungsgrund, organisationId, null, null, null, null);
+        this(id, anfrage, status, ablehnungsgrund, organisationId, null, null, null, null, null);
     }
 
     public PilotAnfrageVerwaltungView(
@@ -27,7 +28,15 @@ public record PilotAnfrageVerwaltungView(
             String ablehnungsgrund, UUID organisationId, String bestehendeMarkeName,
             Boolean bestehendeMarkeHatMitglieder) {
         this(id, anfrage, status, ablehnungsgrund, organisationId, bestehendeMarkeName,
-                bestehendeMarkeHatMitglieder, null, null);
+                bestehendeMarkeHatMitglieder, null, null, null);
+    }
+
+    public PilotAnfrageVerwaltungView(
+            UUID id, PilotAnfrage anfrage, PilotAnfrageStatus status,
+            String ablehnungsgrund, UUID organisationId, String bestehendeMarkeName,
+            Boolean bestehendeMarkeHatMitglieder, Boolean bestehendeMarkeHatOffeneEinladungen) {
+        this(id, anfrage, status, ablehnungsgrund, organisationId, bestehendeMarkeName,
+                bestehendeMarkeHatMitglieder, bestehendeMarkeHatOffeneEinladungen, null, null);
     }
 
     public PilotAnfrageVerwaltungView(
@@ -35,6 +44,6 @@ public record PilotAnfrageVerwaltungView(
             String ablehnungsgrund, UUID organisationId, UUID eingeladenVonSponsorId,
             String eingeladenVonSponsorName) {
         this(id, anfrage, status, ablehnungsgrund, organisationId, null, null,
-                eingeladenVonSponsorId, eingeladenVonSponsorName);
+                null, eingeladenVonSponsorId, eingeladenVonSponsorName);
     }
 }

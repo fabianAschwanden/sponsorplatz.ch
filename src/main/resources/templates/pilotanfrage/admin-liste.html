@@ -61,7 +61,12 @@
                class="app-meldung fehler" th:text="#{admin.pilotanfragen.marke.hatMitglieder}">
                 Die bestehende Marke hat bereits Mitglieder.
             </p>
-            <p th:if="${eintrag.bestehendeMarkeName != null && !eintrag.bestehendeMarkeHatMitglieder}"
+            <p th:if="${eintrag.bestehendeMarkeName != null && eintrag.bestehendeMarkeHatOffeneEinladungen}"
+               class="app-meldung fehler" th:text="#{admin.pilotanfragen.marke.hatOffeneEinladung}">
+                Für die bestehende Marke gibt es bereits eine offene Einladung.
+            </p>
+            <p th:if="${eintrag.bestehendeMarkeName != null && !eintrag.bestehendeMarkeHatMitglieder
+                && !eintrag.bestehendeMarkeHatOffeneEinladungen}"
                class="app-meldung" th:text="#{admin.pilotanfragen.marke.ohneMitglieder}">
                 Die bestehende Marke hat noch keine Mitglieder.
             </p>
@@ -137,11 +142,13 @@
 
             <div th:if="${eintrag.status.name() == 'NEU' || eintrag.status.name() == 'VORGEMERKT'}"
                  style="display:flex; gap:0.75rem; flex-wrap:wrap;">
-                <p th:if="${eintrag.bestehendeMarkeName != null && eintrag.bestehendeMarkeHatMitglieder}"
+                <p th:if="${eintrag.bestehendeMarkeName != null
+                    && (eintrag.bestehendeMarkeHatMitglieder || eintrag.bestehendeMarkeHatOffeneEinladungen)}"
                    th:text="#{admin.pilotanfragen.marke.keineZusage}">
                     Zusage nicht möglich.
                 </p>
-                <form th:if="${eintrag.bestehendeMarkeName == null || !eintrag.bestehendeMarkeHatMitglieder}"
+                <form th:if="${eintrag.bestehendeMarkeName == null
+                    || (!eintrag.bestehendeMarkeHatMitglieder && !eintrag.bestehendeMarkeHatOffeneEinladungen)}"
                       th:action="@{/admin/pilot-anfragen/{id}/zusage(id=${eintrag.id})}" method="post">
                     <label th:if="${eintrag.bestehendeMarkeName != null}">
                         <input type="checkbox" name="bestehendeMarkeBestaetigen" value="true">
