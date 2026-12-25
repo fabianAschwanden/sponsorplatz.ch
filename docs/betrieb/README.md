@@ -34,7 +34,7 @@ Der Lauf ist rot, wenn eine Prüfung scheitert. Was die Meldung bedeutet:
 | «hat nicht die erwartete Form» | ein Secret ist zu kurz oder enthält unerlaubte Zeichen | Secret neu setzen |
 | «abgelehnt … Compose-Policy» | Der Server lehnt `compose.yml` ab; auf dem Server ist nichts geändert | `compose.yml` anpassen, nie die Policy |
 | «/livez liefert … nicht 200» | Die Anwendung startet nicht | der Workflow hat schon zurückgerollt; Ursache im Log der Anwendung suchen (Zugang zum Server) |
-| «App N ist nicht gesund» | Eine andere App der VPS antwortete vor dem Deploy dreimal (Abstand 30 Sekunden, je 15 Sekunden Wartezeit) nicht; auf dem Server ist nichts geändert | einmal nach zwei Minuten wiederholen (`gh run rerun <id>`). Scheitert es erneut: kein weiterer Deploy, die VPS prüfen |
+| «App N ist nicht gesund» | Eine andere App der VPS antwortete vor dem Deploy dreimal (Abstand 30 Sekunden, je 15 Sekunden Wartezeit) nicht gesund (HTTP 403 der Länder-Sperre zählt als «gesperrt, nicht prüfbar»); auf dem Server ist nichts geändert | einmal nach zwei Minuten wiederholen (`gh run rerun <id>`). Scheitert es erneut: kein weiterer Deploy, die VPS prüfen |
 | «App N ist nach dem Deploy nicht gesund» | Eine andere App antwortete nach dem Deploy dreimal nicht; der Workflow hat automatisch auf den vorherigen Stand zurückgerollt (die Datenbank bleibt auf dem neuen Schema) | nicht wiederholen, zuerst die VPS und die betroffene App prüfen |
 
 ## Rollback
