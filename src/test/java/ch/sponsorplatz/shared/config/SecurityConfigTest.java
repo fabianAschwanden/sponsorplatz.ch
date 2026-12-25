@@ -13,6 +13,7 @@ import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteView;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteZugriffVerweigertException;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeratungService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeitragService;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseitePartnerbetriebService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteReichweiteService;
 import ch.sponsorplatz.vorteilsseite.adapter.in.web.VorteilsseiteController;
 import ch.sponsorplatz.vorteilsseite.adapter.in.web.VorteilsseiteOeffentlichController;
@@ -82,6 +83,9 @@ class SecurityConfigTest {
 
     @MockitoBean
     private VorteilsseiteBeitragService vorteilsseiteBeitragService;
+
+    @MockitoBean
+    private VorteilsseitePartnerbetriebService vorteilsseitePartnerbetriebService;
 
     @MockitoBean
     private VorteilsseiteReichweiteService vorteilsseiteReichweiteService;

@@ -41,6 +41,38 @@ public class SponsorArtJdbcAdapter implements SponsorArtSpeicherPort {
 
     @Override
     @Transactional(readOnly = true)
+    public List<LokalerPartnerView> findeGepruefteLokalePartner() {
+        return jdbc.query("""
+                select o.id, o.slug, o.name
+                  from sponsor_profil p
+                  join organisation o on o.id = p.organisation_id
+                 where p.sponsor_art = 'LOKALER_PARTNER'
+                   and o.status = 'VERIFIED'
+                 order by o.name, o.id
+                """, (rs, row) -> new LokalerPartnerView(
+                rs.getObject("id", UUID.class),
+                rs.getString("slug"),
+                rs.getString("name")));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<LokalerPartnerView> findeGeprueftenLokalenPartner(UUID organisationId) {
+        return jdbc.query("""
+                select o.id, o.slug, o.name
+                  from sponsor_profil p
+                  join organisation o on o.id = p.organisation_id
+                 where p.organisation_id = ?
+                   and p.sponsor_art = 'LOKALER_PARTNER'
+                   and o.status = 'VERIFIED'
+                """, (rs, row) -> new LokalerPartnerView(
+                rs.getObject("id", UUID.class),
+                rs.getString("slug"),
+                rs.getString("name")), organisationId).stream().findFirst();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<SponsorMarkeView> findeMarken() {
         return jdbc.query("""
                 select p.organisation_id, o.slug, o.name, p.marke_pilot_zugang

@@ -5,6 +5,7 @@ import ch.sponsorplatz.shared.config.FunktionSchalter;
 import ch.sponsorplatz.shared.config.Funktion;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeratungService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeitragService;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseitePartnerbetriebService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteReichweiteService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteView;
@@ -39,16 +40,19 @@ public class VorteilsseiteOeffentlichController {
     private final VorteilsseiteService anwendung;
     private final VorteilsseiteBeratungService beratungsanwendung;
     private final VorteilsseiteBeitragService beitragsanwendung;
+    private final VorteilsseitePartnerbetriebService partnerbetriebAnwendung;
     private final VorteilsseiteReichweiteService reichweite;
 
     public VorteilsseiteOeffentlichController(
             VorteilsseiteService anwendung,
             VorteilsseiteBeratungService beratungsanwendung,
             VorteilsseiteBeitragService beitragsanwendung,
+            VorteilsseitePartnerbetriebService partnerbetriebAnwendung,
             VorteilsseiteReichweiteService reichweite) {
         this.anwendung = anwendung;
         this.beratungsanwendung = beratungsanwendung;
         this.beitragsanwendung = beitragsanwendung;
+        this.partnerbetriebAnwendung = partnerbetriebAnwendung;
         this.reichweite = reichweite;
     }
 
@@ -137,6 +141,9 @@ public class VorteilsseiteOeffentlichController {
         ansicht.addObject(ModelAttributeNames.VORTEILSSEITE_BEITRAEGE, seite.vorschau()
                 ? java.util.List.of()
                 : beitragsanwendung.oeffentlicheBeitraege(seite.kurzlink()));
+        ansicht.addObject(ModelAttributeNames.VORTEILSSEITE_PARTNERBETRIEBE, seite.vorschau()
+                ? java.util.List.of()
+                : partnerbetriebAnwendung.oeffentlichePartnerbetriebe(seite.kurzlink()));
         ansicht.addObject(ModelAttributeNames.AKTIVE_SEITE, "vorteilsseite");
         ansicht.addObject(ModelAttributeNames.FUER_VORSTAND, "vorstand".equals(fuer));
         if (model != null) {

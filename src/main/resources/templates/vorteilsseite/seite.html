@@ -235,6 +235,26 @@
         </div>
     </section>
 
+    <section class="wrap vorteilsseite-abschnitt vorteilsseite-partnerbetriebe"
+             aria-labelledby="partnerbetriebe-titel"
+             th:if="${!#lists.isEmpty(partnerbetriebe)}">
+        <h2 id="partnerbetriebe-titel" th:text="#{vorteilsseite.partnerbetrieb.oeffentlich.titel}">
+            Hier löst du deinen Vorteil ein
+        </h2>
+        <article class="vorteilsseite-partnerbetrieb" th:each="partnerbetrieb : ${partnerbetriebe}">
+            <p class="beispiel-badge" th:if="${vorteilsseite.beispiel}" th:text="#{demo.beispiel}">Beispiel</p>
+            <h3 th:text="${partnerbetrieb.name}">Beispielbetrieb</h3>
+            <p th:text="${partnerbetrieb.ort}">Beispielort</p>
+            <p th:text="${partnerbetrieb.vorteil}">Beispielvorteil</p>
+            <p th:if="${partnerbetrieb.link != null}">
+                <a th:href="${partnerbetrieb.link}" target="_blank" rel="noopener noreferrer">
+                    <span th:text="#{vorteilsseite.partnerbetrieb.externerLink}">Externer Link</span>
+                    <span aria-hidden="true"> ↗</span>
+                </a>
+            </p>
+        </article>
+    </section>
+
     <section class="wrap vorteilsseite-abschnitt vorteilsseite-beitraege"
              aria-labelledby="beitraege-titel" th:if="${!#lists.isEmpty(beitraege)}">
         <h2 id="beitraege-titel" th:text="#{vorteilsseite.beitrag.oeffentlich.titel}">Neuigkeiten</h2>

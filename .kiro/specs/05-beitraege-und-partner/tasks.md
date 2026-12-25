@@ -7,7 +7,7 @@ Nachweis wie in Spec 01, `tasks.md`.
   - _Anforderungen: 3.1, 3.2_
   - _Abhängig von: Spec 02: 4.5_
 
-- [ ] 8.2 Partnerbetriebe auf der Vorteilsseite [Backend] [Frontend]
+- [x] 8.2 Partnerbetriebe auf der Vorteilsseite [Backend] [Frontend]
   - _Anforderungen: 4.1, 4.2_
   - _Abhängig von: Spec 02: 4.5_
 
