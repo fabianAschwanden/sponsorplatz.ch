@@ -50,7 +50,7 @@ public class NotificationService {
         b.setLink(link);
         repository.save(b);
 
-        log.debug("Notification erstellt: {} → {} ({})", typ, empfaenger.getEmail(), titel);
+        log.debug("Notification erstellt: {} für Benutzer {}", typ, empfaengerId);
     }
 
     /**

@@ -11,7 +11,7 @@ Nachweis wie in Spec 01, `tasks.md`.
   - _Anforderungen: 4.1, 4.2_
   - _Abhängig von: Spec 02: 4.5_
 
-- [ ] 8.3 Gemeinsames Paket [Backend] [Frontend]
+- [x] 8.3 Gemeinsames Paket [Backend] [Frontend]
   - Mehrere Sponsoren an einem Engagement.
   - _Anforderungen: 2.1, 2.2_
   - _Abhängig von: Spec 03: 5.1_

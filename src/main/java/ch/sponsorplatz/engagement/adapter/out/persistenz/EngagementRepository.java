@@ -64,7 +64,13 @@ public interface EngagementRepository extends JpaRepository<EngagementEntity, UU
               join fetch e.paket p
               join fetch p.projekt
               left join fetch e.gegenleistungen
-             where e.verein.id = :organisationId or e.sponsor.id = :organisationId
+              where e.verein.id = :organisationId or e.sponsor.id = :organisationId
+                 or exists (
+                     select b.id from EngagementBeteiligungEntity b
+                      where b.engagement.id = e.id
+                        and b.sponsor.id = :organisationId
+                        and b.status <> ch.sponsorplatz.engagement.domain.EngagementBeteiligungStatus.ABGELEHNT
+                 )
              order by e.erstelltAm desc
             """)
     List<EngagementEntity> findeNachOrganisation(@Param("organisationId") UUID organisationId);
@@ -85,18 +91,24 @@ public interface EngagementRepository extends JpaRepository<EngagementEntity, UU
 
     @Query("""
             select new ch.sponsorplatz.engagement.application.CockpitEngagement(
-                e.id, e.verein.name, e.paket.name, e.betragChf)
+                e.id, e.verein.name, e.paket.name,
+                case when e.sponsor.id = :sponsorId then e.betragChf else b.betragChf end)
               from EngagementEntity e
-             where e.sponsor.id = :sponsorId
+              left join e.beteiligungen b
+                on b.sponsor.id = :sponsorId
+               and b.status = ch.sponsorplatz.engagement.domain.EngagementBeteiligungStatus.ZUGESAGT
+             where e.sponsor.id = :sponsorId or b.id is not null
              order by e.erstelltAm desc
             """)
     List<CockpitEngagement> findeCockpitEngagements(@Param("sponsorId") UUID sponsorId);
 
     @Query("""
-            select sum(e.betragChf)
+            select sum(case when e.sponsor.id = :sponsorId then e.betragChf else b.betragChf end)
               from EngagementEntity e
-             where e.sponsor.id = :sponsorId
-             group by e.sponsor.id
+              left join e.beteiligungen b
+                on b.sponsor.id = :sponsorId
+               and b.status = ch.sponsorplatz.engagement.domain.EngagementBeteiligungStatus.ZUGESAGT
+             where e.sponsor.id = :sponsorId or b.id is not null
             """)
     List<java.math.BigDecimal> summiereCockpitBetrag(@Param("sponsorId") UUID sponsorId);
 
