@@ -98,7 +98,7 @@ Der Workflow prüft die Form jedes Werts, bevor er etwas an den Server schickt (
 ## Sicherung
 
 - Die Anwendung schreibt jede Nacht um 02:00 einen Dump nach `/daten/sicherung/` und behält drei Tage.
-- Die zentrale Sicherung (Site `sponsorplatz` in maintenance) holt das Volume `daten` täglich über den Sicherungszugang der VPS ab und legt es mit restic verschlüsselt ab. Bei mehreren Volumes gibt der Zugang nur `<app>_daten` heraus; das Volume `db` verlässt den Server nicht, der Dump genügt. **Noch offen bis zum Ausrollen** von Infra-PR #84 und maintenance-PR #51.
+- Die zentrale Sicherung (Site `sponsorplatz` in maintenance) holt das Volume `daten` täglich über den Sicherungszugang der VPS ab und legt es mit restic verschlüsselt ab. Bei mehreren Volumes gibt der Zugang nur `<app>_daten` heraus; das Volume `db` verlässt den Server nicht, der Dump genügt. In Betrieb seit 26. Dezember 2026; erste Sicherung und Restore-Probe bestanden.
 - Die monatliche Restore-Probe von maintenance spielt den jüngsten Dump in ein leeres PostgreSQL 17 ein. Sie prüft die Endmarke, das Alter (höchstens 50 Stunden) und die Zahl der Tabellen.
 - Ist der jüngste Dump älter als 26 Stunden, meldet die Überwachung das (siehe «Überwachung»).
 
