@@ -421,11 +421,22 @@ class A11ySmokeIT {
     }
 
     @Test
-    @DisplayName("Teilen-Kit ist auf Handy und Desktop hell und dunkel zugänglich")
+    @DisplayName("Teilen-Kit läuft bei 1280 und 360 px nicht über und bleibt hell und dunkel zugänglich")
     void vorteilsseitenTeilenKitHandyUndDesktopHellUndDunkel() {
-        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
-            pruefeAuthSeiteMitFarbschema(vorteilsseiteTeilenPfad, farbschema);
-            pruefeAuthSeiteAmHandyOhneHorizontalScrollen(vorteilsseiteTeilenPfad, farbschema);
+        for (int breite : List.of(1280, 360)) {
+            for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+                try (Page page = authContext.newPage()) {
+                    page.setViewportSize(breite, 800);
+                    page.emulateMedia(new Page.EmulateMediaOptions().setColorScheme(farbschema));
+                    page.navigate("http://localhost:" + port + vorteilsseiteTeilenPfad);
+                    assertThat((Boolean) page.evaluate(
+                            "() => document.documentElement.scrollWidth <= window.innerWidth"))
+                            .as("Das Teilen-Kit darf bei %d px und %s nicht horizontal überlaufen",
+                                    breite, farbschema)
+                            .isTrue();
+                    pruefeAxe(page, vorteilsseiteTeilenPfad + "-" + breite + "-" + farbschema.name());
+                }
+            }
         }
     }
 

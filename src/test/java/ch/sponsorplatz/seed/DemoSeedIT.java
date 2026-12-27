@@ -5,6 +5,7 @@ import ch.sponsorplatz.organisation.MitgliedschaftRepository;
 import ch.sponsorplatz.organisation.OrgTyp;
 import ch.sponsorplatz.organisation.Organisation;
 import ch.sponsorplatz.organisation.OrganisationRepository;
+import ch.sponsorplatz.organisation.Rolle;
 import ch.sponsorplatz.region.application.StufenPruefung;
 import ch.sponsorplatz.region.domain.Stufe;
 import ch.sponsorplatz.benutzer.AppUserRepository;
@@ -149,6 +150,19 @@ class DemoSeedIT {
     }
 
     @Test
+    @WithUserDetails("demo@sponsorplatz.ch")
+    @DisplayName("Das Demo-Sponsorkonto ist Owner der Beispielmarke und erreicht ihr Cockpit")
+    void beispielmarkeCockpitIstFuerDemoSponsorkontoErreichbar() throws Exception {
+        Organisation marke = organisationen.findBySlug("beispielmarke").orElseThrow();
+        UUID demoUserId = benutzer.findByEmail("demo@sponsorplatz.ch").orElseThrow().getId();
+
+        assertThat(mitgliedschaften.existsByUserIdAndOrgIdAndRolle(
+                demoUserId, marke.getId(), Rolle.ORG_OWNER)).isTrue();
+        mockMvc.perform(get("/organisationen/{slug}/cockpit", marke.getSlug()))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     @DisplayName("Turnverein Musterdorf hat eine freigegebene Vorteilsseite mit Anlass und Beispielmarkierung")
     void musterdorfDemoDatenSindVollstaendig() throws Exception {
         Organisation verein = organisationen.findBySlug("turnverein-musterdorf").orElseThrow();
@@ -237,6 +251,8 @@ class DemoSeedIT {
                 "SELECT COUNT(*) FROM sponsoring_anfrage", Long.class);
         long gegenleistungenVorher = jdbc.queryForObject("SELECT COUNT(*) FROM gegenleistung", Long.class);
         long vorteileVorher = jdbc.queryForObject("SELECT COUNT(*) FROM vorteil", Long.class);
+        int markenMitgliedschaftenVorher = mitgliedschaften.findByOrgId(
+                organisationen.findBySlug("beispielmarke").orElseThrow().getId()).size();
 
         seed.run();
 
@@ -247,6 +263,9 @@ class DemoSeedIT {
         assertThat(events.count()).isEqualTo(anlaesseVorher);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sponsoring_anfrage", Long.class))
                 .isEqualTo(anfragenVorher);
+        assertThat(mitgliedschaften.findByOrgId(
+                organisationen.findBySlug("beispielmarke").orElseThrow().getId()))
+                .hasSize(markenMitgliedschaftenVorher);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM gegenleistung", Long.class))
                 .isEqualTo(gegenleistungenVorher);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM vorteil", Long.class)).isEqualTo(vorteileVorher);

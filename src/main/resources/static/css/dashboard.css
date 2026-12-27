@@ -1126,6 +1126,17 @@ body.app-body {
     }
 }
 
+@media (min-width: 1025px) {
+    .projekt-detail-layout {
+        grid-template-columns: 240px minmax(0, 1fr);
+    }
+
+    .projekt-detail-layout .app-main {
+        min-width: 0;
+        box-sizing: border-box;
+    }
+}
+
 .app-layout .dash-sidebar {
     position: sticky;
     top: 0;

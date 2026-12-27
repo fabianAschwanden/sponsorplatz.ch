@@ -244,6 +244,7 @@ public class DemoSeedRunner implements CommandLineRunner {
                 .orElseGet(() -> erstelleSponsor("Beispielmarke", "beispielmarke", SponsorBranche.ANDERE,
                         "Neutrale Beispielmarke mit Programmen für den Demo-Betrieb."));
         markiereAlsBeispiel(marke);
+        erstelleMitgliedschaftWennFehlt(demoAdmin, marke);
         sponsorArtAnwendung.speichereProfil(
                 marke.getSlug(), SponsorArt.MARKE, null, java.util.Set.of(), demoAdmin.getId());
         sponsorArtAnwendung.setzePilotZugang(marke.getId(), true, demoAdmin.getId());
