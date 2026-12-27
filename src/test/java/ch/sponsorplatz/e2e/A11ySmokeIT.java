@@ -297,6 +297,42 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("Startseitenvideo: 360 und 1280 px in hell und dunkel ohne Überlauf oder axe-Befund")
+    void startseitenvideoIstResponsivUndZugaenglich() {
+        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                    .setViewportSize(360, 800)
+                    .setColorScheme(farbschema));
+                 Page page = kontext.newPage()) {
+                page.navigate("http://localhost:" + port + "/");
+                page.locator(".hero-video video").waitFor();
+
+                for (int breite : List.of(360, 1280)) {
+                    page.setViewportSize(breite, 800);
+                    assertThat((Boolean) page.evaluate(
+                            "() => document.documentElement.scrollWidth <= window.innerWidth"))
+                            .as("Die Startseite darf bei %d px und %s nicht horizontal überlaufen",
+                                    breite, farbschema)
+                            .isTrue();
+                    double videoBreite = ((Number) page.locator(".hero-video video")
+                            .evaluate("element => element.getBoundingClientRect().width")).doubleValue();
+                    double videoHoehe = ((Number) page.locator(".hero-video video")
+                            .evaluate("element => element.getBoundingClientRect().height")).doubleValue();
+                    assertThat(videoBreite).isGreaterThan(0);
+                    assertThat(videoBreite / videoHoehe).isCloseTo(16.0 / 9.0,
+                            org.assertj.core.data.Offset.offset(0.02));
+                    pruefeAxe(page, "/-video-" + breite + "-" + farbschema.name());
+
+                    if (farbschema == ColorScheme.LIGHT) {
+                        page.screenshot(new Page.ScreenshotOptions()
+                                .setPath(Path.of("target/video-startseite-" + breite + ".png")));
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     @DisplayName("A11Y-22: /sponsoren hat keine kritischen WCAG-Verstösse")
     void sponsoren() {
         pruefeSeite("/sponsoren");

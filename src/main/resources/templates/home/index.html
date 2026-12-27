@@ -17,6 +17,28 @@
                 <h1 id="hero-title" th:text="#{index.hero.title}">Passende Sponsoren für euren Verein.</h1>
                 <p class="lead" th:text="#{index.hero.text}">Beschreibt euer Angebot einmal und findet Partner, die zu euch passen.</p>
             </div>
+            <figure class="hero-video">
+                <figcaption id="index-video-title" th:text="#{index.video.title}">Sponsorplatz in 75 Sekunden</figcaption>
+                <video controls playsinline preload="none" poster="/video/sponsorplatz-erklaert-poster.jpg"
+                       aria-labelledby="index-video-title">
+                    <source src="/video/sponsorplatz-erklaert-16x9.mp4" type="video/mp4">
+                </video>
+                <details>
+                    <summary th:text="#{index.video.scenes.title}">Was im Video gezeigt wird</summary>
+                    <p class="video-language-note" th:if="${#locale.language != 'de'}"
+                       th:text="#{index.video.scenes.languageNote}">Die Einblendungen sind auf Deutsch.</p>
+                    <ol>
+                        <li th:text="#{index.video.scene1}">Weniger Bittbriefe. Mehr Partner, die passen.</li>
+                        <li th:text="#{index.video.scene2}">Vereine beschreiben einmal, was sie bieten.</li>
+                        <li th:text="#{index.video.scene3}">Sponsoren aus der Region finden passende Pakete.</li>
+                        <li th:text="#{index.video.scene4}">Gezielt anfragen. Zusagen. Ein Engagement entsteht.</li>
+                        <li th:text="#{index.video.scene5}">Und die Mitglieder? Sie haben etwas davon.</li>
+                        <li th:text="#{index.video.scene6}">Alle sehen, was daraus entsteht.</li>
+                        <li th:text="#{index.video.scene7}">Für Vereine kostenlos. Daten in der Schweiz. Pilot in ausgewählten Regionen.</li>
+                        <li th:text="#{index.video.scene8}">sponsorplatz.ch. Mitmachen.</li>
+                    </ol>
+                </details>
+            </figure>
         </div>
     </section>
 
