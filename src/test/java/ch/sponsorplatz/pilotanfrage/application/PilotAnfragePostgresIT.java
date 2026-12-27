@@ -637,8 +637,11 @@ class PilotAnfragePostgresIT {
         assertThat(jdbc.queryForObject(
                 "select organisation_id from pilot_anfrage where id = ?", UUID.class, anfrageId)).isNull();
         assertThat(jdbc.queryForObject(
-                "select count(*) from einladung where org_id = ?", Integer.class, gespeicherteOrganisation.getId()))
-                .isZero();
+                "select count(*) from organisation where lower(name) = lower(?) and postleitzahl = ?",
+                Integer.class, name, "8000")).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from einladung where email = ?", Integer.class,
+                "doppelagentur-" + kennung + "@example.test")).isZero();
         verifyNoInteractions(mailVersand);
 
         assertThat(verwaltungService.sageZu(anfrageId, adminId, false, true))
