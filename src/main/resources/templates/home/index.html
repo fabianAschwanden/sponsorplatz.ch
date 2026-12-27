@@ -176,7 +176,7 @@
                 <p class="lead" th:text="#{index.signup.intro}">Füllt die Pflichtangaben aus; weitere Angaben sind freiwillig.</p>
                 <p class="signup-next" th:text="#{index.signup.nextStep}">Wir prüfen eure Angaben, bevor eine Organisation sichtbar wird.</p>
             </div>
-            <form class="signup-form" id="signup-form" th:action="@{/pilot}" method="post"
+            <form class="signup-form signup-card" id="signup-form" th:action="@{/pilot}" method="post"
                   th:attr="data-step-label=#{index.signup.stepLabel},data-saved-label=#{index.signup.savedLabel},data-save-failed-label=#{index.signup.saveFailedLabel},data-deleted-label=#{index.signup.deletedLabel},data-shared-label=#{index.signup.sharedLabel}">
                 <fieldset class="role-picker" th:aria-label="#{index.signup.roleLabel}">
                     <legend th:text="#{index.signup.roleLabel}">Anmelderolle</legend>

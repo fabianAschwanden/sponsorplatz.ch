@@ -48,6 +48,7 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.options.ColorScheme;
 import com.microsoft.playwright.options.LoadState;
+import com.microsoft.playwright.options.ReducedMotion;
 import com.microsoft.playwright.options.ScreenshotType;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -541,7 +542,9 @@ class A11ySmokeIT {
         }
 
         try (BrowserContext ohneJavaScript = browser.newContext(
-                     new Browser.NewContextOptions().setJavaScriptEnabled(false));
+                     new Browser.NewContextOptions()
+                             .setJavaScriptEnabled(false)
+                             .setReducedMotion(ReducedMotion.REDUCE));
              Page pageOhneJavaScript = ohneJavaScript.newPage()) {
             pageOhneJavaScript.navigate("http://localhost:" + port + dynamischeVorteilsseitePfad);
             assertThat(pageOhneJavaScript.locator("#vorteilsseite-weiche").isVisible()).isFalse();
@@ -712,6 +715,47 @@ class A11ySmokeIT {
     @DisplayName("A11Y-12: /pilot hat keine kritischen WCAG-Verstösse")
     void pilot() {
         pruefeSeite("/pilot");
+    }
+
+    @Test
+    @DisplayName("/pilot bleibt bei 360 und 1280 px in hell und dunkel ohne Überlauf und axe-Befund")
+    void pilotIstResponsivUndZugaenglich() {
+        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            try (BrowserContext pilotContext = browser.newContext(new Browser.NewContextOptions()
+                         .setViewportSize(360, 800)
+                         .setColorScheme(farbschema)
+                         .setReducedMotion(ReducedMotion.REDUCE));
+                 Page page = pilotContext.newPage()) {
+                page.navigate("http://localhost:" + port + "/pilot");
+                pruefePilotOeffentlichenZustand(page, "/pilot", farbschema);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("/pilot sendet Server-Validierungsfehler auch ohne JavaScript zurück")
+    void pilotFormularUndFehlerfunktionierenOhneJavaScript() {
+        try (BrowserContext ohneJavaScript = browser.newContext(
+                     new Browser.NewContextOptions()
+                             .setJavaScriptEnabled(false)
+                             .setReducedMotion(ReducedMotion.REDUCE));
+             Page page = ohneJavaScript.newPage()) {
+            page.navigate("http://localhost:" + port + "/pilot");
+            page.locator("#organisationsName").fill("Beispielverein");
+            page.locator("#bereich").selectOption("BALLSPORT");
+            page.locator("#plz").fill("8000");
+            page.locator("#ort").fill("Beispielort");
+            page.locator("#mitgliederzahl").fill("keine Zahl");
+            page.locator("#vorname").fill("Beispiel");
+            page.locator("#nachname").fill("Kontakt");
+            page.locator("#email").fill("pilot-ohne-js@example.test");
+            page.locator("#einwilligung").check();
+            page.locator("form button[type=submit]").click();
+
+            assertThat(page.locator(".error-summary").isVisible()).isTrue();
+            assertThat(page.locator("#mitgliederzahl").inputValue()).isEqualTo("keine Zahl");
+            assertThat(page.locator(".error").count()).isGreaterThan(0);
+        }
     }
 
     @Test
@@ -1430,9 +1474,13 @@ class A11ySmokeIT {
             page.locator("#beratung-nachname").fill("Mitglied");
             page.locator("#beratungsformular button[type=submit]").click();
             page.locator(".vorteilsseite-beratung-fehler").waitFor();
+            page.waitForLoadState(LoadState.LOAD);
+            String telefonAutofokus = page.locator("#beratung-telefon").getAttribute("autofocus");
+            String fokussiertesFeld = (String) page.evaluate("() => document.activeElement.id");
             assertThat((Boolean) page.locator("#beratung-telefon")
                     .evaluate("element => element === document.activeElement"))
-                    .as("Das erste fehlerhafte Feld erhält den Fokus")
+                    .as("Das erste fehlerhafte Feld erhält den Fokus (autofocus=%s, Fokus=%s)",
+                            telefonAutofokus, fokussiertesFeld)
                     .isTrue();
             assertThat(page.locator("#beratung-telefon").getAttribute("aria-describedby"))
                     .contains("beratung-kontaktweg-fehler", "beratung-kontaktweg-hilfe");
@@ -1466,6 +1514,24 @@ class A11ySmokeIT {
         assertThat(page.locator(selector).evaluate("element => getComputedStyle(element).outlineStyle"))
                 .as("Der Fokus auf %s ist sichtbar", selector)
                 .isNotEqualTo("none");
+    }
+
+    private void pruefePilotOeffentlichenZustand(Page page, String pfad, ColorScheme farbschema) {
+        for (int breite : List.of(360, 1280)) {
+            page.setViewportSize(breite, 800);
+            assertThat((Boolean) page.evaluate(
+                    "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
+                    .as("%s darf bei %d px und %s nicht horizontal scrollen",
+                            pfad, breite, farbschema)
+                    .isTrue();
+            pruefeAxe(page, pfad + "-" + breite + "-" + farbschema.name());
+            if (farbschema == ColorScheme.LIGHT) {
+                page.screenshot(new Page.ScreenshotOptions()
+                        .setPath(Path.of("target/pilot-demo-" + breite + ".png"))
+                        .setType(ScreenshotType.PNG)
+                        .setFullPage(true));
+            }
+        }
     }
 
     private void pruefeOeffentlichenZustand(Page page, String pfad) {
@@ -1511,12 +1577,15 @@ class A11ySmokeIT {
                 .extracting(v -> {
                     Object nodes = v.get("nodes");
                     String target = "?";
+                    String details = "";
                     if (nodes instanceof List<?> ns && !ns.isEmpty()
                             && ns.get(0) instanceof Map<?, ?> firstNode) {
                         Object tg = firstNode.get("target");
                         if (tg != null) target = tg.toString();
+                        Object failureSummary = firstNode.get("failureSummary");
+                        if (failureSummary != null) details = " — " + failureSummary;
                     }
-                    return v.get("id") + " @ " + target + ": " + v.get("description");
+                    return v.get("id") + " @ " + target + ": " + v.get("description") + details;
                 })
                 .isEmpty();
     }

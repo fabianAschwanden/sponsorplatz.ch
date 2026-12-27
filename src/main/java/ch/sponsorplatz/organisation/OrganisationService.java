@@ -244,7 +244,7 @@ public class OrganisationService {
 
     public Organisation erstelleFuerPilotzugang(OrganisationFormDto dto, String uid, Instant verifiziertAm) {
         Organisation org = new Organisation();
-        wendeFormDatenAn(org, dto);
+        wendeFormDatenAn(org, dto, true);
         org.setZefixUid(leereAlsNull(uid));
         org.setStatus(OrgStatus.VERIFIED);
         org.setVerifiziertAm(verifiziertAm);
@@ -342,12 +342,20 @@ public class OrganisationService {
     }
 
     private void wendeFormDatenAn(Organisation org, OrganisationFormDto dto) {
+        wendeFormDatenAn(org, dto, false);
+    }
+
+    private void wendeFormDatenAn(
+            Organisation org, OrganisationFormDto dto, boolean freierSlugBeiKonflikt) {
         String gewuenschterSlug = (dto.getSlug() == null || dto.getSlug().isBlank())
                 ? slugGenerator.fromName(dto.getName())
                 : slugGenerator.fromName(dto.getSlug());
 
         if (slugBereitsBelegt(gewuenschterSlug, org.getId())) {
-            throw new IllegalArgumentException("Slug bereits vergeben: " + gewuenschterSlug);
+            if (!freierSlugBeiKonflikt) {
+                throw new IllegalArgumentException("Slug bereits vergeben: " + gewuenschterSlug);
+            }
+            gewuenschterSlug = slugGenerator.findeFreienSlug(dto.getName(), repository::existsBySlug);
         }
 
         // Typ-spezifische Branche-XOR-Validierung. Konsistent zur DB-CHECK

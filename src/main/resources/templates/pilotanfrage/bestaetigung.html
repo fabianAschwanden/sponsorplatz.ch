@@ -4,25 +4,32 @@
 <body>
 <a th:replace="~{fragments/oeffentlich :: sprungmarke}"></a>
 <header th:replace="~{fragments/oeffentlich :: kopfzeile}"></header>
-<main class="wrap" id="inhalt">
-    <section class="section" aria-labelledby="bestaetigung-titel">
-        <h1 id="bestaetigung-titel" th:text="#{pilot.bestaetigung.titel}">Danke für eure Anfrage</h1>
-        <p class="lead" th:text="#{pilot.bestaetigung.pruefung}">
-            Wir prüfen eure Angaben auf den Bezug zu Sport oder Gesundheit, den Bezug zur Schweiz und die Plausibilität.
-        </p>
-        <p th:text="#{pilot.bestaetigung.zugang}">
-            Die Kontaktperson erfährt das Ergebnis per E-Mail. Bei einer Zusage kommt der Zugang ebenfalls per E-Mail.
-        </p>
-        <p th:text="#{pilot.bestaetigung.sichtbarkeit}">
-            Mit der Anfrage entsteht noch keine Organisation und nichts wird öffentlich sichtbar.
-        </p>
-        <p th:if="${markeVorgemerkt}" th:text="#{pilot.bestaetigung.markeVorgemerkt}">
-            Das Interesse ist vorgemerkt. Ein Zugang für Marken ist derzeit noch nicht freigeschaltet.
-        </p>
-        <p th:if="${einladungUngueltig}" th:text="#{pilot.bestaetigung.einladungUngueltig}">
-            Die Einladung war nicht mehr gültig. Eure Anfrage wurde ohne Bezug zum Sponsor gespeichert.
-        </p>
-        <a class="btn btn-primary" th:href="@{/}" th:text="#{pilot.zurStartseite}">Zur Startseite</a>
+<main id="inhalt">
+    <section class="band band-signup" aria-labelledby="bestaetigung-titel">
+        <div class="wrap signup-layout">
+            <div class="signup-intro">
+                <p class="kicker" th:text="#{pilot.kicker}">Pilot-Anfrage</p>
+                <h1 id="bestaetigung-titel" th:text="#{pilot.bestaetigung.titel}">Danke für eure Anfrage</h1>
+                <p class="lead" th:text="#{pilot.bestaetigung.pruefung}">
+                    Wir prüfen eure Angaben auf den Bezug zu Sport oder Gesundheit, den Bezug zur Schweiz und die Plausibilität.
+                </p>
+            </div>
+            <div class="signup-card signup-confirmation">
+                <p th:text="#{pilot.bestaetigung.zugang}">
+                    Die Kontaktperson erfährt das Ergebnis per E-Mail. Bei einer Zusage kommt der Zugang ebenfalls per E-Mail.
+                </p>
+                <p th:text="#{pilot.bestaetigung.sichtbarkeit}">
+                    Mit der Anfrage entsteht noch keine Organisation und nichts wird öffentlich sichtbar.
+                </p>
+                <p th:if="${markeVorgemerkt}" th:text="#{pilot.bestaetigung.markeVorgemerkt}">
+                    Das Interesse ist vorgemerkt. Ein Zugang für Marken ist derzeit noch nicht freigeschaltet.
+                </p>
+                <p th:if="${einladungUngueltig}" th:text="#{pilot.bestaetigung.einladungUngueltig}">
+                    Die Einladung war nicht mehr gültig. Eure Anfrage wurde ohne Bezug zum Sponsor gespeichert.
+                </p>
+                <a class="btn btn-primary" th:href="@{/}" th:text="#{pilot.zurStartseite}">Zur Startseite</a>
+            </div>
+        </div>
     </section>
 </main>
 <footer th:replace="~{fragments/oeffentlich :: fuss}"></footer>

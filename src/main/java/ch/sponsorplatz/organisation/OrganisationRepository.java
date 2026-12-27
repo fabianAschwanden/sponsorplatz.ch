@@ -37,6 +37,9 @@ public interface OrganisationRepository extends JpaRepository<Organisation, UUID
 
     boolean existsBySlug(String slug);
 
+    Optional<Organisation> findFirstByNameIgnoreCaseAndPostleitzahlAndTypOrderByCreatedAtAsc(
+            String name, String postleitzahl, OrgTyp typ);
+
     /**
      * Liste aller Orgs (für /organisationen + Hierarchie-Edit-Dropdown).
      * JOIN FETCH wegen {@code OrganisationView.von} → siehe findBySlug.

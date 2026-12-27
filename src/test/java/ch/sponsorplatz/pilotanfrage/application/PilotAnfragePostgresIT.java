@@ -560,6 +560,58 @@ class PilotAnfragePostgresIT {
     }
 
     @Test
+    void zusageMitGleichemNamenUndGleicherPlzBrauchtBestaetigungUndLegtDanachEigenenVereinAn() {
+        String kennung = UUID.randomUUID().toString();
+        String name = "Doppelverein " + kennung;
+        Organisation bestehend = new Organisation();
+        bestehend.setName(name.toUpperCase(java.util.Locale.ROOT));
+        bestehend.setSlug("doppelverein-" + kennung);
+        bestehend.setTyp(OrgTyp.VEREIN);
+        bestehend.setBranche(ch.sponsorplatz.organisation.Branche.SPORT);
+        bestehend.setPostleitzahl("8000");
+        bestehend.setStatus(OrgStatus.VERIFIED);
+        Organisation gespeicherterVerein = organisationRepository.saveAndFlush(bestehend);
+        String email = "doppelverein-" + kennung + "@example.test";
+        UUID anfrageId = neuePilotAnfrage(name, email);
+        UUID adminId = neuerAdmin();
+        when(regionService.istFreigeschaltet(
+                ch.sponsorplatz.region.domain.Stufe.ANGEBOT_UND_VORTEILE, "8000")).thenReturn(true);
+
+        assertThat(verwaltungService.sageZu(anfrageId, adminId, false, false))
+                .isEqualTo(PilotAnfrageZusageErgebnis.GLEICHEN_VEREIN_BESTAETIGEN);
+        assertThat(jdbc.queryForObject(
+                "select status from pilot_anfrage where id = ?", String.class, anfrageId))
+                .isEqualTo(PilotAnfrageStatus.NEU.name());
+        assertThat(jdbc.queryForObject(
+                "select count(*) from pilot_anfrage where id = ? and organisation_id is not null",
+                Integer.class, anfrageId)).isZero();
+        assertThat(jdbc.queryForObject(
+                "select count(*) from einladung where org_id = ? and email = ?",
+                Integer.class, gespeicherterVerein.getId(), email)).isZero();
+        verifyNoInteractions(mailVersand);
+
+        assertThat(verwaltungService.findeAlle(adminId, null).stream()
+                .filter(view -> view.id().equals(anfrageId))
+                .findFirst()
+                .orElseThrow()
+                .bestehenderVereinName()).isEqualTo(name.toUpperCase(java.util.Locale.ROOT));
+
+        assertThat(verwaltungService.sageZu(anfrageId, adminId, false, true))
+                .isEqualTo(PilotAnfrageZusageErgebnis.ZUGESAGT);
+
+        UUID neueOrganisationId = jdbc.queryForObject(
+                "select organisation_id from pilot_anfrage where id = ?", UUID.class, anfrageId);
+        assertThat(neueOrganisationId).isNotEqualTo(gespeicherterVerein.getId());
+        assertThat(jdbc.queryForObject(
+                "select slug from organisation where id = ?", String.class, neueOrganisationId))
+                .isEqualTo(gespeicherterVerein.getSlug() + "-1");
+        assertThat(jdbc.queryForObject(
+                "select rolle from einladung where org_id = ? and email = ?",
+                String.class, neueOrganisationId, email)).isEqualTo(Rolle.ORG_OWNER.name());
+        verify(mailVersand).sendeHtml(eq(email), anyString(), anyString());
+    }
+
+    @Test
     void zusageLegtProbepaketAlsEntwurfAbUndUebernahmeErstelltErstDannDasPaket() {
         String email = "probepaket-" + UUID.randomUUID() + "@example.test";
         UUID anfrageId = neuePilotAnfrageMitProbepaket("Beispiel Probepaket", email);

@@ -27,6 +27,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -42,6 +43,7 @@ class PilotAnfrageVerwaltungServiceTest {
     @Mock private PilotAnfrageProtokollPort protokoll;
     @Mock private PilotAnfrageVormerkMailPort vormerkMail;
     @Mock private PilotMarkeZugangPort markeZugang;
+    @Mock private PilotVereinsDublettenPort vereinsDubletten;
     @Mock private PilotPaketEntwurfService paketEntwurf;
     @Mock private StufenPruefung stufenPruefung;
 
@@ -50,7 +52,8 @@ class PilotAnfrageVerwaltungServiceTest {
     @BeforeEach
     void setUp() {
         service = new PilotAnfrageVerwaltungService(
-                ablage, rechte, zugang, protokoll, vormerkMail, markeZugang, paketEntwurf, stufenPruefung,
+                ablage, rechte, zugang, protokoll, vormerkMail, markeZugang,
+                vereinsDubletten, paketEntwurf, stufenPruefung,
                 Clock.fixed(JETZT, ZoneOffset.UTC));
     }
 
@@ -197,6 +200,40 @@ class PilotAnfrageVerwaltungServiceTest {
             assertThat(view.bestehendeMarkeHatMitglieder()).isFalse();
             assertThat(view.bestehendeMarkeHatOffeneEinladungen()).isFalse();
         });
+    }
+
+    @Test
+    void verwaltungslistePrueftVereinsdublettenNurFuerOffeneAnfragen() {
+        PilotAnfrage inhalt = anfrage(PilotAnfrageStatus.ZUGESAGT).anfrage();
+        UUID organisationId = UUID.randomUUID();
+        when(rechte.istPlattformAdmin(ADMIN_ID)).thenReturn(true);
+        when(ablage.findeAlle(null)).thenReturn(List.of(new PilotAnfrageVerwaltungView(
+                ANFRAGE_ID, inhalt, PilotAnfrageStatus.ZUGESAGT, null, organisationId)));
+
+        assertThat(service.findeAlle(ADMIN_ID, null))
+                .singleElement()
+                .satisfies(view -> {
+                    assertThat(view.organisationId()).isEqualTo(organisationId);
+                    assertThat(view.bestehenderVereinName()).isNull();
+                });
+        verifyNoInteractions(vereinsDubletten);
+    }
+
+    @Test
+    void gleicheVereineBrauchenVorVormerkungEineBestaetigung() {
+        when(rechte.istPlattformAdmin(ADMIN_ID)).thenReturn(true);
+        when(ablage.findeNachIdFuerUpdate(ANFRAGE_ID))
+                .thenReturn(Optional.of(anfrage(PilotAnfrageStatus.NEU)));
+        when(vereinsDubletten.findeBestehendenVereinsnamen("Beispielverein", "8000"))
+                .thenReturn(Optional.of("Beispielverein"));
+
+        assertThat(service.sageZu(ANFRAGE_ID, ADMIN_ID, false))
+                .isEqualTo(PilotAnfrageZusageErgebnis.GLEICHEN_VEREIN_BESTAETIGEN);
+
+        verify(ablage, never()).speichereEntscheid(any(), any(), any(), nullable(UUID.class), any());
+        verify(stufenPruefung, never()).istFreigeschaltet(any(), any());
+        verify(vormerkMail, never()).publiziere(any());
+        verify(zugang, never()).erstelleOrganisationUndLadeEin(any(), any(), any(), nullable(UUID.class));
     }
 
     @Test
