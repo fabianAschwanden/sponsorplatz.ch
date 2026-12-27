@@ -2,7 +2,6 @@ package ch.sponsorplatz.lead.application;
 
 import ch.sponsorplatz.lead.domain.LeadAufbewahrung;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class LeadAufbewahrungService {
@@ -25,7 +24,6 @@ public class LeadAufbewahrungService {
         this.frist = frist;
     }
 
-    @Transactional
     public int bereinigeAbgelaufeneKontakte() {
         var stichtag = LeadAufbewahrung.stichtag(zeit.jetzt(), frist.periode());
         int anzahl = 0;

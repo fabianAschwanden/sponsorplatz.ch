@@ -18,7 +18,12 @@ public class AuditAufbewahrungJob {
 
     @Scheduled(cron = "${sponsorplatz.aufbewahrung.cron:0 0 3 * * *}", zone = "Europe/Zurich")
     public void bereinigeAbgelaufeneEintraege() {
-        log.info("Aufbewahrung Audit-Protokoll: {} Einträge gelöscht",
-                aufbewahrung.bereinigeAbgelaufeneEintraege());
+        try {
+            log.info("Aufbewahrung Audit-Protokoll: {} Einträge gelöscht",
+                    aufbewahrung.bereinigeAbgelaufeneEintraege());
+        } catch (RuntimeException e) {
+            log.error("Bereinigung des Audit-Protokolls fehlgeschlagen", e);
+            throw e;
+        }
     }
 }

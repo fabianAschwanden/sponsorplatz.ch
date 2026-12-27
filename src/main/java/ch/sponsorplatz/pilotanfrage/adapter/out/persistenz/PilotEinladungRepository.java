@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -23,6 +24,10 @@ public interface PilotEinladungRepository extends JpaRepository<PilotEinladungEn
             UUID sponsorOrganisationId, String email, PilotEinladungStatus status);
 
     List<PilotEinladungEntity> findAllBySponsorOrganisation_IdOrderByErstelltAmDesc(UUID sponsorOrganisationId);
+
+    @Modifying
+    @Query("delete from PilotEinladungEntity e where e.pilotAnfrageId in :anfrageIds")
+    int loescheFuerPilotAnfragen(@Param("anfrageIds") Collection<UUID> anfrageIds);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select e from PilotEinladungEntity e where e.tokenHash = :tokenHash")

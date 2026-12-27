@@ -21,7 +21,12 @@ public class LeadAufbewahrungJob {
             cron = "${sponsorplatz.aufbewahrung.cron:0 0 3 * * *}",
             zone = "Europe/Zurich")
     public void bereinigeAbgelaufeneKontakte() {
-        log.info("Aufbewahrung Beratungsanfragen: {} Einträge gelöscht",
-                aufbewahrung.bereinigeAbgelaufeneKontakte());
+        try {
+            log.info("Aufbewahrung Beratungsanfragen: {} Einträge gelöscht",
+                    aufbewahrung.bereinigeAbgelaufeneKontakte());
+        } catch (RuntimeException e) {
+            log.error("Bereinigung der Beratungsanfragen fehlgeschlagen", e);
+            throw e;
+        }
     }
 }

@@ -24,12 +24,17 @@ public class PilotAnfrageJpaAdapter
     private final PilotAnfrageRepository anfragen;
     private final EinwilligungRepository einwilligungen;
     private final OrganisationRepository organisationen;
+    private final PilotPaketEntwurfRepository paketEntwuerfe;
+    private final PilotEinladungRepository pilotEinladungen;
 
     public PilotAnfrageJpaAdapter(PilotAnfrageRepository anfragen, EinwilligungRepository einwilligungen,
-            OrganisationRepository organisationen) {
+            OrganisationRepository organisationen, PilotPaketEntwurfRepository paketEntwuerfe,
+            PilotEinladungRepository pilotEinladungen) {
         this.anfragen = anfragen;
         this.einwilligungen = einwilligungen;
         this.organisationen = organisationen;
+        this.paketEntwuerfe = paketEntwuerfe;
+        this.pilotEinladungen = pilotEinladungen;
     }
 
     @Override
@@ -102,6 +107,8 @@ public class PilotAnfrageJpaAdapter
             return 0;
         }
         List<UUID> ids = abgelaufene.stream().map(PilotAnfrageEntity::getId).toList();
+        paketEntwuerfe.loescheFuerPilotAnfragen(ids);
+        pilotEinladungen.loescheFuerPilotAnfragen(ids);
         anfragen.deleteAllByIdInBatch(ids);
         einwilligungen.loescheFuerPilotAnfragen(ids);
         return ids.size();

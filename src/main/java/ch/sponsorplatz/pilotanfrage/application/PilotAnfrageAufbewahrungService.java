@@ -1,7 +1,6 @@
 package ch.sponsorplatz.pilotanfrage.application;
 
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Period;
@@ -25,7 +24,6 @@ public class PilotAnfrageAufbewahrungService {
         this.frist = frist;
     }
 
-    @Transactional
     public int bereinigeAbgeschlosseneAnfragen() {
         if (frist.periode().isZero() || frist.periode().isNegative()) {
             throw new IllegalArgumentException("Die Aufbewahrungsfrist muss positiv sein.");

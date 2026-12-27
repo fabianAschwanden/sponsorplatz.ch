@@ -74,8 +74,7 @@ public class KontaktService {
         try {
             mailService.sendePlain(to, subject, body);
         } catch (RuntimeException ex) {
-            log.warn("Kontakt-Mail konnte nicht versendet werden ({})",
-                    ex.getClass().getSimpleName());
+            log.warn("Kontakt-Mail konnte nicht versendet werden");
         }
     }
 }

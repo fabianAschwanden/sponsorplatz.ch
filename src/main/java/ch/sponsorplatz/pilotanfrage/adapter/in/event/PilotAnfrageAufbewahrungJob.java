@@ -19,7 +19,12 @@ public class PilotAnfrageAufbewahrungJob {
 
     @Scheduled(cron = "${sponsorplatz.aufbewahrung.cron:0 0 3 * * *}", zone = "Europe/Zurich")
     public void bereinigeAbgelaufeneAnfragen() {
-        log.info("Aufbewahrung Pilot-Anfragen: {} Einträge gelöscht",
-                aufbewahrung.bereinigeAbgeschlosseneAnfragen());
+        try {
+            log.info("Aufbewahrung Pilot-Anfragen: {} Einträge gelöscht",
+                    aufbewahrung.bereinigeAbgeschlosseneAnfragen());
+        } catch (RuntimeException e) {
+            log.error("Bereinigung der Pilot-Anfragen fehlgeschlagen", e);
+            throw e;
+        }
     }
 }

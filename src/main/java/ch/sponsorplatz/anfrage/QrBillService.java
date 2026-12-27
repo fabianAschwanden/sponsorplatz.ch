@@ -143,7 +143,7 @@ public class QrBillService {
             // durch, sondern als IllegalStateException (→ 409) mit klarer Meldung,
             // damit die Rechnungs-Detail-/PDF-Route nicht generisch crasht.
             log.error("QR-Bill-Generierung fehlgeschlagen (Rendering/Umgebung) — "
-                    + "Throwable={}", e.getClass().getSimpleName());
+                    + "Throwable={}, msg={}", e.getClass().getName(), e.getMessage(), e);
             throw new IllegalStateException(
                     "QR-Bill-Generierung fehlgeschlagen (Rendering-/Umgebungsfehler): "
                             + e.getMessage(), e);
@@ -151,13 +151,13 @@ public class QrBillService {
             // VirtualMachineError (OOM/StackOverflow) NICHT verschlucken — das
             // muss die JVM/den Request hart beenden. Alles andere (InternalError,
             // NoClassDefFoundError, UnsatisfiedLinkError aus dem AWT/Font-Subsystem
-            // bei fehlendem fontconfig) fangen wir ab und protokollieren nur den Typ
+            // bei fehlendem fontconfig) fangen wir ab und protokollieren den Stacktrace
             // und mappen auf 409 statt eines nackten 500.
             if (e instanceof VirtualMachineError) {
                 throw e;
             }
             log.error("QR-Bill-Generierung fehlgeschlagen (Grafik-/Font-Subsystem) — "
-                    + "Error={}", e.getClass().getSimpleName());
+                    + "Error={}, msg={}", e.getClass().getName(), e.getMessage(), e);
             throw new IllegalStateException(
                     "QR-Bill-Generierung fehlgeschlagen (Grafik-/Font-Subsystem nicht verfügbar): "
                             + e, e);

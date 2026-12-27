@@ -17,7 +17,7 @@ import org.springframework.web.servlet.ModelAndView;
  *   - IllegalArgumentException → 400
  *   - IllegalStateException    → 409
  *   - AccessDeniedException    → 403
- *   - alles andere             → 500 (ohne Ausnahmetext im Log)
+ *   - alles andere             → 500 (mit Stacktrace im internen Log)
  */
 @ControllerAdvice
 public class GlobalExceptionHandler {
@@ -52,8 +52,7 @@ public class GlobalExceptionHandler {
     /**
      * Auffangnetz für alles Unerwartete (z.B. {@code Error}-Subtypen aus dem
      * AWT/Java2D-Font-Subsystem, die bisher als roher 500 ohne Kontext
-     * durchschlugen). Das Log enthält nur den Ausnahmetyp, nicht dessen Text
-     * oder Stacktrace, und wir rendern eine
+     * durchschlugen). Wir loggen den Stacktrace für die Diagnose und rendern eine
      * saubere 500-Seite statt eines generischen JSON-Fehlers.
      *
      * <p>Bewusst auf {@link Throwable} (nicht nur Exception), damit auch
@@ -71,7 +70,7 @@ public class GlobalExceptionHandler {
         if (istSpringMvcException(ex)) {
             throw ex;
         }
-        log.error("Unerwarteter Fehler ({})", ex.getClass().getSimpleName());
+        log.error("Unerwarteter Fehler ({}): {}", ex.getClass().getName(), ex.getMessage(), ex);
         return errorView(HttpStatus.INTERNAL_SERVER_ERROR, "Interner Fehler",
                 "Es ist ein unerwarteter Fehler aufgetreten. Das Ereignis wurde protokolliert.");
     }

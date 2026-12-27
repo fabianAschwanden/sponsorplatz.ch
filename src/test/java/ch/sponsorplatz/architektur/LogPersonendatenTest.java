@@ -19,10 +19,15 @@ class LogPersonendatenTest {
             "\\b(?:log|logger|LOG)\\.(?:trace|debug|info|warn|error)\\s*\\((.*?)\\)\\s*;",
             Pattern.DOTALL);
     private static final Pattern PERSONENDATEN = Pattern.compile(
-            "\\bget(?:Email|Name|Betreff|Nachricht|Telefon|RemoteAddr|RemoteAddress)\\s*\\("
+            "\\bget\\w*(?:Email|Mail|Name|Vorname|Nachname|Anzeigename|Betreff|Telefon)\\s*\\("
+                    + "|\\bget(?:Nachricht|RemoteAddr|RemoteAddress)\\s*\\("
                     + "|\\b(?:email|name|betreff|subject|nachricht|message|body|telefon|phone|"
-                    + "empfaenger|recipient|ip|adresse|address|domain)\\b",
+                    + "empfaenger|recipient|ip|adresse|address|domain|ausgefuehrtVon|to|user|username)\\b",
             Pattern.CASE_INSENSITIVE);
+    private static final Pattern TECHNISCHER_KLASSENNAME =
+            Pattern.compile("\\bgetClass\\(\\)\\.get(?:Simple)?Name\\s*\\(");
+    private static final Pattern TECHNISCHER_DATEINAME =
+            Pattern.compile("\\bgetFileName\\s*\\(");
     private static final Pattern JAVA_TEXT = Pattern.compile(
             "\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|/\\*.*?\\*/|//[^\\r\\n]*",
             Pattern.DOTALL);
@@ -49,7 +54,10 @@ class LogPersonendatenTest {
         String code = JAVA_TEXT.matcher(Files.readString(datei)).replaceAll(" ");
         Matcher logger = AUFRUF.matcher(code);
         while (logger.find()) {
-            if (PERSONENDATEN.matcher(logger.group(1)).find()) {
+            // Exception-Klassen und Datei-Basenamen sind technische Diagnosewerte, keine Personennamen.
+            String argumente = TECHNISCHER_DATEINAME.matcher(logger.group(1)).replaceAll(" ");
+            argumente = TECHNISCHER_KLASSENNAME.matcher(argumente).replaceAll(" ");
+            if (PERSONENDATEN.matcher(argumente).find()) {
                 int zeile = (int) code.substring(0, logger.start()).chars().filter(c -> c == '\n').count() + 1;
                 fundstellen.add(datei + ":" + zeile);
             }

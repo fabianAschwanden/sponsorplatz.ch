@@ -188,7 +188,8 @@ public class SponsorplatzOidcUserService extends OidcUserService {
         identitaet.setEmailAtProvider(email);
         identitaet.setLetzterLoginAm(Instant.now());
         identitaetRepository.save(identitaet);
-        log.info("OIDC-Identität verknüpft: benutzerId={}, provider={}", user.getId(), provider);
+        var benutzerId = user.getId();
+        log.info("OIDC-Identität verknüpft: benutzerId={}, provider={}", benutzerId, provider);
     }
 
     /**

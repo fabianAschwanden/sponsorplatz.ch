@@ -113,7 +113,7 @@
             Das Audit-Protokoll hält Plattformaktionen, Zeitpunkte und technische Bezüge fest. Bei
             einzelnen Einträgen werden auch Benutzer-E-Mail-Adressen gespeichert. Bei einer
             Kontolöschung werden personenbezogene Bezüge im Protokoll pseudonymisiert. Die
-            Protokolleinträge werden zwölf Monate nach ihrem Zeitpunkt gelöscht.
+            Protokolleinträge werden 12 Monate nach ihrem Zeitpunkt gelöscht.
         </p>
 
         <h3>Kontakt mit dem Plattform-Team</h3>
@@ -126,8 +126,9 @@
         <p>
             Technische Anwendungsprotokolle enthalten ausserdem HTTP-Methode, aufgerufenen Pfad und
             Zeitpunkt sowie technische Kennungen zur Fehlersuche. Kontaktformular- und
-            Passwort-Reset-Anfragen protokollieren keine E-Mail-Adressen, Namen, Betreffe oder
-            Nachrichteninhalte. Für Anfragen über ein Formular wird die IP-Adresse für die
+            Passwort-Reset-Anfragen protokollieren im normalen Ablauf keine E-Mail-Adressen, Namen,
+            Betreffe oder Nachrichteninhalte. In Einzelfällen können technische Fehlerprotokolle
+            Angaben aus einer Anfrage enthalten. Für Anfragen über ein Formular wird die IP-Adresse für die
             Drosselungsprüfung verarbeitet; in der Drosselungstabelle liegt nur der oben beschriebene
             Prüfwert. Die Aufbewahrung der Anwendungs- und Infrastrukturprotokolle ist nicht durch
             eine Frist in der Plattform konfiguriert.
@@ -164,12 +165,12 @@
 
         <h2>5. Speicherdauer</h2>
         <ul>
-            <li>Abgeschlossene Pilot-Anfragen (zugesagt oder abgelehnt) und ihre Einwilligungen: automatische Löschung zwölf Monate nach der letzten Änderung. Neue und vorgemerkte Pilot-Anfragen bleiben gespeichert, bis sie abgeschlossen sind oder du ihre Löschung verlangst. Eine aus einer Zusage entstandene Organisation bleibt von der Löschung der Anfrage unberührt.</li>
-            <li>Neue, noch nicht bearbeitete Beratungsanfragen: automatische Löschung zwölf Monate nach Eingang. Bei Anfragen mit geändertem Status erfolgt die automatische Löschung zwölf Monate nach der letzten Statusänderung. Einwilligung und Widerrufstoken werden zusammen mit der Anfrage gelöscht; Widerrufstoken werden nur als Prüfwert gespeichert.</li>
+            <li>Abgeschlossene Pilot-Anfragen (zugesagt oder abgelehnt) und ihre Einwilligungen: automatische Löschung 12 Monate nach der letzten Änderung. Neue und vorgemerkte Pilot-Anfragen bleiben gespeichert, bis sie abgeschlossen sind oder du ihre Löschung verlangst. Eine aus einer Zusage entstandene Organisation bleibt von der Löschung der Anfrage unberührt.</li>
+            <li>Neue, noch nicht bearbeitete Beratungsanfragen: automatische Löschung 12 Monate nach Eingang. Bei Anfragen mit geändertem Status erfolgt die automatische Löschung 12 Monate nach der letzten Statusänderung. Einwilligung und Widerrufstoken werden zusammen mit der Anfrage gelöscht; Widerrufstoken werden nur als Prüfwert gespeichert.</li>
             <li>E-Mail-Bestätigungslinks für Konten sind 24 Stunden, Passwort-Reset-Links 1 Stunde gültig. Abgelaufene Token werden nicht automatisch aufgrund ihrer Ablaufzeit gelöscht; sie werden bei erfolgreicher Verwendung, erneuter Anforderung oder Kontolöschung entfernt. Einladungen in Organisationen sind 7 Tage gültig; abgelaufene Einträge werden erst bei einer erneuten Einladung entfernt. Einladungen im Pilot sind 30 Tage gültig und werden nach Ablauf bei einem stündlichen Bereinigungslauf gelöscht.</li>
             <li>Prüfwerte der Formular-Drosselung werden nach 24 Stunden beim nächsten stündlichen Bereinigungslauf gelöscht.</li>
             <li>Konto-, Organisations-, Paket-, Anfrage-, Nachrichten-, Engagement- und Mediendaten: bis zur Löschung des Kontos oder der Organisation beziehungsweise bis eine Löschung verlangt und ausgeführt wird. Konten können in den Einstellungen gelöscht werden; die Löschung einer Organisation kann beim Plattform-Team verlangt werden.</li>
-            <li>Audit-Protokolle: automatische Löschung zwölf Monate nach dem Zeitpunkt des Eintrags. Bei einer Kontolöschung werden personenbezogene Bezüge vor der Löschung pseudonymisiert.</li>
+            <li>Audit-Protokolle: automatische Löschung 12 Monate nach dem Zeitpunkt des Eintrags. Bei einer Kontolöschung werden personenbezogene Bezüge vor der Löschung pseudonymisiert.</li>
             <li>Kontaktformular: die Nachricht wird per E-Mail weitergeleitet. Eine Aufbewahrungsfrist für E-Mails und Anwendungs- oder Infrastrukturprotokolle ist in der Plattform nicht festgelegt. Aufbewahrungsstände in Sicherungen laufen spätestens nach 12 Monaten aus.</li>
             <li>Lokale Datenbank-Dumps: höchstens 3 Tage. Infomaniak Swiss Backup sichert täglich verschlüsselt und bewahrt bis zu 30 tägliche, 8 wöchentliche und 12 monatliche Stände auf (höchstens 12 Monate).</li>
         </ul>

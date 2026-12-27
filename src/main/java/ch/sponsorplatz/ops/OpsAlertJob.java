@@ -82,12 +82,17 @@ public class OpsAlertJob {
             int neueErrors = snap.errorAnzahlTotal() - errorAnzahlBeimLetztenTick;
             errorAnzahlBeimLetztenTick = snap.errorAnzahlTotal();
             if (neueErrors >= errorGrenze) {
+                String details = snap.recentErrors().stream()
+                        .limit(3)
+                        .map(e -> "  • [" + e.level() + "] " + e.message())
+                        .reduce("", (a, b) -> a + b + "\n");
                 vielleichtAlarmieren("errors",
                         "Mehrere Errors seit letztem Check",
-                        String.format("%d neue Error-Events in den letzten ~15 Minuten.", neueErrors));
+                        String.format("%d neue Error-Events in den letzten ~15 Minuten.%n%n%s",
+                                neueErrors, details));
             }
         } catch (RuntimeException e) {
-            log.warn("Ops-Alert-Job fehlgeschlagen ({})", e.getClass().getSimpleName());
+            log.warn("Ops-Alert-Job fehlgeschlagen: {}", e.getMessage(), e);
         }
     }
 
@@ -108,7 +113,7 @@ public class OpsAlertJob {
             letzterAlert.put(typ, Instant.now());
             log.info("Ops-Alert '{}' gesendet", typ);
         } catch (RuntimeException e) {
-            log.warn("Ops-Alert '{}' konnte nicht gesendet werden ({})", typ, e.getClass().getSimpleName());
+            log.warn("Ops-Alert '{}' konnte nicht gesendet werden: {}", typ, e.getMessage(), e);
         }
     }
 }
