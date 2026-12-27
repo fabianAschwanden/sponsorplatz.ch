@@ -129,12 +129,12 @@ class AdminPilotAnfrageControllerTest {
 
     @Test
     @WithMockUser(username = "admin@example.test", roles = "PLATFORM_ADMIN")
-    void gleicheVereinsnamenUeberfordernVorZusageEineBestaetigung() throws Exception {
+    void gleicheOrganisationsnamenErfordernVorZusageEineBestaetigung() throws Exception {
         UUID anfrageId = UUID.randomUUID();
         UUID adminId = UUID.randomUUID();
         when(appUserService.findeOptionalIdNachEmail("admin@example.test")).thenReturn(Optional.of(adminId));
         when(verwaltung.sageZu(anfrageId, adminId, false, false))
-                .thenReturn(PilotAnfrageZusageErgebnis.GLEICHEN_VEREIN_BESTAETIGEN);
+                .thenReturn(PilotAnfrageZusageErgebnis.GLEICHE_ORGANISATION_BESTAETIGEN);
 
         mockMvc.perform(post("/admin/pilot-anfragen/{id}/zusage", anfrageId)
                         .with(csrf()))

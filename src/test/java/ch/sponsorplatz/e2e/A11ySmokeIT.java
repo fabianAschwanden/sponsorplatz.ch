@@ -659,6 +659,33 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("Der Anmeldebereich hebt sich in hell und dunkel vom normalen Band ab")
+    void anmeldungsbandHatEigenenHintergrund() {
+        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            try (BrowserContext farbContext = browser.newContext(new Browser.NewContextOptions()
+                         .setColorScheme(farbschema));
+                 Page page = farbContext.newPage()) {
+                page.navigate("http://localhost:" + port + "/");
+                Boolean unterschiedlicherHintergrund = (Boolean) page.evaluate(
+                        "() => {"
+                                + "const normal = document.createElement('section');"
+                                + "normal.className = 'band';"
+                                + "document.body.append(normal);"
+                                + "const normalFarbe = getComputedStyle(normal).backgroundColor;"
+                                + "const anmeldenFarbe = getComputedStyle(document.querySelector('#anmelden'))"
+                                + ".backgroundColor;"
+                                + "normal.remove();"
+                                + "return anmeldenFarbe !== normalFarbe;"
+                                + "}");
+
+                assertThat(unterschiedlicherHintergrund)
+                        .as("Der Anmeldebereich unterscheidet sich bei %s vom normalen Band", farbschema)
+                        .isTrue();
+            }
+        }
+    }
+
+    @Test
     @DisplayName("A11Y-19: Home / auf dem Handy ist im hellen Farbschema zugänglich und ohne horizontalen Bildlauf")
     void homeHandyHell() {
         pruefeHomeAmHandy(ColorScheme.LIGHT);

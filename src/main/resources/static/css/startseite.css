@@ -254,11 +254,6 @@
   margin-top: 12px;
 }
 
-.band {
-  padding-block: clamp(44px, 8vw, 88px);
-  background: var(--surface-2);
-}
-
 .band-club {
   background: color-mix(in srgb, var(--verein) 9%, var(--bg));
 }

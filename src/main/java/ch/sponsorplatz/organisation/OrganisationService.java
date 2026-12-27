@@ -248,7 +248,7 @@ public class OrganisationService {
         org.setZefixUid(leereAlsNull(uid));
         org.setStatus(OrgStatus.VERIFIED);
         org.setVerifiziertAm(verifiziertAm);
-        Organisation gespeichert = repository.save(org);
+        Organisation gespeichert = repository.saveAndFlush(org);
         eventPublisher.publishEvent(new OrgStatusGewechseltEvent(gespeichert));
         return gespeichert;
     }

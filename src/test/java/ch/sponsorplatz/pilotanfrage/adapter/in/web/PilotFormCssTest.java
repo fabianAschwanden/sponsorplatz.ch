@@ -36,6 +36,16 @@ class PilotFormCssTest {
         assertThat(ungestalteteKlassen).isEmpty();
     }
 
+    @Test
+    void gemeinsamesBandWirdNichtDurchStartseitenCssUeberschrieben() throws IOException {
+        String hallenboden = lese("static/css/hallenboden.css");
+        String startseite = lese("static/css/startseite.css");
+        Pattern bandRegel = Pattern.compile("(?m)^\\.band\\s*\\{");
+
+        assertThat(bandRegel.matcher(hallenboden).find()).isTrue();
+        assertThat(bandRegel.matcher(startseite).find()).isFalse();
+    }
+
     private String lese(String pfad) throws IOException {
         try (var eingabe = new ClassPathResource(pfad).getInputStream()) {
             return new String(eingabe.readAllBytes(), StandardCharsets.UTF_8);

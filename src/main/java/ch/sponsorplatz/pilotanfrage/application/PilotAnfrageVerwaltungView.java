@@ -17,7 +17,7 @@ public record PilotAnfrageVerwaltungView(
         UUID eingeladenVonSponsorId,
         String eingeladenVonSponsorName,
         String herkunft,
-        String bestehenderVereinName) {
+        String bestehendeOrganisationName) {
 
     public PilotAnfrageVerwaltungView(
             UUID id, PilotAnfrage anfrage, PilotAnfrageStatus status,

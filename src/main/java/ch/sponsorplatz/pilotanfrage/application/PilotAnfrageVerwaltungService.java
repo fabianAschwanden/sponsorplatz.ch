@@ -22,7 +22,7 @@ public class PilotAnfrageVerwaltungService {
     private final PilotAnfrageProtokollPort protokoll;
     private final PilotAnfrageVormerkMailPort vormerkMail;
     private final PilotMarkeZugangPort markeZugang;
-    private final PilotVereinsDublettenPort vereinsDubletten;
+    private final PilotOrganisationDublettenPort organisationsDubletten;
     private final PilotPaketEntwurfService paketEntwurf;
     private final StufenPruefung stufenPruefung;
     private final Clock clock;
@@ -34,7 +34,7 @@ public class PilotAnfrageVerwaltungService {
             PilotAnfrageProtokollPort protokoll,
             PilotAnfrageVormerkMailPort vormerkMail,
             PilotMarkeZugangPort markeZugang,
-            PilotVereinsDublettenPort vereinsDubletten,
+            PilotOrganisationDublettenPort organisationsDubletten,
             PilotPaketEntwurfService paketEntwurf,
             StufenPruefung stufenPruefung,
             Clock clock) {
@@ -44,7 +44,7 @@ public class PilotAnfrageVerwaltungService {
         this.protokoll = protokoll;
         this.vormerkMail = vormerkMail;
         this.markeZugang = markeZugang;
-        this.vereinsDubletten = vereinsDubletten;
+        this.organisationsDubletten = organisationsDubletten;
         this.paketEntwurf = paketEntwurf;
         this.stufenPruefung = stufenPruefung;
         this.clock = clock;
@@ -67,7 +67,7 @@ public class PilotAnfrageVerwaltungService {
     @Transactional
     public PilotAnfrageZusageErgebnis sageZu(
             UUID anfrageId, UUID benutzerId,
-            boolean bestehendeMarkeBestaetigen, boolean gleichenVereinBestaetigen) {
+            boolean bestehendeMarkeBestaetigen, boolean gleicheOrganisationBestaetigen) {
         pruefeAdmin(benutzerId);
         PilotAnfrageVerwaltungView anfrage = ladeFuerEntscheid(anfrageId);
         PilotMarkeZugangPort.PilotMarke bestehendeMarke =
@@ -82,9 +82,9 @@ public class PilotAnfrageVerwaltungService {
             return PilotAnfrageZusageErgebnis.MARKENZUORDNUNG_BESTAETIGEN;
         }
 
-        String bestehenderVereinName = findeBestehendenVerein(anfrage).orElse(null);
-        if (bestehenderVereinName != null && !gleichenVereinBestaetigen) {
-            return PilotAnfrageZusageErgebnis.GLEICHEN_VEREIN_BESTAETIGEN;
+        String bestehenderOrganisationsname = findeBestehendeOrganisation(anfrage).orElse(null);
+        if (bestehenderOrganisationsname != null && !gleicheOrganisationBestaetigen) {
+            return PilotAnfrageZusageErgebnis.GLEICHE_ORGANISATION_BESTAETIGEN;
         }
 
         PilotAnfrageStatus neuerStatus = anfrage.status().vormerken();
@@ -147,14 +147,14 @@ public class PilotAnfrageVerwaltungService {
                         view.id(), view.anfrage(), view.status(), view.ablehnungsgrund(), view.organisationId(),
                         marke.name(), marke.hatMitglieder(), marke.hatOffeneEinladungen(),
                         view.eingeladenVonSponsorId(), view.eingeladenVonSponsorName(), view.herkunft(),
-                        view.bestehenderVereinName()))
+                        view.bestehendeOrganisationName()))
                 .orElse(view);
-        return findeBestehendenVerein(view)
-                .map(name -> mitBestehendemVerein(mitMarke, name))
+        return findeBestehendeOrganisation(view)
+                .map(name -> mitBestehenderOrganisation(mitMarke, name))
                 .orElse(mitMarke);
     }
 
-    private PilotAnfrageVerwaltungView mitBestehendemVerein(
+    private PilotAnfrageVerwaltungView mitBestehenderOrganisation(
             PilotAnfrageVerwaltungView view, String name) {
         return new PilotAnfrageVerwaltungView(
                 view.id(), view.anfrage(), view.status(), view.ablehnungsgrund(), view.organisationId(),
@@ -163,15 +163,21 @@ public class PilotAnfrageVerwaltungService {
                 view.eingeladenVonSponsorName(), view.herkunft(), name);
     }
 
-    private java.util.Optional<String> findeBestehendenVerein(PilotAnfrageVerwaltungView view) {
-        if (view.anfrage().rolle() != PilotAnfrageRolle.VEREIN
-                || view.organisationId() != null
+    private java.util.Optional<String> findeBestehendeOrganisation(PilotAnfrageVerwaltungView view) {
+        if (view.organisationId() != null
                 || (view.status() != PilotAnfrageStatus.NEU
                     && view.status() != PilotAnfrageStatus.VORGEMERKT)) {
             return java.util.Optional.empty();
         }
-        return vereinsDubletten.findeBestehendenVereinsnamen(
-                view.anfrage().organisationsName(), view.anfrage().plz());
+        if (view.anfrage().rolle() == PilotAnfrageRolle.SPONSOR) {
+            ch.sponsorplatz.pilotanfrage.domain.PilotSponsorArt sponsorArt = view.anfrage().sponsorArt();
+            if (sponsorArt != ch.sponsorplatz.pilotanfrage.domain.PilotSponsorArt.AGENTUR
+                    && sponsorArt != ch.sponsorplatz.pilotanfrage.domain.PilotSponsorArt.LOKALER_PARTNER) {
+                return java.util.Optional.empty();
+            }
+        }
+        return organisationsDubletten.findeBestehendenOrganisationsnamen(
+                view.anfrage().organisationsName(), view.anfrage().plz(), view.anfrage().rolle());
     }
 
     private java.util.Optional<PilotMarkeZugangPort.PilotMarke> findeBestehendeMarke(

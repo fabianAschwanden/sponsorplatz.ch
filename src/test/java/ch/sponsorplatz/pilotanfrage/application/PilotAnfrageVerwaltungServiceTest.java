@@ -43,7 +43,7 @@ class PilotAnfrageVerwaltungServiceTest {
     @Mock private PilotAnfrageProtokollPort protokoll;
     @Mock private PilotAnfrageVormerkMailPort vormerkMail;
     @Mock private PilotMarkeZugangPort markeZugang;
-    @Mock private PilotVereinsDublettenPort vereinsDubletten;
+    @Mock private PilotOrganisationDublettenPort organisationsDubletten;
     @Mock private PilotPaketEntwurfService paketEntwurf;
     @Mock private StufenPruefung stufenPruefung;
 
@@ -53,7 +53,7 @@ class PilotAnfrageVerwaltungServiceTest {
     void setUp() {
         service = new PilotAnfrageVerwaltungService(
                 ablage, rechte, zugang, protokoll, vormerkMail, markeZugang,
-                vereinsDubletten, paketEntwurf, stufenPruefung,
+                organisationsDubletten, paketEntwurf, stufenPruefung,
                 Clock.fixed(JETZT, ZoneOffset.UTC));
     }
 
@@ -203,7 +203,7 @@ class PilotAnfrageVerwaltungServiceTest {
     }
 
     @Test
-    void verwaltungslistePrueftVereinsdublettenNurFuerOffeneAnfragen() {
+    void verwaltungslistePrueftOrganisationsdublettenNurFuerOffeneAnfragen() {
         PilotAnfrage inhalt = anfrage(PilotAnfrageStatus.ZUGESAGT).anfrage();
         UUID organisationId = UUID.randomUUID();
         when(rechte.istPlattformAdmin(ADMIN_ID)).thenReturn(true);
@@ -214,21 +214,22 @@ class PilotAnfrageVerwaltungServiceTest {
                 .singleElement()
                 .satisfies(view -> {
                     assertThat(view.organisationId()).isEqualTo(organisationId);
-                    assertThat(view.bestehenderVereinName()).isNull();
+                    assertThat(view.bestehendeOrganisationName()).isNull();
                 });
-        verifyNoInteractions(vereinsDubletten);
+        verifyNoInteractions(organisationsDubletten);
     }
 
     @Test
-    void gleicheVereineBrauchenVorVormerkungEineBestaetigung() {
+    void gleicheOrganisationenBrauchenVorVormerkungEineBestaetigung() {
         when(rechte.istPlattformAdmin(ADMIN_ID)).thenReturn(true);
         when(ablage.findeNachIdFuerUpdate(ANFRAGE_ID))
                 .thenReturn(Optional.of(anfrage(PilotAnfrageStatus.NEU)));
-        when(vereinsDubletten.findeBestehendenVereinsnamen("Beispielverein", "8000"))
+        when(organisationsDubletten.findeBestehendenOrganisationsnamen(
+                "Beispielverein", "8000", PilotAnfrageRolle.VEREIN))
                 .thenReturn(Optional.of("Beispielverein"));
 
         assertThat(service.sageZu(ANFRAGE_ID, ADMIN_ID, false))
-                .isEqualTo(PilotAnfrageZusageErgebnis.GLEICHEN_VEREIN_BESTAETIGEN);
+                .isEqualTo(PilotAnfrageZusageErgebnis.GLEICHE_ORGANISATION_BESTAETIGEN);
 
         verify(ablage, never()).speichereEntscheid(any(), any(), any(), nullable(UUID.class), any());
         verify(stufenPruefung, never()).istFreigeschaltet(any(), any());

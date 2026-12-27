@@ -83,9 +83,9 @@
                class="app-meldung" th:text="#{admin.pilotanfragen.marke.ohneMitglieder}">
                 Die bestehende Marke hat noch keine Mitglieder.
             </p>
-            <p th:if="${eintrag.bestehenderVereinName != null}" class="app-meldung"
-               th:text="#{admin.pilotanfragen.verein.entspricht(${eintrag.bestehenderVereinName})}">
-                Der Vereinsname und die PLZ entsprechen einer bestehenden Organisation.
+            <p th:if="${eintrag.bestehendeOrganisationName != null}" class="app-meldung"
+               th:text="#{admin.pilotanfragen.organisation.entspricht(${eintrag.bestehendeOrganisationName})}">
+                Name und PLZ entsprechen einer bestehenden Organisation.
             </p>
 
             <dl class="app-datenliste">
@@ -188,9 +188,9 @@
                             Der bestehenden Marke zuordnen
                         </span>
                     </label>
-                    <label th:if="${eintrag.bestehenderVereinName != null}">
-                        <input type="checkbox" name="gleicherVereinBestaetigen" value="true">
-                        <span th:text="#{admin.pilotanfragen.verein.neuanlageBestaetigen}">
+                    <label th:if="${eintrag.bestehendeOrganisationName != null}">
+                        <input type="checkbox" name="gleicheOrganisationBestaetigen" value="true">
+                        <span th:text="#{admin.pilotanfragen.organisation.neuanlageBestaetigen}">
                             Separate Neuanlage bestätigen
                         </span>
                     </label>
