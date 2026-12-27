@@ -3,6 +3,7 @@ package ch.sponsorplatz.pilotanfrage.application;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageBereich;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageRolle;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageStatus;
+import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageAufbewahrungService;
 import ch.sponsorplatz.benutzer.AppUser;
 import ch.sponsorplatz.benutzer.AppUserRepository;
 import ch.sponsorplatz.benutzer.PlatformRolle;
@@ -24,6 +25,7 @@ import ch.sponsorplatz.shared.config.Formular;
 import ch.sponsorplatz.shared.config.FormularDrosselungService;
 import ch.sponsorplatz.shared.mail.MailVersand;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -44,6 +46,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.Period;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.sql.Timestamp;
@@ -82,6 +85,7 @@ class PilotAnfragePostgresIT {
     }
 
     @Autowired private PilotAnfrageService pilotAnfrageService;
+    @Autowired private PilotAnfrageAufbewahrungService aufbewahrung;
     @Autowired private PilotEinladungService pilotEinladungService;
     @Autowired private PilotAnfrageVerwaltungService verwaltungService;
     @Autowired private PilotPaketEntwurfService paketEntwurfService;
@@ -97,9 +101,11 @@ class PilotAnfragePostgresIT {
     @Autowired private MutableClock clock;
     @MockitoBean private MailVersand mailVersand;
     @MockitoBean private RegionService regionService;
+    private UUID aufbewahrungsOrganisationId;
 
     @BeforeEach
     void setzeDatenbankUndUhrZurueck() {
+        aufbewahrungsOrganisationId = null;
         jdbc.update("delete from paket_entwurf");
         jdbc.update("delete from pilot_einladung");
         jdbc.update("delete from pilot_anfrage");
@@ -108,6 +114,72 @@ class PilotAnfragePostgresIT {
         clock.setInstant(START);
         reset(mailVersand);
         reset(regionService);
+    }
+
+    @AfterEach
+    void bereinigeAufbewahrungsOrganisation() {
+        if (aufbewahrungsOrganisationId != null) {
+            jdbc.update("delete from organisation where id = ?", aufbewahrungsOrganisationId);
+        }
+    }
+
+    @Test
+    void loeschtNurAbgelaufeneAbgeschlosseneAnfragenMitEinwilligungUndLaesstOrganisationBestehen() {
+        Instant stichtag = START.atZone(ZoneOffset.UTC).minus(Period.ofMonths(12)).toInstant();
+        Organisation organisation = organisationFuerAufbewahrungstest();
+        UUID alteZusage = neueAnfrageFuerAufbewahrungstest(
+                "ZUGESAGT", stichtag.minusSeconds(1), organisation.getId());
+        UUID alteAbsage = neueAnfrageFuerAufbewahrungstest(
+                "ABGELEHNT", stichtag.minusSeconds(1), null);
+        UUID aktuelleZusage = neueAnfrageFuerAufbewahrungstest(
+                "ZUGESAGT", stichtag.plusSeconds(1), null);
+        UUID neueAnfrage = neueAnfrageFuerAufbewahrungstest(
+                "NEU", stichtag.minus(Duration.ofDays(730)), null);
+        UUID vorgemerkteAnfrage = neueAnfrageFuerAufbewahrungstest(
+                "VORGEMERKT", stichtag.minus(Duration.ofDays(730)), null);
+
+        assertThat(aufbewahrung.bereinigeAbgeschlosseneAnfragen()).isEqualTo(2);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from pilot_anfrage where id in (?, ?)",
+                Integer.class, alteZusage, alteAbsage)).isZero();
+        assertThat(jdbc.queryForObject(
+                "select count(*) from pilot_anfrage where id in (?, ?, ?)",
+                Integer.class, aktuelleZusage, neueAnfrage, vorgemerkteAnfrage)).isEqualTo(3);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from einwilligung where bezug_id in (?, ?, ?, ?, ?)",
+                Integer.class, alteZusage, alteAbsage, aktuelleZusage, neueAnfrage, vorgemerkteAnfrage))
+                .isEqualTo(3);
+        assertThat(organisationRepository.existsById(organisation.getId())).isTrue();
+    }
+
+    private Organisation organisationFuerAufbewahrungstest() {
+        Organisation organisation = new Organisation();
+        organisation.setName("Beispielorganisation");
+        organisation.setSlug("aufbewahrung-" + UUID.randomUUID());
+        organisation.setTyp(OrgTyp.UNTERNEHMEN);
+        organisation.setSponsorBranche(SponsorBranche.ANDERE);
+        organisation.setStatus(OrgStatus.VERIFIED);
+        Organisation gespeichert = organisationRepository.saveAndFlush(organisation);
+        aufbewahrungsOrganisationId = gespeichert.getId();
+        return gespeichert;
+    }
+
+    private UUID neueAnfrageFuerAufbewahrungstest(String status, Instant geaendertAm, UUID organisationId) {
+        UUID id = UUID.randomUUID();
+        UUID einwilligungId = UUID.randomUUID();
+        jdbc.update("""
+                insert into einwilligung (id, bezug_art, bezug_id, zweck, wortlaut, zeitpunkt)
+                values (?, 'PILOT_ANFRAGE', ?, 'PILOT', 'Beispielwortlaut', ?)
+                """, einwilligungId, id, Timestamp.from(geaendertAm));
+        jdbc.update("""
+                insert into pilot_anfrage
+                    (id, rolle, organisations_name, plz, ort, vorname, nachname, email, updates,
+                     status, eingereicht_am, aktualisiert_am, einwilligung_id, organisation_id)
+                values (?, 'VEREIN', ?, '8000', 'Beispielort', 'Beispiel', 'Kontakt', ?, false,
+                        ?, ?, ?, ?, ?)
+                """, id, "Aufbewahrung-" + id, "kontakt-" + id + "@example.test", status,
+                Timestamp.from(geaendertAm), Timestamp.from(geaendertAm), einwilligungId, organisationId);
+        return id;
     }
 
     @Test

@@ -82,17 +82,12 @@ public class OpsAlertJob {
             int neueErrors = snap.errorAnzahlTotal() - errorAnzahlBeimLetztenTick;
             errorAnzahlBeimLetztenTick = snap.errorAnzahlTotal();
             if (neueErrors >= errorGrenze) {
-                String details = snap.recentErrors().stream()
-                        .limit(3)
-                        .map(e -> "  • [" + e.level() + "] " + e.message())
-                        .reduce("", (a, b) -> a + b + "\n");
                 vielleichtAlarmieren("errors",
                         "Mehrere Errors seit letztem Check",
-                        String.format("%d neue Error-Events in den letzten ~15 Minuten.%n%n%s",
-                                neueErrors, details));
+                        String.format("%d neue Error-Events in den letzten ~15 Minuten.", neueErrors));
             }
         } catch (RuntimeException e) {
-            log.warn("Ops-Alert-Job fehlgeschlagen: {}", e.getMessage());
+            log.warn("Ops-Alert-Job fehlgeschlagen ({})", e.getClass().getSimpleName());
         }
     }
 
@@ -104,16 +99,16 @@ public class OpsAlertJob {
         }
         String empfaenger = mailService.effektiverTestEmpfaenger();
         if (empfaenger == null || empfaenger.isBlank()) {
-            log.warn("Alert '{}' nicht gesendet — kein Empfänger konfiguriert (sponsorplatz.mail.test-empfaenger). Body: {}", typ, body);
+            log.warn("Alert '{}' nicht gesendet — kein Test-Empfänger konfiguriert.", typ);
             return;
         }
         try {
             mailService.sendePlain(empfaenger, "[Sponsorplatz Ops] " + betreff,
                     body + "\n\nDashboard: https://sponsorplatz.for-better.biz/admin/system");
             letzterAlert.put(typ, Instant.now());
-            log.info("Ops-Alert '{}' an {} gesendet", typ, empfaenger);
+            log.info("Ops-Alert '{}' gesendet", typ);
         } catch (RuntimeException e) {
-            log.warn("Ops-Alert '{}' konnte nicht gesendet werden: {}", typ, e.getMessage());
+            log.warn("Ops-Alert '{}' konnte nicht gesendet werden ({})", typ, e.getClass().getSimpleName());
         }
     }
 }

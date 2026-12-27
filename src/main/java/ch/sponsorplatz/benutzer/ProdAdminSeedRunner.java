@@ -57,7 +57,7 @@ public class ProdAdminSeedRunner implements CommandLineRunner {
 
         // Idempotent: bereits ein Admin vorhanden?
         if (userRepository.findByEmail(adminEmail.toLowerCase().trim()).isPresent()) {
-            log.info("Admin-Account {} existiert bereits — Seed übersprungen.", adminEmail);
+            log.info("Admin-Account existiert bereits — Seed übersprungen.");
             return;
         }
 
@@ -70,6 +70,6 @@ public class ProdAdminSeedRunner implements CommandLineRunner {
         admin.setPlatformRolle(PlatformRolle.PLATFORM_ADMIN);
         userRepository.save(admin);
 
-        log.info("PROD-Seed: PLATFORM_ADMIN angelegt für E-Mail: {}", adminEmail);
+        log.info("PROD-Seed: PLATFORM_ADMIN angelegt.");
     }
 }

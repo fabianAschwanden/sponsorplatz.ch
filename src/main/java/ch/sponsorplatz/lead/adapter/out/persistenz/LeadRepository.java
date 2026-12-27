@@ -1,11 +1,11 @@
 package ch.sponsorplatz.lead.adapter.out.persistenz;
 
-import ch.sponsorplatz.lead.domain.LeadStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.data.domain.Pageable;
 
 import java.time.Instant;
 import java.util.List;
@@ -146,9 +146,9 @@ public interface LeadRepository extends JpaRepository<LeadEntity, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select lead from LeadEntity lead
-            where lead.status = :status and lead.erstelltAm < :stichtag
-            order by lead.erstelltAm
+            where lead.statusGeaendertAm < :stichtag
+            order by lead.statusGeaendertAm
             """)
-    List<LeadEntity> findeUndSperreNeueKontakteVor(
-            @Param("status") LeadStatus status, @Param("stichtag") Instant stichtag);
+    List<LeadEntity> findeUndSperreAbgelaufeneKontakteVor(
+            @Param("stichtag") Instant stichtag, Pageable pageable);
 }

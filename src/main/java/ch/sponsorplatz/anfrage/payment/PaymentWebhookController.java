@@ -75,7 +75,7 @@ public class PaymentWebhookController {
 
         // 2. Signatur ZUERST prüfen — vor JSON-Parsing, vor Side-Effects.
         if (!providerImpl.verifiziereSignatur(headers, rawBody)) {
-            log.warn("Webhook-Signatur ungültig: provider={}, ip={}", provider, request.getRemoteAddr());
+            log.warn("Webhook-Signatur ungültig: provider={}", provider);
             return ResponseEntity.status(401)
                     .body(Map.of("status", "error", "message", "Signatur ungültig"));
         }

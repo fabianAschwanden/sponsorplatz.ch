@@ -288,13 +288,11 @@ public class SmtpMailVersand implements MailVersand {
         String testRcpt = effektiverTestEmpfaenger();
         if (!testRcpt.isBlank()) {
             String markedSubject = "[TEST → " + originalTo + "] " + originalSubject;
-            log.info("Live-Modus AUS — Mail an '{}' wird an Test-Empfänger '{}' umgeleitet",
-                    originalTo, testRcpt);
+            log.info("Live-Modus AUS — Mail wird an Test-Empfänger umgeleitet");
             return new Routing(testRcpt, markedSubject, false);
         }
-        log.warn("Live-Modus AUS — Versand an '{}' (Subject: '{}') wurde übersprungen. "
-                        + "Setze MAIL_LIVE=true oder Mail-Test-Empfänger unter /admin/mail-einstellungen.",
-                originalTo, originalSubject);
+        log.warn("Live-Modus AUS — Mailversand wurde übersprungen. "
+                        + "Setze MAIL_LIVE=true oder Mail-Test-Empfänger unter /admin/mail-einstellungen.");
         return new Routing("", "", true);
     }
 

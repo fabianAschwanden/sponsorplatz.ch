@@ -80,7 +80,7 @@ public class ApiKeyFilter extends OncePerRequestFilter {
         if (gelieferterKey == null
                 || !MessageDigest.isEqual(apiKeyBytes,
                         gelieferterKey.getBytes(StandardCharsets.UTF_8))) {
-            log.warn("API-Zugriff abgelehnt: ungültiger API-Key von {}", request.getRemoteAddr());
+            log.warn("API-Zugriff abgelehnt: ungültiger API-Key.");
             antworteMitFehler(response, HttpServletResponse.SC_UNAUTHORIZED,
                     "Ungültiger oder fehlender API-Key. Header 'X-API-Key' setzen.");
             return;

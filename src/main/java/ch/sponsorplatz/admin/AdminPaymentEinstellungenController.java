@@ -53,7 +53,7 @@ public class AdminPaymentEinstellungenController {
 
         einstellungenService.setzePaymentModus(neuerModus, auth.getName());
 
-        log.info("Payment-Modus geändert auf {} (durch {})", neuerModus, auth.getName());
+        log.info("Payment-Modus geändert auf {}", neuerModus);
         redirect.addFlashAttribute("erfolgsMeldung",
                 "Payment-Modus auf «" + anzeigeName(neuerModus) + "» umgestellt.");
         return "redirect:/admin/payment-einstellungen";

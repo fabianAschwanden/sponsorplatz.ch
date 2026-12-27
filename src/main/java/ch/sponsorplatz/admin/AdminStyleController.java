@@ -45,7 +45,7 @@ public class AdminStyleController {
                             RedirectAttributes redirect) {
         try {
             einstellungenService.setzeAktivenStyle(style, auth.getName());
-            log.info("Plattform-Style auf '{}' geschaltet von {}", style, auth.getName());
+            log.info("Plattform-Style auf '{}' geschaltet", style);
             redirect.addFlashAttribute("erfolgsMeldung",
                     "Plattform-Style wurde auf \"" + style + "\" umgeschaltet.");
         } catch (IllegalArgumentException e) {

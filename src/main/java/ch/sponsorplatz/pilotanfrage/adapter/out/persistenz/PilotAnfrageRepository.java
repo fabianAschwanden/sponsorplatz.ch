@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Pageable;
 
 @Repository
 public interface PilotAnfrageRepository extends JpaRepository<PilotAnfrageEntity, UUID> {
@@ -40,4 +41,14 @@ public interface PilotAnfrageRepository extends JpaRepository<PilotAnfrageEntity
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from PilotAnfrageEntity a where a.id = :id")
     Optional<PilotAnfrageEntity> findeNachIdFuerUpdate(@Param("id") UUID id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select a from PilotAnfrageEntity a
+             where a.status in ('ZUGESAGT', 'ABGELEHNT')
+               and a.aktualisiertAm < :stichtag
+             order by a.aktualisiertAm
+            """)
+    List<PilotAnfrageEntity> findeAbgelaufeneAbgeschlossene(
+            @Param("stichtag") Instant stichtag, Pageable pageable);
 }

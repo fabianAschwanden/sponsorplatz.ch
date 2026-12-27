@@ -78,7 +78,10 @@ public class BackupRestoreService {
             log.warn("RESTORE durchgeführt von {} — {} Bytes wiederhergestellt", ausgefuehrtVon, sqlBytes.length);
         } finally {
             try { Files.deleteIfExists(tmp); }
-            catch (IOException e) { log.warn("Temp-Restore-Datei konnte nicht gelöscht werden: {}", tmp, e); }
+            catch (IOException e) {
+                log.warn("Temp-Restore-Datei konnte nicht gelöscht werden ({})",
+                        e.getClass().getSimpleName());
+            }
         }
     }
 

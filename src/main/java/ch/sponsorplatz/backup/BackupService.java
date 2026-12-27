@@ -100,7 +100,7 @@ public class BackupService {
         } catch (IOException | RuntimeException e) {
             // Scheduled-Job: jeden erwarteten Fehler (Dateisystem + gewrappte
             // H2-/pg_dump-Fehler) loggen statt eskalieren — kein Aufrufer da.
-            log.error("Geplanter Backup fehlgeschlagen: {}", e.getMessage(), e);
+            log.error("Geplanter Backup fehlgeschlagen ({})", e.getClass().getSimpleName());
         }
     }
 
@@ -221,11 +221,11 @@ public class BackupService {
                             Files.delete(p);
                             log.info("Altes Backup gelöscht: {}", p.getFileName());
                         } catch (IOException e) {
-                            log.warn("Konnte Backup nicht löschen: {}", p, e);
+                            log.warn("Konnte Backup nicht löschen ({})", e.getClass().getSimpleName());
                         }
                     });
         } catch (IOException e) {
-            log.warn("Backup-Bereinigung fehlgeschlagen: {}", e.getMessage());
+            log.warn("Backup-Bereinigung fehlgeschlagen ({})", e.getClass().getSimpleName());
         }
     }
 

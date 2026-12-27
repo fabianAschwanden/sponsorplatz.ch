@@ -61,8 +61,8 @@ public class AdminBenachrichtigungService {
     void benachrichtigeUeberNeueOrgRegistrierung(Organisation org) {
         List<AppUser> admins = appUserRepository.findByPlatformRolle(PlatformRolle.PLATFORM_ADMIN);
         if (admins.isEmpty()) {
-            log.warn("Keine PLATFORM_ADMIN-User vorhanden — Org-Registrierung '{}' bleibt unbenachrichtigt",
-                    org.getName());
+            log.warn("Keine PLATFORM_ADMIN-User vorhanden — Registrierung {} bleibt unbenachrichtigt",
+                    org.getId());
             return;
         }
 
@@ -81,8 +81,8 @@ public class AdminBenachrichtigungService {
         try {
             mailService.sendePlain(admin.getEmail(), subject, body);
         } catch (RuntimeException ex) {
-            log.warn("Admin-Mail an {} fehlgeschlagen ({}): {}",
-                    admin.getEmail(), ex.getClass().getSimpleName(), ex.getMessage());
+            log.warn("Admin-Mail für Benutzer {} fehlgeschlagen ({})",
+                    admin.getId(), ex.getClass().getSimpleName());
         }
     }
 

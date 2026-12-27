@@ -52,8 +52,8 @@ public class QrBillSelbsttest {
             // erzeuge() mappt Umgebungsfehler bereits auf IllegalStateException —
             // wir loggen hier nochmals explizit als Boot-Marker mit voller Cause.
             log.error("QR-Bill-Selbsttest FEHLGESCHLAGEN — QR-Routen (Rechnungs-Detail/-PDF) "
-                    + "werden in dieser Umgebung 500/409 liefern. Ursache: {}",
-                    e.getMessage(), e);
+                    + "werden in dieser Umgebung 500/409 liefern ({})",
+                    e.getClass().getSimpleName());
         }
     }
 

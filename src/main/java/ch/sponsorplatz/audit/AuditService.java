@@ -63,7 +63,7 @@ public class AuditService {
         eintrag.setDetails(details);
         eintrag.setUmgebung(umgebung);
         repository.save(eintrag);
-        log.debug("Audit: {} {} {} ({}) [{}]", aktion, bereich, zielId, benutzerEmail, umgebung);
+        log.debug("Audit: {} {} {} (Benutzer {}) [{}]", aktion, bereich, zielId, benutzerId, umgebung);
     }
 
     /**
@@ -116,7 +116,7 @@ public class AuditService {
         }
 
         repository.save(eintrag);
-        log.debug("Audit: {} {} {} ({}) [{}]", aktion, bereich, zielId, eintrag.getBenutzerEmail(), umgebung);
+        log.debug("Audit: {} {} {} [{}]", aktion, bereich, zielId, umgebung);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

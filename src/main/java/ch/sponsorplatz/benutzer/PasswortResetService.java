@@ -59,7 +59,7 @@ public class PasswortResetService {
 
             String link = basisUrl + "/passwort-reset?token=" + token;
             sendeMailIntern(user.getEmail(), user.getAnzeigename(), link);
-            log.info("Passwort-Reset-Mail gesendet an {}", user.getEmail());
+            log.info("Passwort-Reset-Mail versendet für Benutzer {}", user.getId());
         });
     }
 
@@ -102,7 +102,7 @@ public class PasswortResetService {
         // Sonst bliebe der Account 15 min gesperrt obwohl das Passwort schon neu ist.
         bruteForceSchutz.erfolgreichenLoginRegistrieren(user.getEmail());
 
-        log.info("Passwort zurückgesetzt für {}", user.getEmail());
+        log.info("Passwort zurückgesetzt für Benutzer {}", user.getId());
     }
 
     private void sendeMailIntern(String empfaenger, String name, String link) {

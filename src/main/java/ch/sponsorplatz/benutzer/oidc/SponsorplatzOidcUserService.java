@@ -176,7 +176,6 @@ public class SponsorplatzOidcUserService extends OidcUserService {
         neu.setPasswortHash(OIDC_ONLY_PASSWORT_MARKER);
         neu.setAktiv(true);
         neu.setEmailVerifiziert(true); // Entra hat die Email schon validiert
-        log.info("OIDC JIT-Provisioning: neuer AppUser für {}", email);
         return neu;
     }
 
@@ -189,8 +188,7 @@ public class SponsorplatzOidcUserService extends OidcUserService {
         identitaet.setEmailAtProvider(email);
         identitaet.setLetzterLoginAm(Instant.now());
         identitaetRepository.save(identitaet);
-        log.info("OIDC Identitaet verknuepft: user={}, provider={}, subject={}",
-                user.getEmail(), provider, subject);
+        log.info("OIDC-Identität verknüpft: benutzerId={}, provider={}", user.getId(), provider);
     }
 
     /**
@@ -238,14 +236,13 @@ public class SponsorplatzOidcUserService extends OidcUserService {
         int at = email.lastIndexOf('@');
         if (at <= 0 || at == email.length() - 1) {
             throw new OAuth2AuthenticationException(new OAuth2Error("access_denied",
-                    "OIDC-Email '" + email + "' ohne Domain — Whitelist-Check fehlgeschlagen.", null));
+                    "OIDC-Email ohne gültige Domain — Whitelist-Check fehlgeschlagen.", null));
         }
         String domain = email.substring(at + 1).toLowerCase(Locale.ROOT);
         if (!emailDomainWhitelist.contains(domain)) {
-            log.warn("OIDC-Login verweigert: Email-Domain '{}' nicht in Whitelist {}",
-                    domain, emailDomainWhitelist);
+            log.warn("OIDC-Login verweigert: E-Mail-Domain nicht freigeschaltet.");
             throw new OAuth2AuthenticationException(new OAuth2Error("access_denied",
-                    "OIDC-Email-Domain '" + domain + "' ist für diese Plattform nicht freigeschaltet.",
+                    "OIDC-E-Mail-Domain ist für diese Plattform nicht freigeschaltet.",
                     null));
         }
     }

@@ -61,7 +61,7 @@ public class TwoFaAuthenticationSuccessHandler extends LoginSuccessHandler {
             session.setAttribute(SESSION_PENDING_AUTH, authentication);
             session.removeAttribute(SESSION_FAIL_COUNTER);
             SecurityContextHolder.clearContext();
-            log.debug("2FA-Challenge erforderlich für {} — Redirect /login/2fa", email);
+            log.debug("2FA-Challenge erforderlich — Redirect /login/2fa");
             response.sendRedirect(request.getContextPath() + "/login/2fa");
             return;
         }
