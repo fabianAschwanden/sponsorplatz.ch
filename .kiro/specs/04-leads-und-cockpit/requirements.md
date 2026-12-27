@@ -16,7 +16,7 @@ Schreibweise, Nachweis und Verweise wie in Spec 01; Feature-Dateien tragen `@spe
 | --- | --- | --- |
 | O3 | Sieht die Marke die Kontakte ihrer Agenturen als Personen? | entschieden 25.12.2026: nur die Zahl |
 | O4 | Aufbewahrung von Kontakten ohne Beratung | entschieden 25.12.2026: 12 Monate |
-| E5b | Wo liegen Anfragen von Mitgliedern? | bis zum Entscheid nur erfundene Angaben in Tests |
+| E5b | Wo liegen Anfragen von Mitgliedern? | **entschieden 27.12.2026:** gemeinsamer Server (bestehende VPS) |
 
 ## Glossary
 - **Kontakt** (im Code `Lead`) – eine Person, die mit Einwilligung ihre Angaben hinterlassen hat.

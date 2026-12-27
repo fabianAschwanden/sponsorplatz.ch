@@ -32,7 +32,7 @@ Umsetzungsplans und sind mit `[offen: …]` gekennzeichnet, wo sie davon abhäng
 | U1 | Domain-Umzug schon in der Vorschau | ja |
 | U4 | Absender der Mails | ein Postfach der Domain |
 | U5 | Gemeinsamer Server für die Vorschau | ja, wenn die Messung es zeigt |
-| E5a | Pilot-Anfragen auf dem gemeinsamen Server | ja, als bewusster Entscheid |
+| E5a | Pilot-Anfragen auf dem gemeinsamen Server | **entschieden 27.12.2026:** kein Import nötig, die bisherigen Anmeldungen sind Testdaten |
 
 ## Glossary
 - **Bestand** – Code, Tests und Verhalten der Plattform vor der Übernahme.
@@ -242,5 +242,5 @@ niemand ausser uns merkt.
 3. Die Domain SOLL nach dem Umzug nur noch auf den neuen Server zeigen, auch über IPv6. Nachweis: manuell
    [Fabian].
 4. Vor dem Umzug SOLLEN die bisherigen Pilot-Anmeldungen als Pilot-Anfragen übernommen sein, und die alte
-   Anmeldung SOLL gesperrt sein. Nachweis: manuell [Fabian]. `[offen: E5a]`
+   Anmeldung SOLL gesperrt sein. Nachweis: manuell [Fabian].
 5. Der alte Betrieb SOLL frühestens 14 Tage nach dem Umzug abgebaut werden. Nachweis: manuell [Fabian].

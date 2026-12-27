@@ -14,7 +14,7 @@ Feature-Dateien tragen `@spec-06`.
 ### Offene Entscheide
 | Nr. | Frage | Annahme dieser Spec |
 | --- | --- | --- |
-| E5b | Wo liegen Anfragen von Mitgliedern und Daten echter Vereine? | eigener Server vor dem ersten echten Kontakt |
+| E5b | Wo liegen Anfragen von Mitgliedern und Daten echter Vereine? | **entschieden 27.12.2026:** gemeinsamer Server (bestehende VPS) |
 | U4 | Absender der Mails | ein Postfach der Domain |
 | O1 | Nennt die Startseite eine Marke und ihre Programme? | offen; betrifft die Rechtstexte, wenn Programme genannt werden |
 
@@ -56,7 +56,7 @@ Stand der Plattform: anpassen. Die Texte sind auf dem Stand vom 1.1.2026 und nen
 
 #### Acceptance Criteria
 1. SOLANGE der Ort für echte Daten nicht entschieden und umgesetzt ist, SOLL die Plattform keine echten Anfragen
-   von Mitgliedern und keine Daten echter Vereine halten. Nachweis: manuell [Fabian]. `[offen: E5b]`
+   von Mitgliedern und keine Daten echter Vereine halten. Nachweis: manuell [Fabian].
 2. Vor dem Öffentlichschalten SOLL die Datenbank keine Demo-Konten und keine Demodaten enthalten.
    Nachweis: Dokument (Protokoll der Abnahme).
 3. Vor dem Öffentlichschalten SOLLEN alle Kriterien der Stufen 1 und 2 als Checkliste abgenommen sein, dazu eine
