@@ -14,6 +14,7 @@ Stand 25.12.2026: Die Plattform läuft seit dem 28.11.2026 hinter dem Vorschau-S
 | Prüfpfad | `/livez` auf dem Anwendungs-Port, ohne Anmeldung. Actuator liegt auf Port 9090 und ist von aussen nicht erreichbar |
 | Speicherbudget | `app` 768 MiB, `db` 256 MiB, zusammen 1.0 CPU |
 | Vorschau | Basic-Auth und `noindex` am Reverse-Proxy, solange `SITE_MODE` nicht `oeffentlich` ist |
+| Adressen | `sponsorplatz.apps.urinet.ch` und `sponsorplatz.ch`, je mit eigenen Routern und eigenem Zertifikat. `www.sponsorplatz.ch` leitet dauerhaft auf die Domain ohne `www`, `/sca` und alles darunter auf `https://sca.urinet.ch` (ohne Vorschau-Schutz). Die Domain braucht einen Eintrag in `etc/app-hosts` des Infra-Repos. Bis das DNS umgestellt ist (Spec 01: 3.3), bekommt Traefik für sie kein Zertifikat |
 
 Alles steht in `deploy/infomaniak/compose.yml`. `DeployHaertungTest` prüft die Datei bei jedem Testlauf.
 

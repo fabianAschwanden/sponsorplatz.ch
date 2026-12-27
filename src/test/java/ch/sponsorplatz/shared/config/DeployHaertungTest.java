@@ -139,7 +139,60 @@ class DeployHaertungTest {
         assertThat(pruefpfad).isEqualTo("Host(`" + HOST + "`) && Path(`/livez`)");
         assertThat(labels.keySet()).noneMatch(k -> k.endsWith(".priority"));
         List<String> regeln = labels.keySet().stream().filter(k -> k.endsWith(".rule")).collect(Collectors.toList());
-        assertThat(regeln).hasSize(2);
+        assertThat(regeln).hasSize(6);
+    }
+
+    @Test
+    @DisplayName("Die Domain hat eigene Router: Anwendung, Prüfpfad, /sca und www schliessen sich aus")
+    void domainRouterSchliessenSichAus() {
+        Map<String, Object> labels = labels();
+        String r = "traefik.http.routers.";
+        String domain = "Host(`sponsorplatz.ch`)";
+
+        assertThat(labels.get(r + "sponsorplatz-ch.rule"))
+                .isEqualTo(domain + " && !Path(`/livez`) && !Path(`/sca`) && !PathPrefix(`/sca/`)");
+        assertThat(labels.get(r + "sponsorplatz-ch-health.rule")).isEqualTo(domain + " && Path(`/livez`)");
+        assertThat(labels.get(r + "sponsorplatz-ch-sca.rule"))
+                .isEqualTo(domain + " && (Path(`/sca`) || PathPrefix(`/sca/`))");
+        assertThat(labels.get(r + "sponsorplatz-www.rule")).isEqualTo("Host(`www.sponsorplatz.ch`)");
+        assertThat(labels.get(r + "sponsorplatz-ch.middlewares"))
+                .as("Die Domain hat denselben Vorschau-Schutz wie die Vorschau-Adresse")
+                .isEqualTo(labels.get(r + "sponsorplatz.middlewares"));
+        assertThat(labels.get(r + "sponsorplatz-ch-health.middlewares")).isEqualTo("sponsorplatz-drossel-health");
+        assertThat(labels.get(r + "sponsorplatz-ch-sca.middlewares")).isEqualTo("sponsorplatz-drossel,sponsorplatz-sca");
+        assertThat(labels.get(r + "sponsorplatz-www.middlewares")).isEqualTo("sponsorplatz-drossel,sponsorplatz-www");
+        for (String router : List.of("sponsorplatz-ch", "sponsorplatz-ch-health", "sponsorplatz-ch-sca", "sponsorplatz-www")) {
+            assertThat(labels.get(r + router + ".tls.certresolver")).as(router).isEqualTo("le");
+            assertThat(labels.get(r + router + ".entrypoints")).as(router).isEqualTo("websecure");
+        }
+    }
+
+    @Test
+    @DisplayName("/sca leitet auf den SCA-Stand weiter, www dauerhaft auf die Domain ohne www")
+    void weiterleitungen() {
+        Map<String, Object> labels = labels();
+        String m = "traefik.http.middlewares.";
+        java.util.regex.Pattern sca = java.util.regex.Pattern.compile(
+                String.valueOf(labels.get(m + "sponsorplatz-sca.redirectregex.regex")).replace("$$", "$"));
+        String scaZiel = String.valueOf(labels.get(m + "sponsorplatz-sca.redirectregex.replacement")).replace("$$", "$");
+        java.util.regex.Pattern www = java.util.regex.Pattern.compile(
+                String.valueOf(labels.get(m + "sponsorplatz-www.redirectregex.regex")));
+        String wwwZiel = String.valueOf(labels.get(m + "sponsorplatz-www.redirectregex.replacement")).replace("$$", "$");
+
+        assertThat(ersetze(sca, "https://sponsorplatz.ch/sca", scaZiel)).isEqualTo("https://sca.urinet.ch/");
+        assertThat(ersetze(sca, "https://sponsorplatz.ch/sca/", scaZiel)).isEqualTo("https://sca.urinet.ch/");
+        assertThat(ersetze(sca, "https://sponsorplatz.ch/sca/ok/liste?x=1", scaZiel))
+                .isEqualTo("https://sca.urinet.ch/ok/liste?x=1");
+        assertThat(sca.matcher("https://sponsorplatz.ch/scale").matches()).isFalse();
+        assertThat(ersetze(www, "https://www.sponsorplatz.ch/kunde/?fuer=vorstand", wwwZiel))
+                .isEqualTo("https://sponsorplatz.ch/kunde/?fuer=vorstand");
+        assertThat(labels.get(m + "sponsorplatz-www.redirectregex.permanent")).isEqualTo("true");
+        assertThat(labels.keySet()).noneMatch(k -> k.startsWith(m + "sponsorplatz-sca.") && k.endsWith(".permanent"));
+    }
+
+    /** Ersetzung wie Traefik: Go-Platzhalter ${1} entspricht Javas $1. */
+    private static String ersetze(java.util.regex.Pattern muster, String url, String ziel) {
+        return muster.matcher(url).replaceFirst(ziel.replace("${", "$").replace("}", ""));
     }
 
     @Test
