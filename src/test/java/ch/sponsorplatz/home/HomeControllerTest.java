@@ -67,6 +67,29 @@ class HomeControllerTest {
     }
 
     @Test
+    void startseiteZeigtBeschriftetesVideoOhneAutoplayUndSzenenliste() throws Exception {
+        ohneEngagements();
+
+        String html = mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        var videoTag = Pattern.compile("<video\\b([^>]*)>").matcher(html);
+        assertThat(videoTag.find()).isTrue();
+        assertThat(videoTag.group(1))
+                .contains("controls", "playsinline", "preload=\"none\"",
+                        "poster=\"/video/sponsorplatz-erklaert-poster.jpg\"",
+                        "aria-labelledby=\"index-video-title\"")
+                .doesNotContain("autoplay", "loop");
+        assertThat(html).contains(
+                "Sponsorplatz in 75 Sekunden",
+                "<source src=\"/video/sponsorplatz-erklaert-16x9.mp4\" type=\"video/mp4\">",
+                "Was im Video gezeigt wird",
+                "Weniger Bittbriefe. Mehr Partner, die passen.",
+                "Gezielt anfragen. Zusagen. Ein Engagement entsteht.",
+                "Für Vereine kostenlos. Daten in der Schweiz. Pilot in ausgewählten Regionen.");
+    }
+
+    @Test
     void sponsorenSeiteIstOeffentlichUndEnthaeltNurDenEinenAnmeldelink() throws Exception {
         String html = mockMvc.perform(get("/sponsoren"))
                 .andExpect(status().isOk())
@@ -135,13 +158,19 @@ class HomeControllerTest {
         mockMvc.perform(get("/").param("lang", "fr"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("De bons partenariats")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Nouveau ici ?")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Nouveau ici ?")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Les textes incrustés sont en allemand.")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Moins de lettres de sollicitation.")));
         mockMvc.perform(get("/").param("lang", "it"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("È la prima volta qui?")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("È la prima volta qui?")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Le scritte nel video sono in tedesco.")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Meno lettere di richiesta.")));
         mockMvc.perform(get("/").param("lang", "en"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("New here?")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("New here?")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("On-screen text is in German.")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Fewer letters asking for support.")));
     }
 
     @Test

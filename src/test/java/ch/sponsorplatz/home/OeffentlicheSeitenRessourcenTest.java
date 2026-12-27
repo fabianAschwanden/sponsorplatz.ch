@@ -104,4 +104,20 @@ class OeffentlicheSeitenRessourcenTest {
                     .andExpect(result -> assertThat(result.getResponse().getContentAsByteArray()).isNotEmpty());
         }
     }
+
+    @Test
+    void erklaervideoIstOhneAnmeldungMitByteBereichenErreichbar() throws Exception {
+        String pfad = "/video/sponsorplatz-erklaert-16x9.mp4";
+        var video = mockMvc.perform(get(pfad))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.parseMediaType("video/mp4")))
+                .andReturn().getResponse();
+        assertThat(video.getContentAsByteArray()).isNotEmpty();
+
+        var bereich = mockMvc.perform(get(pfad).header("Range", "bytes=0-99"))
+                .andExpect(status().isPartialContent())
+                .andReturn().getResponse();
+        assertThat(bereich.getContentAsByteArray()).hasSize(100);
+        assertThat(bereich.getHeader("Content-Range")).startsWith("bytes 0-99/");
+    }
 }
