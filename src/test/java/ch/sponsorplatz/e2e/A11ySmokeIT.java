@@ -787,6 +787,15 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("A11Y: Pilot-Anmeldungsimport ist auf Desktop und Handy zugänglich")
+    void pilotAnmeldungsimport() {
+        pruefeAuthSeiteMitFarbschema("/admin/pilot-anfragen/import", ColorScheme.LIGHT);
+        pruefeAuthSeiteMitFarbschema("/admin/pilot-anfragen/import", ColorScheme.DARK);
+        pruefeAuthSeiteAmHandy("/admin/pilot-anfragen/import", ColorScheme.LIGHT);
+        pruefeAuthSeiteAmHandy("/admin/pilot-anfragen/import", ColorScheme.DARK);
+    }
+
+    @Test
     @DisplayName("A11Y-11: /vertraege-rechnungen (auth) hat keine kritischen WCAG-Verstösse")
     void vertraegeRechnungen() {
         pruefeAuthSeite("/vertraege-rechnungen");

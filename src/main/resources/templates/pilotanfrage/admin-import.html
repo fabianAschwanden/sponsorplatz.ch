@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="de-CH"
+      xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="#{admin.pilotanfragen.import.titel} + ' — Sponsorplatz'">Anmeldungen importieren — Sponsorplatz</title>
+    <link rel="stylesheet" th:href="@{/css/main.css}">
+    <th:block th:replace="~{fragments/styles :: styles}"></th:block>
+    <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
+</head>
+<body class="app-body">
+
+<div class="app-layout">
+    <aside th:replace="~{fragments/sidebar :: app-sidebar('admin', null)}"></aside>
+
+    <main class="app-main">
+        <header class="app-page-head">
+            <div>
+                <p class="app-page-rubrik" th:text="#{admin.rubrik}">Plattform-Admin</p>
+                <h1 th:text="#{admin.pilotanfragen.import.titel}">Bisherige Anmeldungen übernehmen</h1>
+                <p class="app-muted" th:text="#{admin.pilotanfragen.import.einleitung}">
+                    JSON-Datei prüfen; die Datei wird nicht dauerhaft abgelegt.
+                </p>
+            </div>
+            <a class="app-btn" th:href="@{/admin/pilot-anfragen}"
+               th:text="#{admin.pilotanfragen.import.zurueck}">Zur Pilot-Anfragenliste</a>
+        </header>
+
+        <div th:if="${fehlermeldung != null}" class="app-meldung fehler" th:text="${fehlermeldung}"></div>
+        <div th:if="${erfolgsMeldung != null}" class="app-meldung erfolg" th:text="${erfolgsMeldung}"></div>
+
+        <form method="post" enctype="multipart/form-data"
+              th:action="@{/admin/pilot-anfragen/import/pruefen}" class="app-card">
+            <div class="app-form-gruppe">
+                <label for="datei" th:text="#{admin.pilotanfragen.import.datei}">JSON-Datei</label>
+                <input id="datei" name="datei" type="file" accept=".json,application/json" required>
+                <p class="app-hinweis" th:text="#{admin.pilotanfragen.import.dateiHinweis}">
+                    Höchstens 1 MiB. Unterstützt werden Zeilen-JSON und der Tabellenexport.
+                </p>
+            </div>
+            <button type="submit" class="app-btn" th:text="#{admin.pilotanfragen.import.pruefen}">
+                Prüfen
+            </button>
+        </form>
+
+        <section th:if="${vorschau != null}" class="app-card" aria-labelledby="importVorschauTitel">
+            <h2 id="importVorschauTitel" th:text="#{admin.pilotanfragen.import.vorschau}">
+                Vorschau
+            </h2>
+            <dl class="app-datenliste">
+                <dt th:text="#{admin.pilotanfragen.import.neu}">Neu</dt>
+                <dd th:text="${vorschau.neu}">0</dd>
+                <dt th:text="#{admin.pilotanfragen.import.bereitsVorhanden}">Schon vorhanden</dt>
+                <dd th:text="${vorschau.bereitsVorhanden}">0</dd>
+                <dt th:text="#{admin.pilotanfragen.import.fehlerAnzahl}">Fehlerzeilen</dt>
+                <dd th:text="${vorschau.fehler}">0</dd>
+            </dl>
+            <p th:if="${vorschau.quellstatusAbweichend > 0}" class="app-meldung"
+               th:text="#{admin.pilotanfragen.import.statusHinweis(${vorschau.quellstatusAbweichend})}">
+                Abweichender Quellstatus; diese Anfragen werden als NEU übernommen.
+            </p>
+
+            <div th:if="${vorschau.fehler > 0}">
+                <h3 th:text="#{admin.pilotanfragen.import.fehlerTitel}">Zeilen mit Fehlern</h3>
+                <div class="app-table-wrap">
+                    <table class="app-table">
+                        <thead>
+                        <tr>
+                            <th scope="col" th:text="#{admin.pilotanfragen.import.quellId}">Quell-ID</th>
+                            <th scope="col" th:text="#{admin.pilotanfragen.import.organisation}">Organisation</th>
+                            <th scope="col" th:text="#{admin.pilotanfragen.import.grund}">Grund</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="fehler : ${vorschau.fehlerzeilen}">
+                            <td th:text="${fehler.quellId}">—</td>
+                            <td th:text="${fehler.organisationsName}"></td>
+                            <td th:text="${fehler.grund}">Ungültige Zeile</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <form method="post" th:action="@{/admin/pilot-anfragen/import/uebernehmen}">
+                <input type="hidden" name="vorschauId" th:value="${vorschau.id}">
+                <label th:if="${vorschau.fehler > 0}">
+                    <input type="checkbox" name="fehlerzeilenAuslassen" value="true"
+                           th:required="${vorschau.fehler > 0}">
+                    <span th:text="#{admin.pilotanfragen.import.fehlerAuslassen}">
+                        Fehlerzeilen auslassen und gültige Zeilen übernehmen
+                    </span>
+                </label>
+                <button type="submit" class="app-btn"
+                        th:text="#{admin.pilotanfragen.import.uebernehmen}">
+                    Übernehmen
+                </button>
+            </form>
+        </section>
+    </main>
+</div>
+
+</body>
+</html>

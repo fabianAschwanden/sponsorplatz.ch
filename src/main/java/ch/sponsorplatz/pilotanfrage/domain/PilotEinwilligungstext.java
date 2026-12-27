@@ -2,6 +2,7 @@ package ch.sponsorplatz.pilotanfrage.domain;
 
 public final class PilotEinwilligungstext {
 
+    public static final String ZWECK = "PILOT_ANFRAGE";
     private static final String HINWEIS = "Wir nutzen eure Angaben für die Pilot-Anmeldung, die Prüfung und "
             + "die Kontaktaufnahme zum Pilot. Sponsorplatz speichert sie in der Schweiz. Ihr könnt sie "
             + "exportieren und löschen lassen.";

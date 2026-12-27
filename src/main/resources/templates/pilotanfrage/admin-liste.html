@@ -19,6 +19,8 @@
                 <p class="app-page-rubrik" th:text="#{admin.rubrik}">Plattform-Admin</p>
                 <h1 th:text="#{admin.pilotanfragen.titel}">Pilot-Anfragen</h1>
             </div>
+            <a class="app-btn" th:href="@{/admin/pilot-anfragen/import}"
+               th:text="#{admin.pilotanfragen.importLink}">Anmeldungen importieren</a>
         </header>
 
         <div th:if="${fehlermeldung != null}" class="app-meldung fehler" th:text="${fehlermeldung}"></div>
@@ -47,6 +49,8 @@
                         th:text="${eintrag.anfrage.organisationsName}">Organisationsname</h2>
                     <span class="app-chip" th:text="${eintrag.anfrage.rolle}">VEREIN</span>
                     <span class="app-status" th:text="${eintrag.status}">NEU</span>
+                    <small th:if="${eintrag.herkunft != null}"
+                           th:text="#{admin.pilotanfragen.herkunft(${eintrag.herkunft})}">Import: HOSTPOINT</small>
                 </div>
                 <time class="app-muted" th:datetime="${eintrag.anfrage.eingereichtAm}"
                       th:text="${#temporals.format(eintrag.anfrage.eingereichtAm, 'dd.MM.yyyy HH:mm')}">

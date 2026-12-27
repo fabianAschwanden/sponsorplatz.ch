@@ -130,7 +130,7 @@ public class PilotAnfrageVerwaltungService {
                 .map(marke -> new PilotAnfrageVerwaltungView(
                         view.id(), view.anfrage(), view.status(), view.ablehnungsgrund(), view.organisationId(),
                         marke.name(), marke.hatMitglieder(), marke.hatOffeneEinladungen(),
-                        view.eingeladenVonSponsorId(), view.eingeladenVonSponsorName()))
+                        view.eingeladenVonSponsorId(), view.eingeladenVonSponsorName(), view.herkunft()))
                 .orElse(view);
     }
 
