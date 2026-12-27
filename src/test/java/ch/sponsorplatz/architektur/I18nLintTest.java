@@ -44,7 +44,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class I18nLintTest {
 
+    private static final Path RESOURCES_ROOT = Paths.get("src/main/resources");
     private static final Path TEMPLATES_ROOT = Paths.get("src/main/resources/templates");
+    private static final Pattern FEHLERHAFTER_NACHRICHTSPLATZHALTER =
+            Pattern.compile("^[^=]+=-.* \\?$");
+    private static final Pattern FEHLERHAFTER_TEMPLATEPLATZHALTER =
+            Pattern.compile(".*(?:placeholder|th:placeholder)=\"[^\"]* \\?\".*"
+                    + "|.*<option\\b[^>]*>[^<]* \\?</option>.*");
 
     /** Pfade (relativ zu templates/), die das Lint NICHT prüft. */
     private static final List<String> ALLOWLIST = List.of(
@@ -86,6 +92,49 @@ class I18nLintTest {
                 .as("Fundstellen — diese Attribute brauchen ein th:-Pendant "
                         + "(unmittelbar drüber/daneben) oder gehören in die Allowlist:")
                 .isEmpty();
+    }
+
+    @Test
+    @DisplayName("Nachrichten und Templates enthalten keine Ersatzzeichen oder kaputten Platzhalter")
+    void nachrichtenUndTemplatesEnthaltenKeineErsatzzeichenOderKaputtenPlatzhalter() throws IOException {
+        List<String> fundstellen = new ArrayList<>();
+        List<Path> nachrichten;
+        try (Stream<Path> stream = Files.list(RESOURCES_ROOT)) {
+            nachrichten = stream.filter(p -> p.getFileName().toString().startsWith("messages_")
+                    && p.getFileName().toString().endsWith(".properties"))
+                    .sorted()
+                    .toList();
+        }
+        List<Path> templates;
+        try (Stream<Path> stream = Files.walk(TEMPLATES_ROOT)) {
+            templates = stream.filter(p -> p.toString().endsWith(".html")).sorted().toList();
+        }
+
+        for (Path datei : nachrichten) {
+            pruefeErsatzzeichenUndPlatzhalter(datei, FEHLERHAFTER_NACHRICHTSPLATZHALTER, fundstellen);
+        }
+        for (Path datei : templates) {
+            pruefeErsatzzeichenUndPlatzhalter(datei, FEHLERHAFTER_TEMPLATEPLATZHALTER, fundstellen);
+        }
+
+        assertThat(fundstellen)
+                .as("Nachrichten und Templates enthalten Ersatzzeichen oder kaputte Auswahl-Platzhalter")
+                .isEmpty();
+    }
+
+    private void pruefeErsatzzeichenUndPlatzhalter(
+            Path datei, Pattern fehlerhafterPlatzhalter, List<String> fundstellen) throws IOException {
+        List<String> zeilen = Files.readAllLines(datei);
+        for (int i = 0; i < zeilen.size(); i++) {
+            String zeile = zeilen.get(i);
+            if (zeile.contains("\uFFFD")) {
+                fundstellen.add(String.format("%s:%d enthält U+FFFD", datei, i + 1));
+            }
+            if (fehlerhafterPlatzhalter.matcher(zeile).matches()) {
+                fundstellen.add(String.format("%s:%d enthält einen kaputten Auswahl-Platzhalter",
+                        datei, i + 1));
+            }
+        }
     }
 
     private boolean nichtAllowlisted(Path p) {

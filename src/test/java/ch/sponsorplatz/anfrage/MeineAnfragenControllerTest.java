@@ -124,11 +124,13 @@ class MeineAnfragenControllerTest {
         when(mitgliedschaftService.findeMeineOrgsAusser(userId, empfaengerId))
                 .thenReturn(List.of(sponsorView));
 
-        mockMvc.perform(get("/anfragen/neu").param("paketId", paketId.toString()))
+        mockMvc.perform(get("/anfragen/neu").param("paketId", paketId.toString())
+                        .header("Accept-Language", "de-CH"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("anfrage/anfrage-neu"))
                 .andExpect(model().attributeExists("anfrageForm", "paketName", "empfaengerOrg", "meineOrgs"))
-                .andExpect(model().attribute("paketName", "Gold"));
+                .andExpect(model().attribute("paketName", "Gold"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("— Bitte wählen —")));
     }
 
     @Test
