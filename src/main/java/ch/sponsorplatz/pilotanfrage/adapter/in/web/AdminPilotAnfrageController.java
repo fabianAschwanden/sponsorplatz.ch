@@ -62,11 +62,12 @@ public class AdminPilotAnfrageController {
     public String sageZu(
             @PathVariable UUID id,
             @RequestParam(defaultValue = "false") boolean bestehendeMarkeBestaetigen,
+            @RequestParam(defaultValue = "false") boolean gleicheOrganisationBestaetigen,
             Authentication authentication,
             RedirectAttributes redirect) {
         UUID benutzerId = benutzerId(authentication);
         PilotAnfrageZusageErgebnis ergebnis =
-                verwaltung.sageZu(id, benutzerId, bestehendeMarkeBestaetigen);
+                verwaltung.sageZu(id, benutzerId, bestehendeMarkeBestaetigen, gleicheOrganisationBestaetigen);
         switch (ergebnis) {
             case ZUGESAGT -> redirect.addFlashAttribute(
                     "erfolgsMeldung", meldung("admin.pilotanfragen.erfolg.zugesagt"));
@@ -74,6 +75,9 @@ public class AdminPilotAnfrageController {
                     "erfolgsMeldung", meldung("admin.pilotanfragen.erfolg.vorgemerkt"));
             case MARKENZUORDNUNG_BESTAETIGEN -> redirect.addFlashAttribute(
                     ModelAttributeNames.FEHLERMELDUNG, meldung("admin.pilotanfragen.fehler.markenzuordnung"));
+            case GLEICHE_ORGANISATION_BESTAETIGEN -> redirect.addFlashAttribute(
+                    ModelAttributeNames.FEHLERMELDUNG,
+                    meldung("admin.pilotanfragen.fehler.organisationsDuplikat"));
             case MARKE_HAT_MITGLIEDER -> redirect.addFlashAttribute(
                     ModelAttributeNames.FEHLERMELDUNG, meldung("admin.pilotanfragen.fehler.marke.mitglieder"));
             case MARKE_HAT_OFFENE_EINLADUNGEN -> redirect.addFlashAttribute(

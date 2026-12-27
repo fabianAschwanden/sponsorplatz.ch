@@ -90,11 +90,66 @@ class AdminPilotAnfrageControllerTest {
 
     @Test
     @WithMockUser(username = "admin@example.test", roles = "PLATFORM_ADMIN")
+    void listeUebersetztBekannteWerteUndErhaeltUnbekannteImportwerte() throws Exception {
+        UUID adminId = UUID.randomUUID();
+        java.time.Instant zeitpunkt = java.time.Instant.parse("2026-12-01T10:00:00Z");
+        PilotAnfrage vereinsAnfrage = new PilotAnfrage(
+                PilotAnfrageRolle.VEREIN, "Beispielverein", PilotAnfrageBereich.TURNEN_GYMNASTIK, null,
+                "8000", "Beispielort", "Beispiel", "Kontakt", "verein@example.test",
+                "Probepaket", "stand, qr-wettbewerb, unbekannter-schluessel", "42 Mitglieder",
+                "Sommerfest", "standaktionen, qr-kampagnen, importiertes-interesse",
+                "Familien", "Region", "Importprogramm 2030", "", "", "", false, zeitpunkt, zeitpunkt);
+        PilotAnfrage sponsorAnfrage = new PilotAnfrage(
+                PilotAnfrageRolle.SPONSOR, "Beispielsponsor", null, PilotSponsorArt.AGENTUR,
+                "8000", "Beispielort", "Beispiel", "Kontakt", "sponsor@example.test",
+                "", "", "", "", "", "", "", "", "", "", "", false, zeitpunkt, zeitpunkt);
+        when(appUserService.findeOptionalIdNachEmail("admin@example.test")).thenReturn(Optional.of(adminId));
+        when(verwaltung.findeAlle(adminId, null)).thenReturn(List.of(
+                new PilotAnfrageVerwaltungView(
+                        UUID.randomUUID(), vereinsAnfrage, PilotAnfrageStatus.NEU, null, null),
+                new PilotAnfrageVerwaltungView(
+                        UUID.randomUUID(), sponsorAnfrage, PilotAnfrageStatus.VORGEMERKT, null, null)));
+
+        String seite = mockMvc.perform(get("/admin/pilot-anfragen").header("Accept-Language", "de-CH"))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        org.assertj.core.api.Assertions.assertThat(seite)
+                .contains("Turnen und Gymnastik", "Agentur einer Marke",
+                        "Standaktion am Turnier oder Anlass", "Wettbewerb mit QR-Code",
+                        "Standaktionen", "QR-Kampagnen und Wettbewerbe",
+                        "Neu", "Vorgemerkt", "unbekannter-schluessel", "importiertes-interesse",
+                        "42 Mitglieder", "Importprogramm 2030")
+                .doesNotContain("TURNEN_GYMNASTIK", "AGENTUR", "VEREIN</span>", "SPONSOR</span>",
+                        ">NEU</span>", ">VORGEMERKT</span>", "stand, qr-wettbewerb",
+                        "standaktionen, qr-kampagnen");
+    }
+
+    @Test
+    @WithMockUser(username = "admin@example.test", roles = "PLATFORM_ADMIN")
+    void gleicheOrganisationsnamenErfordernVorZusageEineBestaetigung() throws Exception {
+        UUID anfrageId = UUID.randomUUID();
+        UUID adminId = UUID.randomUUID();
+        when(appUserService.findeOptionalIdNachEmail("admin@example.test")).thenReturn(Optional.of(adminId));
+        when(verwaltung.sageZu(anfrageId, adminId, false, false))
+                .thenReturn(PilotAnfrageZusageErgebnis.GLEICHE_ORGANISATION_BESTAETIGEN);
+
+        mockMvc.perform(post("/admin/pilot-anfragen/{id}/zusage", anfrageId)
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute("fehlermeldung",
+                        containsString("keine Einladung gesendet")));
+    }
+
+    @Test
+    @WithMockUser(username = "admin@example.test", roles = "PLATFORM_ADMIN")
     void zusageBeiOffenerEinladungZeigtVerstaendlichenHinweis() throws Exception {
         UUID anfrageId = UUID.randomUUID();
         UUID adminId = UUID.randomUUID();
         when(appUserService.findeOptionalIdNachEmail("admin@example.test")).thenReturn(Optional.of(adminId));
-        when(verwaltung.sageZu(anfrageId, adminId, true))
+        when(verwaltung.sageZu(anfrageId, adminId, true, false))
                 .thenReturn(PilotAnfrageZusageErgebnis.MARKE_HAT_OFFENE_EINLADUNGEN);
 
         mockMvc.perform(post("/admin/pilot-anfragen/{id}/zusage", anfrageId)

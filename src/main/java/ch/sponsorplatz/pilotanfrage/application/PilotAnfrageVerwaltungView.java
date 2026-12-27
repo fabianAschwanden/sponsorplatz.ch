@@ -16,12 +16,24 @@ public record PilotAnfrageVerwaltungView(
         Boolean bestehendeMarkeHatOffeneEinladungen,
         UUID eingeladenVonSponsorId,
         String eingeladenVonSponsorName,
-        String herkunft) {
+        String herkunft,
+        String bestehendeOrganisationName) {
+
+    public PilotAnfrageVerwaltungView(
+            UUID id, PilotAnfrage anfrage, PilotAnfrageStatus status,
+            String ablehnungsgrund, UUID organisationId, String bestehendeMarkeName,
+            Boolean bestehendeMarkeHatMitglieder, Boolean bestehendeMarkeHatOffeneEinladungen,
+            UUID eingeladenVonSponsorId, String eingeladenVonSponsorName, String herkunft) {
+        this(id, anfrage, status, ablehnungsgrund, organisationId, bestehendeMarkeName,
+                bestehendeMarkeHatMitglieder, bestehendeMarkeHatOffeneEinladungen,
+                eingeladenVonSponsorId, eingeladenVonSponsorName, herkunft, null);
+    }
 
     public PilotAnfrageVerwaltungView(
             UUID id, PilotAnfrage anfrage, PilotAnfrageStatus status,
             String ablehnungsgrund, UUID organisationId) {
-        this(id, anfrage, status, ablehnungsgrund, organisationId, null, null, null, null, null, null);
+        this(id, anfrage, status, ablehnungsgrund, organisationId, null, null, null,
+                null, null, null, null);
     }
 
     public PilotAnfrageVerwaltungView(
@@ -29,7 +41,7 @@ public record PilotAnfrageVerwaltungView(
             String ablehnungsgrund, UUID organisationId, String bestehendeMarkeName,
             Boolean bestehendeMarkeHatMitglieder) {
         this(id, anfrage, status, ablehnungsgrund, organisationId, bestehendeMarkeName,
-                bestehendeMarkeHatMitglieder, null, null, null, null);
+                bestehendeMarkeHatMitglieder, null, null, null, null, null);
     }
 
     public PilotAnfrageVerwaltungView(
@@ -37,7 +49,8 @@ public record PilotAnfrageVerwaltungView(
             String ablehnungsgrund, UUID organisationId, String bestehendeMarkeName,
             Boolean bestehendeMarkeHatMitglieder, Boolean bestehendeMarkeHatOffeneEinladungen) {
         this(id, anfrage, status, ablehnungsgrund, organisationId, bestehendeMarkeName,
-                bestehendeMarkeHatMitglieder, bestehendeMarkeHatOffeneEinladungen, null, null, null);
+                bestehendeMarkeHatMitglieder, bestehendeMarkeHatOffeneEinladungen,
+                null, null, null, null);
     }
 
     public PilotAnfrageVerwaltungView(
@@ -45,6 +58,6 @@ public record PilotAnfrageVerwaltungView(
             String ablehnungsgrund, UUID organisationId, UUID eingeladenVonSponsorId,
             String eingeladenVonSponsorName) {
         this(id, anfrage, status, ablehnungsgrund, organisationId, null, null,
-                null, eingeladenVonSponsorId, eingeladenVonSponsorName, null);
+                null, eingeladenVonSponsorId, eingeladenVonSponsorName, null, null);
     }
 }
