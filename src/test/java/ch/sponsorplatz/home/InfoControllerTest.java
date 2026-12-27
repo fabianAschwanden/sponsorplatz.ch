@@ -109,9 +109,16 @@ class InfoControllerTest {
     @DisplayName("INFO-02: GET /datenschutz → 200 + datenschutz-Template, public erreichbar")
     @WithAnonymousUser
     void datenschutzOeffentlichErreichbar() throws Exception {
-        mockMvc.perform(get("/datenschutz"))
+        String inhalt = mockMvc.perform(get("/datenschutz"))
                 .andExpect(status().isOk())
-                .andExpect(view().name("home/datenschutz"));
+                .andExpect(view().name("home/datenschutz"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        org.assertj.core.api.Assertions.assertThat(inhalt)
+                .contains("Infomaniak", "Swiss Backup", "Hostpoint")
+                .doesNotContain("Oracle", "Azure", "Google");
     }
 
     @Test
@@ -124,24 +131,30 @@ class InfoControllerTest {
     }
 
     @Test
-    @DisplayName("PUB-04: Datenschutz-Seite dokumentiert Cookie-Banner-Verzicht (nur technische Cookies)")
+    @DisplayName("PUB-04: Datenschutz-Seite dokumentiert den Verzicht auf Tracking")
     @WithAnonymousUser
     void datenschutzEnthaeltCookieBannerHinweis() throws Exception {
         mockMvc.perform(get("/datenschutz"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(
-                        org.hamcrest.Matchers.containsString("kein Tracking")))
+                        org.hamcrest.Matchers.containsString("keine Analyse- oder")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(
-                        "Verantwortlich für die Datenbearbeitung im Sinne des")));
+                        "Angaben zur verantwortlichen Stelle sind derzeit nicht vollständig hinterlegt")));
     }
 
     @Test
-    @DisplayName("Ohne Betreiberangaben bleibt der Impressumstext der Pilotphase erhalten")
+    @DisplayName("Ohne optionale Betreiberangaben bleibt der Impressumstext der Pilotphase erhalten")
     @WithAnonymousUser
     void impressumOhneAngabenZeigtBisherigenPilottext() throws Exception {
-        mockMvc.perform(get("/impressum"))
+        String inhalt = mockMvc.perform(get("/impressum"))
                 .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Kontakt-Formular")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("private Initiative")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Kontakt-Formular")));
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        org.assertj.core.api.Assertions.assertThat(inhalt)
+                .doesNotContain("mailto:");
     }
 }
