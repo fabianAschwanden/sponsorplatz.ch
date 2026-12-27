@@ -85,11 +85,22 @@ class HomeControllerTest {
                 "<source src=\"/video/sponsorplatz-erklaert-16x9.mp4\" type=\"video/mp4\">",
                 "<track kind=\"captions\" srclang=\"de\" label=\"Deutsch\"",
                 "src=\"/video/sponsorplatz-erklaert-de.vtt\" default>",
-                "Was im Video gesagt wird",
+                "Was im Video gesagt wird");
+        String szenenliste = abschnitt(html, "<ol>", "</ol>");
+        int vorherigeSzene = -1;
+        for (String sprechtext : List.of(
                 "Weniger Bittbriefe. Mehr Partner, die wirklich passen.",
-                "Auf Sponsorplatz beschreibt ein Verein einmal, was er bietet.",
-                "Zum Beispiel eine Standaktion am Turnier, den Newsletter an die Mitglieder oder die Hallenbande.",
-                "Jetzt mitmachen, auf sponsorplatz.ch.");
+                "Auf Sponsorplatz beschreibt ein Verein einmal, was er bietet. Zum Beispiel eine Standaktion am Turnier, den Newsletter an die Mitglieder oder die Hallenbande.",
+                "Sponsoren aus der Region suchen nach Ort und Sportart. Und finden Pakete, die zu ihnen passen.",
+                "Sie fragen gezielt an. Der Verein sagt zu, und ein Engagement entsteht.",
+                "Und die Mitglieder? Sie haben auch etwas davon. Der Verein zeigt ihnen seine Vorteile auf einer eigenen Seite. Teilen geht mit Link und QR-Plakat.",
+                "Im Cockpit sehen alle, was aus dem Engagement entsteht. Auch, wie oft die Vorteilsseite aufgerufen wird.",
+                "Für Vereine ist Sponsorplatz kostenlos. Die Daten bleiben in der Schweiz. Wir starten als Pilot in ausgewählten Regionen.",
+                "Jetzt mitmachen, auf sponsorplatz.ch.")) {
+            int naechsteSzene = szenenliste.indexOf(sprechtext);
+            assertThat(naechsteSzene).isGreaterThan(vorherigeSzene);
+            vorherigeSzene = naechsteSzene;
+        }
     }
 
     @Test

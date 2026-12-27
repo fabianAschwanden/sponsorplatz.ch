@@ -140,6 +140,7 @@ class OeffentlicheSeitenRessourcenTest {
         assertThat(contentType).as("Content-Type der Untertitel").isEqualTo(MediaType.parseMediaType("text/vtt"));
         assertThat(response.getBody()).isNotEmpty();
         assertThat(new String(response.getBody(), java.nio.charset.StandardCharsets.UTF_8))
-                .startsWith("WEBVTT");
+                .startsWith("WEBVTT")
+                .contains("Für Vereine ist Sponsorplatz kostenlos.");
     }
 }
