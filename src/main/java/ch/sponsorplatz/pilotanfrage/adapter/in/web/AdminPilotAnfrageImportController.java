@@ -12,6 +12,7 @@ import ch.sponsorplatz.shared.config.ModelAttributeNames;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -27,6 +28,9 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -39,20 +43,24 @@ public class AdminPilotAnfrageImportController {
     private static final String VORLAGE = "pilotanfrage/admin-import";
     private static final String SITZUNGSSCHLUESSEL = AdminPilotAnfrageImportController.class.getName() + ".vorschau";
     private static final long MAX_DATEIGROESSE = 1024L * 1024;
+    private static final Duration VORSCHAU_GUELTIGKEIT = Duration.ofMinutes(30);
     private final AppUserService benutzer;
     private final PilotAnfrageImportParser parser;
     private final PilotAnfrageImportService importService;
     private final MessageSource messageSource;
+    private final Clock clock;
 
     public AdminPilotAnfrageImportController(
             AppUserService benutzer,
             PilotAnfrageImportParser parser,
             PilotAnfrageImportService importService,
-            MessageSource messageSource) {
+            MessageSource messageSource,
+            Clock clock) {
         this.benutzer = benutzer;
         this.parser = parser;
         this.importService = importService;
         this.messageSource = messageSource;
+        this.clock = clock;
     }
 
     @GetMapping
@@ -94,10 +102,30 @@ public class AdminPilotAnfrageImportController {
 
         PilotAnfrageImportVorschau vorschau =
                 importService.pruefe(benutzerId(authentication), inhalt);
-        ImportSitzung sitzung = new ImportSitzung(benutzerId(authentication), inhalt, vorschau);
-        session.setAttribute(SITZUNGSSCHLUESSEL, sitzung);
+        ImportSitzung sitzung = new ImportSitzung(benutzerId(authentication), inhalt, vorschau, clock.instant());
+        synchronized (session) {
+            session.setAttribute(SITZUNGSSCHLUESSEL, sitzung);
+        }
         model.addAttribute("vorschau", ansicht(vorschau));
         return VORLAGE;
+    }
+
+    @PostMapping("/verwerfen")
+    public String verwerfe(
+            @RequestParam String vorschauId,
+            Authentication authentication,
+            HttpSession session,
+            RedirectAttributes redirect) {
+        ImportSitzung sitzung = entnehmeSitzung(session, vorschauId, benutzerId(authentication));
+        if (sitzung == null) {
+            redirect.addFlashAttribute(
+                    ModelAttributeNames.FEHLERMELDUNG,
+                    meldung("admin.pilotanfragen.import.fehler.vorschau"));
+            return "redirect:/admin/pilot-anfragen/import";
+        }
+        redirect.addFlashAttribute(
+                "erfolgsMeldung", meldung("admin.pilotanfragen.import.verworfen"));
+        return "redirect:/admin/pilot-anfragen/import";
     }
 
     @PostMapping("/uebernehmen")
@@ -108,19 +136,17 @@ public class AdminPilotAnfrageImportController {
             HttpSession session,
             RedirectAttributes redirect) {
         UUID verwaltungsBenutzerId = benutzerId(authentication);
-        ImportSitzung sitzung = sitzung(session);
-        if (!istGueltigeSitzung(sitzung, vorschauId, verwaltungsBenutzerId)) {
-            session.removeAttribute(SITZUNGSSCHLUESSEL);
+        ImportSitzung sitzung = entnehmeSitzung(session, vorschauId, verwaltungsBenutzerId);
+        if (sitzung == null) {
             redirect.addFlashAttribute(
                     ModelAttributeNames.FEHLERMELDUNG,
                     meldung("admin.pilotanfragen.import.fehler.vorschau"));
-            return "redirect:/admin/pilot-anfragen/import";
+            return "redirect:/admin/pilot-anfragen";
         }
 
         try {
             PilotAnfrageImportErgebnis ergebnis =
                     importService.uebernehme(verwaltungsBenutzerId, sitzung.datei(), fehlerzeilenAuslassen);
-            session.removeAttribute(SITZUNGSSCHLUESSEL);
             redirect.addFlashAttribute(
                     "erfolgsMeldung",
                     meldung("admin.pilotanfragen.import.erfolg",
@@ -134,6 +160,22 @@ public class AdminPilotAnfrageImportController {
                     ModelAttributeNames.FEHLERMELDUNG,
                     meldung("admin.pilotanfragen.import.fehler.fehlerzeilen"));
             return "redirect:/admin/pilot-anfragen/import";
+        } catch (DataIntegrityViolationException ex) {
+            redirect.addFlashAttribute(
+                    ModelAttributeNames.FEHLERMELDUNG,
+                    meldung("admin.pilotanfragen.import.fehler.vorschau"));
+            return "redirect:/admin/pilot-anfragen";
+        }
+    }
+
+    private ImportSitzung entnehmeSitzung(HttpSession session, String token, UUID benutzerId) {
+        synchronized (session) {
+            ImportSitzung sitzung = sitzung(session);
+            if (!istGueltigeSitzung(sitzung, token, benutzerId)) {
+                return null;
+            }
+            session.removeAttribute(SITZUNGSSCHLUESSEL);
+            return sitzung;
         }
     }
 
@@ -144,8 +186,17 @@ public class AdminPilotAnfrageImportController {
     }
 
     private ImportSitzung sitzung(HttpSession session) {
-        Object wert = session.getAttribute(SITZUNGSSCHLUESSEL);
-        return wert instanceof ImportSitzung importSitzung ? importSitzung : null;
+        synchronized (session) {
+            Object wert = session.getAttribute(SITZUNGSSCHLUESSEL);
+            if (!(wert instanceof ImportSitzung importSitzung)) {
+                return null;
+            }
+            if (importSitzung.istAbgelaufen(clock.instant())) {
+                session.removeAttribute(SITZUNGSSCHLUESSEL);
+                return null;
+            }
+            return importSitzung;
+        }
     }
 
     private PilotAnfrageImportVorschauAnsicht ansicht(PilotAnfrageImportVorschau vorschau) {
@@ -157,6 +208,7 @@ public class AdminPilotAnfrageImportController {
                 vorschau.neu(),
                 vorschau.bereitsVorhanden(),
                 vorschau.quellstatusAbweichend(),
+                vorschau.ohnePlz(),
                 vorschau.fehler(),
                 fehlerzeilen);
     }
@@ -195,6 +247,11 @@ public class AdminPilotAnfrageImportController {
     private record ImportSitzung(
             UUID benutzerId,
             PilotAnfrageImportDatei datei,
-            PilotAnfrageImportVorschau vorschau) {
+            PilotAnfrageImportVorschau vorschau,
+            Instant erstelltAm) {
+
+        private boolean istAbgelaufen(Instant jetzt) {
+            return !jetzt.isBefore(erstelltAm.plus(VORSCHAU_GUELTIGKEIT));
+        }
     }
 }

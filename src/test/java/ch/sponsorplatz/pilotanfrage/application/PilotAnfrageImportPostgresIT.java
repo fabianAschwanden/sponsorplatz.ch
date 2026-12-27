@@ -73,6 +73,7 @@ class PilotAnfrageImportPostgresIT {
         assertThat(vorschau.neu()).isEqualTo(3);
         assertThat(vorschau.bereitsVorhanden()).isZero();
         assertThat(vorschau.quellstatusAbweichend()).isEqualTo(1);
+        assertThat(vorschau.ohnePlz()).isEqualTo(1);
 
         PilotAnfrageImportErgebnis ergebnis = importService.uebernehme(adminId, datei, false);
 
@@ -120,9 +121,10 @@ class PilotAnfrageImportPostgresIT {
     @Test
     void fehlerzeileVerhindertUebernahmeBisAuslassenAusdruecklichGewaehltWird() throws Exception {
         Map<String, Object> fehlerzeile = zeile("2002", "unbekannt", "Beispielorganisation");
-        byte[] dateiInhalt = objectMapper.writeValueAsBytes(List.of(
-                zeile("2001", "verein", "Beispielverein Fehler"),
-                fehlerzeile));
+        Map<String, Object> gueltigeZeile = zeile("2001", "verein", "Beispielverein Fehler");
+        gueltigeZeile.put("daten", objectMapper.writeValueAsString(
+                Map.of("organisation", Map.of("bereich", "BALLSPORT"))));
+        byte[] dateiInhalt = objectMapper.writeValueAsBytes(List.of(gueltigeZeile, fehlerzeile));
         PilotAnfrageImportDatei datei = parser.parse(dateiInhalt);
         assertThat(importService.pruefe(adminId, datei).fehler()).isEqualTo(1);
 
@@ -148,6 +150,7 @@ class PilotAnfrageImportPostgresIT {
                                 Map.of("label", "Website-Logo"))))));
 
         Map<String, Object> sponsor = zeile("1002", "sponsor", "Beispielpartner Import");
+        sponsor.put("plz", "7000");
         sponsor.put("email", "partner-" + UUID.randomUUID() + "@example.org");
         sponsor.put("status", "angenommen");
         sponsor.put("updates", "false");

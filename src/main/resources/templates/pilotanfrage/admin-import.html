@@ -55,6 +55,8 @@
                 <dt th:text="#{admin.pilotanfragen.import.fehlerAnzahl}">Fehlerzeilen</dt>
                 <dd th:text="${vorschau.fehler}">0</dd>
             </dl>
+            <p class="app-muted"
+               th:text="#{admin.pilotanfragen.import.ohnePlz(${vorschau.ohnePlz})}">Ohne PLZ: 0</p>
             <p th:if="${vorschau.quellstatusAbweichend > 0}" class="app-meldung"
                th:text="#{admin.pilotanfragen.import.statusHinweis(${vorschau.quellstatusAbweichend})}">
                 Abweichender Quellstatus; diese Anfragen werden als NEU übernommen.
@@ -94,6 +96,13 @@
                 <button type="submit" class="app-btn"
                         th:text="#{admin.pilotanfragen.import.uebernehmen}">
                     Übernehmen
+                </button>
+            </form>
+            <form method="post" th:action="@{/admin/pilot-anfragen/import/verwerfen}">
+                <input type="hidden" name="vorschauId" th:value="${vorschau.id}">
+                <button type="submit" class="app-btn app-btn-danger"
+                        th:text="#{admin.pilotanfragen.import.verwerfen}">
+                    Verwerfen
                 </button>
             </form>
         </section>

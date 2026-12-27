@@ -7,6 +7,7 @@ public record PilotAnfrageImportVorschauAnsicht(
         int neu,
         int bereitsVorhanden,
         int quellstatusAbweichend,
+        int ohnePlz,
         int fehler,
         List<PilotAnfrageImportFehlerAnsicht> fehlerzeilen) {
 }

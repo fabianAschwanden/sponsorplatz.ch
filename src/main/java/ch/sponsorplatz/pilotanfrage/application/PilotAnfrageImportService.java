@@ -40,6 +40,7 @@ public class PilotAnfrageImportService {
         int neu = 0;
         int bereitsVorhanden = 0;
         int quellstatusAbweichend = 0;
+        int ohnePlz = 0;
 
         for (PilotAnfrageImportDatensatz datensatz : datensaetze) {
             boolean quellIdBereitsGesehen = !geseheneQuellIds.add(datensatz.quellId());
@@ -51,6 +52,9 @@ public class PilotAnfrageImportService {
                 bereitsVorhanden++;
             } else {
                 neu++;
+                if (datensatz.anfrage().plz().isBlank()) {
+                    ohnePlz++;
+                }
                 if (datensatz.quellstatusAbweichend()) {
                     quellstatusAbweichend++;
                 }
@@ -58,7 +62,7 @@ public class PilotAnfrageImportService {
         }
 
         return new PilotAnfrageImportVorschau(
-                UUID.randomUUID(), neu, bereitsVorhanden, quellstatusAbweichend, datei.fehlerzeilen());
+                UUID.randomUUID(), neu, bereitsVorhanden, quellstatusAbweichend, ohnePlz, datei.fehlerzeilen());
     }
 
     @Transactional

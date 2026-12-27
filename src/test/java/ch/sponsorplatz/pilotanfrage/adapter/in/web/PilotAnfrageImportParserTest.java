@@ -110,11 +110,31 @@ class PilotAnfrageImportParserTest {
     }
 
     @Test
+    void meldetFehlendenBereichUndSponsorArtAlsFehlerzeilen() throws Exception {
+        Map<String, Object> bereich = zeile("304", "verein", "Beispielverein", "Beispiel Person");
+        Map<String, Object> sponsorArt = zeile("305", "sponsor", "Beispielbetrieb", "Beispiel Person");
+
+        var datei = parser.parse(objectMapper.writeValueAsBytes(List.of(bereich, sponsorArt)));
+
+        assertThat(datei.datensaetze()).isEmpty();
+        assertThat(datei.fehlerzeilen())
+                .extracting("quellId")
+                .containsExactly("304", "305");
+        assertThat(datei.fehlerzeilen())
+                .extracting("meldungsschluessel")
+                .containsExactly(
+                        "admin.pilotanfragen.import.fehler.bereich",
+                        "admin.pilotanfragen.import.fehler.sponsorart");
+    }
+
+    @Test
     void kuerztGegenleistungenUndMeldetAndereUeberlangeWerte() throws Exception {
         String lang = IntStream.range(0, 1200).mapToObj(index -> "x").collect(Collectors.joining());
         Map<String, Object> zeile = zeile("401", "verein", "Beispielverein", "Muster Person");
         zeile.put("daten", objectMapper.writeValueAsString(
-                Map.of("angebot", Map.of("gegenleistungen", List.of(Map.of("label", lang))))));
+                Map.of(
+                        "organisation", Map.of("bereich", "BALLSPORT"),
+                        "angebot", Map.of("gegenleistungen", List.of(Map.of("label", lang))))));
         Map<String, Object> zuLang = zeile("402", "verein", "x".repeat(151), "Muster Person");
 
         var datei = parser.parse(objectMapper.writeValueAsBytes(List.of(zeile, zuLang)));

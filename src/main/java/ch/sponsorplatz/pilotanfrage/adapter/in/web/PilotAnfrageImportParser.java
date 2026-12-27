@@ -277,9 +277,6 @@ public class PilotAnfrageImportParser {
     }
 
     private PilotAnfrageBereich bereich(String wert) {
-        if (wert.isBlank()) {
-            return null;
-        }
         try {
             return PilotAnfrageBereich.valueOf(wert.strip().toUpperCase(Locale.ROOT)
                     .replace(' ', '_').replace('-', '_'));
@@ -289,9 +286,6 @@ public class PilotAnfrageImportParser {
     }
 
     private PilotSponsorArt sponsorArt(String wert) {
-        if (wert.isBlank()) {
-            return null;
-        }
         return switch (wert.strip().toLowerCase(Locale.ROOT).replace(' ', '_').replace('-', '_')) {
             case "agentur" -> PilotSponsorArt.AGENTUR;
             case "partner", "lokaler_partner" -> PilotSponsorArt.LOKALER_PARTNER;

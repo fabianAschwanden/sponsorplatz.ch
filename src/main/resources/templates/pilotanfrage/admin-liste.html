@@ -51,6 +51,8 @@
                     <span class="app-status" th:text="${eintrag.status}">NEU</span>
                     <small th:if="${eintrag.herkunft != null}"
                            th:text="#{admin.pilotanfragen.herkunft(${eintrag.herkunft})}">Import: HOSTPOINT</small>
+                    <small th:if="${eintrag.herkunft == 'HOSTPOINT' and #strings.isEmpty(eintrag.anfrage.plz)}"
+                           th:text="#{admin.pilotanfragen.plz.fehlt}">PLZ fehlt</small>
                 </div>
                 <time class="app-muted" th:datetime="${eintrag.anfrage.eingereichtAm}"
                       th:text="${#temporals.format(eintrag.anfrage.eingereichtAm, 'dd.MM.yyyy HH:mm')}">

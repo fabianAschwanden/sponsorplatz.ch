@@ -6,6 +6,7 @@ import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageVerwaltungService;
 import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageVerwaltungView;
 import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageZusageErgebnis;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrage;
+import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageBereich;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageRolle;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageStatus;
 import ch.sponsorplatz.pilotanfrage.domain.PilotSponsorArt;
@@ -66,7 +67,8 @@ class AdminPilotAnfrageControllerTest {
         when(verwaltung.findeAlle(adminId, null)).thenReturn(List.of(
                 markenAnfrage("Beispielmarke", false),
                 markenAnfrage("Weitere Beispielmarke", true),
-                markenAnfrage("Marke mit offener Einladung", false, true)));
+                markenAnfrage("Marke mit offener Einladung", false, true),
+                importierteAnfrageOhnePlz()));
 
         mockMvc.perform(get("/admin/pilot-anfragen"))
                 .andExpect(status().isOk())
@@ -81,6 +83,7 @@ class AdminPilotAnfrageControllerTest {
                         "Eine Zusage an diese Marke ist nicht möglich.")))
                 .andExpect(content().string(containsString(
                         "Für die bestehende Marke besteht bereits eine offene Einladung.")))
+                .andExpect(content().string(containsString("PLZ fehlt")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(
                         "bestehendeMarkeBestaetigen")));
     }
@@ -116,5 +119,16 @@ class AdminPilotAnfrageControllerTest {
         return new PilotAnfrageVerwaltungView(
                 UUID.randomUUID(), anfrage, PilotAnfrageStatus.NEU, null, null,
                 name, hatMitglieder, hatOffeneEinladungen);
+    }
+
+    private PilotAnfrageVerwaltungView importierteAnfrageOhnePlz() {
+        java.time.Instant zeitpunkt = java.time.Instant.parse("2026-12-01T10:00:00Z");
+        PilotAnfrage anfrage = new PilotAnfrage(
+                PilotAnfrageRolle.VEREIN, "Beispielverein ohne PLZ", PilotAnfrageBereich.BALLSPORT, null,
+                "", "Beispielort", "Beispiel", "Kontakt", "verein@example.org",
+                "", "", "", "", "", "", "", "", "", "", "", false, zeitpunkt, zeitpunkt);
+        return new PilotAnfrageVerwaltungView(
+                UUID.randomUUID(), anfrage, PilotAnfrageStatus.NEU, null, null,
+                null, null, null, null, null, "HOSTPOINT");
     }
 }

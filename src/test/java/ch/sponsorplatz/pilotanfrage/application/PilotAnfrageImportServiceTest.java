@@ -51,6 +51,7 @@ class PilotAnfrageImportServiceTest {
         assertThat(vorschau.neu()).isEqualTo(1);
         assertThat(vorschau.bereitsVorhanden()).isEqualTo(2);
         assertThat(vorschau.quellstatusAbweichend()).isEqualTo(1);
+        assertThat(vorschau.ohnePlz()).isEqualTo(1);
     }
 
     @Test
