@@ -29,7 +29,8 @@ Name, Sitz und Kontakt des Betreibers sind Konfiguration der Plattform. Fehlt ei
 Rechtsseiten das nicht als Platzhalter, sondern der Deploy verweigert den Modus `oeffentlich`.
 
 ### Ort der echten Daten
-Fällt E5b auf einen eigenen Server: gleiches Muster wie in Spec 01, Umzug per Dump und Wiederherstellung, danach
+Entschieden (E5b, 27.12.2026): Die echten Daten liegen auf dem gemeinsamen Server; es gibt keinen Umzug.
+Der folgende Weg galt für einen eigenen Server: gleiches Muster wie in Spec 01, Umzug per Dump und Wiederherstellung, danach
 die Domain. Die Vorschau mit Demodaten kann auf dem bisherigen Server bleiben oder entfällt.
 
 ### Demodaten entfernen
@@ -57,4 +58,4 @@ Branchen-Kategorien erhalten; sie enthalten keine Personendaten und erfüllen di
 | Rechtstexte, Ort der Daten, Abnahme | Protokoll der Abnahme unter `docs/betrieb/` |
 
 ## Open Points
-- E5b, U4, O1 (Tabelle in `requirements.md`).
+- U4, O1 (Tabelle in `requirements.md`).

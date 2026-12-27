@@ -85,5 +85,5 @@ Zusatz in der Adresse, der nur die Herkunft «QR» kennzeichnet. Gespeichert wir
 | Erinnerung | Cucumber mit gestellter Uhr |
 
 ## Open Points
-- E5b (Tabelle in `requirements.md`).
+- Keine.
 - Ob das bestehende CRM (Vereine als Leads des Sponsors) und `lead` (Personen) in einer Ansicht zusammenkommen.

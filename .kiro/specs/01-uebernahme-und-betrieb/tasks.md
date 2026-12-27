@@ -32,7 +32,7 @@ Aufgabe liefert für ihre Anforderungen den Nachweis nach `tech.md` und hakt ihr
 
 ## Welle 1 — Fundament
 ### Methode im Repo
-- [ ] 1.1 Leitplanken ausrollen [Infra] [Fabian]
+- [x] 1.1 Leitplanken ausrollen [Infra] [Fabian]
   - Hooks, geschützte Pfade, Secret-Scan, `ci-fehler.yml`; `main` schützen; `CLAUDE.md` und `AGENTS.md`.
   - _Anforderungen: 1.4_
 
@@ -113,7 +113,9 @@ Aufgabe liefert für ihre Anforderungen den Nachweis nach `tech.md` und hakt ihr
   - _Anforderungen: 14.2_
   - _Abhängig von: 1.10_
 
-- [ ] 3.2 Bisherige Pilot-Anmeldungen übernehmen [Fabian] [Backend]
+- [x] 3.2 Bisherige Pilot-Anmeldungen übernehmen [Fabian] [Backend]
+  - Entscheid Fabian 27.12.2026: Die bisherigen Anmeldungen sind Testdaten, ein Import ist nicht nötig. Die
+    Import-Funktion (PR #82) bleibt in der Verwaltung.
   - _Anforderungen: 14.4_
   - _Abhängig von: Spec 03: 2.7_
 

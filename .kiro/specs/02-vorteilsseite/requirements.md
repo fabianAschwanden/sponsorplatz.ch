@@ -23,7 +23,7 @@ Beratungsanfrage entsteht, ist in Spec 04, Requirement 1 beschrieben.
 | E9 | Nennung der Versicherung auf Vorteilsseiten | neutral als Standard, Name je Seite nach Freigabe |
 | O2 | Wer gibt eine Vorteilsseite frei? | Verein und Agentur gemeinsam |
 | U3 | Öffentliche Seiten vorerst nur deutsch | ja |
-| E5b | Wo liegen Anfragen von Mitgliedern? | bis zum Entscheid nur erfundene Angaben in Tests |
+| E5b | Wo liegen Anfragen von Mitgliedern? | **entschieden 27.12.2026:** gemeinsamer Server (bestehende VPS) |
 | O6 | Offene Fragen zu Rahmenvertrag, Guthaben und Prämie | betreffen nur die Texte der Bausteine |
 
 ## Glossary

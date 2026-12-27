@@ -66,6 +66,6 @@ bis dahin auf Verein und Partner.
 | Domain-Regeln | JUnit ohne Spring |
 
 ## Open Points
-- E9, O2, U3, E5b, O6 (Tabelle in `requirements.md`).
+- E9, O2, U3, O6 (Tabelle in `requirements.md`).
 - Form des Kurzlinks.
 - Ob die Übersetzung der öffentlichen Seiten eine eigene Aufgabe wird (U3).

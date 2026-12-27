@@ -115,6 +115,6 @@ und die Einträge der Navigation fehlen.
 | Regionen | Cucumber mit `@spec-01`, gegen PostgreSQL |
 
 ## Open Points
-- E1, E2, E4, E7, U1, U4, U5, E5a (Tabelle in `requirements.md`).
+- E1, E2, E4, E7, U1, U4, U5 (Tabelle in `requirements.md`).
 - Die Werte der JVM-Grenzen und Limits sind Startwerte bis zur Messung (5.5).
 - Wie die Überwachung das Alter des Dumps erfährt (7.2), klärt Aufgabe 1.12.
