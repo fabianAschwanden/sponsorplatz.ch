@@ -29,7 +29,9 @@ class LogPersonendatenTest {
     private static final Pattern TECHNISCHER_DATEINAME =
             Pattern.compile("\\bgetFileName\\s*\\(");
     private static final Pattern JAVA_TEXT = Pattern.compile(
-            "\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|/\\*.*?\\*/|//[^\\r\\n]*",
+            // Ausgerollte Schleifen mit possessiven Quantoren: keine Rekursion je Zeichen,
+            // sonst StackOverflow bei langen Textblöcken (z. B. im Demo-Seed).
+            "\"[^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+\"|'[^'\\\\]*+(?:\\\\.[^'\\\\]*+)*+'|/\\*.*?\\*/|//[^\\r\\n]*+",
             Pattern.DOTALL);
 
     @Test
