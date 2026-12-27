@@ -14,7 +14,6 @@ import java.util.Locale;
 @Service
 public class PilotAnfrageService {
 
-    private static final String ZWECK = "PILOT_ANFRAGE";
     private final PilotAnfrageAblage ablage;
     private final DrosselungPort drosselung;
     private final PilotAnfrageEreignisPort ereignisPort;
@@ -82,7 +81,7 @@ public class PilotAnfrageService {
                 jetzt,
                 jetzt);
         Einwilligung einwilligung = new Einwilligung(
-                ZWECK, PilotEinwilligungstext.vollstaendig(eingabe.rolle()), jetzt);
+                PilotEinwilligungstext.ZWECK, PilotEinwilligungstext.vollstaendig(eingabe.rolle()), jetzt);
 
         boolean markeVorgemerkt = anfrage.rolle() == ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageRolle.SPONSOR
                 && anfrage.sponsorArt() == ch.sponsorplatz.pilotanfrage.domain.PilotSponsorArt.MARKE

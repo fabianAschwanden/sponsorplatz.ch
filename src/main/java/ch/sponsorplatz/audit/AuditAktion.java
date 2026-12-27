@@ -52,6 +52,7 @@ public final class AuditAktion {
     public static final String REGION_STUFE_ABGESCHALTET = "REGION_STUFE_ABGESCHALTET";
     public static final String PILOT_ANFRAGE_ZUGESAGT = "PILOT_ANFRAGE_ZUGESAGT";
     public static final String PILOT_ANFRAGE_ABGELEHNT = "PILOT_ANFRAGE_ABGELEHNT";
+    public static final String PILOT_ANFRAGEN_IMPORTIERT = "PILOT_ANFRAGEN_IMPORTIERT";
     public static final String VORTEILSSEITE_ERSTELLT = "VORTEILSSEITE_ERSTELLT";
     public static final String VORTEILSSEITE_INHALT_GEAENDERT = "VORTEILSSEITE_INHALT_GEAENDERT";
     public static final String VORTEIL_ANGELEGT = "VORTEIL_ANGELEGT";
