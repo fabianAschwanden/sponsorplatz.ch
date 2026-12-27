@@ -528,6 +528,38 @@ class PilotAnfragePostgresIT {
     }
 
     @Test
+    void zusageMitGleichemVereinsnamenAnAndererPlzLegtOrganisationMitEigenemSlugAn() {
+        String kennung = UUID.randomUUID().toString();
+        String name = "Doppelverein " + kennung;
+        Organisation bestehend = new Organisation();
+        bestehend.setName(name);
+        bestehend.setSlug("doppelverein-" + kennung);
+        bestehend.setTyp(OrgTyp.VEREIN);
+        bestehend.setBranche(ch.sponsorplatz.organisation.Branche.SPORT);
+        bestehend.setPostleitzahl("9000");
+        bestehend.setStatus(OrgStatus.VERIFIED);
+        Organisation gespeicherterVerein = organisationRepository.saveAndFlush(bestehend);
+        UUID anfrageId = neuePilotAnfrage(name, "doppelverein-" + kennung + "@example.test");
+        UUID adminId = neuerAdmin();
+        when(regionService.istFreigeschaltet(
+                ch.sponsorplatz.region.domain.Stufe.ANGEBOT_UND_VORTEILE, "8000")).thenReturn(true);
+
+        assertThat(verwaltungService.sageZu(anfrageId, adminId, false))
+                .isEqualTo(PilotAnfrageZusageErgebnis.ZUGESAGT);
+
+        UUID neueOrganisationId = jdbc.queryForObject(
+                "select organisation_id from pilot_anfrage where id = ?", UUID.class, anfrageId);
+        assertThat(neueOrganisationId).isNotEqualTo(gespeicherterVerein.getId());
+        assertThat(jdbc.queryForObject(
+                "select slug from organisation where id = ?", String.class, neueOrganisationId))
+                .isEqualTo(gespeicherterVerein.getSlug() + "-1");
+        assertThat(jdbc.queryForObject(
+                "select rolle from einladung where org_id = ? and email = ?",
+                String.class, neueOrganisationId, "doppelverein-" + kennung + "@example.test"))
+                .isEqualTo(Rolle.ORG_OWNER.name());
+    }
+
+    @Test
     void zusageLegtProbepaketAlsEntwurfAbUndUebernahmeErstelltErstDannDasPaket() {
         String email = "probepaket-" + UUID.randomUUID() + "@example.test";
         UUID anfrageId = neuePilotAnfrageMitProbepaket("Beispiel Probepaket", email);
