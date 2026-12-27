@@ -94,8 +94,8 @@ class HomeControllerTest {
                 "Sponsoren aus der Region suchen nach Ort und Sportart. Und finden Pakete, die zu ihnen passen.",
                 "Sie fragen gezielt an. Der Verein sagt zu, und ein Engagement entsteht.",
                 "Und die Mitglieder? Sie haben auch etwas davon. Der Verein zeigt ihnen seine Vorteile auf einer eigenen Seite. Teilen geht mit Link und QR-Plakat.",
-                "Im Cockpit sehen alle, was aus dem Engagement entsteht. Auch, wie oft die Vorteilsseite aufgerufen wird.",
-                "Für Vereine ist Sponsorplatz kostenlos. Die Daten bleiben in der Schweiz. Wir starten als Pilot in ausgewählten Regionen.",
+                "Der Sponsor sieht seine Engagements im Cockpit. Und beide Seiten sehen, wie oft die Vorteilsseite aufgerufen wird.",
+                "Für Vereine ist Sponsorplatz in der Pilotphase kostenlos. Die Daten bleiben in der Schweiz. Wir starten in ausgewählten Regionen.",
                 "Jetzt mitmachen, auf sponsorplatz.ch.")) {
             int naechsteSzene = szenenliste.indexOf(sprechtext);
             assertThat(naechsteSzene).isGreaterThan(vorherigeSzene);
