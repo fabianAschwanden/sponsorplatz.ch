@@ -78,7 +78,7 @@ public class PilotAnfrageVerwaltungService {
                 != ch.sponsorplatz.pilotanfrage.domain.PilotSponsorArt.MARKE
                 || (bestehendeMarke != null && bestehendeMarke.pilotZugang());
         if (!regionFreigeschaltet || !markeHatZugang) {
-            ablage.speichereEntscheid(anfrageId, neuerStatus, null, null);
+            ablage.speichereEntscheid(anfrageId, neuerStatus, null, null, clock.instant());
             if (!regionFreigeschaltet && anfrage.status() != PilotAnfrageStatus.VORGEMERKT) {
                 vormerkMail.publiziere(new PilotAnfrageVorgemerktEvent(
                         anfrageId, anfrage.anfrage().email(), anfrage.anfrage().organisationsName()));
@@ -93,7 +93,7 @@ public class PilotAnfrageVerwaltungService {
         paketEntwurf.speichereBeiZusage(
                 anfrageId, organisationId, anfrage.anfrage(), zusageZeitpunkt);
         ablage.speichereEntscheid(
-                anfrageId, anfrage.status().zusagen(), null, organisationId);
+                anfrageId, anfrage.status().zusagen(), null, organisationId, zusageZeitpunkt);
         protokoll.protokolliere(
                 benutzerId, anfrageId, PilotAnfrageStatus.ZUGESAGT,
                 organisationId, bestehendeMarke != null);
@@ -105,7 +105,7 @@ public class PilotAnfrageVerwaltungService {
         pruefeAdmin(benutzerId);
         PilotAnfrageVerwaltungView anfrage = ladeFuerEntscheid(anfrageId);
         PilotAnfrageStatus neuerStatus = anfrage.status().ablehnen(grund);
-        ablage.speichereEntscheid(anfrageId, neuerStatus, grund.strip(), null);
+        ablage.speichereEntscheid(anfrageId, neuerStatus, grund.strip(), null, clock.instant());
         protokoll.protokolliere(benutzerId, anfrageId, neuerStatus, null, false);
     }
 

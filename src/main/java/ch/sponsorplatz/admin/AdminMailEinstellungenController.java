@@ -77,7 +77,7 @@ public class AdminMailEinstellungenController {
                 form.getMailAbsender(), form.getMailTestEmpfaenger(),
                 auth.getName());
 
-        log.info("Mail-Einstellungen aktualisiert von {}", auth.getName());
+        log.info("Mail-Einstellungen aktualisiert.");
         redirect.addFlashAttribute("erfolgsMeldung", "Mail-Einstellungen gespeichert.");
         return "redirect:/admin/mail-einstellungen";
     }
@@ -91,7 +91,7 @@ public class AdminMailEinstellungenController {
         } catch (IllegalStateException e) {
             redirect.addFlashAttribute("fehlermeldung", e.getMessage());
         } catch (RuntimeException e) {
-            log.warn("Test-Mail fehlgeschlagen: {}", e.getMessage());
+            log.warn("Test-Mail fehlgeschlagen ({})", e.getClass().getSimpleName());
             redirect.addFlashAttribute("fehlermeldung",
                     "Test-Mail-Versand fehlgeschlagen: " + e.getMessage());
         }

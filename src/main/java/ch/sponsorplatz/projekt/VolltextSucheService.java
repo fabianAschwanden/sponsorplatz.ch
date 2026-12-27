@@ -90,7 +90,8 @@ public class VolltextSucheService {
                     .sorted(java.util.Comparator.comparingInt(p -> idIndex.getOrDefault(p.getId(), Integer.MAX_VALUE)))
                     .collect(Collectors.toList());
         } catch (RuntimeException e) {
-            log.warn("Postgres-Volltextsuche fehlgeschlagen — Fallback auf LIKE: {}", e.getMessage());
+            log.warn("Postgres-Volltextsuche fehlgeschlagen — Fallback auf LIKE ({})",
+                    e.getClass().getSimpleName());
             return projektRepository.sucheOeffentliche(
                     suchbegriff, Sichtbarkeit.OEFFENTLICH, oeffentlicheOrgStati());
         }

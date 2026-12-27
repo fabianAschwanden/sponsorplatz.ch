@@ -225,7 +225,7 @@ public class BackupService {
                         }
                     });
         } catch (IOException e) {
-            log.warn("Backup-Bereinigung fehlgeschlagen: {}", e.getMessage());
+            log.warn("Backup-Bereinigung fehlgeschlagen: {}", e.getMessage(), e);
         }
     }
 

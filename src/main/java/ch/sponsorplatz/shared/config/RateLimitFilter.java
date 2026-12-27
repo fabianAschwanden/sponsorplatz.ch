@@ -96,7 +96,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         if (entry.bucket.tryConsume(1)) {
             chain.doFilter(request, response);
         } else {
-            log.warn("Rate-Limit überschritten für IP {} auf {} {}", ip, request.getMethod(), request.getRequestURI());
+            log.warn("Rate-Limit überschritten.");
             response.setStatus(429);
             response.setHeader("Retry-After", String.valueOf(window.toSeconds()));
             response.setContentType("application/json;charset=UTF-8");

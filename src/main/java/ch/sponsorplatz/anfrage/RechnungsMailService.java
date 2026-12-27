@@ -67,7 +67,7 @@ public class RechnungsMailService {
         String empfaenger = rechnung.getSponsorEmail();
         if (empfaenger == null || empfaenger.isBlank()) {
             log.info("Keine Sponsor-E-Mail auf Rechnung {} — überspringe Mail-Versand",
-                    rechnung.getRechnungsnummer());
+                    rechnungId);
             return;
         }
 
@@ -80,11 +80,10 @@ public class RechnungsMailService {
             mailService.sendeHtmlMitAnhang(empfaenger, betreff, mailBody(rechnung),
                     new MailAnhang(dateiname, pdf, "application/pdf"));
 
-            log.info("Rechnung {} per E-Mail an {} gesendet",
-                    rechnung.getRechnungsnummer(), empfaenger);
+            log.info("Rechnung {} per E-Mail versendet", rechnungId);
         } catch (RuntimeException e) {
-            log.error("Rechnungs-Mail an {} fehlgeschlagen (Rechnung {}): {}",
-                    empfaenger, rechnung.getRechnungsnummer(), e.getMessage());
+            log.error("Rechnungs-Mail {} fehlgeschlagen ({})",
+                    rechnungId, e.getClass().getSimpleName());
         }
     }
 

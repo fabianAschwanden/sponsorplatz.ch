@@ -21,10 +21,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 class PasswortResetServiceTest {
 
     @Mock
@@ -45,7 +47,7 @@ class PasswortResetServiceTest {
 
     @Test
     @DisplayName("PWRESET-01: sendeResetMail generiert Token und sendet Mail")
-    void sendeResetMailErfolgreich() {
+    void sendeResetMailErfolgreich(CapturedOutput ausgabe) {
         AppUser user = new AppUser();
         user.setId(UUID.randomUUID());
         user.setEmail("test@sp.ch");
@@ -59,6 +61,7 @@ class PasswortResetServiceTest {
         assertThat(user.getResetToken()).isNotNull();
         assertThat(user.getResetTokenGueltigBis()).isAfter(Instant.now());
         verify(mailService).sendeHtml(eq("test@sp.ch"), eq("Sponsorplatz — Passwort zurücksetzen"), any());
+        assertThat(ausgabe.getOut() + ausgabe.getErr()).doesNotContain("test@sp.ch");
     }
 
     @Test

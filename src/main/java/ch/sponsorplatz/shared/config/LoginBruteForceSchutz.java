@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * Account-basierter Brute-Force-Schutz für Login-Versuche.
  *
- * <p>Track-t fehlgeschlagene Logins pro E-Mail (nicht nur IP).
+ * <p>Track-t fehlgeschlagene Logins pro Konto (nicht nur IP).
  * Nach {@link #MAX_VERSUCHE} Fehlversuchen innerhalb von {@link #SPERRZEIT}
  * wird das Konto temporär gesperrt.</p>
  *
@@ -48,8 +48,8 @@ public class LoginBruteForceSchutz {
 
         if (versuche >= MAX_VERSUCHE) {
             z.sperreBis(Instant.now().plus(SPERRZEIT));
-            log.warn("Brute-Force: Account {} nach {} Fehlversuchen für {} Minuten gesperrt",
-                    key, versuche, SPERRZEIT.toMinutes());
+            log.warn("Brute-Force-Sperre nach {} Fehlversuchen für {} Minuten aktiviert",
+                    versuche, SPERRZEIT.toMinutes());
         }
     }
 

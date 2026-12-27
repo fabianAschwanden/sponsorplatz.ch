@@ -4,6 +4,7 @@ import ch.sponsorplatz.audit.AuditAktion;
 import ch.sponsorplatz.audit.AuditService;
 import ch.sponsorplatz.lead.application.LeadProtokollPort;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
@@ -29,6 +30,7 @@ public class LeadProtokollAdapter implements LeadProtokollPort {
     }
 
     @Override
+    @Transactional
     public void abgelaufeneKontakteGeloescht(int anzahl) {
         auditService.protokolliereInLaufenderTransaktion(
                 AuditAktion.KONTAKTE_ABGELAUFEN_GELOESCHT, "LEAD", null, null, "Lead",

@@ -42,13 +42,9 @@ public class KontaktService {
      * Ausfall den Submit-Erfolg nicht blockiert.
      */
     public void verarbeite(KontaktFormDto form) {
-        log.info("Plattform-Kontakt von {} <{}>: {}",
-                form.getName(), form.getEmail(), form.getBetreff());
-
         List<String> adminEmails = appUserService.findeAdminEmails();
         if (adminEmails.isEmpty()) {
-            log.warn("Keine PLATFORM_ADMIN-User vorhanden — Kontakt-Anfrage '{}' bleibt nur im Log",
-                    form.getBetreff());
+            log.warn("Keine PLATFORM_ADMIN-User vorhanden — Kontakt-Anfrage konnte nicht zugestellt werden.");
             return;
         }
 
@@ -78,8 +74,7 @@ public class KontaktService {
         try {
             mailService.sendePlain(to, subject, body);
         } catch (RuntimeException ex) {
-            log.warn("Kontakt-Mail an {} fehlgeschlagen ({}): {}",
-                    to, ex.getClass().getSimpleName(), ex.getMessage());
+            log.warn("Kontakt-Mail konnte nicht versendet werden");
         }
     }
 }

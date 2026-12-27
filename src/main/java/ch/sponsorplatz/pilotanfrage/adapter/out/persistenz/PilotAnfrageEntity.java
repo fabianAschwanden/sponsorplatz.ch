@@ -183,10 +183,12 @@ public class PilotAnfrageEntity {
                 eingeladenVonSponsor == null ? null : eingeladenVonSponsor.getName(), herkunft);
     }
 
-    public void speichereEntscheid(PilotAnfrageStatus neuerStatus, String grund, UUID neueOrganisationId) {
+    public void speichereEntscheid(
+            PilotAnfrageStatus neuerStatus, String grund, UUID neueOrganisationId, Instant geaendertAm) {
         status = neuerStatus.name();
         ablehnungsgrund = grund;
         organisationId = neueOrganisationId;
+        aktualisiertAm = geaendertAm;
     }
 
     public void setzeEinladendenSponsor(Organisation sponsor) {

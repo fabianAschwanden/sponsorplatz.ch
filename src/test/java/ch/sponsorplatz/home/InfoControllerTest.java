@@ -118,6 +118,11 @@ class InfoControllerTest {
 
         org.assertj.core.api.Assertions.assertThat(inhalt)
                 .contains("Infomaniak", "Swiss Backup", "Hostpoint")
+                .contains("12 Monate nach der letzten Änderung")
+                .contains("12 Monate nach ihrem Zeitpunkt")
+                .contains("protokollieren im normalen Ablauf keine E-Mail-Adressen, Namen,")
+                .doesNotContain("keine automatische Löschfrist eingerichtet")
+                .doesNotContain("erscheinen derzeit zusätzlich in den")
                 .doesNotContain("Oracle", "Azure", "Google");
     }
 

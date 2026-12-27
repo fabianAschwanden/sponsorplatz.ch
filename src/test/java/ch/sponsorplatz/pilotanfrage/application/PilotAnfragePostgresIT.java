@@ -3,10 +3,12 @@ package ch.sponsorplatz.pilotanfrage.application;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageBereich;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageRolle;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageStatus;
+import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageAufbewahrungService;
 import ch.sponsorplatz.benutzer.AppUser;
 import ch.sponsorplatz.benutzer.AppUserRepository;
 import ch.sponsorplatz.benutzer.PlatformRolle;
 import ch.sponsorplatz.einladung.EinladungRepository;
+import ch.sponsorplatz.einladung.EinladungsService;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungEingabe;
 import ch.sponsorplatz.organisation.OrgStatus;
 import ch.sponsorplatz.organisation.OrgTyp;
@@ -24,6 +26,7 @@ import ch.sponsorplatz.shared.config.Formular;
 import ch.sponsorplatz.shared.config.FormularDrosselungService;
 import ch.sponsorplatz.shared.mail.MailVersand;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -44,6 +47,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.Period;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.sql.Timestamp;
@@ -71,6 +75,7 @@ class PilotAnfragePostgresIT {
     private static final Instant START = Instant.parse("2026-11-27T05:00:00Z");
     private static final String COMMIT_CONSTRAINT = "pilot_anfrage_commit_test_fk";
     private static final String COMMIT_MARKER_TABLE = "pilot_anfrage_commit_marker";
+    private static final String AUFBEWAHRUNG_BLOCKER_TABLE = "pilot_anfrage_aufbewahrung_blocker";
 
     static {
         BetriebsUmgebung.bereit();
@@ -82,6 +87,7 @@ class PilotAnfragePostgresIT {
     }
 
     @Autowired private PilotAnfrageService pilotAnfrageService;
+    @Autowired private PilotAnfrageAufbewahrungService aufbewahrung;
     @Autowired private PilotEinladungService pilotEinladungService;
     @Autowired private PilotAnfrageVerwaltungService verwaltungService;
     @Autowired private PilotPaketEntwurfService paketEntwurfService;
@@ -93,13 +99,18 @@ class PilotAnfragePostgresIT {
     @Autowired private AppUserRepository appUserRepository;
     @Autowired private OrganisationRepository organisationRepository;
     @Autowired private EinladungRepository einladungRepository;
+    @Autowired private EinladungsService einladungsService;
     @Autowired private MitgliedschaftService mitgliedschaftService;
     @Autowired private MutableClock clock;
     @MockitoBean private MailVersand mailVersand;
     @MockitoBean private RegionService regionService;
+    private UUID aufbewahrungsOrganisationId;
+    private UUID aufbewahrungsBenutzerId;
 
     @BeforeEach
     void setzeDatenbankUndUhrZurueck() {
+        aufbewahrungsOrganisationId = null;
+        aufbewahrungsBenutzerId = null;
         jdbc.update("delete from paket_entwurf");
         jdbc.update("delete from pilot_einladung");
         jdbc.update("delete from pilot_anfrage");
@@ -108,6 +119,196 @@ class PilotAnfragePostgresIT {
         clock.setInstant(START);
         reset(mailVersand);
         reset(regionService);
+    }
+
+    @AfterEach
+    void bereinigeAufbewahrungsOrganisation() {
+        if (aufbewahrungsOrganisationId != null) {
+            jdbc.update("delete from organisation where id = ?", aufbewahrungsOrganisationId);
+        }
+        if (aufbewahrungsBenutzerId != null) {
+            jdbc.update("delete from app_user where id = ?", aufbewahrungsBenutzerId);
+        }
+    }
+
+    @Test
+    void loeschtNurAbgelaufeneAbgeschlosseneAnfragenMitEinwilligungUndLaesstOrganisationBestehen() {
+        Instant stichtag = START.atZone(ZoneOffset.UTC).minus(Period.ofMonths(12)).toInstant();
+        Organisation organisation = organisationFuerAufbewahrungstest();
+        UUID alteZusage = neueAnfrageFuerAufbewahrungstest(
+                "ZUGESAGT", stichtag.minusSeconds(1), organisation.getId());
+        UUID alteAbsage = neueAnfrageFuerAufbewahrungstest(
+                "ABGELEHNT", stichtag.minusSeconds(1), null);
+        UUID aktuelleZusage = neueAnfrageFuerAufbewahrungstest(
+                "ZUGESAGT", stichtag.plusSeconds(1), null);
+        UUID neueAnfrage = neueAnfrageFuerAufbewahrungstest(
+                "NEU", stichtag.minus(Duration.ofDays(730)), null);
+        UUID vorgemerkteAnfrage = neueAnfrageFuerAufbewahrungstest(
+                "VORGEMERKT", stichtag.minus(Duration.ofDays(730)), null);
+
+        assertThat(aufbewahrung.bereinigeAbgeschlosseneAnfragen()).isEqualTo(2);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from pilot_anfrage where id in (?, ?)",
+                Integer.class, alteZusage, alteAbsage)).isZero();
+        assertThat(jdbc.queryForObject(
+                "select count(*) from pilot_anfrage where id in (?, ?, ?)",
+                Integer.class, aktuelleZusage, neueAnfrage, vorgemerkteAnfrage)).isEqualTo(3);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from einwilligung where bezug_id in (?, ?, ?, ?, ?)",
+                Integer.class, alteZusage, alteAbsage, aktuelleZusage, neueAnfrage, vorgemerkteAnfrage))
+                .isEqualTo(3);
+        assertThat(organisationRepository.existsById(organisation.getId())).isTrue();
+    }
+
+    @Test
+    void fehlerImFolgestapelLaesstBereitsGeloeschtenStapelBestehen() {
+        Instant stichtag = START.atZone(ZoneOffset.UTC).minus(Period.ofMonths(12)).toInstant();
+        List<Object[]> anfragen = new java.util.ArrayList<>();
+        for (int nummer = 0; nummer < 501; nummer++) {
+            UUID id = UUID.randomUUID();
+            Instant aktualisiertAm = stichtag.minusSeconds(nummer == 500 ? 1 : 2);
+            anfragen.add(new Object[] {
+                    id, "Aufbewahrung-" + id, "batch-" + id + "@example.test", "ZUGESAGT",
+                    Timestamp.from(aktualisiertAm), Timestamp.from(aktualisiertAm)
+            });
+        }
+        jdbc.batchUpdate("""
+                insert into pilot_anfrage
+                    (id, rolle, organisations_name, plz, ort, vorname, nachname, email, updates,
+                     status, eingereicht_am, aktualisiert_am)
+                values (?, 'VEREIN', ?, '8000', 'Beispielort', 'Beispiel', 'Kontakt', ?, false,
+                        ?, ?, ?)
+                """, anfragen);
+        UUID anfrageImFolgestapel = (UUID) anfragen.getLast()[0];
+
+        jdbc.execute("create table " + AUFBEWAHRUNG_BLOCKER_TABLE
+                + " (anfrage_id UUID primary key references pilot_anfrage(id))");
+        try {
+            jdbc.update("insert into " + AUFBEWAHRUNG_BLOCKER_TABLE + " (anfrage_id) values (?)",
+                    anfrageImFolgestapel);
+
+            assertThatThrownBy(aufbewahrung::bereinigeAbgeschlosseneAnfragen)
+                    .isInstanceOf(RuntimeException.class);
+
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from pilot_anfrage where aktualisiert_am = ?",
+                    Integer.class, Timestamp.from(stichtag.minusSeconds(2)))).isZero();
+            assertThat(jdbc.queryForObject("select count(*) from pilot_anfrage", Integer.class)).isEqualTo(1);
+            assertThat(jdbc.queryForObject(
+                    "select count(*) from pilot_anfrage where id = ?", Integer.class, anfrageImFolgestapel))
+                    .isEqualTo(1);
+        } finally {
+            jdbc.execute("drop table if exists " + AUFBEWAHRUNG_BLOCKER_TABLE);
+        }
+    }
+
+    @Test
+    void loeschtZugesagteAnfrageMitEntwurfUndAngenommenenEinladungenNachZwoelfMonaten() {
+        TestSponsor sponsor = neuerSponsor();
+        String email = "aufbewahrung-" + UUID.randomUUID() + "@example.test";
+        pilotEinladungService.erstelle(sponsor.id(), sponsor.email(),
+                new PilotEinladungEingabe("Beispielverein", email, "Willkommen"));
+        org.mockito.ArgumentCaptor<String> mailText = org.mockito.ArgumentCaptor.forClass(String.class);
+        Awaitility.await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
+                verify(mailVersand).sendePlain(eq(email), anyString(), anyString()));
+        verify(mailVersand).sendePlain(eq(email), anyString(), mailText.capture());
+        String pilotToken = java.util.regex.Pattern.compile("/pilot\\?einladung=([A-Za-z0-9_-]+)")
+                .matcher(mailText.getValue())
+                .results()
+                .findFirst()
+                .orElseThrow()
+                .group(1);
+
+        assertThat(pilotAnfrageService.speichereMitRueckmeldung(
+                eingabeMitProbepaket(email, "Beispielverein"),
+                "198.51.100.91", pilotToken).gespeichert()).isTrue();
+        UUID anfrageId = jdbc.queryForObject(
+                "select id from pilot_anfrage where email = ?", UUID.class, email);
+        assertThat(jdbc.queryForObject(
+                "select pilot_anfrage_id from pilot_einladung", UUID.class)).isEqualTo(anfrageId);
+
+        UUID adminId = neuerAdmin();
+        when(regionService.istFreigeschaltet(
+                ch.sponsorplatz.region.domain.Stufe.ANGEBOT_UND_VORTEILE, "8000")).thenReturn(true);
+        assertThat(verwaltungService.sageZu(anfrageId, adminId, false))
+                .isEqualTo(PilotAnfrageZusageErgebnis.ZUGESAGT);
+
+        UUID organisationId = jdbc.queryForObject(
+                "select organisation_id from pilot_anfrage where id = ?", UUID.class, anfrageId);
+        aufbewahrungsOrganisationId = organisationId;
+        UUID entwurfId = jdbc.queryForObject(
+                "select id from paket_entwurf where pilot_anfrage_id = ?", UUID.class, anfrageId);
+
+        AppUser mitglied = new AppUser();
+        mitglied.setEmail(email);
+        mitglied.setAnzeigename("Beispielmitglied");
+        mitglied.setPasswortHash("test-hash");
+        mitglied = appUserRepository.saveAndFlush(mitglied);
+        aufbewahrungsBenutzerId = mitglied.getId();
+        var einladung = einladungRepository.findByOrgIdAndEmail(organisationId, email).orElseThrow();
+        einladungsService.nimmAn(einladung.getToken());
+        assertThat(einladungRepository.findByOrgIdAndEmail(organisationId, email).orElseThrow().getAngenommenAm())
+                .isNotNull();
+
+        var projekt = projektService.erstelleAusFormAlsView(
+                organisationId, "Beispielprojekt", null, "Sport", "Beispielort", null, null);
+        paketService.erstelleNachProjektSlug(projekt.slug(), "Beispielpaket", null, null, List.of(
+                new GegenleistungEingabe("stand", 40, null, "Einmal pro Saison"),
+                new GegenleistungEingabe("trikot", 200, null, "Während der Saison")));
+        paketEntwurfService.markiereUebernommen(organisationId, entwurfId, email);
+        UUID paketId = jdbc.queryForObject(
+                "select id from sponsoring_paket where projekt_id = ?", UUID.class, projekt.id());
+        assertThat(jdbc.queryForObject(
+                "select count(*) from gegenleistung where paket_id = ?", Integer.class, paketId)).isEqualTo(2);
+
+        clock.setInstant(START.atZone(ZoneOffset.UTC).plus(Period.ofMonths(12)).plusSeconds(1).toInstant());
+        assertThat(aufbewahrung.bereinigeAbgeschlosseneAnfragen()).isEqualTo(1);
+
+        assertThat(jdbc.queryForObject(
+                "select count(*) from pilot_anfrage where id = ?", Integer.class, anfrageId)).isZero();
+        assertThat(jdbc.queryForObject(
+                "select count(*) from paket_entwurf where id = ?", Integer.class, entwurfId)).isZero();
+        assertThat(jdbc.queryForObject(
+                "select count(*) from pilot_einladung where pilot_anfrage_id = ?", Integer.class, anfrageId))
+                .isZero();
+        assertThat(jdbc.queryForObject(
+                "select count(*) from einwilligung where bezug_art = 'PILOT_ANFRAGE' and bezug_id = ?",
+                Integer.class, anfrageId)).isZero();
+        assertThat(organisationRepository.existsById(organisationId)).isTrue();
+        assertThat(jdbc.queryForObject(
+                "select count(*) from sponsoring_paket where id = ?", Integer.class, paketId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from gegenleistung where paket_id = ?", Integer.class, paketId)).isEqualTo(2);
+    }
+
+    private Organisation organisationFuerAufbewahrungstest() {
+        Organisation organisation = new Organisation();
+        organisation.setName("Beispielorganisation");
+        organisation.setSlug("aufbewahrung-" + UUID.randomUUID());
+        organisation.setTyp(OrgTyp.UNTERNEHMEN);
+        organisation.setSponsorBranche(SponsorBranche.ANDERE);
+        organisation.setStatus(OrgStatus.VERIFIED);
+        Organisation gespeichert = organisationRepository.saveAndFlush(organisation);
+        aufbewahrungsOrganisationId = gespeichert.getId();
+        return gespeichert;
+    }
+
+    private UUID neueAnfrageFuerAufbewahrungstest(String status, Instant geaendertAm, UUID organisationId) {
+        UUID id = UUID.randomUUID();
+        UUID einwilligungId = UUID.randomUUID();
+        jdbc.update("""
+                insert into einwilligung (id, bezug_art, bezug_id, zweck, wortlaut, zeitpunkt)
+                values (?, 'PILOT_ANFRAGE', ?, 'PILOT', 'Beispielwortlaut', ?)
+                """, einwilligungId, id, Timestamp.from(geaendertAm));
+        jdbc.update("""
+                insert into pilot_anfrage
+                    (id, rolle, organisations_name, plz, ort, vorname, nachname, email, updates,
+                     status, eingereicht_am, aktualisiert_am, einwilligung_id, organisation_id)
+                values (?, 'VEREIN', ?, '8000', 'Beispielort', 'Beispiel', 'Kontakt', ?, false,
+                        ?, ?, ?, ?, ?)
+                """, id, "Aufbewahrung-" + id, "kontakt-" + id + "@example.test", status,
+                Timestamp.from(geaendertAm), Timestamp.from(geaendertAm), einwilligungId, organisationId);
+        return id;
     }
 
     @Test
@@ -608,6 +809,13 @@ class PilotAnfragePostgresIT {
                 PilotAnfrageRolle.VEREIN, organisationsName, PilotAnfrageBereich.BALLSPORT, null,
                 "8000", "Beispielort", "Beispiel", "Kontakt", email,
                 "", "", "", "", "", "", "", "", "", "", "", false);
+    }
+
+    private PilotAnfrageEingabe eingabeMitProbepaket(String email, String organisationsName) {
+        return new PilotAnfrageEingabe(
+                PilotAnfrageRolle.VEREIN, organisationsName, PilotAnfrageBereich.BALLSPORT, null,
+                "8000", "Beispielort", "Beispiel", "Kontakt", email,
+                "Beispielpaket", "stand, trikot", "", "", "", "", "", "", "", "", "", false);
     }
 
     private UUID neuePilotAnfrage(String name, String email) {

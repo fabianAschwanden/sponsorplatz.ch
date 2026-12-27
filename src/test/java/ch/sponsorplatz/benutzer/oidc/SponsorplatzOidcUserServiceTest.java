@@ -214,7 +214,8 @@ class SponsorplatzOidcUserServiceTest {
                 "subject-evil", "attacker@evil.ch", "Eve", List.of(),
                 IdentityProvider.ENTRA_ID))
                 .isInstanceOf(OAuth2AuthenticationException.class)
-                .hasMessageContaining("evil.ch");
+                .hasMessageContaining("OIDC-E-Mail-Domain ist für diese Plattform nicht freigeschaltet.")
+                .hasMessageNotContaining("evil.ch");
         verify(appUserRepository, never()).save(any());
         verify(identitaetRepository, never()).save(any());
     }

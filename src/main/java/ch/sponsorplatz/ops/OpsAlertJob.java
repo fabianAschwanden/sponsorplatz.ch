@@ -92,7 +92,7 @@ public class OpsAlertJob {
                                 neueErrors, details));
             }
         } catch (RuntimeException e) {
-            log.warn("Ops-Alert-Job fehlgeschlagen: {}", e.getMessage());
+            log.warn("Ops-Alert-Job fehlgeschlagen: {}", e.getMessage(), e);
         }
     }
 
@@ -104,16 +104,16 @@ public class OpsAlertJob {
         }
         String empfaenger = mailService.effektiverTestEmpfaenger();
         if (empfaenger == null || empfaenger.isBlank()) {
-            log.warn("Alert '{}' nicht gesendet — kein Empfänger konfiguriert (sponsorplatz.mail.test-empfaenger). Body: {}", typ, body);
+            log.warn("Alert '{}' nicht gesendet — kein Test-Empfänger konfiguriert.", typ);
             return;
         }
         try {
             mailService.sendePlain(empfaenger, "[Sponsorplatz Ops] " + betreff,
                     body + "\n\nDashboard: https://sponsorplatz.for-better.biz/admin/system");
             letzterAlert.put(typ, Instant.now());
-            log.info("Ops-Alert '{}' an {} gesendet", typ, empfaenger);
+            log.info("Ops-Alert '{}' gesendet", typ);
         } catch (RuntimeException e) {
-            log.warn("Ops-Alert '{}' konnte nicht gesendet werden: {}", typ, e.getMessage());
+            log.warn("Ops-Alert '{}' konnte nicht gesendet werden: {}", typ, e.getMessage(), e);
         }
     }
 }
