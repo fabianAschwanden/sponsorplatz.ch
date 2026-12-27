@@ -80,7 +80,8 @@ Aufgabe liefert für ihre Anforderungen den Nachweis nach `tech.md` und hakt ihr
   - _Anforderungen: 5.5, 6.6_
   - _Abhängig von: 1.6, 1.8, 1.9_
 
-- [ ] 1.11 Sicherung und Wiederherstellungs-Probe [Infra] [Fabian]
+- [x] 1.11 Sicherung und Wiederherstellungs-Probe [Infra] [Fabian]
+  - Protokoll: `docs/betrieb/protokoll-wiederherstellung.md`.
   - _Anforderungen: 7.2, 7.3, 7.4_
   - _Abhängig von: 1.10_
 
@@ -89,7 +90,7 @@ Aufgabe liefert für ihre Anforderungen den Nachweis nach `tech.md` und hakt ihr
   - _Anforderungen: 9.1_
   - _Abhängig von: 1.10_
 
-- [ ] 1.13 Betriebsdokumentation [Infra]
+- [x] 1.13 Betriebsdokumentation [Infra]
   - `docs/betrieb/`: Deploy, Rollback, Wiederherstellung, Geheimnisse rotieren; README.
   - _Anforderungen: 7.5, 9.3_
   - _Abhängig von: 1.11_

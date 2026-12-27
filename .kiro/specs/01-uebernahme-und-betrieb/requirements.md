@@ -159,7 +159,7 @@ Daten läuft, damit sie andere Apps auf demselben Server nicht gefährdet.
    die älter als 3 Tage sind. Nachweis: JUnit.
 2. WENN der jüngste Dump älter als 26 Stunden ist, DANN SOLL die Überwachung das melden. Nachweis: Dokument.
 3. Die Sicherung SOLL das Volume `daten` täglich abholen und verschlüsselt bei einem Schweizer Anbieter ablegen.
-   Nachweis: Dokument. `[offen: I1]`
+   Nachweis: Dokument.
 4. Die Wiederherstellung SOLL als Probe geübt sein: Dump in eine leere Datenbank, Medien zurück, App startet,
    das Schema ist gültig, die Zeilenzahlen der Kerntabellen stimmen mit dem Stand der Sicherung überein.
    Nachweis: Dokument (Protokoll der Probe).
