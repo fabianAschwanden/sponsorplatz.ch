@@ -316,6 +316,59 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("Öffentliche Navigation bleibt bei 360 und 1280 px hell und dunkel ohne Seitenüberlauf")
+    void oeffentlicheNavigationRolltNichtUeberDieSeite() {
+        for (String pfad : List.of("/", "/sponsoren", "/kunde/")) {
+            for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+                try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                        .setViewportSize(360, 800)
+                        .setColorScheme(farbschema))) {
+                    try (Page page = kontext.newPage()) {
+                        page.navigate("http://localhost:" + port + pfad);
+                        assertThat((Boolean) page.evaluate(
+                                "() => document.documentElement.scrollWidth <= window.innerWidth"))
+                                .as("%s darf bei 360 px und %s nicht horizontal überlaufen", pfad, farbschema)
+                                .isTrue();
+                        assertThat(((Number) page.locator(".site-nav a").first()
+                                .evaluate("element => element.getBoundingClientRect().height")).doubleValue())
+                                .as("Navigationsziele müssen mindestens 44 px hoch sein")
+                                .isGreaterThanOrEqualTo(44);
+                        fokussiereMitTab(page, ".site-nav a:first-child");
+                        pruefeFokusSichtbar(page, ".site-nav a:first-child");
+                        assertThat(page.locator(".site-nav a").first()
+                                .evaluate("element => getComputedStyle(element).textDecorationLine"))
+                                .as("Der Tastaturfokus unterstreicht den Navigationslink")
+                                .isEqualTo("underline");
+                        page.locator(".site-nav a").first().hover();
+                        assertThat(page.locator(".site-nav a").first()
+                                .evaluate("element => getComputedStyle(element).textDecorationLine"))
+                                .as("Der Mausfokus unterstreicht den Navigationslink")
+                                .isEqualTo("underline");
+                        pruefeAxe(page, "navigation-" + pfad + "-360px-" + farbschema.name());
+
+                        if (pfad.equals("/")) {
+                            String farbname = farbschema == ColorScheme.LIGHT ? "hell" : "dunkel";
+                            page.screenshot(new Page.ScreenshotOptions()
+                                    .setPath(Path.of("target/navigation-360-" + farbname + ".png")));
+                        }
+
+                        page.setViewportSize(1280, 800);
+                        assertThat((Boolean) page.evaluate(
+                                "() => document.documentElement.scrollWidth <= window.innerWidth"))
+                                .as("%s darf bei 1280 px und %s nicht horizontal überlaufen", pfad, farbschema)
+                                .isTrue();
+                        if (pfad.equals("/")) {
+                            String farbname = farbschema == ColorScheme.LIGHT ? "hell" : "dunkel";
+                            page.screenshot(new Page.ScreenshotOptions()
+                                    .setPath(Path.of("target/navigation-1280-" + farbname + ".png")));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     @DisplayName("A11Y-27: /kunde/ zeigt Kartenfarben in hell und dunkel")
     void vorteilsseiteFarbenHellUndDunkel() {
         pruefeFarbigeKarten("/kunde/", ColorScheme.LIGHT,
