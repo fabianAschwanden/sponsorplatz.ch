@@ -88,6 +88,18 @@ class SchutzTest(unittest.TestCase):
         self.server.proxyfehler = 99
         self.assertEqual(0, self.vorab().returncode)
 
+    def test_vorab_ohne_antwort_der_vergleichsadresse(self):
+        env = dict(os.environ, SCHUTZ_BASIS="http://127.0.0.1:1", SCHUTZ_WWW="http://127.0.0.1:1", SCHUTZ_PAUSE="0",
+                   SCHUTZ_VERGLEICH=f"https://127.0.0.1:{self.server.server_port}", SCHUTZ_ZEITLIMIT="1")
+        lauf = subprocess.run([SKRIPT, "vorab"], env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(1, lauf.returncode)
+        self.assertIn("Vergleich mit der Domain nicht möglich", lauf.stdout)
+        self.assertNotIn("(DNS)", lauf.stdout)
+
+    def test_vorab_ueberbrueckt_aussetzer(self):
+        self.server.haenger = 1
+        self.assertEqual(0, self.vorab().returncode)
+
     def test_vorab_anderer_server_oder_keine_antwort(self):
         lauf = self.vorab(server="192.0.2.1")
         self.assertEqual(1, lauf.returncode)

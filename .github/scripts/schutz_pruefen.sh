@@ -70,7 +70,12 @@ server() {
 
 echo "Geprüft wird $basis"
 if [ "$umfang" = vorab ]; then
-  soll="${SCHUTZ_SERVER:-$(server https://sponsorplatz.apps.urinet.ch)}"
+  vergleich="${SCHUTZ_VERGLEICH:-https://sponsorplatz.apps.urinet.ch}"
+  soll="${SCHUTZ_SERVER:-$(server "$vergleich")}"
+  if [ -z "$soll" ]; then
+    echo "::error::$vergleich: keine Antwort oder kein gültiges Zertifikat, Vergleich mit der Domain nicht möglich"
+    exit 1
+  fi
   for adresse in "$basis" "${SCHUTZ_WWW:?SCHUTZ_WWW fehlt}"; do
     ist=$(server "$adresse")
     if [ -z "$ist" ]; then echo "::error::$adresse: keine Antwort oder kein gültiges Zertifikat"; fehler=1

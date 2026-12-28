@@ -33,7 +33,7 @@ Der Lauf ist rot, wenn eine Prüfung scheitert. Was die Meldung bedeutet:
 | «Summe über dem Speicherbudget» | Limits in `compose.yml` liegen über dem Budget | Limits senken, oder das Budget bewusst anheben (Workflow, `tech.md`, Test) |
 | «hat nicht die erwartete Form» | ein Secret ist zu kurz oder enthält unerlaubte Zeichen | Secret neu setzen |
 | «abgelehnt … Compose-Policy» | Der Server lehnt `compose.yml` ab; auf dem Server ist nichts geändert | `compose.yml` anpassen, nie die Policy |
-| «Domain vor dem Deploy» ist rot | Zertifikat oder DNS der Domain stimmt nicht, oder `HOST_APP` ist falsch; auf dem Server ist nichts geändert | siehe «Auf die Domain umschalten» |
+| «Domain vor dem Deploy» ist rot | Zertifikat oder DNS der Domain stimmt nicht, `HOST_APP` ist falsch, oder die Vorschau-Adresse antwortet nicht (die Meldung nennt die Adresse); auf dem Server ist nichts geändert | siehe «Auf die Domain umschalten» |
 | «/livez liefert … nicht 200» | Die Anwendung startet nicht, oder die Adresse in `HOST_APP` ist nicht erreichbar | der Workflow hat schon zurückgerollt; Ursache im Log der Anwendung suchen (Zugang zum Server) |
 | «App N ist nicht gesund» | Eine andere App der VPS antwortete vor dem Deploy dreimal (Abstand 30 Sekunden, je 15 Sekunden Wartezeit) nicht gesund (HTTP 403 der Länder-Sperre zählt als «gesperrt, nicht prüfbar»); auf dem Server ist nichts geändert | einmal nach zwei Minuten wiederholen (`gh run rerun <id>`). Scheitert es erneut: kein weiterer Deploy, die VPS prüfen |
 | «App N ist nach dem Deploy nicht gesund» | Eine andere App antwortete nach dem Deploy dreimal nicht; der Workflow hat automatisch auf den vorherigen Stand zurückgerollt (die Datenbank bleibt auf dem neuen Schema) | nicht wiederholen, zuerst die VPS und die betroffene App prüfen |
@@ -41,11 +41,11 @@ Der Lauf ist rot, wenn eine Prüfung scheitert. Was die Meldung bedeutet:
 ## Auf die Domain umschalten
 Gilt für die DNS-Umstellung (Spec 01: 3.3), noch nicht erprobt. Voraussetzung: Die Router der Domain sind deployt (3.1).
 
-1. DNS umstellen und warten, bis A und AAAA beider Namen auf die VPS zeigen.
+1. DNS umstellen und warten, bis A und AAAA beider Namen auf die VPS zeigen. AAAA prüft kein Workflow, also von Hand (`dig AAAA sponsorplatz.ch`).
 2. «Infomaniak Deploy» auslösen. Erst damit holt der Reverse-Proxy die Zertifikate.
 3. Im Browser prüfen: `sponsorplatz.ch` und `www.sponsorplatz.ch` haben ein gültiges Zertifikat, und die Domain verlangt den Vorschau-Zugang. Bis Schritt 5 prüft das kein Workflow.
 4. Repo-Variable setzen: `gh variable set HOST_APP --body sponsorplatz.ch`.
-5. Nochmals «Infomaniak Deploy» auslösen. Links in E-Mails und in der Sitemap nennen jetzt die Domain. Geprüft werden nach Deploy und Rollback die Domain, die Weiterleitungen von `www` und `/sca` und weiterhin die Vorschau-Adresse. Stimmt etwas mit der Domain nicht, bricht der Schritt «Domain vor dem Deploy» ab, bevor sich auf dem Server etwas ändert.
+5. Nochmals «Infomaniak Deploy» auslösen. Links in E-Mails und in der Sitemap nennen jetzt die Domain. Geprüft werden nach Deploy und Rollback die Domain, die Weiterleitungen von `www` und `/sca` und weiterhin die Vorschau-Adresse. Stimmen Zertifikat oder DNS der Domain nicht, bricht der Schritt «Domain vor dem Deploy» ab, bevor sich auf dem Server etwas ändert. Falsche Weiterleitungen oder ein fehlender Schutz fallen erst nach dem Deploy auf und lösen den Rollback aus.
 6. Die externe Überwachung von `/livez` um `https://sponsorplatz.ch/livez` ergänzen.
 
 Zurück geht es mit `gh variable delete HOST_APP` und einem Deploy; danach die Domain wieder von Hand prüfen. Der Vorschau-Schutz bleibt von all dem unberührt, er hängt allein an `SITE_MODE`.
