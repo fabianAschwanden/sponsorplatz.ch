@@ -3,11 +3,11 @@
 # Wiederholt wird nur, wenn keine Antwort kommt (Zeitüberschreitung, Verbindungsfehler) oder der
 # Reverse-Proxy 502/503/504 meldet: Ein Aussetzer der Verbindung soll keinen Rollback auslösen.
 # Eine falsche Antwort (z.B. 200 statt 401) scheitert sofort, damit eine offene Vorschau nicht länger offen bleibt.
-# Umgebung: HOST_APP, SITE_MODE (Standard vorschau), PREVIEW_USER, PREVIEW_PASSWORD.
-# Aufruf: schutz_pruefen.sh deploy|rollback
+# Umgebung: HOST_APP, SITE_MODE (Standard vorschau), PREVIEW_USER, PREVIEW_PASSWORD; SCHUTZ_WWW für «weiterleitungen».
+# Aufruf: schutz_pruefen.sh deploy|rollback|weiterleitungen
 set -u
 umfang="${1:-}"
-case "$umfang" in deploy|rollback) ;; *) echo "Aufruf: schutz_pruefen.sh deploy|rollback" >&2; exit 2 ;; esac
+case "$umfang" in deploy|rollback|weiterleitungen) ;; *) echo "Aufruf: schutz_pruefen.sh deploy|rollback|weiterleitungen" >&2; exit 2 ;; esac
 basis="${SCHUTZ_BASIS:-https://${HOST_APP:?HOST_APP fehlt}}"
 versuche="${SCHUTZ_VERSUCHE:-3}"
 pause="${SCHUTZ_PAUSE:-10}"
@@ -40,7 +40,10 @@ erwarte() {
   else echo "::error::$name → $ist, erwartet $soll"; fehler=1; fi
 }
 
-if [ "${SITE_MODE:-vorschau}" = vorschau ]; then
+if [ "$umfang" = weiterleitungen ]; then
+  erwarte 301 "www" "${SCHUTZ_WWW:?SCHUTZ_WWW fehlt}/"
+  erwarte 302 "/sca" "$basis/sca"
+elif [ "${SITE_MODE:-vorschau}" = vorschau ]; then
   # Zugang über eine Datei, nie in der Befehlszeile
   printf 'user = "%s:%s"\n' "${PREVIEW_USER:-}" "${PREVIEW_PASSWORD:-}" > "$zugang"
   erwarte 401 "/ ohne Zugang" "$basis/"

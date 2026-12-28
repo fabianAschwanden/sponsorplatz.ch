@@ -37,6 +37,17 @@ Der Lauf ist rot, wenn eine Prüfung scheitert. Was die Meldung bedeutet:
 | «App N ist nicht gesund» | Eine andere App der VPS antwortete vor dem Deploy dreimal (Abstand 30 Sekunden, je 15 Sekunden Wartezeit) nicht gesund (HTTP 403 der Länder-Sperre zählt als «gesperrt, nicht prüfbar»); auf dem Server ist nichts geändert | einmal nach zwei Minuten wiederholen (`gh run rerun <id>`). Scheitert es erneut: kein weiterer Deploy, die VPS prüfen |
 | «App N ist nach dem Deploy nicht gesund» | Eine andere App antwortete nach dem Deploy dreimal nicht; der Workflow hat automatisch auf den vorherigen Stand zurückgerollt (die Datenbank bleibt auf dem neuen Schema) | nicht wiederholen, zuerst die VPS und die betroffene App prüfen |
 
+## Auf die Domain umschalten
+Gilt für die DNS-Umstellung (Spec 01: 3.3), noch nicht erprobt. Voraussetzung: Die Router der Domain sind deployt (3.1).
+
+1. DNS umstellen und warten, bis A und AAAA beider Namen auf die VPS zeigen.
+2. «Infomaniak Deploy» auslösen. Erst damit holt der Reverse-Proxy die Zertifikate.
+3. Zertifikat von `sponsorplatz.ch` und `www.sponsorplatz.ch` im Browser prüfen. Vorher nicht weitermachen: Schritt 5 prüft über die Domain und rollt ohne Zertifikat zurück.
+4. Repo-Variable setzen: `gh variable set HOST_APP --body sponsorplatz.ch`.
+5. Nochmals «Infomaniak Deploy» auslösen. Links in E-Mails und in der Sitemap nennen jetzt die Domain. Geprüft werden nach Deploy und Rollback die Domain, die Weiterleitungen von `www` und `/sca` und weiterhin die Vorschau-Adresse.
+
+Zurück geht es mit `gh variable delete HOST_APP` und einem Deploy. Der Vorschau-Schutz bleibt von all dem unberührt, er hängt allein an `SITE_MODE`.
+
 ## Rollback
 
 Der Workflow rollt selbst zurück, wenn nach dem Umschalten eine Prüfung scheitert.

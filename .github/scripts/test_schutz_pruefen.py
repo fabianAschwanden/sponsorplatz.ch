@@ -22,6 +22,8 @@ class App(http.server.BaseHTTPRequestHandler):
             return
         if len(s.aufrufe) <= s.haenger + s.proxyfehler:
             self.send_response(503)
+        elif self.path in s.weiterleitungen:
+            self.send_response(s.weiterleitungen[self.path])
         elif s.geschuetzt and self.headers.get("Authorization") != ZUGANG:
             self.send_response(401)
         else:
@@ -42,6 +44,7 @@ class SchutzTest(unittest.TestCase):
         self.server.haenger = self.server.proxyfehler = 0
         self.server.geschuetzt = self.server.noindex = True
         self.server.startseite = 200
+        self.server.weiterleitungen = {}
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
@@ -52,6 +55,20 @@ class SchutzTest(unittest.TestCase):
         lauf = subprocess.run([SKRIPT, umfang], env=env, capture_output=True, text=True, timeout=60)
         self.assertNotIn(KENNWORT, lauf.stdout + lauf.stderr)
         return lauf
+
+    def weiterleitungen(self, **codes):
+        self.server.weiterleitungen = {"/www/": codes.get("www", 301), "/sca": codes.get("sca", 302)}
+        basis = f"http://127.0.0.1:{self.server.server_port}"
+        env = dict(os.environ, SCHUTZ_BASIS=basis, SCHUTZ_WWW=basis + "/www", SCHUTZ_PAUSE="0", SCHUTZ_ZEITLIMIT="1")
+        return subprocess.run([SKRIPT, "weiterleitungen"], env=env, capture_output=True, text=True, timeout=60)
+
+    def test_weiterleitungen(self):
+        self.assertEqual(0, self.weiterleitungen().returncode)
+        self.assertEqual(["/www/", "/sca"], self.server.aufrufe)
+
+    def test_weiterleitung_fehlt(self):
+        self.assertEqual(1, self.weiterleitungen(www=200).returncode)
+        self.assertEqual(1, self.weiterleitungen(sca=401).returncode)
 
     def test_vorschau_in_ordnung(self):
         lauf = self.pruefe()
