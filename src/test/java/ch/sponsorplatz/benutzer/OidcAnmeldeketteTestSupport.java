@@ -250,6 +250,179 @@ abstract class OidcAnmeldeketteTestSupport {
     }
 
     @Test
+    @DisplayName("SSO-36: Nicht bestätigte ID-Token-Adresse verhindert jede Kontozuordnung")
+    void unbestaetigteIdTokenAdresseLehntUnbekannteUndBestehendeKontozuordnungAb() throws Exception {
+        String unbekannteAdresse = "unbekannt-" + UUID.randomUUID() + "@example.ch";
+        long kontenVorher = benutzer.count();
+        long verknuepfungenVorher = identitaeten.count();
+        MockHttpSession unbekannteSitzung = neueSitzung();
+        abgelehnteAnmeldung(unbekannteSitzung,
+                UUID.randomUUID().toString(), unbekannteAdresse, Boolean.FALSE, null);
+        assertThat(benutzer.count()).isEqualTo(kontenVorher);
+        assertThat(identitaeten.count()).isEqualTo(verknuepfungenVorher);
+        assertThat(benutzer.findByEmail(unbekannteAdresse)).isEmpty();
+
+        AppUser konto = neuesKonto(false, PlatformRolle.PLATFORM_SUPPORT);
+        String neuerSubject = UUID.randomUUID().toString();
+        kontenVorher = benutzer.count();
+        verknuepfungenVorher = identitaeten.count();
+        abgelehnteAnmeldung(neueSitzung(), neuerSubject, konto.getEmail(), Boolean.FALSE, null);
+        assertThat(benutzer.count()).isEqualTo(kontenVorher);
+        assertThat(identitaeten.count()).isEqualTo(verknuepfungenVorher);
+        assertThat(identitaeten.findByProviderAndSubject(IdentityProvider.ENTRA_ID, neuerSubject)).isEmpty();
+
+        String bekannterSubject = UUID.randomUUID().toString();
+        MvcResult ersteAnmeldung = oidcAnmeldung(neueSitzung(), bekannterSubject, konto.getEmail());
+        assertThat(ersteAnmeldung.getResponse().getRedirectedUrl()).isEqualTo("/dashboard");
+        FederierteIdentitaet verknuepfung = identitaeten
+                .findByProviderAndSubject(IdentityProvider.ENTRA_ID, bekannterSubject)
+                .orElseThrow();
+        Instant letzterLoginVorher = verknuepfung.getLetzterLoginAm();
+        String emailAnbieterVorher = verknuepfung.getEmailAtProvider();
+        String andereAdresse = "geaendert-" + UUID.randomUUID() + "@example.ch";
+        kontenVorher = benutzer.count();
+        verknuepfungenVorher = identitaeten.count();
+
+        abgelehnteAnmeldung(neueSitzung(), bekannterSubject, andereAdresse, "false", null);
+
+        assertThat(benutzer.count()).isEqualTo(kontenVorher);
+        assertThat(identitaeten.count()).isEqualTo(verknuepfungenVorher);
+        FederierteIdentitaet unveraendert = identitaeten
+                .findByProviderAndSubject(IdentityProvider.ENTRA_ID, bekannterSubject)
+                .orElseThrow();
+        assertThat(unveraendert.getLetzterLoginAm()).isEqualTo(letzterLoginVorher);
+        assertThat(unveraendert.getEmailAtProvider()).isEqualTo(emailAnbieterVorher);
+    }
+
+    @Test
+    @DisplayName("SSO-37: Nicht bestätigte User-Info-Adresse verhindert jede Kontozuordnung")
+    void unbestaetigteUserInfoAdresseLehntUnbekannteUndBestehendeKontozuordnungAb() throws Exception {
+        String unbekannteAdresse = "unbekannt-" + UUID.randomUUID() + "@example.ch";
+        long kontenVorher = benutzer.count();
+        long verknuepfungenVorher = identitaeten.count();
+        abgelehnteAnmeldung(neueSitzung(), UUID.randomUUID().toString(),
+                unbekannteAdresse, Boolean.TRUE, Boolean.FALSE);
+        assertThat(benutzer.count()).isEqualTo(kontenVorher);
+        assertThat(identitaeten.count()).isEqualTo(verknuepfungenVorher);
+        assertThat(benutzer.findByEmail(unbekannteAdresse)).isEmpty();
+
+        AppUser konto = neuesKonto(false, PlatformRolle.PLATFORM_SUPPORT);
+        String neuerSubject = UUID.randomUUID().toString();
+        kontenVorher = benutzer.count();
+        verknuepfungenVorher = identitaeten.count();
+        abgelehnteAnmeldung(neueSitzung(), neuerSubject,
+                konto.getEmail(), Boolean.TRUE, "false");
+        assertThat(benutzer.count()).isEqualTo(kontenVorher);
+        assertThat(identitaeten.count()).isEqualTo(verknuepfungenVorher);
+        assertThat(identitaeten.findByProviderAndSubject(IdentityProvider.ENTRA_ID, neuerSubject)).isEmpty();
+
+        String bekannterSubject = UUID.randomUUID().toString();
+        MvcResult ersteAnmeldung = oidcAnmeldung(neueSitzung(), bekannterSubject, konto.getEmail());
+        assertThat(ersteAnmeldung.getResponse().getRedirectedUrl()).isEqualTo("/dashboard");
+        FederierteIdentitaet verknuepfung = identitaeten
+                .findByProviderAndSubject(IdentityProvider.ENTRA_ID, bekannterSubject)
+                .orElseThrow();
+        Instant letzterLoginVorher = verknuepfung.getLetzterLoginAm();
+        String emailAnbieterVorher = verknuepfung.getEmailAtProvider();
+        String andereAdresse = "geaendert-" + UUID.randomUUID() + "@example.ch";
+        kontenVorher = benutzer.count();
+        verknuepfungenVorher = identitaeten.count();
+
+        abgelehnteAnmeldung(neueSitzung(), bekannterSubject,
+                andereAdresse, Boolean.TRUE, Boolean.FALSE);
+
+        assertThat(benutzer.count()).isEqualTo(kontenVorher);
+        assertThat(identitaeten.count()).isEqualTo(verknuepfungenVorher);
+        FederierteIdentitaet unveraendert = identitaeten
+                .findByProviderAndSubject(IdentityProvider.ENTRA_ID, bekannterSubject)
+                .orElseThrow();
+        assertThat(unveraendert.getLetzterLoginAm()).isEqualTo(letzterLoginVorher);
+        assertThat(unveraendert.getEmailAtProvider()).isEqualTo(emailAnbieterVorher);
+    }
+
+    @Test
+    @DisplayName("SSO-36: Fehlende email_verified-Angabe in beiden Quellen bleibt zulässig")
+    void fehlendeEmailVerifiziertAngabenBleibenZulaessig() throws Exception {
+        String subject = UUID.randomUUID().toString();
+        String email = "ohne-angabe-" + subject + "@example.ch";
+        MvcResult antwort = oidcAnmeldung(neueSitzung(), subject, email, null, null);
+
+        assertThat(antwort.getResponse().getRedirectedUrl()).isEqualTo("/dashboard");
+        AppUser konto = benutzer.findByEmail(email)
+                .orElseThrow(() -> new AssertionError("JIT-Konto wurde nicht gespeichert."));
+        angelegteKonten.add(konto);
+        assertThat(konto.isEmailVerifiziert()).isTrue();
+        assertThat(identitaeten.findByProviderAndSubject(IdentityProvider.ENTRA_ID, subject))
+                .get()
+                .extracting(identitaet -> identitaet.getUser().getId())
+                .isEqualTo(konto.getId());
+    }
+
+    @Test
+    @DisplayName("SSO-37: Gesperrtes Konto wird auch mit zweitem Faktor abgelehnt und nach Entsperrung zugelassen")
+    void gesperrtesKontoVerhindertAnmeldungOhneUndMitZweitemFaktor() throws Exception {
+        AppUser nurPerAdresse = neuesKonto(false, PlatformRolle.PLATFORM_SUPPORT);
+        nurPerAdresse.setAktiv(false);
+        benutzer.saveAndFlush(nurPerAdresse);
+        long kontenVorher = benutzer.count();
+        long verknuepfungenVorher = identitaeten.count();
+        String unbekannterSubject = UUID.randomUUID().toString();
+        abgelehnteAnmeldung(neueSitzung(), unbekannterSubject,
+                nurPerAdresse.getEmail(), Boolean.TRUE, null);
+        assertThat(benutzer.count()).isEqualTo(kontenVorher);
+        assertThat(identitaeten.count()).isEqualTo(verknuepfungenVorher);
+        assertThat(identitaeten.findByProviderAndSubject(
+                IdentityProvider.ENTRA_ID, unbekannterSubject)).isEmpty();
+
+        for (boolean mitZweitemFaktor : List.of(false, true)) {
+            AppUser konto = neuesKonto(mitZweitemFaktor, PlatformRolle.PLATFORM_ADMIN);
+            String subject = UUID.randomUUID().toString();
+
+            MvcResult ersteAnmeldung = oidcAnmeldung(neueSitzung(), subject, konto.getEmail());
+            assertThat(ersteAnmeldung.getResponse().getRedirectedUrl())
+                    .isEqualTo(mitZweitemFaktor ? "/login/2fa" : "/dashboard");
+            FederierteIdentitaet verknuepfungVorher = identitaeten
+                    .findByProviderAndSubject(IdentityProvider.ENTRA_ID, subject)
+                    .orElseThrow();
+            Instant letzterLoginVorher = verknuepfungVorher.getLetzterLoginAm();
+            String emailAnbieterVorher = verknuepfungVorher.getEmailAtProvider();
+            konto.setAktiv(false);
+            benutzer.saveAndFlush(konto);
+
+            MockHttpSession gesperrteSitzung = neueSitzung();
+            abgelehnteAnmeldung(gesperrteSitzung, subject, konto.getEmail(), Boolean.TRUE, null);
+            FederierteIdentitaet unveraendert = identitaeten
+                    .findByProviderAndSubject(IdentityProvider.ENTRA_ID, subject)
+                    .orElseThrow();
+            assertThat(unveraendert.getLetzterLoginAm()).isEqualTo(letzterLoginVorher);
+            assertThat(unveraendert.getEmailAtProvider()).isEqualTo(emailAnbieterVorher);
+
+            konto.setAktiv(true);
+            benutzer.saveAndFlush(konto);
+            MockHttpSession entsperrteSitzung = neueSitzung();
+            MvcResult erneuteAnmeldung = oidcAnmeldung(entsperrteSitzung, subject, konto.getEmail());
+            if (mitZweitemFaktor) {
+                assertThat(erneuteAnmeldung.getResponse().getRedirectedUrl()).isEqualTo("/login/2fa");
+                String code = totpService.generateCodeFor(
+                        konto.getTotpSecret(), Instant.now().getEpochSecond());
+                mockMvc.perform(post("/login/2fa")
+                                .secure(true)
+                                .session(entsperrteSitzung)
+                                .param("code", code)
+                                .with(csrf()))
+                        .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/dashboard"));
+            } else {
+                assertThat(erneuteAnmeldung.getResponse().getRedirectedUrl()).isEqualTo("/dashboard");
+            }
+            assertThat(identitaeten.findByProviderAndSubject(IdentityProvider.ENTRA_ID, subject))
+                    .get()
+                    .extracting(identitaet -> identitaet.getUser().getId())
+                    .isEqualTo(konto.getId());
+        }
+    }
+
+    @Test
     @DisplayName("SSO-35: Abmeldung übergibt das ID-Token an den OIDC-Anbieter")
     void abmeldungVerwendetWeiterhinDasIdTokenDesAnbieters() throws Exception {
         AppUser konto = neuesKonto(false, PlatformRolle.PLATFORM_ADMIN);
@@ -307,6 +480,12 @@ abstract class OidcAnmeldeketteTestSupport {
 
     private MvcResult oidcAnmeldung(MockHttpSession sitzung, String subject, String email)
             throws Exception {
+        return oidcAnmeldung(sitzung, subject, email, Boolean.TRUE, null);
+    }
+
+    private MvcResult oidcAnmeldung(MockHttpSession sitzung, String subject, String email,
+                                    Object idTokenEmailVerified, Object userInfoEmailVerified)
+            throws Exception {
         MvcResult start = mockMvc.perform(get("/oauth2/authorization/entra")
                         .secure(true)
                         .session(sitzung))
@@ -318,7 +497,8 @@ abstract class OidcAnmeldeketteTestSupport {
                 .fromUriString(weiterleitung).build(true).getQueryParams();
         String state = dekodiere(parameter.getFirst("state"));
         String nonce = dekodiere(parameter.getFirst("nonce"));
-        ANBIETER.setzeTokenDaten(subject, email, nonce);
+        ANBIETER.setzeTokenDaten(subject, email, nonce,
+                idTokenEmailVerified, userInfoEmailVerified);
 
         return mockMvc.perform(get("/login/oauth2/code/entra")
                         .secure(true)
@@ -326,6 +506,23 @@ abstract class OidcAnmeldeketteTestSupport {
                         .param("code", "test-code")
                         .param("state", state))
                 .andReturn();
+    }
+
+    private void abgelehnteAnmeldung(MockHttpSession sitzung, String subject, String email,
+                                     Object idTokenEmailVerified, Object userInfoEmailVerified)
+            throws Exception {
+        MvcResult antwort = oidcAnmeldung(
+                sitzung, subject, email, idTokenEmailVerified, userInfoEmailVerified);
+        assertThat(antwort.getResponse().getRedirectedUrl()).isEqualTo("/login?error");
+        assertThat(sitzung.getAttribute(
+                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY)).isNull();
+        assertThat(sitzung.getAttribute(TwoFaAuthenticationSuccessHandler.SESSION_PENDING_AUTH)).isNull();
+        mockMvc.perform(get("/dashboard").secure(true).session(sitzung))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/login"));
+        mockMvc.perform(get("/login/2fa").secure(true).session(sitzung))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
     }
 
     private String dekodiere(String wert) {
@@ -381,8 +578,10 @@ abstract class OidcAnmeldeketteTestSupport {
             return "http://127.0.0.1:" + server.getAddress().getPort();
         }
 
-        void setzeTokenDaten(String subject, String email, String nonce) {
-            tokenDaten = new TokenDaten(subject, email, nonce);
+        void setzeTokenDaten(String subject, String email, String nonce,
+                             Object idTokenEmailVerified, Object userInfoEmailVerified) {
+            tokenDaten = new TokenDaten(
+                    subject, email, nonce, idTokenEmailVerified, userInfoEmailVerified);
         }
 
         private void openIdKonfiguration(HttpExchange anfrage) throws IOException {
@@ -420,7 +619,9 @@ abstract class OidcAnmeldeketteTestSupport {
                         .claim("nonce", daten.nonce());
                 if (daten.email() != null) {
                     claims.claim("email", daten.email());
-                    claims.claim("email_verified", true);
+                }
+                if (daten.idTokenEmailVerified() != null) {
+                    claims.claim("email_verified", daten.idTokenEmailVerified());
                 }
                 SignedJWT idToken = new SignedJWT(
                         new JWSHeader.Builder(JWSAlgorithm.RS256)
@@ -444,7 +645,14 @@ abstract class OidcAnmeldeketteTestSupport {
                 return;
             }
             String emailClaim = daten.email() == null ? "" : ",\"email\":\"" + daten.email() + "\"";
-            antwort(anfrage, 200, "{\"sub\":\"" + daten.subject() + "\"" + emailClaim + "}");
+            String emailVerifiedClaim = switch (daten.userInfoEmailVerified()) {
+                case Boolean bestaetigt -> ",\"email_verified\":" + bestaetigt;
+                case String bestaetigt -> ",\"email_verified\":\"" + bestaetigt + "\"";
+                case null -> "";
+                default -> throw new IllegalStateException("Ungültiger Testwert für email_verified.");
+            };
+            antwort(anfrage, 200, "{\"sub\":\"" + daten.subject() + "\""
+                    + emailClaim + emailVerifiedClaim + "}");
         }
 
         private void antwort(HttpExchange anfrage, int status, String inhalt) throws IOException {
@@ -457,6 +665,7 @@ abstract class OidcAnmeldeketteTestSupport {
         }
     }
 
-    private record TokenDaten(String subject, String email, String nonce) {
+    private record TokenDaten(String subject, String email, String nonce,
+                              Object idTokenEmailVerified, Object userInfoEmailVerified) {
     }
 }
