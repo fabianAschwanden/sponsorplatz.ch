@@ -43,6 +43,14 @@ public class TwoFaService {
     @Transactional(readOnly = true)
     public TwoFaStatus findStatus(String email) {
         AppUser user = ladeOderWirf(email);
+        return statusVon(user);
+    }
+
+    public Optional<TwoFaStatus> findStatusWennVorhanden(String email) {
+        return repository.findByEmail(email).map(this::statusVon);
+    }
+
+    private TwoFaStatus statusVon(AppUser user) {
         if (!user.hatTotpAktiv()) {
             return new TwoFaStatus(false, null, 0);
         }

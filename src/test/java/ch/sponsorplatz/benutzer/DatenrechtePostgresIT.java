@@ -12,18 +12,26 @@ import ch.sponsorplatz.organisation.Rolle;
 import ch.sponsorplatz.shared.config.BetriebsUmgebung;
 import ch.sponsorplatz.benutzer.application.KontoLoeschungBestaetigungException;
 import ch.sponsorplatz.benutzer.application.KontoLoeschungLetzteEigentuemerschaftException;
+import ch.sponsorplatz.benutzer.oidc.SponsorplatzOidcUser;
 import ch.sponsorplatz.benutzer.oidc.SponsorplatzOidcUserService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -58,6 +66,7 @@ class DatenrechtePostgresIT {
     @Autowired private PasswordEncoder passwortEncoder;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ObjectMapper objectMapper;
+    @Autowired private SessionRegistry sessionRegistry;
 
     @Test
     void exportiertEinKontoOhneWeitereDatenAlsGueltigesJson() throws Exception {
@@ -94,6 +103,30 @@ class DatenrechtePostgresIT {
         kontoLoeschung.loescheKonto(user.getId(), null, user.getEmail().toUpperCase(java.util.Locale.ROOT));
 
         assertThat(benutzer.findById(user.getId()).orElseThrow().isAktiv()).isFalse();
+    }
+
+    @Test
+    void beendetOidcSitzungAuchWennProviderAdresseVonKontoadresseAbweicht() {
+        AppUser user = neuerBenutzer();
+        user.setPasswortHash(SponsorplatzOidcUserService.OIDC_ONLY_PASSWORT_MARKER);
+        benutzer.saveAndFlush(user);
+        String sitzungsId = "oidc-" + UUID.randomUUID();
+        Instant jetzt = Instant.now();
+        OidcIdToken token = new OidcIdToken("test-id-token", jetzt, jetzt.plusSeconds(300),
+                Map.of("iss", "https://issuer.example", "sub", "test-subject",
+                        "aud", List.of("test-client"), "iat", jetzt.getEpochSecond(),
+                        "exp", jetzt.plusSeconds(300).getEpochSecond(),
+                        "email", "anbieteradresse@example.ch"));
+        DefaultOidcUser providerUser = new DefaultOidcUser(
+                List.of(new SimpleGrantedAuthority("ROLE_USER")), token, "sub");
+        SponsorplatzOidcUser principal = new SponsorplatzOidcUser(
+                providerUser.getAuthorities(), providerUser, user.getEmail());
+        sessionRegistry.registerNewSession(sitzungsId, principal);
+
+        kontoLoeschung.loescheKonto(user.getId(), null, user.getEmail());
+
+        assertThat(sessionRegistry.getSessionInformation(sitzungsId).isExpired()).isTrue();
+        sessionRegistry.removeSessionInformation(sitzungsId);
     }
 
     @Test

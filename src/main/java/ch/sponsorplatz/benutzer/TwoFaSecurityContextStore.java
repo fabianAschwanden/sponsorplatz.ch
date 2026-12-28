@@ -7,6 +7,7 @@ import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Component;
 
 /**
@@ -36,9 +37,16 @@ public class TwoFaSecurityContextStore extends HttpSessionSecurityContextReposit
     }
 
     private boolean istZweiterFaktorErforderlich(Authentication authentication) {
-        return authentication != null
-                && authentication.isAuthenticated()
-                && !(authentication instanceof AnonymousAuthenticationToken)
-                && twoFaService.istZweiterFaktorAktiv(authentication.getName());
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken) {
+            return false;
+        }
+        if (authentication.getPrincipal() instanceof OidcUser) {
+            return twoFaService.findStatusWennVorhanden(authentication.getName())
+                    .map(TwoFaService.TwoFaStatus::aktiv)
+                    .orElse(true);
+        }
+        return twoFaService.istZweiterFaktorAktiv(authentication.getName());
     }
 }

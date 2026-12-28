@@ -66,6 +66,7 @@ class TwoFaServiceTest {
         when(repository.findByEmail("mock-user")).thenReturn(Optional.empty());
 
         assertThat(service.istZweiterFaktorAktiv("mock-user")).isFalse();
+        assertThat(service.findStatusWennVorhanden("mock-user")).isEmpty();
     }
 
     @Test

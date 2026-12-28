@@ -123,6 +123,7 @@ POST /login (Username + Passwort)
 | **AUTH-2FA-11** | `TwoFaLoginIT` (Slice B) | 5 Fehlversuche → Session-Invalidate, Audit-Eintrag |
 | **AUTH-2FA-12** | `AdminBenutzerControllerTest` (Slice C) | PLATFORM_ADMIN-Reset löscht fremdes Secret + Codes, Audit-Eintrag |
 | **AUTH-2FA-13** | `AdminPflichtIT` (Slice C) | PLATFORM_ADMIN ohne 2FA → nach Login Redirect `/einstellungen/2fa/zwang`, keine andere Route erreichbar |
+| **AUTH-2FA-S-21** | `TwoFaAuthenticationTest`, `SecurityConfigProdTest` | OIDC ohne lokales Konto → keine vollständige Sitzung, Ablehnung über Login-Fehlerweg |
 
 ## Sicherheits-Annahmen + Trade-offs
 
@@ -134,7 +135,7 @@ POST /login (Username + Passwort)
 | Replay-Window | ±1 Step (30s zurück/vor) | Industry-Standard, Toleranz für Clock-Drift |
 | Failed-Login-Lockout | 5 Versuche pro 15 min pro Pre-Auth-Token | Schützt vor Brute-Force, kompatibel mit `LoginSperreFilter`-Pattern |
 | Secret-Verschlüsselung | nein, Klartext | DB-Vollkompromittierung wäre Game-Over für Passwörter sowieso; Vault später wenn relevant |
-| OIDC-Inter-Op | OIDC-Login skippt TOTP | IdP bringt 2. Faktor (Phase 13.3) |
+| OIDC-Inter-Op | Aktives Sponsorplatz-TOTP wird auch bei OIDC über den bestehenden Challenge-Ablauf geprüft | Kontozuordnung erfolgt über die gespeicherte Adresse; fehlendes Konto wird abgelehnt |
 | Admin-Recovery | `/admin/benutzer/{id}/2fa-reset` POST | Falls User Authenticator + alle Backup-Codes verloren — sonst Account dauerhaft locked |
 
 ## Status
