@@ -83,6 +83,7 @@ public class SponsorplatzOidcUserService extends OidcUserService {
         // Spring's OidcUserService verifiziert ID-Token (JWKS-Signatur, Issuer,
         // Audience, Expiry, Nonce) — ist der das durchläuft, ist der Token valid.
         OidcUser oidc = super.loadUser(userRequest);
+        pruefeEmailVerifizierung(oidc);
         IdentityProvider provider = resolveProvider(userRequest.getClientRegistration().getRegistrationId());
 
         AppUser user = identifizierenOderAnlegen(
@@ -131,6 +132,7 @@ public class SponsorplatzOidcUserService extends OidcUserService {
                 identitaetRepository.findByProviderAndSubject(provider, subject);
         if (bestehende.isPresent()) {
             FederierteIdentitaet identitaet = bestehende.get();
+            pruefeKontoAktiv(identitaet.getUser());
             identitaet.setLetzterLoginAm(Instant.now());
             if (normalisierteEmail != null) {
                 identitaet.setEmailAtProvider(email.trim());
@@ -150,6 +152,7 @@ public class SponsorplatzOidcUserService extends OidcUserService {
         Optional<AppUser> ueberEmail = appUserRepository.findByEmail(normalisierteEmail);
         if (ueberEmail.isPresent()) {
             AppUser user = ueberEmail.get();
+            pruefeKontoAktiv(user);
             verknuepfeIdentitaet(user, provider, subject, email);
             wendeGroupMappingAn(user, groups);
             return appUserRepository.save(user);
@@ -161,6 +164,27 @@ public class SponsorplatzOidcUserService extends OidcUserService {
         verknuepfeIdentitaet(gespeichert, provider, subject, email);
         wendeGroupMappingAn(gespeichert, groups);
         return appUserRepository.save(gespeichert);
+    }
+
+    private void pruefeEmailVerifizierung(OidcUser oidc) {
+        boolean idTokenUnbestaetigt = istExplizitFalsch(
+                oidc.getIdToken().getClaims().get("email_verified"));
+        boolean userInfoUnbestaetigt = oidc.getUserInfo() != null
+                && istExplizitFalsch(oidc.getUserInfo().getClaims().get("email_verified"));
+        if (idTokenUnbestaetigt || userInfoUnbestaetigt) {
+            throw new OAuth2AuthenticationException(new OAuth2Error("access_denied"));
+        }
+    }
+
+    private boolean istExplizitFalsch(Object wert) {
+        return Boolean.FALSE.equals(wert)
+                || wert instanceof String text && "false".equalsIgnoreCase(text.trim());
+    }
+
+    private void pruefeKontoAktiv(AppUser user) {
+        if (!user.isAktiv()) {
+            throw new OAuth2AuthenticationException(new OAuth2Error("access_denied"));
+        }
     }
 
     private AppUser jitProvisionieren(String email, String name) {

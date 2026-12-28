@@ -24,7 +24,7 @@ Single-Sign-On für Corporate-User (CSS-Sponsoring-Team, regionale CSS-Agenturen
 |---|---|
 | **UC-SSO-1** | Als CSS-Mitarbeiter logge ich mich mit meinem Entra-Account auf Sponsorplatz ein, ohne separates Passwort zu setzen |
 | **UC-SSO-2** | Als bestehender Form-Login-User mit derselben E-Mail wie mein Entra-Konto verknüpfe ich beim ersten SSO-Login automatisch beide Accounts |
-| **UC-SSO-3** | Als neuer User wird ein AppUser Just-in-Time aus dem ID-Token-Claim erstellt (mit `email_verifiziert=true`, da Entra die Adresse validiert hat) |
+| **UC-SSO-3** | Als neuer User wird ein AppUser Just-in-Time aus dem ID-Token-Claim erstellt, sofern keine Quelle die Adresse ausdrücklich als unbestätigt meldet; eine fehlende Angabe bleibt zulässig |
 | **UC-SSO-4** | Als Plattform-Admin sehe ich in der Benutzerverwaltung, ob ein User über Entra-SSO oder Form-Login authentifiziert ist |
 | **UC-SSO-5** | Als Tenant-Admin gebe ich SSO für eine spezifische Entra-Group frei (Conditional-Access-Policy) |
 | **UC-SSO-6** | Als Sicherheitsverantwortlicher kann ich Entra-Group-Membership auf Plattform-Rollen mappen (z. B. Group `sponsorplatz-admins` → `PLATFORM_ADMIN`) |
@@ -206,6 +206,7 @@ public enum IdentityProvider {
 ```java
 public OidcUser loadUser(OidcUserRequest request) {
     OidcUser oidc = super.loadUser(request);
+    pruefeEmailVerifizierung(oidc); // false aus ID-Token oder User-Info lehnt ab; fehlend bleibt zulässig
     String subject = oidc.getSubject();          // entspricht Entra "oid"-Claim
     String email   = normalisiereEmail(oidc.getEmail()); // trim + lowercase(Locale.ROOT)
     String name    = oidc.getFullName();
@@ -220,6 +221,7 @@ public OidcUser loadUser(OidcUserRequest request) {
 
     if (identitaet.isPresent()) {
         AppUser user = identitaet.get().getUser();
+        pruefeKontoAktiv(user);
         identitaet.get().setLetzterLoginAm(Instant.now());
         if (email != null) identitaet.get().setEmailAtProvider(oidc.getEmail().trim());
         return new SponsorplatzOidcUser(buildAuthorities(user), oidc, user.getEmail());
@@ -231,6 +233,7 @@ public OidcUser loadUser(OidcUserRequest request) {
     // 2. Email-Match auf bestehenden AppUser → Verknüpfung
     Optional<AppUser> bestehend = appUserRepository.findByEmail(email);
     if (bestehend.isPresent()) {
+        pruefeKontoAktiv(bestehend.get());
         verknuepfeIdentitaet(bestehend.get(), subject, email);
         return new SponsorplatzOidcUser(buildAuthorities(bestehend.get()), oidc, bestehend.get().getEmail());
     }
@@ -251,7 +254,7 @@ Wenn ein User zum ersten Mal via Entra-SSO einloggt und es noch keinen AppUser m
   - `anzeigename` aus `name`-Claim
   - `passwortHash = null` oder Marker `"OIDC-ONLY"` (Form-Login bleibt damit blockiert für diesen User)
   - `aktiv = true`
-  - `emailVerifiziert = true` (Entra hat die Adresse bereits validiert)
+  - `emailVerifiziert = true` (sofern ID-Token und User-Info die Adresse nicht ausdrücklich als unbestätigt melden; eine fehlende Angabe bleibt zulässig)
   - `platformRolle = null` (default — Group-Mapping setzt ggf. später)
 - Verknüpfter `FederierteIdentitaet`-Eintrag
 
@@ -260,6 +263,12 @@ Die gespeicherte `AppUser.email` bleibt massgeblich für die Anmeldung; `emailAt
 bekannte Wert des Anbieters. Fehlt die Adresse bei einer bekannten Verknüpfung und ist keine Domain-Liste
 konfiguriert, bleibt die Anmeldung möglich. Eine unbekannte Verknüpfung ohne nicht-leere Adresse wird über den
 bestehenden OAuth2-Fehlerweg zur Anmeldeseite abgelehnt; ein Konto wird dabei nicht angelegt.
+
+Meldet entweder das ID-Token oder die User-Info `email_verified=false` (als boolescher Wert oder Text), wird die
+Anmeldung vor jeder Kontozuordnung abgelehnt. Fehlt die Angabe in beiden Quellen, bleibt der bestehende Ablauf
+zulässig. Ein inaktives Konto wird bei einer bekannten Verknüpfung oder einem Adress-Treffer vor jeder Änderung
+an Konto, Verknüpfung oder Rollen-Zuordnung abgelehnt; beide Ablehnungen verwenden den bestehenden
+`access_denied`-Fehlerweg.
 
 ### 6.3 Account-Verknüpfung (UC-SSO-2)
 
@@ -340,6 +349,8 @@ Test-IDs werden in `TESTSTRATEGIE.md` ergänzt — siehe Abschnitt SSO unten. In
 | **AUTH-2FA-S-21** | `TwoFaAuthenticationTest`, `SecurityConfigProdTest` | OIDC ohne lokales Konto speichert keinen vollständigen SecurityContext und wird abgelehnt |
 | **SSO-34** | `DatenrechtePostgresIT` | Kontolöschung beendet OIDC-Sitzung auch bei abweichender Provider-Adresse |
 | **SSO-35** | `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Lokaler OIDC-Anbieter durchläuft Authorization-Callback, `loadUser`, zweiten Faktor, JIT-/E-Mail-Zuordnung und Abmeldung in `dev` und `prod` |
+| **SSO-36** | `SponsorplatzOidcUserServiceTest`, `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Ausdrückliches `email_verified=false` in ID-Token oder User-Info lehnt JIT, Adress-Treffer und bekannte Verknüpfung ohne Datenänderung ab; fehlende Angabe bleibt zulässig |
+| **SSO-37** | `SponsorplatzOidcUserServiceTest`, `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Inaktives Konto wird bei bekannter Verknüpfung oder Adress-Treffer ohne Daten- oder Rollenänderung abgelehnt; der zweite Faktor startet nicht und die Anmeldung funktioniert nach Entsperrung wieder |
 
 ## 10. Migration / Rollout
 

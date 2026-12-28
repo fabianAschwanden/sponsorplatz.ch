@@ -1098,6 +1098,8 @@ fehl bei neuen `serious`/`critical`-Befunden — bekannte Baseline-Findings in
 | **SSO-33** | `TwoFaAuthenticationTest` | OIDC ohne aktiven zweiten Faktor bleibt unverändert |
 | **SSO-34** | `DatenrechtePostgresIT` | Kontolöschung beendet die OIDC-Sitzung über den Principal-Namen |
 | **SSO-35** | `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Lokaler OIDC-Anbieter durchläuft Authorization-Callback, `loadUser`, zweiten Faktor, JIT-/E-Mail-Zuordnung und Abmeldung in `dev` und `prod` |
+| **SSO-36** | `SponsorplatzOidcUserServiceTest`, `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | `email_verified=false` in ID-Token oder User-Info lehnt JIT, Adress-Treffer und bekannte Verknüpfung ohne Datenänderung ab; fehlende Angabe bleibt zulässig |
+| **SSO-37** | `SponsorplatzOidcUserServiceTest`, `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Inaktives Konto wird bei bekannter Verknüpfung und Adress-Treffer abgelehnt; keine Daten- oder Rollenänderung, kein 2FA-Schritt, Anmeldung nach Entsperrung möglich |
 
 ### Persönliche Anfragen-Übersicht + Anfrage-Erstellung (MANF)
 

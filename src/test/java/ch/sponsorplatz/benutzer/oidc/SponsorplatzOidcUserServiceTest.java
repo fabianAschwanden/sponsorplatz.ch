@@ -31,6 +31,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -138,6 +139,73 @@ class SponsorplatzOidcUserServiceTest {
         assertThat(identitaet.getLetzterLoginAm()).isNotNull();
         // Email-Match-Pfad wird NICHT betreten
         verify(appUserRepository, never()).findByEmail(any());
+    }
+
+    @Test
+    @DisplayName("SSO-36: Explizit unbestätigte User-Info-Adresse wird vor jeder Zuordnung abgelehnt")
+    void loadUserLehntExplizitUnbestaetigteUserInfoAdresseAb() {
+        String subject = "subject-unbestaetigt";
+        String email = "neu@muster.example";
+        service.setOauth2UserService(request -> new org.springframework.security.oauth2.core.user.DefaultOAuth2User(
+                List.of(new SimpleGrantedAuthority("ROLE_USER")),
+                Map.of("sub", subject, "email", email, "email_verified", "false"),
+                "sub"));
+        assertThatThrownBy(() -> service.loadUser(oidcUserRequest(subject, email, Boolean.TRUE)))
+                .isInstanceOfSatisfying(OAuth2AuthenticationException.class, exception ->
+                        assertThat(exception.getError().getErrorCode()).isEqualTo("access_denied"));
+
+        verify(identitaetRepository, never()).findByProviderAndSubject(any(), any());
+        verify(identitaetRepository, never()).save(any());
+        verify(appUserRepository, never()).findByEmail(any());
+        verify(appUserRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("SSO-37: Gesperrte bekannte Verknüpfung verändert weder Anmeldung noch Kontodaten")
+    void gesperrtesKontoMitBekannterVerknuepfungWirdOhneSeiteneffektAbgelehnt() {
+        AppUser user = appUser("konto@muster.example", "Beispiel");
+        user.setAktiv(false);
+        user.setPlatformRolle(PlatformRolle.PLATFORM_SUPPORT);
+        FederierteIdentitaet identitaet = identitaet(user, "subject-gesperrt");
+        identitaet.setEmailAtProvider("alt@muster.example");
+        identitaet.setLetzterLoginAm(Instant.parse("2026-12-01T10:00:00Z"));
+        Instant letzterLoginVorher = identitaet.getLetzterLoginAm();
+        when(identitaetRepository.findByProviderAndSubject(IdentityProvider.ENTRA_ID, "subject-gesperrt"))
+                .thenReturn(Optional.of(identitaet));
+
+        assertThatThrownBy(() -> service.identifizierenOderAnlegen(
+                "subject-gesperrt", "neu@muster.example", "Beispiel",
+                List.of("sponsorplatz-admins"), IdentityProvider.ENTRA_ID))
+                .isInstanceOfSatisfying(OAuth2AuthenticationException.class, exception ->
+                        assertThat(exception.getError().getErrorCode()).isEqualTo("access_denied"));
+
+        assertThat(user.getPlatformRolle()).isEqualTo(PlatformRolle.PLATFORM_SUPPORT);
+        assertThat(identitaet.getEmailAtProvider()).isEqualTo("alt@muster.example");
+        assertThat(identitaet.getLetzterLoginAm()).isEqualTo(letzterLoginVorher);
+        verify(identitaetRepository, never()).save(any());
+        verify(appUserRepository, never()).save(any());
+        verify(appUserRepository, never()).findByEmail(any());
+    }
+
+    @Test
+    @DisplayName("SSO-37: Gesperrtes Konto beim Adressabgleich wird vor Verknüpfung abgelehnt")
+    void gesperrtesKontoBeimEmailMatchWirdNichtVerknuepft() {
+        AppUser user = appUser("konto@muster.example", "Beispiel");
+        user.setAktiv(false);
+        user.setPlatformRolle(PlatformRolle.PLATFORM_SUPPORT);
+        when(identitaetRepository.findByProviderAndSubject(IdentityProvider.ENTRA_ID, "subject-email-match"))
+                .thenReturn(Optional.empty());
+        when(appUserRepository.findByEmail("konto@muster.example")).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> service.identifizierenOderAnlegen(
+                "subject-email-match", "konto@muster.example", "Beispiel",
+                List.of("sponsorplatz-admins"), IdentityProvider.ENTRA_ID))
+                .isInstanceOfSatisfying(OAuth2AuthenticationException.class, exception ->
+                        assertThat(exception.getError().getErrorCode()).isEqualTo("access_denied"));
+
+        assertThat(user.getPlatformRolle()).isEqualTo(PlatformRolle.PLATFORM_SUPPORT);
+        verify(identitaetRepository, never()).save(any());
+        verify(appUserRepository, never()).save(any());
     }
 
     @Test
@@ -429,6 +497,10 @@ class SponsorplatzOidcUserServiceTest {
     }
 
     private OidcUserRequest oidcUserRequest(String subject, String email) {
+        return oidcUserRequest(subject, email, null);
+    }
+
+    private OidcUserRequest oidcUserRequest(String subject, String email, Object emailVerified) {
         Instant jetzt = Instant.now();
         ClientRegistration registration = ClientRegistration.withRegistrationId("entra")
                 .clientId("test-client")
@@ -442,11 +514,15 @@ class SponsorplatzOidcUserServiceTest {
                 .userNameAttributeName("sub")
                 .clientName("Test-Anbieter")
                 .build();
-        OidcIdToken idToken = new OidcIdToken("test-id-token", jetzt, jetzt.plusSeconds(300),
-                Map.of("iss", "http://localhost", "sub", subject,
-                        "aud", List.of("test-client"), "iat", jetzt.getEpochSecond(),
-                        "exp", jetzt.plusSeconds(300).getEpochSecond(),
-                        "email", email, "name", "Providername"));
+        Map<String, Object> claims = new HashMap<>(Map.of(
+                "iss", "http://localhost", "sub", subject,
+                "aud", List.of("test-client"), "iat", jetzt.getEpochSecond(),
+                "exp", jetzt.plusSeconds(300).getEpochSecond(),
+                "email", email, "name", "Providername"));
+        if (emailVerified != null) {
+            claims.put("email_verified", emailVerified);
+        }
+        OidcIdToken idToken = new OidcIdToken("test-id-token", jetzt, jetzt.plusSeconds(300), claims);
         OAuth2AccessToken accessToken = new OAuth2AccessToken(TokenType.BEARER, "test-access-token",
                 jetzt, jetzt.plusSeconds(300), Set.of("openid", "profile", "email"));
         return new OidcUserRequest(registration, accessToken, idToken);
