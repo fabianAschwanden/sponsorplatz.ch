@@ -61,6 +61,14 @@ class TwoFaServiceTest {
     }
 
     @Test
+    @DisplayName("Unbekannter Security-Benutzer hat keinen zweiten Faktor")
+    void zweiterFaktorInaktivFuerUnbekanntenBenutzer() {
+        when(repository.findByEmail("mock-user")).thenReturn(Optional.empty());
+
+        assertThat(service.istZweiterFaktorAktiv("mock-user")).isFalse();
+    }
+
+    @Test
     @DisplayName("AUTH-2FA-S-02: bereiteSetupVor liefert frisches Secret + QR + Manuell-Code")
     void bereiteSetupVor() {
         TwoFaService.TwoFaSetupContext ctx = service.bereiteSetupVor(EMAIL, null);

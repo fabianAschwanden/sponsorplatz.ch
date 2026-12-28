@@ -9,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.session.SessionRegistry;
 
 import java.io.IOException;
 
@@ -39,12 +40,15 @@ public class TwoFaAuthenticationSuccessHandler extends LoginSuccessHandler {
     public static final String SESSION_FAIL_COUNTER = "totp.failureCount";
 
     private final TwoFaService twoFaService;
+    private final SessionRegistry sessionRegistry;
 
     public TwoFaAuthenticationSuccessHandler(LoginBruteForceSchutz bruteForceSchutz,
                                              AppUserRepository appUserRepository,
-                                             TwoFaService twoFaService) {
+                                             TwoFaService twoFaService,
+                                             SessionRegistry sessionRegistry) {
         super(bruteForceSchutz, appUserRepository);
         this.twoFaService = twoFaService;
+        this.sessionRegistry = sessionRegistry;
     }
 
     @Override
@@ -58,6 +62,7 @@ public class TwoFaAuthenticationSuccessHandler extends LoginSuccessHandler {
         TwoFaService.TwoFaStatus status = twoFaService.findStatus(email);
         if (status.aktiv()) {
             HttpSession session = request.getSession(true);
+            sessionRegistry.removeSessionInformation(session.getId());
             session.setAttribute(SESSION_PENDING_AUTH, authentication);
             session.removeAttribute(SESSION_FAIL_COUNTER);
             SecurityContextHolder.clearContext();

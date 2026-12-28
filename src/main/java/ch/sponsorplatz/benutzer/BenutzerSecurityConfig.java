@@ -3,6 +3,7 @@ package ch.sponsorplatz.benutzer;
 import ch.sponsorplatz.shared.config.LoginBruteForceSchutz;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 
 /**
@@ -22,7 +23,10 @@ public class BenutzerSecurityConfig {
     @Bean
     public AuthenticationSuccessHandler loginSuccessHandler(LoginBruteForceSchutz bruteForceSchutz,
             AppUserRepository appUserRepository,
-            TwoFaService twoFaService) {
-        return new TwoFaAuthenticationSuccessHandler(bruteForceSchutz, appUserRepository, twoFaService);
+            TwoFaService twoFaService,
+            SessionRegistry sessionRegistry) {
+        return new TwoFaAuthenticationSuccessHandler(
+                bruteForceSchutz, appUserRepository, twoFaService, sessionRegistry);
     }
+
 }

@@ -18,9 +18,10 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
 import org.springframework.security.oauth2.client.oidc.web.logout.OidcClientInitiatedLogoutSuccessHandler;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
@@ -76,22 +77,17 @@ public class SecurityConfig {
         return new HttpSessionEventPublisher();
     }
 
-    // Hinweis: Der konkrete LoginSuccessHandler wohnt im benutzer/-Package
-    // (gehört dort hin — er liest AppUser-Spracheinstellung beim Login). Bean-
-    // Definition steht in BenutzerSecurityConfig; SecurityConfig kennt nur den
-    // Spring-Interface-Typ AuthenticationSuccessHandler (ARCH-07).
-    //
-    // Fallback greift in WebMvcTests, die nur SecurityConfig importieren —
-    // sie sehen BenutzerSecurityConfig nicht und brauchen einen Default-Handler,
-    // damit die FilterChain initialisierbar bleibt.
-    @Bean
-    @ConditionalOnMissingBean(AuthenticationSuccessHandler.class)
-    public AuthenticationSuccessHandler loginSuccessHandler() {
+    // Schlanke Tests, die nur SecurityConfig importieren, erhalten Standard-
+    // Implementierungen; die Anwendung verwendet die Beans aus benutzer/.
+    private AuthenticationSuccessHandler standardLoginSuccessHandler() {
         SavedRequestAwareAuthenticationSuccessHandler h = new SavedRequestAwareAuthenticationSuccessHandler();
         h.setDefaultTargetUrl("/dashboard");
         return h;
     }
 
+    private SecurityContextRepository standardSecurityContextRepository() {
+        return new HttpSessionSecurityContextRepository();
+    }
 
     @Bean
     public RateLimitFilter rateLimitFilter(
@@ -132,11 +128,16 @@ public class SecurityConfig {
             LoginFailureHandler loginFailureHandler,
             LoginCsrfFehlerHandler loginCsrfFehlerHandler,
             FunktionSchalter funktionSchalter,
-            AuthenticationSuccessHandler loginSuccessHandler,
+            ObjectProvider<AuthenticationSuccessHandler> loginSuccessHandlers,
             ApiKeyFilter apiKeyFilter,
             ObjectProvider<ClientRegistrationRepository> oauth2Clients,
             ObjectProvider<OAuth2UserService<OidcUserRequest, OidcUser>> oidcUserService,
-            SessionRegistry sessionRegistry) throws Exception {
+            SessionRegistry sessionRegistry,
+            ObjectProvider<SecurityContextRepository> securityContextRepositories) throws Exception {
+        AuthenticationSuccessHandler loginSuccessHandler =
+                loginSuccessHandlers.getIfAvailable(this::standardLoginSuccessHandler);
+        SecurityContextRepository securityContextRepository =
+                securityContextRepositories.getIfAvailable(this::standardSecurityContextRepository);
         http
                 .authorizeHttpRequests(auth -> {
                     auth
@@ -219,6 +220,7 @@ public class SecurityConfig {
                     logout.permitAll();
                 })
                 .sessionManagement(session -> session.maximumSessions(-1).sessionRegistry(sessionRegistry))
+                .securityContext(context -> context.securityContextRepository(securityContextRepository))
                 .csrf(csrf -> csrf
                         .ignoringRequestMatchers(
                                 "/h2-console/**", "/benachrichtigungen/**", "/payment/webhook/**", "/api/**", "/a/**"))
@@ -261,11 +263,16 @@ public class SecurityConfig {
             LoginFailureHandler loginFailureHandler,
             LoginCsrfFehlerHandler loginCsrfFehlerHandler,
             FunktionSchalter funktionSchalter,
-            AuthenticationSuccessHandler loginSuccessHandler,
+            ObjectProvider<AuthenticationSuccessHandler> loginSuccessHandlers,
             ApiKeyFilter apiKeyFilter,
             ObjectProvider<ClientRegistrationRepository> oauth2Clients,
             ObjectProvider<OAuth2UserService<OidcUserRequest, OidcUser>> oidcUserService,
-            SessionRegistry sessionRegistry) throws Exception {
+            SessionRegistry sessionRegistry,
+            ObjectProvider<SecurityContextRepository> securityContextRepositories) throws Exception {
+        AuthenticationSuccessHandler loginSuccessHandler =
+                loginSuccessHandlers.getIfAvailable(this::standardLoginSuccessHandler);
+        SecurityContextRepository securityContextRepository =
+                securityContextRepositories.getIfAvailable(this::standardSecurityContextRepository);
         http
                 .authorizeHttpRequests(auth -> {
                     auth
@@ -344,6 +351,7 @@ public class SecurityConfig {
                         .failureHandler(loginFailureHandler)
                         .permitAll())
                 .sessionManagement(session -> session.maximumSessions(-1).sessionRegistry(sessionRegistry))
+                .securityContext(context -> context.securityContextRepository(securityContextRepository))
                 .csrf(csrf -> csrf
                         .ignoringRequestMatchers("/benachrichtigungen/**", "/payment/webhook/**", "/api/**", "/a/**"))
                 .exceptionHandling(exceptions -> exceptions.defaultAccessDeniedHandlerFor(
