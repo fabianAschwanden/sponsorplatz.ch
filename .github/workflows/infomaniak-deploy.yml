@@ -178,6 +178,11 @@ jobs:
             exit 1
           fi
 
+      - name: Domain vor dem Deploy
+        # Zertifikate, DNS und Weiterleitungen der Domain; scheitert es, hat sich auf dem Server nichts geändert
+        if: env.HOST_APP != 'sponsorplatz.apps.urinet.ch'
+        run: SCHUTZ_WWW="https://www.$HOST_APP" .github/scripts/schutz_pruefen.sh vorab
+
       - name: Deployen
         id: deploy
         env:

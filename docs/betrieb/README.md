@@ -42,11 +42,16 @@ Gilt für die DNS-Umstellung (Spec 01: 3.3), noch nicht erprobt. Voraussetzung: 
 
 1. DNS umstellen und warten, bis A und AAAA beider Namen auf die VPS zeigen.
 2. «Infomaniak Deploy» auslösen. Erst damit holt der Reverse-Proxy die Zertifikate.
-3. Zertifikat von `sponsorplatz.ch` und `www.sponsorplatz.ch` im Browser prüfen. Vorher nicht weitermachen: Schritt 5 prüft über die Domain und rollt ohne Zertifikat zurück.
+3. Im Browser prüfen: `sponsorplatz.ch` und `www.sponsorplatz.ch` haben ein gültiges Zertifikat, und die Domain verlangt den Vorschau-Zugang. Bis Schritt 5 prüft das kein Workflow.
 4. Repo-Variable setzen: `gh variable set HOST_APP --body sponsorplatz.ch`.
-5. Nochmals «Infomaniak Deploy» auslösen. Links in E-Mails und in der Sitemap nennen jetzt die Domain. Geprüft werden nach Deploy und Rollback die Domain, die Weiterleitungen von `www` und `/sca` und weiterhin die Vorschau-Adresse.
+5. Nochmals «Infomaniak Deploy» auslösen. Links in E-Mails und in der Sitemap nennen jetzt die Domain. Geprüft werden nach Deploy und Rollback die Domain, die Weiterleitungen von `www` und `/sca` und weiterhin die Vorschau-Adresse. Stimmt etwas mit der Domain nicht, bricht der Schritt «Domain vor dem Deploy» ab, bevor sich auf dem Server etwas ändert.
+6. Die externe Überwachung von `/livez` um `https://sponsorplatz.ch/livez` ergänzen.
 
-Zurück geht es mit `gh variable delete HOST_APP` und einem Deploy. Der Vorschau-Schutz bleibt von all dem unberührt, er hängt allein an `SITE_MODE`.
+Zurück geht es mit `gh variable delete HOST_APP` und einem Deploy; danach die Domain wieder von Hand prüfen. Der Vorschau-Schutz bleibt von all dem unberührt, er hängt allein an `SITE_MODE`.
+
+Muss trotz eines Fehlers an der Domain dringend eine Korrektur live, die Variable löschen und deployen.
+
+Schritt 2 und 5 deployen meist denselben Commit. «Infomaniak Rollback» setzt dann zwar zurück, endet aber rot mit «derselbe Stand wie vorher», und Links zeigen wieder auf die Vorschau. In diesem Fall nicht zurückrollen, sondern den Rückweg oben nehmen.
 
 ## Rollback
 
@@ -81,6 +86,7 @@ Der Workflow prüft die Form jedes Werts, bevor er etwas an den Server schickt (
 | --- | --- | --- |
 | Variable | `INFOMANIAK_HOST`, `INFOMANIAK_KNOWN_HOSTS` | Server und sein Host-Schlüssel; ohne `INFOMANIAK_HOST` läuft der Workflow nicht |
 | Variable | `SITE_MODE` | `vorschau` (Standard) oder `oeffentlich` |
+| Variable | `HOST_APP` | Hauptadresse: ohne Variable `sponsorplatz.apps.urinet.ch`, sonst nur `sponsorplatz.ch`; siehe «Auf die Domain umschalten» |
 | Variable | `SPONSORPLATZ_PROFILE` | `prod` (Standard) oder `prod,demo` |
 | Variable | `PREVIEW_USER` | Benutzer der Vorschau |
 | Variable | `SPONSORPLATZ_ADMIN_EMAIL` | optional: erster Verwaltungszugang |

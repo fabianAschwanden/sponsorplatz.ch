@@ -3,11 +3,18 @@
 # Wiederholt wird nur, wenn keine Antwort kommt (Zeitüberschreitung, Verbindungsfehler) oder der
 # Reverse-Proxy 502/503/504 meldet: Ein Aussetzer der Verbindung soll keinen Rollback auslösen.
 # Eine falsche Antwort (z.B. 200 statt 401) scheitert sofort, damit eine offene Vorschau nicht länger offen bleibt.
-# Umgebung: HOST_APP, SITE_MODE (Standard vorschau), PREVIEW_USER, PREVIEW_PASSWORD; SCHUTZ_WWW für «weiterleitungen».
-# Aufruf: schutz_pruefen.sh deploy|rollback|weiterleitungen
+# Umgebung: HOST_APP, SITE_MODE (Standard vorschau), PREVIEW_USER, PREVIEW_PASSWORD; SCHUTZ_WWW für «vorab» und «weiterleitungen».
+# «vorab» läuft vor dem Deploy: Sind Zertifikate, DNS oder HOST_APP falsch, ändert sich auf dem Server nichts.
+# Aufruf: schutz_pruefen.sh deploy|rollback|vorab|weiterleitungen
 set -u
 umfang="${1:-}"
-case "$umfang" in deploy|rollback|weiterleitungen) ;; *) echo "Aufruf: schutz_pruefen.sh deploy|rollback|weiterleitungen" >&2; exit 2 ;; esac
+case "$umfang" in deploy|rollback|vorab|weiterleitungen) ;; *) echo "Aufruf: schutz_pruefen.sh deploy|rollback|vorab|weiterleitungen" >&2; exit 2 ;; esac
+# Nur eigene Adressen: Der Vorschau-Zugang geht nie an einen anderen Server
+if [ -z "${SCHUTZ_BASIS:-}" ]; then
+  case "${HOST_APP:-}" in sponsorplatz.apps.urinet.ch|sponsorplatz.ch) ;; *)
+    echo "::error::HOST_APP «${HOST_APP:-}» ist keine Adresse der Plattform"; exit 1 ;;
+  esac
+fi
 basis="${SCHUTZ_BASIS:-https://${HOST_APP:?HOST_APP fehlt}}"
 versuche="${SCHUTZ_VERSUCHE:-3}"
 pause="${SCHUTZ_PAUSE:-10}"
@@ -40,9 +47,24 @@ erwarte() {
   else echo "::error::$name → $ist, erwartet $soll"; fehler=1; fi
 }
 
-if [ "$umfang" = weiterleitungen ]; then
-  erwarte 301 "www" "${SCHUTZ_WWW:?SCHUTZ_WWW fehlt}/"
-  erwarte 302 "/sca" "$basis/sca"
+# ziel <Bezeichnung> <Adresse>: Location der letzten Antwort. Der Code allein genügt nicht,
+# auch die Anwendung leitet unbekannte Pfade weiter (zur Anmeldung).
+ziel() {
+  local ort
+  ort=$(tr -d '\r' < "$kopf" | sed -n 's/^[Ll]ocation: *//p' | tail -n1)
+  if [ "$ort" = "$2" ]; then echo "ok: $1 führt nach $2"
+  else echo "::error::$1 führt nach «${ort}», erwartet $2"; fehler=1; fi
+}
+
+echo "Geprüft wird $basis"
+if [ "$umfang" = vorab ] || [ "$umfang" = weiterleitungen ]; then
+  if [ "$umfang" = vorab ]; then
+    erwarte 200 "/livez" "$basis/livez"
+    if grep -qi '^x-app-version:' "$kopf"; then echo "ok: Antwort kommt von der Plattform"
+    else echo "::error::X-App-Version fehlt, die Adresse zeigt nicht auf die Plattform"; fehler=1; fi
+  fi
+  erwarte 301 "www" "${SCHUTZ_WWW:?SCHUTZ_WWW fehlt}/"; ziel "www" "https://sponsorplatz.ch/"
+  erwarte 302 "/sca" "$basis/sca"; ziel "/sca" "https://sca.urinet.ch/"
 elif [ "${SITE_MODE:-vorschau}" = vorschau ]; then
   # Zugang über eine Datei, nie in der Befehlszeile
   printf 'user = "%s:%s"\n' "${PREVIEW_USER:-}" "${PREVIEW_PASSWORD:-}" > "$zugang"
