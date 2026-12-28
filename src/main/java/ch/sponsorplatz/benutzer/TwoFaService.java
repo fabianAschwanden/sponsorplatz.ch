@@ -50,6 +50,12 @@ public class TwoFaService {
         return new TwoFaStatus(true, user.getTotpAktiviertAm(), verbleibend);
     }
 
+    public boolean istZweiterFaktorAktiv(String email) {
+        return repository.findByEmail(email)
+                .map(AppUser::hatTotpAktiv)
+                .orElse(false);
+    }
+
     /**
      * Liefert einen Setup-Kontext für den noch nicht bestätigten Setup-Flow.
      * Wird ein bestehendes {@code pendingSecret} übergeben (aus der HTTP-

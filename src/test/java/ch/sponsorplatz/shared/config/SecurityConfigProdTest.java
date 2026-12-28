@@ -91,6 +91,7 @@ class SecurityConfigProdTest {
     void setzeStandardantworten() {
         when(twoFaService.findStatus(org.mockito.ArgumentMatchers.anyString()))
                 .thenReturn(new TwoFaService.TwoFaStatus(false, null, 0));
+        when(twoFaService.istZweiterFaktorAktiv(org.mockito.ArgumentMatchers.anyString())).thenReturn(false);
         when(appUserRepository.findByEmail(org.mockito.ArgumentMatchers.anyString()))
                 .thenReturn(Optional.empty());
     }
@@ -177,6 +178,7 @@ class SecurityConfigProdTest {
                 .authorities("ROLE_PLATFORM_ADMIN")
                 .build());
         when(twoFaService.findStatus(email)).thenReturn(new TwoFaService.TwoFaStatus(true, null, 0));
+        when(twoFaService.istZweiterFaktorAktiv(email)).thenReturn(true);
         MockHttpSession session = new MockHttpSession();
 
         mockMvc.perform(post("/login")

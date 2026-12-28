@@ -39,6 +39,6 @@ public class TwoFaSecurityContextStore extends HttpSessionSecurityContextReposit
         return authentication != null
                 && authentication.isAuthenticated()
                 && !(authentication instanceof AnonymousAuthenticationToken)
-                && twoFaService.findStatus(authentication.getName()).aktiv();
+                && twoFaService.istZweiterFaktorAktiv(authentication.getName());
     }
 }
