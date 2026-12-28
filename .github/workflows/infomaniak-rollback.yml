@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      # nur für das Prüfskript der anderen Apps
+      # nur für die Prüfskripte
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -123,19 +123,7 @@ jobs:
           SITE_MODE: ${{ vars.SITE_MODE }}
           PREVIEW_USER: ${{ vars.PREVIEW_USER }}
           PREVIEW_PASSWORD: ${{ secrets.PREVIEW_PASSWORD }}
-        run: |
-          fehler=0
-          code() { curl -s -o /dev/null --max-time 15 -w '%{http_code}' "$@"; }
-          erwarte() { ist=$(code "${@:3}"); if [ "$ist" = "$1" ]; then echo "ok: $2 → $ist"; else echo "::error::$2 → $ist, erwartet $1"; fehler=1; fi; }
-          if [ "${SITE_MODE:-vorschau}" = vorschau ]; then
-            zugang=$(mktemp); printf 'user = "%s:%s"\n' "$PREVIEW_USER" "$PREVIEW_PASSWORD" > "$zugang"
-            erwarte 401 "/ ohne Zugang" "https://$HOST_APP/"
-            erwarte 200 "/ mit Zugang" -K "$zugang" "https://$HOST_APP/"
-            rm -f "$zugang"
-          else
-            erwarte 200 "/" "https://$HOST_APP/"
-          fi
-          exit "$fehler"
+        run: .github/scripts/schutz_pruefen.sh rollback
 
       - name: Andere Apps der VPS nach dem Rollback
         env:

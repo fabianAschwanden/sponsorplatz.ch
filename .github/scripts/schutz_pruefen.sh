@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Prüft von aussen, ob der Schutz der App nach Deploy oder Rollback greift.
+# Wiederholt wird nur, wenn keine Antwort kommt (Zeitüberschreitung, Verbindungsfehler) oder der
+# Reverse-Proxy 502/503/504 meldet: Ein Aussetzer der Verbindung soll keinen Rollback auslösen.
+# Eine falsche Antwort (z.B. 200 statt 401) scheitert sofort, damit eine offene Vorschau nicht länger offen bleibt.
+# Umgebung: HOST_APP, SITE_MODE (Standard vorschau), PREVIEW_USER, PREVIEW_PASSWORD.
+# Aufruf: schutz_pruefen.sh deploy|rollback
+set -u
+umfang="${1:-}"
+case "$umfang" in deploy|rollback) ;; *) echo "Aufruf: schutz_pruefen.sh deploy|rollback" >&2; exit 2 ;; esac
+basis="${SCHUTZ_BASIS:-https://${HOST_APP:?HOST_APP fehlt}}"
+versuche="${SCHUTZ_VERSUCHE:-3}"
+pause="${SCHUTZ_PAUSE:-10}"
+fehler=0
+
+umask 077
+arbeit=$(mktemp -d); trap 'rm -rf "$arbeit"' EXIT
+kopf="$arbeit/kopf"; zugang="$arbeit/zugang"
+
+# hole <Bezeichnung> <curl-Argumente…>: setzt $ist; Kopfzeilen der Antwort liegen in $kopf
+hole() {
+  local name="$1" v; shift
+  for v in $(seq 1 "$versuche"); do
+    : > "$kopf"
+    ist=$(curl -s -o /dev/null -D "$kopf" --max-time "${SCHUTZ_ZEITLIMIT:-15}" -w '%{http_code}' "$@") || ist=000
+    case "$ist" in 000|502|503|504) ;; *) return 0 ;; esac
+    echo "$name: Versuch $v von $versuche ohne Antwort der App (HTTP $ist)"
+    if [ "$v" -lt "$versuche" ]; then sleep "$pause"; fi
+  done
+  # Weitere Prüfungen würden den Rollback nur verzögern
+  echo "::error::$name → nach $versuche Versuchen keine Antwort der App (HTTP $ist)"
+  exit 1
+}
+
+# erwarte <Code> <Bezeichnung> <curl-Argumente…>
+erwarte() {
+  local soll="$1" name="$2"; shift 2
+  hole "$name" "$@"
+  if [ "$ist" = "$soll" ]; then echo "ok: $name → $ist"
+  else echo "::error::$name → $ist, erwartet $soll"; fehler=1; fi
+}
+
+if [ "${SITE_MODE:-vorschau}" = vorschau ]; then
+  # Zugang über eine Datei, nie in der Befehlszeile
+  printf 'user = "%s:%s"\n' "${PREVIEW_USER:-}" "${PREVIEW_PASSWORD:-}" > "$zugang"
+  erwarte 401 "/ ohne Zugang" "$basis/"
+  if [ "$umfang" = deploy ]; then erwarte 401 "/login ohne Zugang" "$basis/login"; fi
+  erwarte 200 "/ mit Zugang" -K "$zugang" "$basis/"
+  if [ "$umfang" = deploy ]; then
+    # Kopfzeilen der letzten Antwort («/ mit Zugang»)
+    if grep -qi '^x-robots-tag:.*noindex' "$kopf"; then echo "ok: noindex gesetzt"
+    else echo "::error::X-Robots-Tag: noindex fehlt in der Vorschau"; fehler=1; fi
+    # Actuator liegt nicht auf dem Anwendungs-Port: ohne Anmeldung an der Anwendung folgt die Weiterleitung zum Login
+    erwarte 302 "Actuator mit Zugang" -K "$zugang" "$basis/actuator/prometheus"
+  fi
+else
+  erwarte 200 "/" "$basis/"
+  if [ "$umfang" = deploy ]; then erwarte 302 "Actuator" "$basis/actuator/prometheus"; fi
+fi
+exit "$fehler"
