@@ -1,7 +1,9 @@
 package ch.sponsorplatz.benutzer;
 
 import ch.sponsorplatz.shared.config.SecurityConfig;
+import ch.sponsorplatz.shared.config.LoginBruteForceSchutz;
 import ch.sponsorplatz.shared.exception.GlobalExceptionHandler;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +21,7 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -44,7 +47,15 @@ class TwoFaLoginControllerTest {
 
     @MockitoBean private TwoFaService twoFaService;
     @MockitoBean private TwoFaLoginSession loginSession;
+    @MockitoBean private LoginBruteForceSchutz bruteForceSchutz;
     @MockitoBean private SponsorplatzUserDetailsService userDetailsService;
+
+    @BeforeEach
+    void setUp() {
+        when(twoFaService.kontoIstAktiv(EMAIL)).thenReturn(true);
+        when(bruteForceSchutz.istZweiterFaktorGesperrt(EMAIL)).thenReturn(0L);
+        when(bruteForceSchutz.verbleibendeZweiterFaktorVersuche(EMAIL)).thenReturn(5);
+    }
 
     private static Authentication pendingAuth() {
         return new UsernamePasswordAuthenticationToken(
@@ -84,6 +95,7 @@ class TwoFaLoginControllerTest {
                 .andExpect(redirectedUrl("/dashboard"));
 
         verify(loginSession).installAuthentication(eq(auth), any(), any());
+        verify(bruteForceSchutz).erfolgreichenZweitenFaktorRegistrieren(EMAIL);
     }
 
     @Test
@@ -99,8 +111,7 @@ class TwoFaLoginControllerTest {
                 .andExpect(redirectedUrl("/login/2fa?error"));
 
         // Counter wurde gesetzt
-        Object counter = session.getAttribute(TwoFaAuthenticationSuccessHandler.SESSION_FAIL_COUNTER);
-        org.assertj.core.api.Assertions.assertThat(counter).isEqualTo(1);
+        verify(bruteForceSchutz).fehlversuchZweiterFaktorRegistrieren(EMAIL);
     }
 
     @Test
@@ -108,7 +119,9 @@ class TwoFaLoginControllerTest {
     void postFuenfterFehlversuchLockout() throws Exception {
         MockHttpSession session = new MockHttpSession();
         session.setAttribute(TwoFaAuthenticationSuccessHandler.SESSION_PENDING_AUTH, pendingAuth());
-        session.setAttribute(TwoFaAuthenticationSuccessHandler.SESSION_FAIL_COUNTER, 4);
+        when(bruteForceSchutz.istZweiterFaktorGesperrt(EMAIL)).thenReturn(0L, 10L);
+        when(bruteForceSchutz.verbleibendeZweiterFaktorVersuche(EMAIL)).thenReturn(1);
+        when(bruteForceSchutz.fehlversuchZweiterFaktorRegistrieren(EMAIL)).thenReturn(5);
         when(twoFaService.verifyForLogin(eq(EMAIL), eq("000000"), eq(5)))
                 .thenReturn(TwoFaService.LoginVerifyResult.MISS);
 
@@ -118,6 +131,36 @@ class TwoFaLoginControllerTest {
 
         verify(twoFaService).protokolliereLockout(EMAIL);
         // Session sollte invalidated sein — neue MockHttpSession-Inspection
+        org.assertj.core.api.Assertions.assertThat(session.isInvalid()).isTrue();
+    }
+
+    @Test
+    @DisplayName("Gesperrter Zweitfaktor lehnt auch einen richtigen Code ab")
+    void postGesperrterZweiterFaktorLehntCodeAb() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(TwoFaAuthenticationSuccessHandler.SESSION_PENDING_AUTH, pendingAuth());
+        when(bruteForceSchutz.istZweiterFaktorGesperrt(EMAIL)).thenReturn(60L);
+
+        mockMvc.perform(post("/login/2fa").param("code", "123456").session(session).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?error=2fa_locked"));
+
+        verify(twoFaService, org.mockito.Mockito.never()).verifyForLogin(eq(EMAIL), any(), anyInt());
+        org.assertj.core.api.Assertions.assertThat(session.isInvalid()).isTrue();
+    }
+
+    @Test
+    @DisplayName("Kontosperre verwirft angefangene Anmeldung vor dem zweiten Faktor")
+    void postGesperrtesKontoVerwirftAngefangeneAnmeldung() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(TwoFaAuthenticationSuccessHandler.SESSION_PENDING_AUTH, pendingAuth());
+        when(twoFaService.kontoIstAktiv(EMAIL)).thenReturn(false);
+
+        mockMvc.perform(post("/login/2fa").param("code", "123456").session(session).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?error"));
+
+        verify(twoFaService, org.mockito.Mockito.never()).verifyForLogin(eq(EMAIL), any(), anyInt());
         org.assertj.core.api.Assertions.assertThat(session.isInvalid()).isTrue();
     }
 }

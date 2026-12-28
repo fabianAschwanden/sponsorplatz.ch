@@ -1,6 +1,7 @@
 package ch.sponsorplatz.benutzer;
 
 import ch.sponsorplatz.benutzer.oidc.SponsorplatzOidcUser;
+import ch.sponsorplatz.shared.config.LoginBruteForceSchutz;
 import jakarta.servlet.http.HttpSession;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -19,6 +20,7 @@ import org.springframework.security.core.session.SessionInformation;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.FilterChainProxy;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
@@ -32,6 +34,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -60,6 +63,9 @@ class TwoFaAuthenticationTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private AppUserRepository benutzer;
+    @Autowired private AppUserService appUserService;
+    @Autowired private LoginBruteForceSchutz bruteForceSchutz;
+    @Autowired private FilterChainProxy filterChainProxy;
     @Autowired private PasswordEncoder passwortEncoder;
     @Autowired private TotpService totpService;
     @Autowired private SessionRegistry sessionRegistry;
@@ -68,22 +74,21 @@ class TwoFaAuthenticationTest {
 
     private AppUser testKonto;
     private MockHttpSession sitzung;
+    private final List<AppUser> weitereKonten = new ArrayList<>();
+    private final List<MockHttpSession> weitereSitzungen = new ArrayList<>();
 
     @AfterEach
     void aufraeumen() {
         if (sitzung != null && !sitzung.isInvalid()) {
             sitzung.invalidate();
         }
+        weitereSitzungen.stream().filter(session -> !session.isInvalid()).forEach(MockHttpSession::invalidate);
         if (testKonto != null) {
-            sessionRegistry.getAllPrincipals().stream()
-                    .filter(principal -> principal instanceof UserDetails details
-                                    && details.getUsername().equals(testKonto.getEmail())
-                            || principal instanceof OidcUser oidcUser
-                                    && oidcUser.getName().equals(testKonto.getEmail()))
-                    .forEach(principal -> sessionRegistry.getAllSessions(principal, false)
-                            .forEach(info -> sessionRegistry.removeSessionInformation(info.getSessionId())));
-            benutzer.delete(testKonto);
+            bereinigeKonto(testKonto);
         }
+        weitereKonten.forEach(this::bereinigeKonto);
+        weitereKonten.clear();
+        weitereSitzungen.clear();
     }
 
     @Test
@@ -189,6 +194,124 @@ class TwoFaAuthenticationTest {
                 assertThat(sitzung.isInvalid()).isTrue();
             }
         }
+    }
+
+    @Test
+    @DisplayName("AUTH-2FA-S-22: Falsche Codes sperren kontoübergreifend und ein richtiger Code hebt die Sperre nicht auf")
+    void falscheCodesAusMehrerenSitzungenSperrenAuchBeiRichtigemCode() throws Exception {
+        testKonto = neuesKonto(true);
+        String falscherPruefcode = falscherCode();
+
+        for (int versuch = 1; versuch <= 5; versuch++) {
+            MockHttpSession anmeldeSitzung = neueAnmeldeSitzung();
+            starteZweiFaktorAnmeldung(anmeldeSitzung);
+            MvcResult antwort = mockMvc.perform(post("/login/2fa")
+                            .session(anmeldeSitzung)
+                            .param("code", falscherPruefcode)
+                            .with(csrf()))
+                    .andExpect(status().is3xxRedirection())
+                    .andReturn();
+            if (versuch < 5) {
+                assertThat(antwort.getResponse().getRedirectedUrl()).isEqualTo("/login/2fa?error");
+            } else {
+                assertThat(antwort.getResponse().getRedirectedUrl())
+                        .isEqualTo("/login?error=2fa_locked");
+            }
+        }
+
+        MockHttpSession gesperrteSitzung = neueAnmeldeSitzung();
+        starteZweiFaktorAnmeldung(gesperrteSitzung);
+        String richtigerCode = totpService.generateCodeFor(
+                testKonto.getTotpSecret(), Instant.now().getEpochSecond());
+        mockMvc.perform(post("/login/2fa").session(gesperrteSitzung)
+                        .param("code", richtigerCode).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?error=2fa_locked"));
+        assertThat(gesperrteSitzung.isInvalid()).isTrue();
+        assertThat(bruteForceSchutz.istZweiterFaktorGesperrt(testKonto.getEmail())).isGreaterThan(0);
+    }
+
+    @Test
+    @DisplayName("AUTH-2FA-S-24: Fehlversuche mit Backup-Code zählen und erfolgreicher Backup-Code setzt zurück")
+    void backupCodeFehlversuchZaehltUndTrefferSetztZurueck() throws Exception {
+        TotpService.BackupCodeBatch backupCodes = totpService.generateBackupCodes();
+        testKonto = neuesKonto(true, backupCodes);
+        MockHttpSession falscheSitzung = neueAnmeldeSitzung();
+        starteZweiFaktorAnmeldung(falscheSitzung);
+        mockMvc.perform(post("/login/2fa").session(falscheSitzung)
+                        .param("code", "ungueltiger-backup-code").with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login/2fa?error"));
+        assertThat(bruteForceSchutz.verbleibendeZweiterFaktorVersuche(testKonto.getEmail())).isEqualTo(4);
+
+        MockHttpSession richtigeSitzung = neueAnmeldeSitzung();
+        starteZweiFaktorAnmeldung(richtigeSitzung);
+        mockMvc.perform(post("/login/2fa").session(richtigeSitzung)
+                        .param("code", backupCodes.codes().getFirst()).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/dashboard"));
+        assertThat(bruteForceSchutz.verbleibendeZweiterFaktorVersuche(testKonto.getEmail())).isEqualTo(5);
+        assertThat(TotpService.parseHashedCodes(benutzer.findById(testKonto.getId())
+                .orElseThrow().getTotpBackupCodesHashed())).hasSize(9);
+    }
+
+    @Test
+    @DisplayName("AUTH-2FA-S-23: Kontosperre beendet angemeldete und angefangene Sitzungen")
+    void sperrenBeendetOffeneUndAngefangeneSitzungen() throws Exception {
+        assertThat(filterChainProxy.getFilters("/dashboard"))
+                .anyMatch(org.springframework.security.web.session.ConcurrentSessionFilter.class::isInstance);
+        testKonto = neuesKonto(true);
+        sitzung = starteZweiFaktorAnmeldung();
+        String richtigerCode = totpService.generateCodeFor(
+                testKonto.getTotpSecret(), Instant.now().getEpochSecond());
+        mockMvc.perform(post("/login/2fa").session(sitzung)
+                        .param("code", richtigerCode).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/dashboard"));
+        String angemeldeteSitzungsId = sitzung.getId();
+
+        MockHttpSession wartendeGetSitzung = neueAnmeldeSitzung();
+        starteZweiFaktorAnmeldung(wartendeGetSitzung);
+        MockHttpSession wartendePostSitzung = neueAnmeldeSitzung();
+        starteZweiFaktorAnmeldung(wartendePostSitzung);
+
+        AppUser anderesKonto = neuesKonto(false);
+        weitereKonten.add(anderesKonto);
+        MockHttpSession andereSitzung = neueAnmeldeSitzung();
+        mockMvc.perform(post("/login").session(andereSitzung)
+                        .param("username", anderesKonto.getEmail())
+                        .param("password", PASSWORT).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/dashboard"));
+        String andereSitzungsId = andereSitzung.getId();
+
+        appUserService.setzeAktiv(testKonto.getId(), false);
+
+        assertThat(sessionRegistry.getSessionInformation(angemeldeteSitzungsId).isExpired()).isTrue();
+        assertThat(sessionRegistry.getSessionInformation(andereSitzungsId).isExpired()).isFalse();
+        mockMvc.perform(get("/dashboard").session(sitzung));
+        assertThat(sitzung.isInvalid()).isTrue();
+        mockMvc.perform(get("/login/2fa").session(wartendeGetSitzung))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?error"));
+        mockMvc.perform(post("/login/2fa").session(wartendePostSitzung)
+                        .param("code", richtigerCode).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?error"));
+        assertThat(wartendeGetSitzung.isInvalid()).isTrue();
+        assertThat(wartendePostSitzung.isInvalid()).isTrue();
+        mockMvc.perform(get("/dashboard").session(andereSitzung))
+                .andExpect(status().isOk());
+
+        appUserService.setzeAktiv(testKonto.getId(), true);
+        MockHttpSession entsperrteAnmeldung = neueAnmeldeSitzung();
+        starteZweiFaktorAnmeldung(entsperrteAnmeldung);
+        String codeNachEntsperrung = totpService.generateCodeFor(
+                testKonto.getTotpSecret(), Instant.now().getEpochSecond());
+        mockMvc.perform(post("/login/2fa").session(entsperrteAnmeldung)
+                        .param("code", codeNachEntsperrung).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/dashboard"));
     }
 
     @Test
@@ -353,14 +476,24 @@ class TwoFaAuthenticationTest {
 
     private MockHttpSession starteZweiFaktorAnmeldung() throws Exception {
         sitzung = new MockHttpSession();
+        starteZweiFaktorAnmeldung(sitzung);
+        return sitzung;
+    }
+
+    private void starteZweiFaktorAnmeldung(MockHttpSession anmeldeSitzung) throws Exception {
         mockMvc.perform(post("/login")
-                        .session(sitzung)
+                        .session(anmeldeSitzung)
                         .param("username", testKonto.getEmail())
                         .param("password", PASSWORT)
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/login/2fa"));
-        return sitzung;
+    }
+
+    private MockHttpSession neueAnmeldeSitzung() {
+        MockHttpSession neueSitzung = new MockHttpSession();
+        weitereSitzungen.add(neueSitzung);
+        return neueSitzung;
     }
 
     private AppUser neuesKonto(boolean mitZweiFaktor) {
@@ -396,5 +529,16 @@ class TwoFaAuthenticationTest {
             }
         }
         throw new AssertionError("Es konnte kein ungültiger Prüfcode ermittelt werden.");
+    }
+
+    private void bereinigeKonto(AppUser konto) {
+        sessionRegistry.getAllPrincipals().stream()
+                .filter(principal -> principal instanceof UserDetails details
+                                && details.getUsername().equals(konto.getEmail())
+                        || principal instanceof OidcUser oidcUser
+                                && oidcUser.getName().equals(konto.getEmail()))
+                .forEach(principal -> sessionRegistry.getAllSessions(principal, true)
+                        .forEach(info -> sessionRegistry.removeSessionInformation(info.getSessionId())));
+        benutzer.delete(konto);
     }
 }

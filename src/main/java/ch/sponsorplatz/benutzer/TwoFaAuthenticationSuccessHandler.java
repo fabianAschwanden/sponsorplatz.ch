@@ -1,6 +1,7 @@
 package ch.sponsorplatz.benutzer;
 
 import ch.sponsorplatz.shared.config.LoginBruteForceSchutz;
+import ch.sponsorplatz.shared.config.LoginZwischenstand;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -38,8 +39,9 @@ public class TwoFaAuthenticationSuccessHandler extends LoginSuccessHandler {
 
     private static final Logger log = LoggerFactory.getLogger(TwoFaAuthenticationSuccessHandler.class);
 
-    public static final String SESSION_PENDING_AUTH = "totp.pendingAuth";
-    public static final String SESSION_FAIL_COUNTER = "totp.failureCount";
+    public static final String SESSION_PENDING_AUTH =
+            LoginZwischenstand.ZWEITER_FAKTOR_AUTHENTIFIZIERUNG;
+    public static final String SESSION_FAIL_COUNTER = LoginZwischenstand.ZWEITER_FAKTOR_FEHLVERSUCHE;
 
     private final TwoFaService twoFaService;
     private final SessionRegistry sessionRegistry;

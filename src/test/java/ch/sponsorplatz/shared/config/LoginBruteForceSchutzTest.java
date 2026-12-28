@@ -5,7 +5,17 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -109,6 +119,104 @@ class LoginBruteForceSchutzTest {
         // bei +30min: aktiv@ Sperre abgelaufen → weg, idle@ über idle-Grenze → weg
         assertThat(schutz.bereinigen(in30min)).isEqualTo(2);
         assertThat(schutz.istGesperrt("aktiv@sp.ch")).isEqualTo(0);
+    }
+
+    @Test
+    @DisplayName("BF-09: Zweitfaktor-Sperre ist vom Passwortzähler getrennt und läuft nach 15 Minuten ab")
+    void zweitfaktorZaehlerIstGetrenntUndLaeuftAb() {
+        Instant start = Instant.parse("2026-12-28T12:00:00Z");
+        BeweglicheUhr uhr = new BeweglicheUhr(start);
+        schutz = new LoginBruteForceSchutz(uhr);
+
+        schutz.fehlversuchZweiterFaktorRegistrieren("test@sp.ch");
+        schutz.erfolgreichenLoginRegistrieren("test@sp.ch");
+        assertThat(schutz.verbleibendeZweiterFaktorVersuche("test@sp.ch")).isEqualTo(4);
+
+        for (int i = 1; i < LoginBruteForceSchutz.MAX_VERSUCHE; i++) {
+            schutz.fehlversuchZweiterFaktorRegistrieren("test@sp.ch");
+        }
+        assertThat(schutz.istZweiterFaktorGesperrt("test@sp.ch")).isGreaterThan(0);
+
+        uhr.vorruecken(LoginBruteForceSchutz.SPERRZEIT);
+        assertThat(schutz.istZweiterFaktorGesperrt("test@sp.ch")).isZero();
+        assertThat(schutz.verbleibendeZweiterFaktorVersuche("test@sp.ch"))
+                .isEqualTo(LoginBruteForceSchutz.MAX_VERSUCHE);
+    }
+
+    @Test
+    @DisplayName("BF-10: Erfolgreicher zweiter Faktor löscht nur dessen Zähler")
+    void erfolgreicherZweiterFaktorLoeschtNurSeinenZaehler() {
+        schutz.fehlversuchRegistrieren("test@sp.ch");
+        schutz.fehlversuchZweiterFaktorRegistrieren("test@sp.ch");
+
+        schutz.erfolgreichenZweitenFaktorRegistrieren("test@sp.ch");
+
+        assertThat(schutz.verbleibendeVersuche("test@sp.ch"))
+                .isEqualTo(LoginBruteForceSchutz.MAX_VERSUCHE - 1);
+        assertThat(schutz.verbleibendeZweiterFaktorVersuche("test@sp.ch"))
+                .isEqualTo(LoginBruteForceSchutz.MAX_VERSUCHE);
+    }
+
+    @Test
+    @DisplayName("BF-11: Gleichzeitige Fehlversuche erhalten je eine eigene Zählung")
+    void gleichzeitigeZweiterFaktorFehlversucheWerdenAlleGezaehlt() throws Exception {
+        int anzahl = 20;
+        CountDownLatch start = new CountDownLatch(1);
+        try (ExecutorService pool = Executors.newFixedThreadPool(8)) {
+            List<Future<Integer>> futures = new ArrayList<>();
+            for (int i = 0; i < anzahl; i++) {
+                futures.add(pool.submit(() -> {
+                    start.await();
+                    return schutz.fehlversuchZweiterFaktorRegistrieren("test@sp.ch");
+                }));
+            }
+            start.countDown();
+            List<Integer> versuche = new ArrayList<>();
+            for (Future<Integer> future : futures) {
+                versuche.add(future.get());
+            }
+            assertThat(versuche).containsExactlyInAnyOrderElementsOf(
+                    IntStream.rangeClosed(1, anzahl).boxed().toList());
+        }
+        assertThat(schutz.istZweiterFaktorGesperrt("test@sp.ch")).isGreaterThan(0);
+    }
+
+    @Test
+    @DisplayName("BF-12: Zweitfaktor-Sperren sind pro Konto getrennt")
+    void zweitfaktorZaehlerSindProKontoGetrennt() {
+        for (int i = 0; i < LoginBruteForceSchutz.MAX_VERSUCHE; i++) {
+            schutz.fehlversuchZweiterFaktorRegistrieren("a@sp.ch");
+        }
+
+        assertThat(schutz.istZweiterFaktorGesperrt("a@sp.ch")).isGreaterThan(0);
+        assertThat(schutz.istZweiterFaktorGesperrt("b@sp.ch")).isZero();
+    }
+
+    private static final class BeweglicheUhr extends Clock {
+        private final AtomicReference<Instant> jetzt;
+
+        private BeweglicheUhr(Instant start) {
+            jetzt = new AtomicReference<>(start);
+        }
+
+        private void vorruecken(Duration dauer) {
+            jetzt.updateAndGet(zeit -> zeit.plus(dauer));
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneId.of("UTC");
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return jetzt.get();
+        }
     }
 }
 

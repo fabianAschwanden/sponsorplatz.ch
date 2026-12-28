@@ -209,6 +209,44 @@ class SponsorplatzOidcUserServiceTest {
     }
 
     @Test
+    @DisplayName("SSO-38: Nicht bestätigte gespeicherte Adresse verhindert beide Zuordnungswege")
+    void unbestaetigteGespeicherteAdresseWirdVorJederAenderungAbgelehnt() {
+        AppUser bekannt = appUser("bekannt@muster.example", "Bekannt");
+        bekannt.setEmailVerifiziert(false);
+        bekannt.setPlatformRolle(PlatformRolle.PLATFORM_SUPPORT);
+        FederierteIdentitaet verknuepfung = identitaet(bekannt, "subject-bekannt");
+        verknuepfung.setEmailAtProvider("alt@muster.example");
+        verknuepfung.setLetzterLoginAm(Instant.parse("2026-12-01T10:00:00Z"));
+        Instant letzterLoginVorher = verknuepfung.getLetzterLoginAm();
+        when(identitaetRepository.findByProviderAndSubject(IdentityProvider.ENTRA_ID, "subject-bekannt"))
+                .thenReturn(Optional.of(verknuepfung));
+
+        assertThatThrownBy(() -> service.identifizierenOderAnlegen(
+                "subject-bekannt", "neu@muster.example", "Bekannt",
+                List.of("sponsorplatz-admins"), IdentityProvider.ENTRA_ID))
+                .isInstanceOfSatisfying(OAuth2AuthenticationException.class, exception ->
+                        assertThat(exception.getError().getErrorCode()).isEqualTo("access_denied"));
+
+        AppUser nurAdresse = appUser("adresse@muster.example", "Adresse");
+        nurAdresse.setEmailVerifiziert(false);
+        when(identitaetRepository.findByProviderAndSubject(IdentityProvider.ENTRA_ID, "subject-adresse"))
+                .thenReturn(Optional.empty());
+        when(appUserRepository.findByEmail("adresse@muster.example")).thenReturn(Optional.of(nurAdresse));
+
+        assertThatThrownBy(() -> service.identifizierenOderAnlegen(
+                "subject-adresse", "adresse@muster.example", "Adresse",
+                List.of(), IdentityProvider.ENTRA_ID))
+                .isInstanceOfSatisfying(OAuth2AuthenticationException.class, exception ->
+                        assertThat(exception.getError().getErrorCode()).isEqualTo("access_denied"));
+
+        assertThat(bekannt.getPlatformRolle()).isEqualTo(PlatformRolle.PLATFORM_SUPPORT);
+        assertThat(verknuepfung.getEmailAtProvider()).isEqualTo("alt@muster.example");
+        assertThat(verknuepfung.getLetzterLoginAm()).isEqualTo(letzterLoginVorher);
+        verify(identitaetRepository, never()).save(any());
+        verify(appUserRepository, never()).save(any());
+    }
+
+    @Test
     @DisplayName("SSO-25: Bekannte Verknüpfung gewinnt bei Provider-Adresse eines anderen Kontos")
     void bekannteVerknuepfungHatVorrangVorEmailTreffer() {
         AppUser verknuepft = appUser("verbunden@muster.example", "Verknüpft");
@@ -534,6 +572,7 @@ class SponsorplatzOidcUserServiceTest {
         u.setEmail(email);
         u.setAnzeigename(anzeigename);
         u.setPasswortHash("$2a$test");
+        u.setEmailVerifiziert(true);
         return u;
     }
 }

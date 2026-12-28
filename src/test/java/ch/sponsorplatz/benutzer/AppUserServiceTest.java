@@ -13,6 +13,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 class AppUserServiceTest {
@@ -20,6 +22,7 @@ class AppUserServiceTest {
     private AppUserRepository repository;
     private VerifikationsService verifikationsService;
     private FederierteIdentitaetRepository federierteIdentitaetRepository;
+    private KontoSitzungsService kontoSitzungsService;
     private AppUserService service;
 
     @BeforeEach
@@ -27,8 +30,10 @@ class AppUserServiceTest {
         repository = mock(AppUserRepository.class);
         verifikationsService = mock(VerifikationsService.class);
         federierteIdentitaetRepository = mock(FederierteIdentitaetRepository.class);
+        kontoSitzungsService = mock(KontoSitzungsService.class);
         PasswordEncoder encoder = new BCryptPasswordEncoder();
-        service = new AppUserService(repository, encoder, verifikationsService, federierteIdentitaetRepository);
+        service = new AppUserService(repository, encoder, verifikationsService,
+                federierteIdentitaetRepository, kontoSitzungsService);
     }
 
     /** AU-03: registriere hasht Passwort via BCrypt (Klartext ≠ gespeicherter Hash). */
@@ -112,6 +117,33 @@ class AppUserServiceTest {
         assertThatThrownBy(() -> service.aenderePasswort(UUID.randomUUID(), "alt", "kurz"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("8 Zeichen");
+    }
+
+    @Test
+    void sperrenBeendetOffeneSitzungen() {
+        UUID id = UUID.randomUUID();
+        AppUser user = new AppUser();
+        user.setId(id);
+        user.setEmail("konto@example.ch");
+        when(repository.findById(id)).thenReturn(Optional.of(user));
+        when(repository.save(any(AppUser.class))).thenReturn(user);
+
+        service.setzeAktiv(id, false);
+
+        verify(kontoSitzungsService).beendeOffeneSitzungen(user.getEmail());
+    }
+
+    @Test
+    void entsperrenBeendetKeineSitzungen() {
+        UUID id = UUID.randomUUID();
+        AppUser user = new AppUser();
+        user.setId(id);
+        when(repository.findById(id)).thenReturn(Optional.of(user));
+        when(repository.save(any(AppUser.class))).thenReturn(user);
+
+        service.setzeAktiv(id, true);
+
+        verify(kontoSitzungsService, never()).beendeOffeneSitzungen(any());
     }
 }
 

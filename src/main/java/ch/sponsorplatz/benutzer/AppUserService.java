@@ -21,14 +21,17 @@ public class AppUserService {
     private final PasswordEncoder passwordEncoder;
     private final VerifikationsService verifikationsService;
     private final FederierteIdentitaetRepository federierteIdentitaetRepository;
+    private final KontoSitzungsService kontoSitzungsService;
 
     public AppUserService(AppUserRepository repository, PasswordEncoder passwordEncoder,
                           VerifikationsService verifikationsService,
-                          FederierteIdentitaetRepository federierteIdentitaetRepository) {
+                          FederierteIdentitaetRepository federierteIdentitaetRepository,
+                          KontoSitzungsService kontoSitzungsService) {
         this.repository = repository;
         this.passwordEncoder = passwordEncoder;
         this.verifikationsService = verifikationsService;
         this.federierteIdentitaetRepository = federierteIdentitaetRepository;
+        this.kontoSitzungsService = kontoSitzungsService;
     }
 
     /**
@@ -216,7 +219,11 @@ public class AppUserService {
                 .orElseThrow(() -> new ch.sponsorplatz.shared.exception.NotFoundException(
                         "Benutzer nicht gefunden: " + userId));
         user.setAktiv(aktiv);
-        return AdminBenutzerView.von(repository.save(user));
+        AppUser gespeichert = repository.save(user);
+        if (!aktiv) {
+            kontoSitzungsService.beendeOffeneSitzungen(user.getEmail());
+        }
+        return AdminBenutzerView.von(gespeichert);
     }
 
     /**

@@ -5,10 +5,6 @@ import ch.sponsorplatz.benutzer.application.KontoLoeschungBestaetigungException;
 import ch.sponsorplatz.benutzer.oidc.SponsorplatzOidcUserService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.core.session.SessionInformation;
-import org.springframework.security.core.session.SessionRegistry;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,7 +18,7 @@ public class KontoLoeschungService {
     private final AppUserRepository benutzer;
     private final FederierteIdentitaetRepository identitaeten;
     private final PasswordEncoder passwortEncoder;
-    private final SessionRegistry sessionRegistry;
+    private final KontoSitzungsService kontoSitzungsService;
     private final JdbcTemplate jdbcTemplate;
     private final List<KontoLoeschungBeitrag> beitraege;
 
@@ -30,13 +26,13 @@ public class KontoLoeschungService {
             AppUserRepository benutzer,
             FederierteIdentitaetRepository identitaeten,
             PasswordEncoder passwortEncoder,
-            SessionRegistry sessionRegistry,
+            KontoSitzungsService kontoSitzungsService,
             JdbcTemplate jdbcTemplate,
             List<KontoLoeschungBeitrag> beitraege) {
         this.benutzer = benutzer;
         this.identitaeten = identitaeten;
         this.passwortEncoder = passwortEncoder;
-        this.sessionRegistry = sessionRegistry;
+        this.kontoSitzungsService = kontoSitzungsService;
         this.jdbcTemplate = jdbcTemplate;
         this.beitraege = beitraege;
     }
@@ -61,7 +57,7 @@ public class KontoLoeschungService {
         }
         String email = user.getEmail();
         String anzeigename = user.getAnzeigename();
-        beendeSitzungen(email);
+        kontoSitzungsService.beendeOffeneSitzungen(email);
         for (KontoLoeschungBeitrag beitrag : beitraege) {
             beitrag.pseudonymisiere(userId, email, anzeigename);
         }
@@ -101,21 +97,6 @@ public class KontoLoeschungService {
 
     private boolean istOidcKonto(AppUser user) {
         return SponsorplatzOidcUserService.OIDC_ONLY_PASSWORT_MARKER.equals(user.getPasswortHash());
-    }
-
-    private void beendeSitzungen(String email) {
-        for (Object principal : sessionRegistry.getAllPrincipals()) {
-            String sitzungsEmail = switch (principal) {
-                case UserDetails details -> details.getUsername();
-                case OAuth2User oauth2User -> oauth2User.getName();
-                default -> null;
-            };
-            if (sitzungsEmail != null && sitzungsEmail.equalsIgnoreCase(email)) {
-                for (SessionInformation sitzung : sessionRegistry.getAllSessions(principal, false)) {
-                    sitzung.expireNow();
-                }
-            }
-        }
     }
 
 }

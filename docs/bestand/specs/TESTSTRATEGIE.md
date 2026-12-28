@@ -856,6 +856,13 @@ fehl bei neuen `serious`/`critical`-Befunden — bekannte Baseline-Findings in
 | **AUTH-2FA-S-13** | `TwoFaServiceTest` | `adminResetFuerUser` idempotent — `warVorhAktiv=false` wenn 2FA nicht aktiv war |
 | **AUTH-2FA-S-14** | `TwoFaServiceTest` | `adminResetFuerUser` liefert `empty` wenn User nicht existiert |
 | **AUTH-2FA-S-21** | `TwoFaAuthenticationTest`, `SecurityConfigProdTest` | OIDC ohne lokales Konto → keine vollständige Sitzung, Ablehnung über Login-Fehlerweg |
+| **AUTH-2FA-S-22** | `TwoFaAuthenticationTest` | Zweitfaktor-Fehlversuche über mehrere Sitzungen sperren das Konto; richtiger Code hebt Sperre nicht auf |
+| **AUTH-2FA-S-23** | `TwoFaAuthenticationTest` | Kontosperre beendet angemeldete Sitzungen und verwirft angefangene Zweitfaktor-Anmeldungen; andere Konten bleiben aktiv |
+| **AUTH-2FA-S-24** | `TwoFaAuthenticationTest` | Ungültige Backup-Codes zählen als Fehlversuch; erfolgreicher Backup-Code setzt den Zähler zurück |
+| **BF-09** | `LoginBruteForceSchutzTest` | Zweitfaktor-Zähler bleibt von Passwortversuchen getrennt und die Sperre läuft nach 15 Minuten ab |
+| **BF-10** | `LoginBruteForceSchutzTest` | Erfolgreicher Zweitfaktor setzt nur dessen eigenen Zähler zurück |
+| **BF-11** | `LoginBruteForceSchutzTest` | Gleichzeitige Fehlversuche werden einzeln gezählt; Zähler sind pro Konto getrennt |
+| **BF-12** | `LoginBruteForceSchutzTest` | Fehlversuche verschiedener Konten beeinflussen einander nicht |
 | **AUSER-07**      | `AdminBenutzerControllerTest` | POST `/admin/benutzer/{id}/2fa-reset` ruft Service + Audit `TOTP_RECOVERY_DURCH_ADMIN`, Flash-Erfolg |
 | **AUSER-08**      | `AdminBenutzerControllerTest` | `2fa-reset` für unbekannten User → Fehler-Flash, kein Audit |
 
@@ -1100,6 +1107,8 @@ fehl bei neuen `serious`/`critical`-Befunden — bekannte Baseline-Findings in
 | **SSO-35** | `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Lokaler OIDC-Anbieter durchläuft Authorization-Callback, `loadUser`, zweiten Faktor, JIT-/E-Mail-Zuordnung und Abmeldung in `dev` und `prod` |
 | **SSO-36** | `SponsorplatzOidcUserServiceTest`, `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | `email_verified=false` in ID-Token oder User-Info lehnt JIT, Adress-Treffer und bekannte Verknüpfung ohne Datenänderung ab; fehlende Angabe bleibt zulässig |
 | **SSO-37** | `SponsorplatzOidcUserServiceTest`, `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Inaktives Konto wird bei bekannter Verknüpfung und Adress-Treffer abgelehnt; keine Daten- oder Rollenänderung, kein 2FA-Schritt, Anmeldung nach Entsperrung möglich |
+| **SSO-38** | `SponsorplatzOidcUserServiceTest`, `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Gespeicherte, unbestätigte Adresse lehnt Adress-Treffer und bekannte Verknüpfung ohne Datenänderung ab; nach Bestätigung über den vorhandenen Link Anmeldung möglich |
+| **SSO-39** | `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Fehlversuche sperren den Zweitfaktor über Sitzungen; Passwortanmeldung setzt den Zähler nicht zurück, richtiger Code wird abgelehnt, andere Konten bleiben unbetroffen |
 
 ### Persönliche Anfragen-Übersicht + Anfrage-Erstellung (MANF)
 

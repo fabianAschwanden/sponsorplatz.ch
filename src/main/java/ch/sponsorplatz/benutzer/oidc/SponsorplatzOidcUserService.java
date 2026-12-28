@@ -182,7 +182,7 @@ public class SponsorplatzOidcUserService extends OidcUserService {
     }
 
     private void pruefeKontoAktiv(AppUser user) {
-        if (!user.isAktiv()) {
+        if (!user.isAktiv() || !user.isEmailVerifiziert()) {
             throw new OAuth2AuthenticationException(new OAuth2Error("access_denied"));
         }
     }
@@ -193,7 +193,7 @@ public class SponsorplatzOidcUserService extends OidcUserService {
         neu.setAnzeigename(name != null ? name : email);
         neu.setPasswortHash(OIDC_ONLY_PASSWORT_MARKER);
         neu.setAktiv(true);
-        neu.setEmailVerifiziert(true); // Entra hat die Email schon validiert
+        neu.setEmailVerifiziert(true);
         return neu;
     }
 

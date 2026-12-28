@@ -85,13 +85,23 @@ POST /login (Username + Passwort)
         │                                │
         │                                ├── Code korrekt (TOTP oder Backup) ──► volle Authentication, Redirect /dashboard
         │                                ├── Code falsch (n-tes Mal) ────────────► /login/2fa?error
-        │                                └── 5 Fehlversuche in 15 min ────────────► Session terminate, Pre-Auth-Token weg, Audit LOGIN_2FA_LOCKOUT
+        │                                └── 5 Fehlversuche in 15 min pro Konto ─► /login?error=2fa_locked, aktuelle Session weg, Audit LOGIN_2FA_LOCKOUT
         │
         └── User hat 2FA NICHT aktiv:
             │
             ├── User ist PLATFORM_ADMIN ─► Auth, aber Redirect /einstellungen/2fa/zwang (Skip nicht möglich, Slice C)
             └── User ist normaler User  ─► volle Authentication, Redirect /dashboard (nudge auf /einstellungen erst nach 7 Tagen)
 ```
+
+Der Zweitfaktor-Zähler gilt für TOTP- und Backup-Code-Versuche über Sitzungen und
+Passwort- sowie Firmenanmeldung hinweg. Passwort-Fehlversuche verwenden weiterhin
+einen getrennten Zähler; eine erfolgreiche Passwortprüfung setzt den Zweitfaktor-Zähler
+nicht zurück. Erst ein erfolgreicher TOTP- oder Backup-Code löscht ihn. Während der
+15-minütigen Sperre wird auch ein richtiger Code abgelehnt. Ein Admin-Reset des
+Zweitfaktors hebt die Sperre auf. Die Zähler bleiben wie bisher im Arbeitsspeicher.
+
+Eine Kontosperre beendet registrierte Sitzungen. Der zweite Schritt verwirft zudem
+angefangene Anmeldungen gesperrter Konten, bevor ein Code akzeptiert wird.
 
 ## Audit-Aktionen (neu)
 
@@ -104,7 +114,7 @@ POST /login (Username + Passwort)
 | `TOTP_BACKUP_CODE_GENUTZT` | Login via Backup-Code |
 | `TOTP_BACKUP_CODES_NEU` | User regeneriert Backup-Codes |
 | `TOTP_RECOVERY_DURCH_ADMIN` | PLATFORM_ADMIN setzt fremdes 2FA zurück |
-| `LOGIN_2FA_LOCKOUT` | 5 Fehlversuche → Pre-Auth-Token invalidiert |
+| `LOGIN_2FA_LOCKOUT` | 5 Fehlversuche pro Konto → aktuelle Pre-Auth-Sitzung invalidiert |
 
 ## Tests (AUTH-2FA-01..N)
 
@@ -124,6 +134,9 @@ POST /login (Username + Passwort)
 | **AUTH-2FA-12** | `AdminBenutzerControllerTest` (Slice C) | PLATFORM_ADMIN-Reset löscht fremdes Secret + Codes, Audit-Eintrag |
 | **AUTH-2FA-13** | `AdminPflichtIT` (Slice C) | PLATFORM_ADMIN ohne 2FA → nach Login Redirect `/einstellungen/2fa/zwang`, keine andere Route erreichbar |
 | **AUTH-2FA-S-21** | `TwoFaAuthenticationTest`, `SecurityConfigProdTest` | OIDC ohne lokales Konto → keine vollständige Sitzung, Ablehnung über Login-Fehlerweg |
+| **AUTH-2FA-S-22** | `TwoFaAuthenticationTest` | Fehlversuche über mehrere Sitzungen sperren das Konto; ein richtiger Code hebt die Sperre nicht auf |
+| **AUTH-2FA-S-23** | `TwoFaAuthenticationTest` | Kontosperre beendet registrierte Sitzungen und verwirft angefangene Anmeldungen; andere Konten bleiben angemeldet |
+| **AUTH-2FA-S-24** | `TwoFaAuthenticationTest` | Ungültige Backup-Codes zählen mit; erfolgreicher Backup-Code setzt den Zweitfaktor-Zähler zurück |
 
 ## Sicherheits-Annahmen + Trade-offs
 
@@ -133,7 +146,7 @@ POST /login (Username + Passwort)
 | Backup-Code-Anzahl | 10 | Industry-Standard (GitHub: 16, Microsoft: 10, Google: 10) |
 | Backup-Code-Format | 8-stellig alphanumerisch, ohne mehrdeutige Zeichen (kein 0/O, 1/l) | Verkürzt Tipp-Fehler |
 | Replay-Window | ±1 Step (30s zurück/vor) | Industry-Standard, Toleranz für Clock-Drift |
-| Failed-Login-Lockout | 5 Versuche pro 15 min pro Pre-Auth-Token | Schützt vor Brute-Force, kompatibel mit `LoginSperreFilter`-Pattern |
+| Failed-Login-Lockout | 5 Versuche pro Konto innerhalb von 15 min, danach 15 min Sperre; Passwort- und Zweitfaktor-Zähler getrennt | Schützt den zweiten Faktor sitzungsübergreifend; beide Zähler bleiben im Arbeitsspeicher |
 | Secret-Verschlüsselung | nein, Klartext | DB-Vollkompromittierung wäre Game-Over für Passwörter sowieso; Vault später wenn relevant |
 | OIDC-Inter-Op | Aktives Sponsorplatz-TOTP wird auch bei OIDC über den bestehenden Challenge-Ablauf geprüft | Kontozuordnung erfolgt über die gespeicherte Adresse; fehlendes Konto wird abgelehnt |
 | Admin-Recovery | `/admin/benutzer/{id}/2fa-reset` POST | Falls User Authenticator + alle Backup-Codes verloren — sonst Account dauerhaft locked |

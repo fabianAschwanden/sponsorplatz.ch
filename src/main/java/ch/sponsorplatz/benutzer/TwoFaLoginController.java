@@ -1,5 +1,6 @@
 package ch.sponsorplatz.benutzer;
 
+import ch.sponsorplatz.shared.config.LoginBruteForceSchutz;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.slf4j.Logger;
@@ -36,10 +37,14 @@ public class TwoFaLoginController {
 
     private final TwoFaService twoFaService;
     private final TwoFaLoginSession loginSession;
+    private final LoginBruteForceSchutz bruteForceSchutz;
 
-    public TwoFaLoginController(TwoFaService twoFaService, TwoFaLoginSession loginSession) {
+    public TwoFaLoginController(TwoFaService twoFaService,
+                                TwoFaLoginSession loginSession,
+                                LoginBruteForceSchutz bruteForceSchutz) {
         this.twoFaService = twoFaService;
         this.loginSession = loginSession;
+        this.bruteForceSchutz = bruteForceSchutz;
     }
 
     @GetMapping
@@ -49,8 +54,12 @@ public class TwoFaLoginController {
         if (pending == null) {
             return "redirect:/login";
         }
-        Integer fails = (Integer) session.getAttribute(TwoFaAuthenticationSuccessHandler.SESSION_FAIL_COUNTER);
-        model.addAttribute("verbleibend", MAX_FAILURES - (fails == null ? 0 : fails));
+        if (!twoFaService.kontoIstAktiv(pending.getName())) {
+            session.invalidate();
+            return "redirect:/login?error";
+        }
+        model.addAttribute("verbleibend",
+                bruteForceSchutz.verbleibendeZweiterFaktorVersuche(pending.getName()));
         return "benutzer/2fa-login";
     }
 
@@ -65,22 +74,33 @@ public class TwoFaLoginController {
             return "redirect:/login";
         }
         String email = pending.getName();
-        int versuch = ((Integer) session.getAttribute(TwoFaAuthenticationSuccessHandler.SESSION_FAIL_COUNTER)
-                instanceof Integer i ? i : 0) + 1;
+        if (!twoFaService.kontoIstAktiv(email)) {
+            session.invalidate();
+            return "redirect:/login?error";
+        }
+        if (bruteForceSchutz.istZweiterFaktorGesperrt(email) > 0) {
+            return sperreAnmeldung(session);
+        }
+        int versuch = MAX_FAILURES - bruteForceSchutz.verbleibendeZweiterFaktorVersuche(email) + 1;
 
         TwoFaService.LoginVerifyResult ergebnis = twoFaService.verifyForLogin(email, code, versuch);
 
+        if (ergebnis.kontoGesperrt()) {
+            session.invalidate();
+            return "redirect:/login?error";
+        }
         if (!ergebnis.matched()) {
-            if (versuch >= MAX_FAILURES) {
-                log.warn("2FA-Lockout nach {} Fehlversuchen — Session-Invalidate", versuch);
-                twoFaService.protokolliereLockout(email);
-                session.invalidate();
-                return "redirect:/login?error=2fa_locked";
+            int kontoVersuch = bruteForceSchutz.fehlversuchZweiterFaktorRegistrieren(email);
+            if (bruteForceSchutz.istZweiterFaktorGesperrt(email) > 0) {
+                if (kontoVersuch == MAX_FAILURES) {
+                    twoFaService.protokolliereLockout(email);
+                }
+                return sperreAnmeldung(session);
             }
-            session.setAttribute(TwoFaAuthenticationSuccessHandler.SESSION_FAIL_COUNTER, versuch);
             return "redirect:/login/2fa?error";
         }
 
+        bruteForceSchutz.erfolgreichenZweitenFaktorRegistrieren(email);
         // 2FA bestanden — Authentication in den SecurityContext + die Session
         // installieren (Folge-Requests sind dann authentisch).
         loginSession.installAuthentication(pending, request, response);
@@ -89,5 +109,11 @@ public class TwoFaLoginController {
         session.removeAttribute(TwoFaAuthenticationSuccessHandler.SESSION_FAIL_COUNTER);
         log.debug("2FA-Login OK (backup={})", ergebnis.backupCodeGenutzt());
         return "redirect:/dashboard";
+    }
+
+    private String sperreAnmeldung(HttpSession session) {
+        log.warn("2FA-Lockout nach {} Fehlversuchen — Session-Invalidate", MAX_FAILURES);
+        session.invalidate();
+        return "redirect:/login?error=2fa_locked";
     }
 }

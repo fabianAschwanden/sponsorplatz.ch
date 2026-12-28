@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.ConcurrentHashMap;
@@ -12,114 +13,119 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * Account-basierter Brute-Force-Schutz für Login-Versuche.
  *
- * <p>Track-t fehlgeschlagene Logins pro Konto (nicht nur IP).
- * Nach {@link #MAX_VERSUCHE} Fehlversuchen innerhalb von {@link #SPERRZEIT}
- * wird das Konto temporär gesperrt.</p>
- *
- * <p>Erfolgreicher Login setzt den Zähler zurück.</p>
- *
- * <p>In-Memory → bei Restart werden alle Sperren aufgehoben,
- * was akzeptabel ist (kein Dauer-Lockout).</p>
- *
- * <p>Stale Einträge (abgelaufene Sperren oder seit {@link #SPERRZEIT} keine
- * neuen Fehlversuche) werden via {@link #geplanteBereinigung()} alle 30 min
- * weggeräumt — verhindert Memory-Leak bei Bot-Angriffen mit gefälschten
- * E-Mail-Adressen.</p>
+ * <p>Passwort- und Zweitfaktor-Versuche werden getrennt pro Konto gezählt.
+ * Die Zähler liegen im Speicher und werden beim Neustart aufgehoben.</p>
  */
 public class LoginBruteForceSchutz {
 
     private static final Logger log = LoggerFactory.getLogger(LoginBruteForceSchutz.class);
 
-    /** Maximale Fehlversuche bevor gesperrt wird. */
     static final int MAX_VERSUCHE = 5;
-
-    /** Dauer der temporären Sperre. */
     static final Duration SPERRZEIT = Duration.ofMinutes(15);
 
-    private final ConcurrentHashMap<String, LoginVersuchZaehler> zaehler = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Sperrschluessel, LoginVersuchZaehler> zaehler =
+            new ConcurrentHashMap<>();
+    private final Clock uhr;
 
-    /**
-     * Registriert einen fehlgeschlagenen Login-Versuch.
-     */
+    public LoginBruteForceSchutz() {
+        this(Clock.systemUTC());
+    }
+
+    LoginBruteForceSchutz(Clock uhr) {
+        this.uhr = uhr;
+    }
+
     public void fehlversuchRegistrieren(String email) {
-        String key = email.toLowerCase().trim();
-        LoginVersuchZaehler z = zaehler.computeIfAbsent(key, k -> new LoginVersuchZaehler());
-        int versuche = z.inkrement();
+        registriereFehlversuch(email, AnmeldeSchritt.PASSWORT);
+    }
+
+    public int fehlversuchZweiterFaktorRegistrieren(String email) {
+        return registriereFehlversuch(email, AnmeldeSchritt.ZWEITER_FAKTOR);
+    }
+
+    private int registriereFehlversuch(String email, AnmeldeSchritt schritt) {
+        Sperrschluessel schluessel = schluessel(email, schritt);
+        Instant jetzt = uhr.instant();
+        LoginVersuchZaehler konto = zaehler.computeIfAbsent(schluessel, k -> new LoginVersuchZaehler());
+        int versuche = konto.inkrement(jetzt);
 
         if (versuche >= MAX_VERSUCHE) {
-            z.sperreBis(Instant.now().plus(SPERRZEIT));
+            konto.sperreBis(jetzt.plus(SPERRZEIT), jetzt);
             log.warn("Brute-Force-Sperre nach {} Fehlversuchen für {} Minuten aktiviert",
                     versuche, SPERRZEIT.toMinutes());
         }
+        return versuche;
     }
 
-    /**
-     * Prüft ob ein Account aktuell gesperrt ist.
-     *
-     * @return verbleibende Sekunden der Sperre, 0 wenn nicht gesperrt
-     */
     public long istGesperrt(String email) {
-        String key = email.toLowerCase().trim();
-        LoginVersuchZaehler z = zaehler.get(key);
-        if (z == null) return 0;
+        return istGesperrt(email, AnmeldeSchritt.PASSWORT);
+    }
 
-        Instant sperreEnde = z.getSperreBis();
-        if (sperreEnde == null) return 0;
+    public long istZweiterFaktorGesperrt(String email) {
+        return istGesperrt(email, AnmeldeSchritt.ZWEITER_FAKTOR);
+    }
 
-        if (Instant.now().isBefore(sperreEnde)) {
-            return Duration.between(Instant.now(), sperreEnde).getSeconds();
+    private long istGesperrt(String email, AnmeldeSchritt schritt) {
+        Sperrschluessel schluessel = schluessel(email, schritt);
+        LoginVersuchZaehler konto = zaehler.get(schluessel);
+        if (konto == null) {
+            return 0;
         }
 
-        // Sperre abgelaufen → Zähler zurücksetzen
-        zaehler.remove(key);
+        Instant jetzt = uhr.instant();
+        Instant sperreEnde = konto.getSperreBis();
+        if (sperreEnde == null) {
+            return 0;
+        }
+        if (jetzt.isBefore(sperreEnde)) {
+            return Duration.between(jetzt, sperreEnde).getSeconds();
+        }
+
+        zaehler.remove(schluessel, konto);
         return 0;
     }
 
-    /**
-     * Setzt den Zähler nach erfolgreichem Login zurück.
-     */
     public void erfolgreichenLoginRegistrieren(String email) {
-        zaehler.remove(email.toLowerCase().trim());
+        zaehler.remove(schluessel(email, AnmeldeSchritt.PASSWORT));
     }
 
-    /**
-     * Gibt die Anzahl verbleibender Versuche zurück.
-     */
+    public void erfolgreichenZweitenFaktorRegistrieren(String email) {
+        zaehler.remove(schluessel(email, AnmeldeSchritt.ZWEITER_FAKTOR));
+    }
+
     public int verbleibendeVersuche(String email) {
-        String key = email.toLowerCase().trim();
-        LoginVersuchZaehler z = zaehler.get(key);
-        if (z == null) return MAX_VERSUCHE;
-        return Math.max(0, MAX_VERSUCHE - z.getAnzahl());
+        return verbleibendeVersuche(email, AnmeldeSchritt.PASSWORT);
     }
 
-    /**
-     * Räumt stale Einträge weg — entweder mit abgelaufener Sperre oder
-     * seit {@link #SPERRZEIT} keine neuen Versuche mehr. Aktive Sperren
-     * bleiben unverändert.
-     *
-     * @return Anzahl entfernter Einträge (für Tests/Monitoring)
-     */
+    public int verbleibendeZweiterFaktorVersuche(String email) {
+        return verbleibendeVersuche(email, AnmeldeSchritt.ZWEITER_FAKTOR);
+    }
+
+    private int verbleibendeVersuche(String email, AnmeldeSchritt schritt) {
+        LoginVersuchZaehler konto = zaehler.get(schluessel(email, schritt));
+        if (konto == null) {
+            return MAX_VERSUCHE;
+        }
+        return Math.max(0, MAX_VERSUCHE - konto.getAnzahl());
+    }
+
     public int bereinigen() {
-        return bereinigen(Instant.now());
+        return bereinigen(uhr.instant());
     }
 
-    /** Test-Override: erlaubt es, die "jetzt"-Zeit zu injizieren ohne {@code Thread.sleep}. */
     int bereinigen(Instant jetzt) {
         Instant idleGrenze = jetzt.minus(SPERRZEIT);
         int vorher = zaehler.size();
         zaehler.entrySet().removeIf(e -> {
-            LoginVersuchZaehler z = e.getValue();
-            // Aktive Sperre? Behalten.
-            if (z.getSperreBis() != null && jetzt.isBefore(z.getSperreBis())) {
+            LoginVersuchZaehler konto = e.getValue();
+            if (konto.getSperreBis() != null && jetzt.isBefore(konto.getSperreBis())) {
                 return false;
             }
-            // Stale: keine aktive Sperre und seit Sperrzeit kein Update mehr.
-            return z.getLastUpdate().isBefore(idleGrenze);
+            return konto.getLastUpdate().isBefore(idleGrenze);
         });
         return vorher - zaehler.size();
     }
 
-    /** Cleanup-Tick — alle 30 min, abgelaufene/idle Einträge fallen raus. */
     @Scheduled(fixedDelay = 30, timeUnit = java.util.concurrent.TimeUnit.MINUTES)
     public void geplanteBereinigung() {
         int entfernt = bereinigen();
@@ -129,15 +135,25 @@ public class LoginBruteForceSchutz {
         }
     }
 
-    // --- Innere Hilfsklasse ---
+    private Sperrschluessel schluessel(String email, AnmeldeSchritt schritt) {
+        return new Sperrschluessel(email.toLowerCase().trim(), schritt);
+    }
+
+    private enum AnmeldeSchritt {
+        PASSWORT,
+        ZWEITER_FAKTOR
+    }
+
+    private record Sperrschluessel(String email, AnmeldeSchritt schritt) {
+    }
 
     static class LoginVersuchZaehler {
-        private final AtomicInteger anzahl = new AtomicInteger(0);
+        private final AtomicInteger anzahl = new AtomicInteger();
         private volatile Instant sperreBis;
         private volatile Instant lastUpdate = Instant.now();
 
-        int inkrement() {
-            this.lastUpdate = Instant.now();
+        int inkrement(Instant jetzt) {
+            lastUpdate = jetzt;
             return anzahl.incrementAndGet();
         }
 
@@ -145,9 +161,9 @@ public class LoginBruteForceSchutz {
             return anzahl.get();
         }
 
-        void sperreBis(Instant bis) {
-            this.sperreBis = bis;
-            this.lastUpdate = Instant.now();
+        void sperreBis(Instant bis, Instant jetzt) {
+            sperreBis = bis;
+            lastUpdate = jetzt;
         }
 
         Instant getSperreBis() {
@@ -159,4 +175,3 @@ public class LoginBruteForceSchutz {
         }
     }
 }
-

@@ -269,6 +269,9 @@ Anmeldung vor jeder Kontozuordnung abgelehnt. Fehlt die Angabe in beiden Quellen
 zulässig. Ein inaktives Konto wird bei einer bekannten Verknüpfung oder einem Adress-Treffer vor jeder Änderung
 an Konto, Verknüpfung oder Rollen-Zuordnung abgelehnt; beide Ablehnungen verwenden den bestehenden
 `access_denied`-Fehlerweg.
+Unabhängig von der Anbieterangabe wird auch ein bestehendes Konto mit
+`emailVerifiziert=false` vor jeder Zuordnung abgelehnt. Nach der Bestätigung über den
+vorhandenen Verifikationslink ist die Anmeldung wieder möglich.
 
 ### 6.3 Account-Verknüpfung (UC-SSO-2)
 
@@ -351,6 +354,8 @@ Test-IDs werden in `TESTSTRATEGIE.md` ergänzt — siehe Abschnitt SSO unten. In
 | **SSO-35** | `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Lokaler OIDC-Anbieter durchläuft Authorization-Callback, `loadUser`, zweiten Faktor, JIT-/E-Mail-Zuordnung und Abmeldung in `dev` und `prod` |
 | **SSO-36** | `SponsorplatzOidcUserServiceTest`, `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Ausdrückliches `email_verified=false` in ID-Token oder User-Info lehnt JIT, Adress-Treffer und bekannte Verknüpfung ohne Datenänderung ab; fehlende Angabe bleibt zulässig |
 | **SSO-37** | `SponsorplatzOidcUserServiceTest`, `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Inaktives Konto wird bei bekannter Verknüpfung oder Adress-Treffer ohne Daten- oder Rollenänderung abgelehnt; der zweite Faktor startet nicht und die Anmeldung funktioniert nach Entsperrung wieder |
+| **SSO-38** | `SponsorplatzOidcUserServiceTest`, `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Gespeicherte, unbestätigte Adresse lehnt Adress-Treffer und bekannte Verknüpfung vor Änderungen ab; nach Bestätigung über den vorhandenen Link ist Anmeldung möglich |
+| **SSO-39** | `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Zweitfaktor-Fehlversuche über mehrere Sitzungen sperren das Konto; Passwortanmeldung setzt den Zähler nicht zurück, ein richtiger Code bleibt gesperrt und andere Konten sind nicht betroffen |
 
 ## 10. Migration / Rollout
 

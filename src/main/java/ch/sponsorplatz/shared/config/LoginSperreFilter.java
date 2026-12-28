@@ -27,6 +27,7 @@ public class LoginSperreFilter extends OncePerRequestFilter {
     protected void doFilterInternal(@NonNull HttpServletRequest request,
                                     @NonNull HttpServletResponse response,
                                     @NonNull FilterChain chain) throws ServletException, IOException {
+        entferneZweitenFaktorZwischenstand(request);
         if (!"POST".equalsIgnoreCase(request.getMethod()) || !"/login".equals(request.getRequestURI())) {
             chain.doFilter(request, response);
             return;
@@ -42,6 +43,21 @@ public class LoginSperreFilter extends OncePerRequestFilter {
         }
 
         chain.doFilter(request, response);
+    }
+
+    private void entferneZweitenFaktorZwischenstand(HttpServletRequest request) {
+        boolean passwortAnmeldung = "POST".equalsIgnoreCase(request.getMethod())
+                && "/login".equals(request.getRequestURI());
+        boolean firmenanmeldungStart = "GET".equalsIgnoreCase(request.getMethod())
+                && request.getRequestURI().startsWith("/oauth2/authorization/");
+        if (!passwortAnmeldung && !firmenanmeldungStart) {
+            return;
+        }
+        var session = request.getSession(false);
+        if (session != null) {
+            session.removeAttribute(LoginZwischenstand.ZWEITER_FAKTOR_AUTHENTIFIZIERUNG);
+            session.removeAttribute(LoginZwischenstand.ZWEITER_FAKTOR_FEHLVERSUCHE);
+        }
     }
 }
 
