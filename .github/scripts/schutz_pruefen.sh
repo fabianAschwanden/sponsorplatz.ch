@@ -5,6 +5,7 @@
 # Eine falsche Antwort (z.B. 200 statt 401) scheitert sofort, damit eine offene Vorschau nicht länger offen bleibt.
 # Umgebung: HOST_APP, SITE_MODE (Standard vorschau), PREVIEW_USER, PREVIEW_PASSWORD; SCHUTZ_WWW für «vorab» und «weiterleitungen».
 # «vorab» läuft vor dem Deploy: Sind Zertifikate, DNS oder HOST_APP falsch, ändert sich auf dem Server nichts.
+# Der Zustand der Anwendung zählt dort nicht, sonst liesse sich eine abgestürzte nicht mehr reparieren.
 # Aufruf: schutz_pruefen.sh deploy|rollback|vorab|weiterleitungen
 set -u
 umfang="${1:-}"
@@ -56,13 +57,27 @@ ziel() {
   else echo "::error::$1 führt nach «${ort}», erwartet $2"; fehler=1; fi
 }
 
+# server <Adresse>: IPv4 des antwortenden Servers, leer ohne Antwort oder ohne gültiges Zertifikat
+server() {
+  local v ip
+  for v in $(seq 1 "$versuche"); do
+    if ip=$(curl -4 -s -o /dev/null --max-time "${SCHUTZ_ZEITLIMIT:-15}" -w '%{remote_ip}' "$1/"); then
+      echo "$ip"; return 0
+    fi
+    if [ "$v" -lt "$versuche" ]; then sleep "$pause"; fi
+  done
+}
+
 echo "Geprüft wird $basis"
-if [ "$umfang" = vorab ] || [ "$umfang" = weiterleitungen ]; then
-  if [ "$umfang" = vorab ]; then
-    erwarte 200 "/livez" "$basis/livez"
-    if grep -qi '^x-app-version:' "$kopf"; then echo "ok: Antwort kommt von der Plattform"
-    else echo "::error::X-App-Version fehlt, die Adresse zeigt nicht auf die Plattform"; fehler=1; fi
-  fi
+if [ "$umfang" = vorab ]; then
+  soll="${SCHUTZ_SERVER:-$(server https://sponsorplatz.apps.urinet.ch)}"
+  for adresse in "$basis" "${SCHUTZ_WWW:?SCHUTZ_WWW fehlt}"; do
+    ist=$(server "$adresse")
+    if [ -z "$ist" ]; then echo "::error::$adresse: keine Antwort oder kein gültiges Zertifikat"; fehler=1
+    elif [ "$ist" != "$soll" ]; then echo "::error::$adresse zeigt nicht auf den Server der Plattform (DNS)"; fehler=1
+    else echo "ok: $adresse hat ein gültiges Zertifikat und zeigt auf den Server der Plattform"; fi
+  done
+elif [ "$umfang" = weiterleitungen ]; then
   erwarte 301 "www" "${SCHUTZ_WWW:?SCHUTZ_WWW fehlt}/"; ziel "www" "https://sponsorplatz.ch/"
   erwarte 302 "/sca" "$basis/sca"; ziel "/sca" "https://sca.urinet.ch/"
 elif [ "${SITE_MODE:-vorschau}" = vorschau ]; then

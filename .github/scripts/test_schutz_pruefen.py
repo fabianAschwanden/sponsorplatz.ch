@@ -26,10 +26,6 @@ class App(http.server.BaseHTTPRequestHandler):
             code, ort = s.weiterleitungen[self.path]
             self.send_response(code)
             self.send_header("Location", ort)
-        elif self.path == "/livez":
-            self.send_response(200)
-            if s.version:
-                self.send_header("X-App-Version", "abc1234")
         elif s.geschuetzt and self.headers.get("Authorization") != ZUGANG:
             self.send_response(401)
         else:
@@ -51,7 +47,6 @@ class SchutzTest(unittest.TestCase):
         self.server.geschuetzt = self.server.noindex = True
         self.server.startseite = 200
         self.server.weiterleitungen = {}
-        self.server.version = True
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
@@ -82,11 +77,25 @@ class SchutzTest(unittest.TestCase):
         # Ohne Router antwortet die Anwendung selbst mit 302 zur Anmeldung
         self.assertEqual(1, self.weiterleitungen(sca=(302, "/login")).returncode)
 
-    def test_vorab(self):
-        self.assertEqual(0, self.weiterleitungen("vorab").returncode)
-        self.assertEqual(["/livez", "/www/", "/sca"], self.server.aufrufe)
-        self.server.version = False
-        self.assertEqual(1, self.weiterleitungen("vorab").returncode)
+    def vorab(self, server="127.0.0.1", www=None):
+        basis = f"http://127.0.0.1:{self.server.server_port}"
+        env = dict(os.environ, SCHUTZ_BASIS=basis, SCHUTZ_WWW=www or basis, SCHUTZ_SERVER=server,
+                   SCHUTZ_PAUSE="0", SCHUTZ_ZEITLIMIT="1")
+        return subprocess.run([SKRIPT, "vorab"], env=env, capture_output=True, text=True, timeout=60)
+
+    def test_vorab_auch_bei_abgestuerzter_anwendung(self):
+        self.assertEqual(0, self.vorab().returncode)
+        self.server.proxyfehler = 99
+        self.assertEqual(0, self.vorab().returncode)
+
+    def test_vorab_anderer_server_oder_keine_antwort(self):
+        lauf = self.vorab(server="192.0.2.1")
+        self.assertEqual(1, lauf.returncode)
+        self.assertIn("zeigt nicht auf den Server der Plattform", lauf.stdout)
+        # Klartext-Server hinter https: wie ein fehlendes oder ungültiges Zertifikat
+        lauf = self.vorab(www=f"https://127.0.0.1:{self.server.server_port}")
+        self.assertEqual(1, lauf.returncode)
+        self.assertIn("kein gültiges Zertifikat", lauf.stdout)
 
     def test_nur_eigene_adressen(self):
         for host in ("", "sponsorplatz.example.ch", "www.sponsorplatz.ch", "sponsorplatz.ch.example.ch"):
