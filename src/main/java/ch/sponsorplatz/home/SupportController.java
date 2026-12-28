@@ -71,9 +71,7 @@ public class SupportController {
 
         try {
             mailService.sendePlain(empfaenger, betreff, inhalt);
-            // PII-Reduktion: User-Email steht bereits in der Mail selbst, nicht
-            // zusätzlich ins INFO-Log schreiben (DSG-Datenexport-Hygiene).
-            log.info("Support-Anfrage gesendet (Empfänger: {})", empfaenger);
+            log.info("Support-Anfrage wurde versendet.");
             redirect.addFlashAttribute(ModelAttributeNames.ERFOLGS_MELDUNG,
                     "Ihre Support-Anfrage wurde gesendet. Wir melden uns so schnell wie möglich.");
             return "redirect:/support";
@@ -84,8 +82,7 @@ public class SupportController {
             // direkter Mail-Adresse als Fallback. Nur MailException fangen — andere
             // Fehler (z.B. Programmierfehler) sollen NICHT als „Mail nicht möglich"
             // maskiert werden, sondern als 500 zum GlobalExceptionHandler.
-            log.error("Support-Mail-Versand fehlgeschlagen — User muss manuell kontaktieren. Empfänger={}, Fehler={}",
-                    empfaenger, e.getMessage());
+            log.error("Support-Mail-Versand fehlgeschlagen ({})", e.getClass().getSimpleName());
             model.addAttribute(ModelAttributeNames.AKTIVE_SEITE, "support");
             model.addAttribute(ModelAttributeNames.FEHLERMELDUNG,
                     "Mail-Versand ist aktuell nicht möglich. Bitte senden Sie Ihre Anfrage direkt an "

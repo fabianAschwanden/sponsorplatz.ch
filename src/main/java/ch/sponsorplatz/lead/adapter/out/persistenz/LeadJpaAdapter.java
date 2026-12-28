@@ -7,10 +7,10 @@ import ch.sponsorplatz.lead.application.LeadCockpitZeile;
 import ch.sponsorplatz.lead.application.LeadWiderrufDaten;
 import ch.sponsorplatz.lead.application.LeadUebersicht;
 import ch.sponsorplatz.lead.domain.Lead;
-import ch.sponsorplatz.lead.domain.LeadStatus;
 import ch.sponsorplatz.lead.domain.LeadStatusAenderung;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.Instant;
 import java.util.List;
@@ -95,12 +95,16 @@ public class LeadJpaAdapter implements LeadAblage, LeadCockpitAblage {
 
     @Override
     @Transactional
-    public int loescheNeueKontakteVor(Instant stichtag) {
-        List<LeadEntity> abgelaufeneKontakte =
-                leads.findeUndSperreNeueKontakteVor(LeadStatus.NEU, stichtag);
-        for (LeadEntity lead : abgelaufeneKontakte) {
-            loesche(new LeadWiderrufDaten(lead.id(), lead.einwilligungId()));
+    public int loescheAbgelaufeneKontakteVor(Instant stichtag, int stapelgroesse) {
+        List<LeadEntity> abgelaufeneKontakte = leads.findeUndSperreAbgelaufeneKontakteVor(
+                stichtag, PageRequest.of(0, stapelgroesse));
+        if (abgelaufeneKontakte.isEmpty()) {
+            return 0;
         }
+        List<UUID> leadIds = abgelaufeneKontakte.stream().map(LeadEntity::id).toList();
+        List<UUID> einwilligungsIds = abgelaufeneKontakte.stream().map(LeadEntity::einwilligungId).toList();
+        leads.deleteAllByIdInBatch(leadIds);
+        einwilligungen.deleteAllByIdInBatch(einwilligungsIds);
         return abgelaufeneKontakte.size();
     }
 

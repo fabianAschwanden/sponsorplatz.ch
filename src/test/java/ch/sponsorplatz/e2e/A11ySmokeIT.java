@@ -48,6 +48,7 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.options.ColorScheme;
 import com.microsoft.playwright.options.LoadState;
+import com.microsoft.playwright.options.ReducedMotion;
 import com.microsoft.playwright.options.ScreenshotType;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -297,6 +298,42 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("Startseitenvideo: 360 und 1280 px in hell und dunkel ohne Überlauf oder axe-Befund")
+    void startseitenvideoIstResponsivUndZugaenglich() {
+        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                    .setViewportSize(360, 800)
+                    .setColorScheme(farbschema));
+                 Page page = kontext.newPage()) {
+                page.navigate("http://localhost:" + port + "/");
+                page.locator(".hero-video video").waitFor();
+
+                for (int breite : List.of(360, 1280)) {
+                    page.setViewportSize(breite, 800);
+                    assertThat((Boolean) page.evaluate(
+                            "() => document.documentElement.scrollWidth <= window.innerWidth"))
+                            .as("Die Startseite darf bei %d px und %s nicht horizontal überlaufen",
+                                    breite, farbschema)
+                            .isTrue();
+                    double videoBreite = ((Number) page.locator(".hero-video video")
+                            .evaluate("element => element.getBoundingClientRect().width")).doubleValue();
+                    double videoHoehe = ((Number) page.locator(".hero-video video")
+                            .evaluate("element => element.getBoundingClientRect().height")).doubleValue();
+                    assertThat(videoBreite).isGreaterThan(0);
+                    assertThat(videoBreite / videoHoehe).isCloseTo(16.0 / 9.0,
+                            org.assertj.core.data.Offset.offset(0.02));
+                    pruefeAxe(page, "/-video-" + breite + "-" + farbschema.name());
+
+                    if (farbschema == ColorScheme.LIGHT) {
+                        page.screenshot(new Page.ScreenshotOptions()
+                                .setPath(Path.of("target/video-startseite-" + breite + ".png")));
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     @DisplayName("A11Y-22: /sponsoren hat keine kritischen WCAG-Verstösse")
     void sponsoren() {
         pruefeSeite("/sponsoren");
@@ -313,6 +350,59 @@ class A11ySmokeIT {
     void vorteilsseiteHandyHellUndDunkel() {
         pruefeOeffentlicheSeiteAmHandy("/kunde/", ColorScheme.LIGHT);
         pruefeOeffentlicheSeiteAmHandy("/kunde/", ColorScheme.DARK);
+    }
+
+    @Test
+    @DisplayName("Öffentliche Navigation bleibt bei 360 und 1280 px hell und dunkel ohne Seitenüberlauf")
+    void oeffentlicheNavigationRolltNichtUeberDieSeite() {
+        for (String pfad : List.of("/", "/sponsoren", "/kunde/")) {
+            for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+                try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                        .setViewportSize(360, 800)
+                        .setColorScheme(farbschema))) {
+                    try (Page page = kontext.newPage()) {
+                        page.navigate("http://localhost:" + port + pfad);
+                        assertThat((Boolean) page.evaluate(
+                                "() => document.documentElement.scrollWidth <= window.innerWidth"))
+                                .as("%s darf bei 360 px und %s nicht horizontal überlaufen", pfad, farbschema)
+                                .isTrue();
+                        assertThat(((Number) page.locator(".site-nav a").first()
+                                .evaluate("element => element.getBoundingClientRect().height")).doubleValue())
+                                .as("Navigationsziele müssen mindestens 44 px hoch sein")
+                                .isGreaterThanOrEqualTo(44);
+                        fokussiereMitTab(page, ".site-nav a:first-child");
+                        pruefeFokusSichtbar(page, ".site-nav a:first-child");
+                        assertThat(page.locator(".site-nav a").first()
+                                .evaluate("element => getComputedStyle(element).textDecorationLine"))
+                                .as("Der Tastaturfokus unterstreicht den Navigationslink")
+                                .isEqualTo("underline");
+                        page.locator(".site-nav a").first().hover();
+                        assertThat(page.locator(".site-nav a").first()
+                                .evaluate("element => getComputedStyle(element).textDecorationLine"))
+                                .as("Der Mausfokus unterstreicht den Navigationslink")
+                                .isEqualTo("underline");
+                        pruefeAxe(page, "navigation-" + pfad + "-360px-" + farbschema.name());
+
+                        if (pfad.equals("/")) {
+                            String farbname = farbschema == ColorScheme.LIGHT ? "hell" : "dunkel";
+                            page.screenshot(new Page.ScreenshotOptions()
+                                    .setPath(Path.of("target/navigation-360-" + farbname + ".png")));
+                        }
+
+                        page.setViewportSize(1280, 800);
+                        assertThat((Boolean) page.evaluate(
+                                "() => document.documentElement.scrollWidth <= window.innerWidth"))
+                                .as("%s darf bei 1280 px und %s nicht horizontal überlaufen", pfad, farbschema)
+                                .isTrue();
+                        if (pfad.equals("/")) {
+                            String farbname = farbschema == ColorScheme.LIGHT ? "hell" : "dunkel";
+                            page.screenshot(new Page.ScreenshotOptions()
+                                    .setPath(Path.of("target/navigation-1280-" + farbname + ".png")));
+                        }
+                    }
+                }
+            }
+        }
     }
 
     @Test
@@ -368,11 +458,22 @@ class A11ySmokeIT {
     }
 
     @Test
-    @DisplayName("Teilen-Kit ist auf Handy und Desktop hell und dunkel zugänglich")
+    @DisplayName("Teilen-Kit läuft bei 1280 und 360 px nicht über und bleibt hell und dunkel zugänglich")
     void vorteilsseitenTeilenKitHandyUndDesktopHellUndDunkel() {
-        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
-            pruefeAuthSeiteMitFarbschema(vorteilsseiteTeilenPfad, farbschema);
-            pruefeAuthSeiteAmHandyOhneHorizontalScrollen(vorteilsseiteTeilenPfad, farbschema);
+        for (int breite : List.of(1280, 360)) {
+            for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+                try (Page page = authContext.newPage()) {
+                    page.setViewportSize(breite, 800);
+                    page.emulateMedia(new Page.EmulateMediaOptions().setColorScheme(farbschema));
+                    page.navigate("http://localhost:" + port + vorteilsseiteTeilenPfad);
+                    assertThat((Boolean) page.evaluate(
+                            "() => document.documentElement.scrollWidth <= window.innerWidth"))
+                            .as("Das Teilen-Kit darf bei %d px und %s nicht horizontal überlaufen",
+                                    breite, farbschema)
+                            .isTrue();
+                    pruefeAxe(page, vorteilsseiteTeilenPfad + "-" + breite + "-" + farbschema.name());
+                }
+            }
         }
     }
 
@@ -441,7 +542,9 @@ class A11ySmokeIT {
         }
 
         try (BrowserContext ohneJavaScript = browser.newContext(
-                     new Browser.NewContextOptions().setJavaScriptEnabled(false));
+                     new Browser.NewContextOptions()
+                             .setJavaScriptEnabled(false)
+                             .setReducedMotion(ReducedMotion.REDUCE));
              Page pageOhneJavaScript = ohneJavaScript.newPage()) {
             pageOhneJavaScript.navigate("http://localhost:" + port + dynamischeVorteilsseitePfad);
             assertThat(pageOhneJavaScript.locator("#vorteilsseite-weiche").isVisible()).isFalse();
@@ -556,6 +659,33 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("Der Anmeldebereich hebt sich in hell und dunkel vom normalen Band ab")
+    void anmeldungsbandHatEigenenHintergrund() {
+        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            try (BrowserContext farbContext = browser.newContext(new Browser.NewContextOptions()
+                         .setColorScheme(farbschema));
+                 Page page = farbContext.newPage()) {
+                page.navigate("http://localhost:" + port + "/");
+                Boolean unterschiedlicherHintergrund = (Boolean) page.evaluate(
+                        "() => {"
+                                + "const normal = document.createElement('section');"
+                                + "normal.className = 'band';"
+                                + "document.body.append(normal);"
+                                + "const normalFarbe = getComputedStyle(normal).backgroundColor;"
+                                + "const anmeldenFarbe = getComputedStyle(document.querySelector('#anmelden'))"
+                                + ".backgroundColor;"
+                                + "normal.remove();"
+                                + "return anmeldenFarbe !== normalFarbe;"
+                                + "}");
+
+                assertThat(unterschiedlicherHintergrund)
+                        .as("Der Anmeldebereich unterscheidet sich bei %s vom normalen Band", farbschema)
+                        .isTrue();
+            }
+        }
+    }
+
+    @Test
     @DisplayName("A11Y-19: Home / auf dem Handy ist im hellen Farbschema zugänglich und ohne horizontalen Bildlauf")
     void homeHandyHell() {
         pruefeHomeAmHandy(ColorScheme.LIGHT);
@@ -603,6 +733,56 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("Abgelaufene Anmeldung lädt das Formular am Handy mit neuem Token erneut")
+    void abgelaufeneAnmeldeseiteErlaubtErneuteAnmeldung() {
+        try (BrowserContext abgelaufeneSitzung = browser.newContext(new Browser.NewContextOptions()
+                     .setViewportSize(360, 800));
+             Page page = abgelaufeneSitzung.newPage()) {
+            page.navigate("http://localhost:" + port + "/login");
+            page.locator("#username").fill("dev@sponsorplatz.ch");
+            page.locator("#password").fill("dev");
+
+            abgelaufeneSitzung.clearCookies();
+            page.locator("button[type=submit]").first().click();
+            page.waitForURL("**/login?abgelaufen");
+
+            assertThat(page.locator(".app-meldung.info[role=status]").innerText())
+                    .isEqualTo("Die Seite war abgelaufen, bitte nochmals anmelden.");
+            pruefeAxe(page, "/login-abgelaufen-360");
+            page.screenshot(new Page.ScreenshotOptions()
+                    .setPath(Path.of("target/login-abgelaufen-360.png"))
+                    .setType(ScreenshotType.PNG)
+                    .setFullPage(true));
+
+            for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+                for (int breite : List.of(360, 1280)) {
+                    if (breite == 360 && farbschema == ColorScheme.LIGHT) {
+                        continue;
+                    }
+                    try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                                 .setViewportSize(breite, 800)
+                                 .setColorScheme(farbschema));
+                         Page pruefseite = kontext.newPage()) {
+                        pruefseite.navigate("http://localhost:" + port + "/login?abgelaufen");
+                        assertThat((Boolean) pruefseite.evaluate(
+                                "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
+                                .as("Die abgelaufene Anmeldeseite darf bei %d px und %s nicht überlaufen",
+                                        breite, farbschema)
+                                .isTrue();
+                        pruefeAxe(pruefseite, "/login-abgelaufen-" + breite + "-" + farbschema.name());
+                    }
+                }
+            }
+
+            page.locator("#username").fill("dev@sponsorplatz.ch");
+            page.locator("#password").fill("dev");
+            page.locator("button[type=submit]").first().click();
+            page.waitForURL("**/dashboard");
+            assertThat(page.url()).endsWith("/dashboard");
+        }
+    }
+
+    @Test
     @DisplayName("A11Y-03: /kontakt hat keine kritischen WCAG-Verstösse")
     void kontakt() {
         pruefeSeite("/kontakt");
@@ -612,6 +792,47 @@ class A11ySmokeIT {
     @DisplayName("A11Y-12: /pilot hat keine kritischen WCAG-Verstösse")
     void pilot() {
         pruefeSeite("/pilot");
+    }
+
+    @Test
+    @DisplayName("/pilot bleibt bei 360 und 1280 px in hell und dunkel ohne Überlauf und axe-Befund")
+    void pilotIstResponsivUndZugaenglich() {
+        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            try (BrowserContext pilotContext = browser.newContext(new Browser.NewContextOptions()
+                         .setViewportSize(360, 800)
+                         .setColorScheme(farbschema)
+                         .setReducedMotion(ReducedMotion.REDUCE));
+                 Page page = pilotContext.newPage()) {
+                page.navigate("http://localhost:" + port + "/pilot");
+                pruefePilotOeffentlichenZustand(page, "/pilot", farbschema);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("/pilot sendet Server-Validierungsfehler auch ohne JavaScript zurück")
+    void pilotFormularUndFehlerfunktionierenOhneJavaScript() {
+        try (BrowserContext ohneJavaScript = browser.newContext(
+                     new Browser.NewContextOptions()
+                             .setJavaScriptEnabled(false)
+                             .setReducedMotion(ReducedMotion.REDUCE));
+             Page page = ohneJavaScript.newPage()) {
+            page.navigate("http://localhost:" + port + "/pilot");
+            page.locator("#organisationsName").fill("Beispielverein");
+            page.locator("#bereich").selectOption("BALLSPORT");
+            page.locator("#plz").fill("8000");
+            page.locator("#ort").fill("Beispielort");
+            page.locator("#mitgliederzahl").fill("keine Zahl");
+            page.locator("#vorname").fill("Beispiel");
+            page.locator("#nachname").fill("Kontakt");
+            page.locator("#email").fill("pilot-ohne-js@example.test");
+            page.locator("#einwilligung").check();
+            page.locator("form button[type=submit]").click();
+
+            assertThat(page.locator(".error-summary").isVisible()).isTrue();
+            assertThat(page.locator("#mitgliederzahl").inputValue()).isEqualTo("keine Zahl");
+            assertThat(page.locator(".error").count()).isGreaterThan(0);
+        }
     }
 
     @Test
@@ -784,6 +1005,15 @@ class A11ySmokeIT {
     @DisplayName("A11Y-27: /admin/pilot-anfragen am Handy im dunklen Farbschema ist zugänglich")
     void pilotAnfragenHandyDunkel() {
         pruefeAuthSeiteAmHandy("/admin/pilot-anfragen", ColorScheme.DARK);
+    }
+
+    @Test
+    @DisplayName("A11Y: Pilot-Anmeldungsimport ist auf Desktop und Handy zugänglich")
+    void pilotAnmeldungsimport() {
+        pruefeAuthSeiteMitFarbschema("/admin/pilot-anfragen/import", ColorScheme.LIGHT);
+        pruefeAuthSeiteMitFarbschema("/admin/pilot-anfragen/import", ColorScheme.DARK);
+        pruefeAuthSeiteAmHandy("/admin/pilot-anfragen/import", ColorScheme.LIGHT);
+        pruefeAuthSeiteAmHandy("/admin/pilot-anfragen/import", ColorScheme.DARK);
     }
 
     @Test
@@ -1321,9 +1551,13 @@ class A11ySmokeIT {
             page.locator("#beratung-nachname").fill("Mitglied");
             page.locator("#beratungsformular button[type=submit]").click();
             page.locator(".vorteilsseite-beratung-fehler").waitFor();
+            page.waitForLoadState(LoadState.LOAD);
+            String telefonAutofokus = page.locator("#beratung-telefon").getAttribute("autofocus");
+            String fokussiertesFeld = (String) page.evaluate("() => document.activeElement.id");
             assertThat((Boolean) page.locator("#beratung-telefon")
                     .evaluate("element => element === document.activeElement"))
-                    .as("Das erste fehlerhafte Feld erhält den Fokus")
+                    .as("Das erste fehlerhafte Feld erhält den Fokus (autofocus=%s, Fokus=%s)",
+                            telefonAutofokus, fokussiertesFeld)
                     .isTrue();
             assertThat(page.locator("#beratung-telefon").getAttribute("aria-describedby"))
                     .contains("beratung-kontaktweg-fehler", "beratung-kontaktweg-hilfe");
@@ -1357,6 +1591,24 @@ class A11ySmokeIT {
         assertThat(page.locator(selector).evaluate("element => getComputedStyle(element).outlineStyle"))
                 .as("Der Fokus auf %s ist sichtbar", selector)
                 .isNotEqualTo("none");
+    }
+
+    private void pruefePilotOeffentlichenZustand(Page page, String pfad, ColorScheme farbschema) {
+        for (int breite : List.of(360, 1280)) {
+            page.setViewportSize(breite, 800);
+            assertThat((Boolean) page.evaluate(
+                    "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
+                    .as("%s darf bei %d px und %s nicht horizontal scrollen",
+                            pfad, breite, farbschema)
+                    .isTrue();
+            pruefeAxe(page, pfad + "-" + breite + "-" + farbschema.name());
+            if (farbschema == ColorScheme.LIGHT) {
+                page.screenshot(new Page.ScreenshotOptions()
+                        .setPath(Path.of("target/pilot-demo-" + breite + ".png"))
+                        .setType(ScreenshotType.PNG)
+                        .setFullPage(true));
+            }
+        }
     }
 
     private void pruefeOeffentlichenZustand(Page page, String pfad) {
@@ -1402,12 +1654,15 @@ class A11ySmokeIT {
                 .extracting(v -> {
                     Object nodes = v.get("nodes");
                     String target = "?";
+                    String details = "";
                     if (nodes instanceof List<?> ns && !ns.isEmpty()
                             && ns.get(0) instanceof Map<?, ?> firstNode) {
                         Object tg = firstNode.get("target");
                         if (tg != null) target = tg.toString();
+                        Object failureSummary = firstNode.get("failureSummary");
+                        if (failureSummary != null) details = " — " + failureSummary;
                     }
-                    return v.get("id") + " @ " + target + ": " + v.get("description");
+                    return v.get("id") + " @ " + target + ": " + v.get("description") + details;
                 })
                 .isEmpty();
     }

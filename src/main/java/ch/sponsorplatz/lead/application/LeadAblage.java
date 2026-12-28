@@ -20,7 +20,7 @@ public interface LeadAblage {
 
     void speichereStatus(UUID leadId, LeadStatusAenderung status);
 
-    int loescheNeueKontakteVor(Instant stichtag);
+    int loescheAbgelaufeneKontakteVor(Instant stichtag, int stapelgroesse);
 
     void loesche(LeadWiderrufDaten lead);
 }

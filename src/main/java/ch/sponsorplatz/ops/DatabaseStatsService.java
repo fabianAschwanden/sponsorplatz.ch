@@ -43,7 +43,7 @@ public class DatabaseStatsService {
                 return h2DateiGroesse(conn.getMetaData().getURL());
             }
         } catch (SQLException e) {
-            log.warn("DB-Grösse konnte nicht ermittelt werden: {}", e.getMessage());
+            log.warn("DB-Grösse konnte nicht ermittelt werden: {}", e.getMessage(), e);
         }
         return OptionalLong.empty();
     }
@@ -64,7 +64,7 @@ public class DatabaseStatsService {
                 return OptionalLong.of(Files.size(mvDb));
             }
         } catch (IOException e) {
-            log.warn("H2-Datei {} konnte nicht gelesen werden: {}", mvDb, e.getMessage());
+            log.warn("H2-Datei {} konnte nicht gelesen werden: {}", mvDb, e.getMessage(), e);
         }
         return OptionalLong.empty();
     }

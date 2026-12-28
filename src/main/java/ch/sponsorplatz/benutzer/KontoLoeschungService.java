@@ -107,7 +107,7 @@ public class KontoLoeschungService {
         for (Object principal : sessionRegistry.getAllPrincipals()) {
             String sitzungsEmail = switch (principal) {
                 case UserDetails details -> details.getUsername();
-                case OAuth2User oauth2User -> oauth2User.getAttribute("email");
+                case OAuth2User oauth2User -> oauth2User.getName();
                 default -> null;
             };
             if (sitzungsEmail != null && sitzungsEmail.equalsIgnoreCase(email)) {

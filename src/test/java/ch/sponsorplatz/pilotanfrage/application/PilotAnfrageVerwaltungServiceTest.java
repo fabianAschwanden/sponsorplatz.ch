@@ -27,6 +27,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -34,6 +35,7 @@ class PilotAnfrageVerwaltungServiceTest {
 
     private static final UUID ADMIN_ID = UUID.randomUUID();
     private static final UUID ANFRAGE_ID = UUID.randomUUID();
+    private static final Instant JETZT = Instant.parse("2026-12-01T10:00:00Z");
 
     @Mock private PilotAnfrageVerwaltungAblage ablage;
     @Mock private PilotAnfrageAdminRechtePort rechte;
@@ -41,6 +43,7 @@ class PilotAnfrageVerwaltungServiceTest {
     @Mock private PilotAnfrageProtokollPort protokoll;
     @Mock private PilotAnfrageVormerkMailPort vormerkMail;
     @Mock private PilotMarkeZugangPort markeZugang;
+    @Mock private PilotOrganisationDublettenPort organisationsDubletten;
     @Mock private PilotPaketEntwurfService paketEntwurf;
     @Mock private StufenPruefung stufenPruefung;
 
@@ -49,8 +52,9 @@ class PilotAnfrageVerwaltungServiceTest {
     @BeforeEach
     void setUp() {
         service = new PilotAnfrageVerwaltungService(
-                ablage, rechte, zugang, protokoll, vormerkMail, markeZugang, paketEntwurf, stufenPruefung,
-                Clock.fixed(Instant.parse("2026-12-01T10:00:00Z"), ZoneOffset.UTC));
+                ablage, rechte, zugang, protokoll, vormerkMail, markeZugang,
+                organisationsDubletten, paketEntwurf, stufenPruefung,
+                Clock.fixed(JETZT, ZoneOffset.UTC));
     }
 
     @Test
@@ -62,7 +66,8 @@ class PilotAnfrageVerwaltungServiceTest {
         assertThat(service.sageZu(ANFRAGE_ID, ADMIN_ID, false))
                 .isEqualTo(PilotAnfrageZusageErgebnis.VORGEMERKT);
 
-        verify(ablage).speichereEntscheid(ANFRAGE_ID, PilotAnfrageStatus.VORGEMERKT, null, null);
+        verify(ablage).speichereEntscheid(
+                ANFRAGE_ID, PilotAnfrageStatus.VORGEMERKT, null, null, JETZT);
         verify(vormerkMail).publiziere(any());
         verify(zugang, never()).erstelleOrganisationUndLadeEin(any(), any(), any(), nullable(UUID.class));
         verify(protokoll, never()).protokolliere(any(), any(), any(), nullable(UUID.class), anyBoolean());
@@ -82,7 +87,7 @@ class PilotAnfrageVerwaltungServiceTest {
         assertThat(service.sageZu(ANFRAGE_ID, ADMIN_ID, false))
                 .isEqualTo(PilotAnfrageZusageErgebnis.ZUGESAGT);
         verify(ablage).speichereEntscheid(
-                ANFRAGE_ID, PilotAnfrageStatus.ZUGESAGT, null, organisationId);
+                ANFRAGE_ID, PilotAnfrageStatus.ZUGESAGT, null, organisationId, JETZT);
         verify(protokoll).protokolliere(
                 ADMIN_ID, ANFRAGE_ID, PilotAnfrageStatus.ZUGESAGT, organisationId, false);
 
@@ -116,7 +121,8 @@ class PilotAnfrageVerwaltungServiceTest {
         assertThat(service.sageZu(ANFRAGE_ID, ADMIN_ID, false))
                 .isEqualTo(PilotAnfrageZusageErgebnis.VORGEMERKT);
 
-        verify(ablage).speichereEntscheid(ANFRAGE_ID, PilotAnfrageStatus.VORGEMERKT, null, null);
+        verify(ablage).speichereEntscheid(
+                ANFRAGE_ID, PilotAnfrageStatus.VORGEMERKT, null, null, JETZT);
         verify(vormerkMail, never()).publiziere(any());
         verify(zugang, never()).erstelleOrganisationUndLadeEin(any(), any(), any(), nullable(UUID.class));
     }
@@ -133,7 +139,7 @@ class PilotAnfrageVerwaltungServiceTest {
         assertThat(service.sageZu(ANFRAGE_ID, ADMIN_ID, true))
                 .isEqualTo(PilotAnfrageZusageErgebnis.MARKE_HAT_MITGLIEDER);
 
-        verify(ablage, never()).speichereEntscheid(any(), any(), any(), nullable(UUID.class));
+        verify(ablage, never()).speichereEntscheid(any(), any(), any(), nullable(UUID.class), any());
         verify(zugang, never()).erstelleOrganisationUndLadeEin(any(), any(), any(), nullable(UUID.class));
         verify(protokoll, never()).protokolliere(any(), any(), any(), nullable(UUID.class), anyBoolean());
     }
@@ -151,7 +157,7 @@ class PilotAnfrageVerwaltungServiceTest {
         assertThat(service.sageZu(ANFRAGE_ID, ADMIN_ID, false))
                 .isEqualTo(PilotAnfrageZusageErgebnis.MARKENZUORDNUNG_BESTAETIGEN);
 
-        verify(ablage, never()).speichereEntscheid(any(), any(), any(), nullable(UUID.class));
+        verify(ablage, never()).speichereEntscheid(any(), any(), any(), nullable(UUID.class), any());
         verify(zugang, never()).erstelleOrganisationUndLadeEin(any(), any(), any(), nullable(UUID.class));
     }
 
@@ -173,7 +179,8 @@ class PilotAnfrageVerwaltungServiceTest {
 
         verify(zugang).erstelleOrganisationUndLadeEin(markenAnfrage, ADMIN_ID,
                 Instant.parse("2026-12-01T10:00:00Z"), markeId);
-        verify(ablage).speichereEntscheid(ANFRAGE_ID, PilotAnfrageStatus.ZUGESAGT, null, markeId);
+        verify(ablage).speichereEntscheid(
+                ANFRAGE_ID, PilotAnfrageStatus.ZUGESAGT, null, markeId, JETZT);
         verify(protokoll).protokolliere(
                 ADMIN_ID, ANFRAGE_ID, PilotAnfrageStatus.ZUGESAGT, markeId, true);
     }
@@ -196,6 +203,41 @@ class PilotAnfrageVerwaltungServiceTest {
     }
 
     @Test
+    void verwaltungslistePrueftOrganisationsdublettenNurFuerOffeneAnfragen() {
+        PilotAnfrage inhalt = anfrage(PilotAnfrageStatus.ZUGESAGT).anfrage();
+        UUID organisationId = UUID.randomUUID();
+        when(rechte.istPlattformAdmin(ADMIN_ID)).thenReturn(true);
+        when(ablage.findeAlle(null)).thenReturn(List.of(new PilotAnfrageVerwaltungView(
+                ANFRAGE_ID, inhalt, PilotAnfrageStatus.ZUGESAGT, null, organisationId)));
+
+        assertThat(service.findeAlle(ADMIN_ID, null))
+                .singleElement()
+                .satisfies(view -> {
+                    assertThat(view.organisationId()).isEqualTo(organisationId);
+                    assertThat(view.bestehendeOrganisationName()).isNull();
+                });
+        verifyNoInteractions(organisationsDubletten);
+    }
+
+    @Test
+    void gleicheOrganisationenBrauchenVorVormerkungEineBestaetigung() {
+        when(rechte.istPlattformAdmin(ADMIN_ID)).thenReturn(true);
+        when(ablage.findeNachIdFuerUpdate(ANFRAGE_ID))
+                .thenReturn(Optional.of(anfrage(PilotAnfrageStatus.NEU)));
+        when(organisationsDubletten.findeBestehendenOrganisationsnamen(
+                "Beispielverein", "8000", PilotAnfrageRolle.VEREIN))
+                .thenReturn(Optional.of("Beispielverein"));
+
+        assertThat(service.sageZu(ANFRAGE_ID, ADMIN_ID, false))
+                .isEqualTo(PilotAnfrageZusageErgebnis.GLEICHE_ORGANISATION_BESTAETIGEN);
+
+        verify(ablage, never()).speichereEntscheid(any(), any(), any(), nullable(UUID.class), any());
+        verify(stufenPruefung, never()).istFreigeschaltet(any(), any());
+        verify(vormerkMail, never()).publiziere(any());
+        verify(zugang, never()).erstelleOrganisationUndLadeEin(any(), any(), any(), nullable(UUID.class));
+    }
+
+    @Test
     void bestehendeMarkeMitOffenerEinladungWirdNichtZugeordnet() {
         PilotAnfrage markenAnfrage = markenanfrage();
         UUID markeId = UUID.randomUUID();
@@ -208,7 +250,7 @@ class PilotAnfrageVerwaltungServiceTest {
         assertThat(service.sageZu(ANFRAGE_ID, ADMIN_ID, true))
                 .isEqualTo(PilotAnfrageZusageErgebnis.MARKE_HAT_OFFENE_EINLADUNGEN);
 
-        verify(ablage, never()).speichereEntscheid(any(), any(), any(), nullable(UUID.class));
+        verify(ablage, never()).speichereEntscheid(any(), any(), any(), nullable(UUID.class), any());
         verify(zugang, never()).erstelleOrganisationUndLadeEin(any(), any(), any(), nullable(UUID.class));
         verify(protokoll, never()).protokolliere(any(), any(), any(), nullable(UUID.class), anyBoolean());
     }

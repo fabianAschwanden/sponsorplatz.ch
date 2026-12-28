@@ -76,8 +76,8 @@ Regel 1).
 einem Volume. Die zentrale Sicherung holt dieses Volume täglich, legt es verschlüsselt ab und prüft monatlich
 eine Wiederherstellung. Der Dump liegt unverschlüsselt im Volume, also neben der Datenbank, aus der er stammt.
 
-Offen (I1): Die zentrale Sicherung muss für eine App mit zwei Volumes das richtige benennen können. Das ist eine
-Änderung ausserhalb dieses Repos.
+Entschieden (I1): Hat eine App mehrere Volumes, gibt der Sicherungszugang nur `<app>_daten` heraus (Infra-Repo,
+in Betrieb seit 26.12.2026).
 
 ## Vorschau und Demodaten (Requirement 8)
 Die Repo-Variable `SITE_MODE` steuert den Modus. In `vorschau` setzt der Workflow Basic-Auth und `noindex` am
@@ -115,6 +115,6 @@ und die Einträge der Navigation fehlen.
 | Regionen | Cucumber mit `@spec-01`, gegen PostgreSQL |
 
 ## Open Points
-- E1, E2, E4, E7, I1, U1, U4, U5, E5a (Tabelle in `requirements.md`).
+- E1, E2, E4, E7, U1, U4, U5 (Tabelle in `requirements.md`).
 - Die Werte der JVM-Grenzen und Limits sind Startwerte bis zur Messung (5.5).
 - Wie die Überwachung das Alter des Dumps erfährt (7.2), klärt Aufgabe 1.12.

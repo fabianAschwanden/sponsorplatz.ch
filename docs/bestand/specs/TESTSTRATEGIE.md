@@ -855,6 +855,7 @@ fehl bei neuen `serious`/`critical`-Befunden — bekannte Baseline-Findings in
 | **AUTH-2FA-S-12** | `TwoFaServiceTest` | `adminResetFuerUser` löscht totp-Felder + liefert `AdminResetErgebnis(email, warVorhAktiv=true)` |
 | **AUTH-2FA-S-13** | `TwoFaServiceTest` | `adminResetFuerUser` idempotent — `warVorhAktiv=false` wenn 2FA nicht aktiv war |
 | **AUTH-2FA-S-14** | `TwoFaServiceTest` | `adminResetFuerUser` liefert `empty` wenn User nicht existiert |
+| **AUTH-2FA-S-21** | `TwoFaAuthenticationTest`, `SecurityConfigProdTest` | OIDC ohne lokales Konto → keine vollständige Sitzung, Ablehnung über Login-Fehlerweg |
 | **AUSER-07**      | `AdminBenutzerControllerTest` | POST `/admin/benutzer/{id}/2fa-reset` ruft Service + Audit `TOTP_RECOVERY_DURCH_ADMIN`, Flash-Erfolg |
 | **AUSER-08**      | `AdminBenutzerControllerTest` | `2fa-reset` für unbekannten User → Fehler-Flash, kein Audit |
 
@@ -1086,6 +1087,17 @@ fehl bei neuen `serious`/`critical`-Befunden — bekannte Baseline-Findings in
 | **SSO-22** | `SponsorplatzOidcUserServiceTest` | Whitelist gesetzt + Email NICHT in Whitelist → `OAuth2AuthenticationException`, kein DB-Side-Effect ✅ |
 | **SSO-23** | `SponsorplatzOidcUserServiceTest` | Whitelist greift auch bei Email-Match auf bestehenden AppUser (Account-Takeover-Schutz) ✅ |
 | **SSO-24** | `SponsorplatzOidcUserServiceTest` | Whitelist-Check ist case-insensitive (RFC 5321 — Domain-Teil) ✅ |
+| **SSO-25** | `SponsorplatzOidcUserServiceTest` | Bestehende Provider-Verknüpfung bleibt massgeblich; gespeicherte Kontoadresse wird nicht ersetzt |
+| **SSO-26** | `SponsorplatzOidcUserServiceTest` | Email-Match verwendet normalisierte Adresse (trim + lowercase mit `Locale.ROOT`) |
+| **SSO-27** | `SponsorplatzOidcUserServiceTest` | JIT speichert normalisierte Adresse |
+| **SSO-28** | `SponsorplatzOidcUserServiceTest` | Fehlende Provider-Adresse bei bekannter Verknüpfung ist ohne Domain-Liste zulässig |
+| **SSO-29** | `SponsorplatzOidcUserServiceTest` | Fehlende Adresse bei unbekannter Verknüpfung wird ohne Kontoanlage abgelehnt |
+| **SSO-30** | `SponsorplatzOidcUserServiceTest` | Domain-Liste lehnt fehlende Adresse vor der Zuordnung ab |
+| **SSO-31** | `SponsorplatzOidcUserServiceTest` | `loadUser` behält ID-Token und liefert gespeicherte Adresse als Principal-Name |
+| **SSO-32** | `TwoFaAuthenticationTest` | OIDC mit aktiver lokaler TOTP-Challenge verwendet gespeicherte Kontoadresse |
+| **SSO-33** | `TwoFaAuthenticationTest` | OIDC ohne aktiven zweiten Faktor bleibt unverändert |
+| **SSO-34** | `DatenrechtePostgresIT` | Kontolöschung beendet die OIDC-Sitzung über den Principal-Namen |
+| **SSO-35** | `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Lokaler OIDC-Anbieter durchläuft Authorization-Callback, `loadUser`, zweiten Faktor, JIT-/E-Mail-Zuordnung und Abmeldung in `dev` und `prod` |
 
 ### Persönliche Anfragen-Übersicht + Anfrage-Erstellung (MANF)
 

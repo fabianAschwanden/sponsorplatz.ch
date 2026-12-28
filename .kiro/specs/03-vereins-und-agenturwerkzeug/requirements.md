@@ -25,7 +25,7 @@ Am 26.11.2026 hat Fabian U2, U3 und E6 nach Empfehlung entschieden.
 | E6 | Gestaltung | **entschieden 26.11.2026:** «Hallenboden» öffentlich, bisheriger Stil hinter dem Login |
 | O1 | Nennt die Startseite eine Marke und ihre Programme? | offen; die Plattform und `/kunde/` sind neutral |
 | O5 | Kontakt-Anfrage des Vereins an Sponsoren | nur an verbundene Sponsoren |
-| E5a | Pilot-Anfragen auf dem gemeinsamen Server | ja, als bewusster Entscheid |
+| E5a | Pilot-Anfragen auf dem gemeinsamen Server | **entschieden 27.12.2026:** kein Import nötig, die bisherigen Anmeldungen sind Testdaten |
 
 ## Glossary
 - **Pilot-Anfrage** – Anfrage einer Organisation um einen Platz im Pilot; ersetzt die direkte Registrierung.

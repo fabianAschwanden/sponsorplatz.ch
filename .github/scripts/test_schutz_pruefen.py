@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Schutzprüfung: Wiederholung nur ohne Antwort, falsche Antworten scheitern sofort."""
+import base64
+import http.server
+import os
+import subprocess
+import threading
+import time
+import unittest
+
+SKRIPT = os.path.join(os.path.dirname(__file__), "schutz_pruefen.sh")
+KENNWORT = "test-kennwort"
+ZUGANG = "Basic " + base64.b64encode(f"test:{KENNWORT}".encode()).decode()
+
+
+class App(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        s = self.server
+        s.aufrufe.append(self.path)
+        if len(s.aufrufe) <= s.haenger:
+            time.sleep(1.5)  # länger als das Zeitlimit im Test
+            return
+        if len(s.aufrufe) <= s.haenger + s.proxyfehler:
+            self.send_response(503)
+        elif s.geschuetzt and self.headers.get("Authorization") != ZUGANG:
+            self.send_response(401)
+        else:
+            self.send_response(302 if self.path.startswith("/actuator") else s.startseite)
+            if s.noindex:
+                self.send_header("X-Robots-Tag", "noindex, nofollow")
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+class SchutzTest(unittest.TestCase):
+
+    def setUp(self):
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), App)
+        self.server.aufrufe = []
+        self.server.haenger = self.server.proxyfehler = 0
+        self.server.geschuetzt = self.server.noindex = True
+        self.server.startseite = 200
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+
+    def pruefe(self, umfang="deploy", modus="vorschau"):
+        env = dict(os.environ, SCHUTZ_BASIS=f"http://127.0.0.1:{self.server.server_port}", SCHUTZ_PAUSE="0",
+                   SCHUTZ_ZEITLIMIT="1", SITE_MODE=modus, PREVIEW_USER="test", PREVIEW_PASSWORD=KENNWORT)
+        lauf = subprocess.run([SKRIPT, umfang], env=env, capture_output=True, text=True, timeout=60)
+        self.assertNotIn(KENNWORT, lauf.stdout + lauf.stderr)
+        return lauf
+
+    def test_vorschau_in_ordnung(self):
+        lauf = self.pruefe()
+        self.assertEqual(0, lauf.returncode, lauf.stdout)
+        self.assertEqual(["/", "/login", "/", "/actuator/prometheus"], self.server.aufrufe)
+        self.assertIn("ok: noindex gesetzt", lauf.stdout)
+
+    def test_zeitueberschreitung_wird_wiederholt(self):
+        self.server.haenger = 2
+        lauf = self.pruefe()
+        self.assertEqual(0, lauf.returncode, lauf.stdout)
+        self.assertIn("Versuch 2 von 3 ohne Antwort der App (HTTP 000)", lauf.stdout)
+
+    def test_proxyfehler_wird_wiederholt(self):
+        self.server.proxyfehler = 1
+        self.assertEqual(0, self.pruefe().returncode)
+
+    def test_dauerhaft_ohne_antwort_scheitert_nach_drei_versuchen(self):
+        self.server.proxyfehler = 99
+        lauf = self.pruefe()
+        self.assertEqual(1, lauf.returncode)
+        self.assertEqual(3, len(self.server.aufrufe))
+        self.assertIn("::error::/ ohne Zugang", lauf.stdout)
+
+    def test_offene_vorschau_scheitert_ohne_wiederholung(self):
+        self.server.geschuetzt = False
+        lauf = self.pruefe()
+        self.assertEqual(1, lauf.returncode)
+        self.assertIn("::error::/ ohne Zugang → 200, erwartet 401", lauf.stdout)
+        self.assertNotIn("Versuch", lauf.stdout)
+
+    def test_serverfehler_der_app_scheitert(self):
+        self.server.startseite = 500
+        lauf = self.pruefe()
+        self.assertEqual(1, lauf.returncode)
+        self.assertIn("/ mit Zugang → 500, erwartet 200", lauf.stdout)
+
+    def test_fehlendes_noindex_scheitert(self):
+        self.server.noindex = False
+        lauf = self.pruefe()
+        self.assertEqual(1, lauf.returncode)
+        self.assertIn("noindex fehlt", lauf.stdout)
+
+    def test_rollback_prueft_nur_den_zugang(self):
+        self.server.noindex = False  # ein älterer Stand muss noindex nicht kennen
+        self.assertEqual(0, self.pruefe("rollback").returncode)
+        self.assertEqual(["/", "/"], self.server.aufrufe)
+
+    def test_oeffentlich(self):
+        self.server.geschuetzt = False
+        self.assertEqual(0, self.pruefe(modus="oeffentlich").returncode)
+        self.assertEqual(["/", "/actuator/prometheus"], self.server.aufrufe)
+
+    def test_unbekannter_umfang(self):
+        self.assertEqual(2, self.pruefe("irgendwas").returncode)
+
+
+if __name__ == "__main__":
+    unittest.main()

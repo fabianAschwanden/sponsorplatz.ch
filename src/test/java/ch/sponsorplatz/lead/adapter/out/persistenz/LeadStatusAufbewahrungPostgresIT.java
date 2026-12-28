@@ -19,6 +19,7 @@ import ch.sponsorplatz.organisation.Rolle;
 import ch.sponsorplatz.organisation.SponsorBranche;
 import ch.sponsorplatz.shared.config.BetriebsUmgebung;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -27,10 +28,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.sql.Timestamp;
 import java.time.Duration;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.Period;
 import java.util.ArrayList;
@@ -39,6 +42,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -49,6 +53,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles({"prod", "funktionen-an"})
 class LeadStatusAufbewahrungPostgresIT {
+
+    private static final Instant JETZT = Instant.parse("2026-12-01T10:00:00Z");
 
     static {
         BetriebsUmgebung.bereit();
@@ -66,10 +72,16 @@ class LeadStatusAufbewahrungPostgresIT {
     @Autowired private MitgliedschaftService mitgliedschaften;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private MockMvc mockMvc;
+    @MockitoBean(name = "leadClock") private Clock leadClock;
 
     private final List<UUID> leadIds = new ArrayList<>();
     private final List<UUID> organisationsIds = new ArrayList<>();
     private final List<UUID> benutzerIds = new ArrayList<>();
+
+    @BeforeEach
+    void setzeFesteUhr() {
+        when(leadClock.instant()).thenReturn(JETZT);
+    }
 
     @AfterEach
     void bereinigeDaten() {
@@ -138,48 +150,61 @@ class LeadStatusAufbewahrungPostgresIT {
     }
 
     @Test
-    void loeschtNurAbgelaufeneNeueKontakteMitEinwilligungUndProtokolliertDieAnzahl() {
+    void loeschtNeueUndBearbeiteteKontakteNachDerPassendenAenderungMitEinwilligung() {
         Organisation sponsor = erstelleOrganisation(OrgTyp.UNTERNEHMEN);
         String editorEmail = erstelleMitglied(sponsor, Rolle.ORG_OWNER);
-        UUID neuerKontakt = erstelleKontakt(sponsor.getId(), UUID.randomUUID());
-        UUID beratungsKontakt = erstelleKontakt(sponsor.getId(), UUID.randomUUID());
-        UUID kundenKontakt = erstelleKontakt(sponsor.getId(), UUID.randomUUID());
-        UUID aktuellerKontakt = erstelleKontakt(sponsor.getId(), UUID.randomUUID());
-        UUID widerrufeneEinwilligung = einwilligungId(neuerKontakt);
-        UUID aufbewahrteBeratungsEinwilligung = einwilligungId(beratungsKontakt);
-        UUID aufbewahrteKundenEinwilligung = einwilligungId(kundenKontakt);
+        UUID neuerAbgelaufenerKontakt = erstelleKontakt(sponsor.getId(), UUID.randomUUID());
+        UUID neuerAktuellerKontakt = erstelleKontakt(sponsor.getId(), UUID.randomUUID());
+        UUID abgelaufenerBeratungsKontakt = erstelleKontakt(sponsor.getId(), UUID.randomUUID());
+        UUID abgelaufenerKundenKontakt = erstelleKontakt(sponsor.getId(), UUID.randomUUID());
+        UUID aktuellerKundenKontakt = erstelleKontakt(sponsor.getId(), UUID.randomUUID());
+        List<UUID> alleKontakte = List.of(
+                neuerAbgelaufenerKontakt, neuerAktuellerKontakt, abgelaufenerBeratungsKontakt,
+                abgelaufenerKundenKontakt, aktuellerKundenKontakt);
+        List<UUID> alleEinwilligungen = alleKontakte.stream().map(this::einwilligungId).toList();
 
-        leads.aktualisiereStatus(sponsor.getSlug(), editorEmail, beratungsKontakt, LeadStatus.BERATUNG);
-        leads.aktualisiereStatus(sponsor.getSlug(), editorEmail, kundenKontakt, LeadStatus.KUNDE);
-        Instant abgelaufen = LeadAufbewahrung.stichtag(Instant.now(), Period.ofMonths(12))
-                .minus(Duration.ofDays(1));
-        for (UUID leadId : List.of(neuerKontakt, beratungsKontakt, kundenKontakt)) {
-            jdbc.update("update lead set erstellt_am = ? where id = ?", Timestamp.from(abgelaufen), leadId);
+        leads.aktualisiereStatus(
+                sponsor.getSlug(), editorEmail, abgelaufenerBeratungsKontakt, LeadStatus.BERATUNG);
+        leads.aktualisiereStatus(
+                sponsor.getSlug(), editorEmail, abgelaufenerKundenKontakt, LeadStatus.KUNDE);
+        leads.aktualisiereStatus(sponsor.getSlug(), editorEmail, aktuellerKundenKontakt, LeadStatus.KUNDE);
+
+        Instant stichtag = LeadAufbewahrung.stichtag(JETZT, Period.ofMonths(12));
+        jdbc.update("update lead set erstellt_am = ?, status_geaendert_am = ? where id = ?",
+                Timestamp.from(stichtag.minusSeconds(1)), Timestamp.from(stichtag.minusSeconds(1)),
+                neuerAbgelaufenerKontakt);
+        jdbc.update("update lead set erstellt_am = ?, status_geaendert_am = ? where id = ?",
+                Timestamp.from(stichtag.plusSeconds(1)), Timestamp.from(stichtag.plusSeconds(1)),
+                neuerAktuellerKontakt);
+        for (UUID leadId : List.of(abgelaufenerBeratungsKontakt, abgelaufenerKundenKontakt)) {
+            jdbc.update("update lead set erstellt_am = ? where id = ?",
+                    Timestamp.from(stichtag.minus(Duration.ofDays(1))), leadId);
+            jdbc.update("update lead set status_geaendert_am = ? where id = ?",
+                    Timestamp.from(stichtag.minusSeconds(1)), leadId);
         }
+        jdbc.update("update lead set erstellt_am = ?, status_geaendert_am = ? where id = ?",
+                Timestamp.from(stichtag.minus(Duration.ofDays(1))), Timestamp.from(stichtag.plusSeconds(1)),
+                aktuellerKundenKontakt);
 
-        assertThat(aufbewahrung.bereinigeAbgelaufeneKontakte()).isEqualTo(1);
-        assertThat(jdbc.queryForObject("select count(*) from lead where id = ?", Integer.class, neuerKontakt))
-                .isZero();
+        assertThat(aufbewahrung.bereinigeAbgelaufeneKontakte()).isEqualTo(3);
         assertThat(jdbc.queryForObject(
-                "select count(*) from einwilligung where id = ?", Integer.class, widerrufeneEinwilligung))
-                .isZero();
+                "select count(*) from lead where id in (?, ?, ?)", Integer.class,
+                neuerAbgelaufenerKontakt, abgelaufenerBeratungsKontakt, abgelaufenerKundenKontakt)).isZero();
         assertThat(jdbc.queryForObject(
-                "select status from lead where id = ?", String.class, beratungsKontakt))
-                .isEqualTo(LeadStatus.BERATUNG.name());
+                "select count(*) from einwilligung where id in (?, ?, ?)", Integer.class,
+                alleEinwilligungen.get(0), alleEinwilligungen.get(2), alleEinwilligungen.get(3))).isZero();
         assertThat(jdbc.queryForObject(
-                "select status from lead where id = ?", String.class, kundenKontakt))
-                .isEqualTo(LeadStatus.KUNDE.name());
+                "select count(*) from lead where id in (?, ?)", Integer.class,
+                neuerAktuellerKontakt, aktuellerKundenKontakt)).isEqualTo(2);
         assertThat(jdbc.queryForObject(
                 "select count(*) from einwilligung where id in (?, ?)",
-                Integer.class, aufbewahrteBeratungsEinwilligung, aufbewahrteKundenEinwilligung))
+                Integer.class, alleEinwilligungen.get(1), alleEinwilligungen.get(4)))
                 .isEqualTo(2);
-        assertThat(jdbc.queryForObject("select count(*) from lead where id = ?", Integer.class, aktuellerKontakt))
-                .isEqualTo(1);
 
         assertThat(aufbewahrung.bereinigeAbgelaufeneKontakte()).isZero();
         assertThat(jdbc.queryForList(
                 "select details from audit_log where aktion = 'KONTAKTE_ABGELAUFEN_GELOESCHT'",
-                String.class)).containsExactlyInAnyOrder("0", "1");
+                String.class)).containsExactlyInAnyOrder("0", "3");
         assertThat(jdbc.queryForObject(
                 "select count(*) from audit_log where aktion = 'KONTAKTE_ABGELAUFEN_GELOESCHT' "
                         + "and ziel_id is null and benutzer_email is null",

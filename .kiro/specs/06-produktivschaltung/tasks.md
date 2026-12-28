@@ -9,7 +9,8 @@ Nachweis wie in Spec 01, `tasks.md`.
   - _Abhängig von: Spec 03: 2.3_
 
 ## Welle 6 — Produktivschaltung
-- [ ] 6.1 Ort der echten Daten umsetzen [Fabian] [Infra]
+- [x] 6.1 Ort der echten Daten umsetzen [Fabian] [Infra]
+  - Entscheid Fabian 27.12.2026 (E5b): gemeinsamer Server; nichts umzuziehen.
   - Bei eigenem Server: einrichten, Deploy-Key, Umzug per Dump und Wiederherstellung, DNS.
   - _Anforderungen: 3.1_
 

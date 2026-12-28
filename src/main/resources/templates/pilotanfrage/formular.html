@@ -5,45 +5,48 @@
 <a th:replace="~{fragments/oeffentlich :: sprungmarke}"></a>
 <header th:replace="~{fragments/oeffentlich :: kopfzeile}"></header>
 
-<main class="wrap" id="inhalt">
-    <section class="section" aria-labelledby="pilot-titel">
-        <p class="kicker" th:text="#{pilot.kicker}">Pilot-Anfrage</p>
-        <h1 id="pilot-titel" th:text="#{pilot.titel}">Pilotplatz anfragen</h1>
-        <p class="lead" th:text="#{pilot.intro}">
-            Füllt die Pflichtangaben aus. Alles Weitere ist freiwillig.
-        </p>
-        <p th:if="${einladungSponsorName != null}" class="app-meldung"
+<main id="inhalt">
+    <section class="band band-signup" aria-labelledby="pilot-titel">
+        <div class="wrap signup-layout">
+            <div class="signup-intro">
+                <p class="kicker" th:text="#{pilot.kicker}">Pilot-Anfrage</p>
+                <h1 id="pilot-titel" th:text="#{pilot.titel}">Pilotplatz anfragen</h1>
+                <p class="lead" th:text="#{pilot.intro}">
+                    Füllt die Pflichtangaben aus. Alles Weitere ist freiwillig.
+                </p>
+                <p th:if="${einladungSponsorName != null}" class="signup-message"
            th:text="#{pilot.einladung.von(${einladungSponsorName})}">
-            Eingeladen von Beispielpartner.
-        </p>
-        <div th:if="${einladungNachricht != null}" class="app-meldung"
-             th:text="${einladungNachricht}"></div>
-        <p th:if="${einladungUngueltig}" class="app-meldung fehler"
+                    Eingeladen von Beispielpartner.
+                </p>
+                <div th:if="${einladungNachricht != null}" class="signup-message"
+                     th:text="${einladungNachricht}"></div>
+                <p th:if="${einladungUngueltig}" class="signup-message signup-message--error"
            th:text="#{pilot.einladung.ungueltig}">
-            Die Einladung ist abgelaufen oder wurde bereits verwendet. Ihr könnt die Anfrage ohne Einladung fortsetzen.
-        </p>
-
-        <form th:action="@{/pilot}" th:object="${pilotForm}" method="post">
-            <input th:if="${einladungSponsorName != null}" type="hidden" th:field="*{einladungToken}">
-            <div class="error-summary" th:if="${#fields.hasGlobalErrors() or #fields.hasErrors('*')}" role="alert">
-                <p th:text="#{pilot.fehler}">Bitte prüft eure Angaben.</p>
-                <ul>
-                    <li th:each="fehler : ${#fields.globalErrors()}" th:text="${fehler}"></li>
-                    <li th:each="fehler : ${#fields.allErrors()}" th:text="${fehler}"></li>
-                </ul>
+                    Die Einladung ist abgelaufen oder wurde bereits verwendet. Ihr könnt die Anfrage ohne Einladung fortsetzen.
+                </p>
             </div>
 
-            <fieldset class="step">
-                <legend th:text="#{pilot.rolle}">Wer fragt an?</legend>
-                <label><input type="radio" th:field="*{rolle}" value="VEREIN">
-                    <span th:text="#{pilot.rolle.verein}">Wir sind ein Verein</span></label>
-                <label><input type="radio" th:field="*{rolle}" value="SPONSOR">
-                    <span th:text="#{pilot.rolle.sponsor}">Wir sind ein Sponsor</span></label>
-                <p class="error" th:if="${#fields.hasErrors('rolle')}" th:errors="*{rolle}"></p>
-            </fieldset>
+            <form class="signup-form signup-card" th:action="@{/pilot}" th:object="${pilotForm}" method="post">
+                <input th:if="${einladungSponsorName != null}" type="hidden" th:field="*{einladungToken}">
+                <div class="error-summary" th:if="${#fields.hasGlobalErrors() or #fields.hasErrors('*')}" role="alert">
+                    <p th:text="#{pilot.fehler}">Bitte prüft eure Angaben.</p>
+                    <ul>
+                        <li th:each="fehler : ${#fields.globalErrors()}" th:text="${fehler}"></li>
+                        <li th:each="fehler : ${#fields.allErrors()}" th:text="${fehler}"></li>
+                    </ul>
+                </div>
 
-            <fieldset class="step">
-                <legend th:text="#{pilot.organisation}">Eure Organisation</legend>
+                <fieldset class="role-picker">
+                    <legend th:text="#{pilot.rolle}">Wer fragt an?</legend>
+                    <label><input type="radio" th:field="*{rolle}" value="VEREIN">
+                        <span th:text="#{pilot.rolle.verein}">Wir sind ein Verein</span></label>
+                    <label><input type="radio" th:field="*{rolle}" value="SPONSOR">
+                        <span th:text="#{pilot.rolle.sponsor}">Wir sind ein Sponsor</span></label>
+                    <p class="error" th:if="${#fields.hasErrors('rolle')}" th:errors="*{rolle}"></p>
+                </fieldset>
+
+                <fieldset class="signup-step">
+                    <legend th:text="#{pilot.organisation}">Eure Organisation</legend>
                 <label for="organisationsName" th:text="#{pilot.organisationsName}">Name der Organisation</label>
                 <input id="organisationsName" type="text" th:field="*{organisationsName}" maxlength="150" required>
                 <p class="error" th:if="${#fields.hasErrors('organisationsName')}" th:errors="*{organisationsName}"></p>
@@ -74,12 +77,12 @@
                 <p class="error" th:if="${#fields.hasErrors('ort')}" th:errors="*{ort}"></p>
             </fieldset>
 
-            <fieldset class="step">
+                <fieldset class="signup-step">
                 <legend th:text="#{pilot.freiwilligeAngaben}">Freiwillige Angaben</legend>
                 <label for="paketname" th:text="#{pilot.paketname}">Name des Pakets</label>
                 <input id="paketname" type="text" th:field="*{paketname}" maxlength="120">
                 <p th:text="#{pilot.gegenleistungen}">Gewünschte Gegenleistungen</p>
-                <div class="chips">
+                <div class="choice-grid">
                     <label><input type="checkbox" th:field="*{gegenleistungen}" value="stand">
                         <span th:text="#{pilot.gegenleistung.stand}">Standaktion am Turnier oder Anlass</span></label>
                     <label><input type="checkbox" th:field="*{gegenleistungen}" value="newsletter">
@@ -111,7 +114,7 @@
                 <input id="naechsterAnlass" type="text" th:field="*{naechsterAnlass}" maxlength="200">
 
                 <p th:text="#{pilot.interessen}">Interessen</p>
-                <div class="chips">
+                <div class="choice-grid">
                     <label><input type="checkbox" th:field="*{interessen}" value="standaktionen">
                         <span th:text="#{pilot.interesse.standaktionen}">Standaktionen</span></label>
                     <label><input type="checkbox" th:field="*{interessen}" value="qr-kampagnen">
@@ -139,10 +142,10 @@
                 <input id="funktion" type="text" th:field="*{funktion}" maxlength="100">
                 <label for="telefon" th:text="#{pilot.telefon}">Telefon (freiwillig)</label>
                 <input id="telefon" type="tel" th:field="*{telefon}" maxlength="40">
-            </fieldset>
+                </fieldset>
 
-            <fieldset class="step">
-                <legend th:text="#{pilot.kontakt}">Kontakt</legend>
+                <fieldset class="signup-step">
+                    <legend th:text="#{pilot.kontakt}">Kontakt</legend>
                 <label for="vorname" th:text="#{pilot.vorname}">Vorname</label>
                 <input id="vorname" type="text" th:field="*{vorname}" autocomplete="given-name" maxlength="80" required>
                 <p class="error" th:if="${#fields.hasErrors('vorname')}" th:errors="*{vorname}"></p>
@@ -153,29 +156,36 @@
                 <input id="email" type="email" th:field="*{email}" autocomplete="email" maxlength="254" required>
                 <p class="error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></p>
 
-                <div class="check-row">
+                <div class="consent-row">
                     <input id="einwilligung" type="checkbox" th:field="*{einwilligung}" required>
-                    <label for="einwilligung">
-                        <span th:text="${einwilligungBestaetigung}"></span>
-                        <a th:href="@{/datenschutz}" th:text="#{pilot.datenschutz}">Datenschutzerklärung</a>
-                        <span th:text="#{pilot.gelesen}">gelesen.</span>
-                    </label>
-                    <p class="help" th:text="${einwilligungHinweis}"></p>
-                    <p class="error" th:if="${#fields.hasErrors('einwilligungBestaetigt')}"
-                       th:errors="*{einwilligungBestaetigt}"></p>
+                    <div>
+                        <label for="einwilligung">
+                            <span th:text="${einwilligungBestaetigung}"></span>
+                            <a th:href="@{/datenschutz}" th:text="#{pilot.datenschutz}">Datenschutzerklärung</a>
+                            <span th:text="#{pilot.gelesen}">gelesen.</span>
+                        </label>
+                        <p class="help" th:text="${einwilligungHinweis}"></p>
+                        <p class="error" th:if="${#fields.hasErrors('einwilligungBestaetigt')}"
+                           th:errors="*{einwilligungBestaetigt}"></p>
+                    </div>
                 </div>
-                <div class="check-row">
+                <div class="consent-row">
                     <input id="updates" type="checkbox" th:field="*{updates}">
                     <label for="updates" th:text="#{pilot.updates}">Haltet uns über den Pilot auf dem Laufenden (freiwillig).</label>
                 </div>
-            </fieldset>
+                </fieldset>
 
-            <div style="position:absolute; left:-9999px;" aria-hidden="true">
-                <label for="homepage">Homepage</label>
-                <input id="homepage" type="text" th:field="*{homepage}" tabindex="-1" autocomplete="off">
-            </div>
-            <button class="btn btn-primary" type="submit" th:text="#{pilot.absenden}">Pilotplatz anfragen</button>
-        </form>
+                <div class="honeypot" aria-hidden="true">
+                    <label for="homepage" th:text="#{index.signup.leaveBlank}">Bitte leer lassen</label>
+                    <input id="homepage" type="text" th:field="*{homepage}" tabindex="-1" autocomplete="off">
+                </div>
+                <div class="step-actions">
+                    <button class="btn btn-primary pilot-submit" type="submit" th:text="#{pilot.absenden}">
+                        Pilotplatz anfragen
+                    </button>
+                </div>
+            </form>
+        </div>
     </section>
 </main>
 <footer th:replace="~{fragments/oeffentlich :: fuss}"></footer>

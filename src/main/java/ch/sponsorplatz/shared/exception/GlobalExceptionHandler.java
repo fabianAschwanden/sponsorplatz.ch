@@ -17,7 +17,7 @@ import org.springframework.web.servlet.ModelAndView;
  *   - IllegalArgumentException → 400
  *   - IllegalStateException    → 409
  *   - AccessDeniedException    → 403
- *   - alles andere             → 500 (mit vollem Stacktrace ins lokale Log)
+ *   - alles andere             → 500 (mit Stacktrace im internen Log)
  */
 @ControllerAdvice
 public class GlobalExceptionHandler {
@@ -27,33 +27,32 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(NotFoundException.class)
     public ModelAndView handleNotFound(NotFoundException ex) {
-        log.info("Nicht gefunden: {}", ex.getMessage());
+        log.info("Nicht gefunden ({})", ex.getClass().getSimpleName());
         return errorView(HttpStatus.NOT_FOUND, "Nicht gefunden", ex.getMessage());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ModelAndView handleIllegalArgument(IllegalArgumentException ex) {
-        log.warn("Validierungsfehler: {}", ex.getMessage());
+        log.warn("Validierungsfehler ({})", ex.getClass().getSimpleName());
         return errorView(HttpStatus.BAD_REQUEST, "Ungültige Anfrage", ex.getMessage());
     }
 
     @ExceptionHandler(IllegalStateException.class)
     public ModelAndView handleIllegalState(IllegalStateException ex) {
-        log.warn("Inkonsistenter Zustand: {}", ex.getMessage());
+        log.warn("Inkonsistenter Zustand ({})", ex.getClass().getSimpleName());
         return errorView(HttpStatus.CONFLICT, "Konflikt", ex.getMessage());
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     public ModelAndView handleAccessDenied(AccessDeniedException ex) {
-        log.warn("Zugriff verweigert: {}", ex.getMessage());
+        log.warn("Zugriff verweigert ({})", ex.getClass().getSimpleName());
         return errorView(HttpStatus.FORBIDDEN, "Zugriff verweigert", "Sie haben keine Berechtigung für diese Aktion.");
     }
 
     /**
      * Auffangnetz für alles Unerwartete (z.B. {@code Error}-Subtypen aus dem
      * AWT/Java2D-Font-Subsystem, die bisher als roher 500 ohne Kontext
-     * durchschlugen). Wir loggen den <strong>vollen Stacktrace</strong> — der
-     * landet im lokalen Log und im Ops-RecentErrors-Dashboard — und rendern eine
+     * durchschlugen). Wir loggen den Stacktrace für die Diagnose und rendern eine
      * saubere 500-Seite statt eines generischen JSON-Fehlers.
      *
      * <p>Bewusst auf {@link Throwable} (nicht nur Exception), damit auch

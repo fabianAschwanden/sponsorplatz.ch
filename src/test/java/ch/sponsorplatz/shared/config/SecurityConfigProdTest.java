@@ -1,0 +1,331 @@
+package ch.sponsorplatz.shared.config;
+
+import ch.sponsorplatz.admin.AdminDashboardController;
+import ch.sponsorplatz.admin.AdminService;
+import ch.sponsorplatz.benutzer.AppUserRepository;
+import ch.sponsorplatz.benutzer.BenutzerSecurityConfig;
+import ch.sponsorplatz.benutzer.LoginController;
+import ch.sponsorplatz.benutzer.SponsorplatzUserDetailsService;
+import ch.sponsorplatz.benutzer.TwoFaAuthenticationSuccessHandler;
+import ch.sponsorplatz.benutzer.TwoFaLoginController;
+import ch.sponsorplatz.benutzer.TwoFaLoginSession;
+import ch.sponsorplatz.benutzer.TwoFaSecurityContextStore;
+import ch.sponsorplatz.benutzer.oidc.SponsorplatzOidcUser;
+import ch.sponsorplatz.benutzer.TwoFaService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.client.registration.ClientRegistration;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.FilterChainProxy;
+import org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationFilter;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.Optional;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(controllers = {LoginController.class, TwoFaLoginController.class, AdminDashboardController.class})
+@Import({SecurityConfig.class, BenutzerSecurityConfig.class, TwoFaSecurityContextStore.class,
+        SecurityConfigProdTest.OidcClientConfig.class})
+@ActiveProfiles("prod")
+class SecurityConfigProdTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private FilterChainProxy securityFilterChain;
+
+    @Autowired
+    private TwoFaAuthenticationSuccessHandler loginSuccessHandler;
+
+    @Autowired
+    private TwoFaSecurityContextStore securityContextStore;
+
+    @Autowired
+    private LoginBruteForceSchutz loginBruteForceSchutz;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @MockitoBean
+    private SponsorplatzUserDetailsService userDetailsService;
+
+    @MockitoBean
+    private AppUserRepository appUserRepository;
+
+    @MockitoBean
+    private TwoFaService twoFaService;
+
+    @MockitoBean
+    private TwoFaLoginSession loginSession;
+
+    @MockitoBean
+    private AdminService adminService;
+
+    @BeforeEach
+    void setzeStandardantworten() {
+        when(twoFaService.findStatus(org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(new TwoFaService.TwoFaStatus(false, null, 0));
+        when(twoFaService.istZweiterFaktorAktiv(org.mockito.ArgumentMatchers.anyString())).thenReturn(false);
+        when(twoFaService.findStatusWennVorhanden(org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(Optional.empty());
+        when(appUserRepository.findByEmail(org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(Optional.empty());
+    }
+
+    @Test
+    void loginOhneCsrfTokenLeitetZurAnmeldungMitHinweis() throws Exception {
+        mockMvc.perform(post("/login")
+                        .param("username", "missing-token@example.test")
+                        .param("password", "password"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?abgelaufen"));
+
+        assertThat(loginBruteForceSchutz.verbleibendeVersuche("missing-token@example.test")).isEqualTo(5);
+        verifyNoInteractions(userDetailsService);
+    }
+
+    @Test
+    void loginMitFalschemCsrfTokenLeitetUmOhneCredentialsZuPruefen() throws Exception {
+        String email = "valid-credentials@example.test";
+        doReturn(User.withUsername(email)
+                .password(passwordEncoder.encode("password"))
+                .authorities("ROLE_USER")
+                .build()).when(userDetailsService).loadUserByUsername(email);
+
+        mockMvc.perform(post("/login")
+                        .param("username", email)
+                        .param("password", "password")
+                        .with(csrf().useInvalidToken()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?abgelaufen"));
+
+        assertThat(loginBruteForceSchutz.verbleibendeVersuche(email)).isEqualTo(5);
+        verify(userDetailsService, never()).loadUserByUsername(email);
+    }
+
+    @Test
+    void zweiterFaktorMitFalschemCsrfTokenVerwirftDiePendingAnmeldung() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(TwoFaAuthenticationSuccessHandler.SESSION_PENDING_AUTH,
+                org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(
+                        "person@example.test", "n/a", java.util.List.of()));
+
+        mockMvc.perform(post("/login/2fa")
+                        .param("code", "123456")
+                        .session(session)
+                        .with(csrf().useInvalidToken()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?abgelaufen"));
+
+        assertThat(session.isInvalid()).isTrue();
+        verifyNoInteractions(twoFaService, loginSession);
+    }
+
+    @Test
+    void angemeldetePersonMitFalschemLoginCsrfTokenWirdZumDashboardGeleitet() throws Exception {
+        mockMvc.perform(post("/login")
+                        .with(user("angemeldet"))
+                        .with(csrf().useInvalidToken()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/dashboard"));
+    }
+
+    @Test
+    void frischesCsrfTokenErlaubtDieAnmeldung() throws Exception {
+        String email = "success@example.test";
+        when(userDetailsService.loadUserByUsername(email)).thenReturn(User.withUsername(email)
+                .password(passwordEncoder.encode("password"))
+                .authorities("ROLE_USER")
+                .build());
+
+        mockMvc.perform(post("/login")
+                        .param("username", email)
+                        .param("password", "password")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/dashboard"));
+    }
+
+    @Test
+    void produktionsketteHinterlegtDenZweitenSchrittNichtAlsSecurityContext() throws Exception {
+        String email = "twofactor@example.test";
+        when(userDetailsService.loadUserByUsername(email)).thenReturn(User.withUsername(email)
+                .password(passwordEncoder.encode("password"))
+                .authorities("ROLE_PLATFORM_ADMIN")
+                .build());
+        when(twoFaService.findStatus(email)).thenReturn(new TwoFaService.TwoFaStatus(true, null, 0));
+        when(twoFaService.istZweiterFaktorAktiv(email)).thenReturn(true);
+        MockHttpSession session = new MockHttpSession();
+
+        mockMvc.perform(post("/login")
+                        .session(session)
+                        .param("username", email)
+                        .param("password", "password")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login/2fa"));
+
+        assertThat(session.getAttribute(TwoFaAuthenticationSuccessHandler.SESSION_PENDING_AUTH)).isNotNull();
+        assertThat(session.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY)).isNull();
+
+        mockMvc.perform(get("/admin").session(session))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/login"));
+    }
+
+    @Test
+    void falschesPasswortBleibtEinAnmeldefehler() throws Exception {
+        String email = "failure@example.test";
+        when(userDetailsService.loadUserByUsername(email)).thenReturn(User.withUsername(email)
+                .password(passwordEncoder.encode("right-password"))
+                .authorities("ROLE_USER")
+                .build());
+
+        mockMvc.perform(post("/login")
+                        .param("username", email)
+                        .param("password", "wrong-password")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?error"));
+
+        assertThat(loginBruteForceSchutz.verbleibendeVersuche(email)).isEqualTo(4);
+    }
+
+    @Test
+    void gesperrtesKontoBleibtVorDerAuthentifizierungGesperrt() throws Exception {
+        String email = "locked@example.test";
+        for (int i = 0; i < 5; i++) {
+            loginBruteForceSchutz.fehlversuchRegistrieren(email);
+        }
+
+        mockMvc.perform(post("/login")
+                        .param("username", email)
+                        .param("password", "password")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("/login?gesperrt=*"));
+
+        verifyNoInteractions(userDetailsService);
+    }
+
+    @Test
+    void csrfFehlerAufAnderemFormularBleibt403() throws Exception {
+        mockMvc.perform(post("/admin")
+                        .with(csrf().useInvalidToken()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void adminSeiteOhneRechtBleibt403() throws Exception {
+        mockMvc.perform(get("/admin").with(user("benutzer")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void oidcProduktionsfilterVerwendetDenGemeinsamenZweiFaktorHandlerUndContextSpeicher() {
+        OAuth2LoginAuthenticationFilter oidcFilter = securityFilterChain.getFilterChains().stream()
+                .flatMap(chain -> chain.getFilters().stream())
+                .filter(OAuth2LoginAuthenticationFilter.class::isInstance)
+                .map(OAuth2LoginAuthenticationFilter.class::cast)
+                .findFirst()
+                .orElseThrow();
+
+        assertThat(ReflectionTestUtils.getField(oidcFilter, "successHandler"))
+                .isSameAs(loginSuccessHandler);
+        assertThat(ReflectionTestUtils.getField(oidcFilter, "securityContextRepository"))
+                .isSameAs(securityContextStore);
+    }
+
+    @Test
+    void oidcOhneLokalemKontoWirdAuchInDerProduktionsketteAbgelehnt() throws Exception {
+        Authentication authentication = oidcAuthentication("unbekannt@example.ch");
+        MockHttpSession session = new MockHttpSession();
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setSession(session);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(authentication);
+
+        securityContextStore.saveContext(context, request, response);
+        assertThat(session.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY)).isNull();
+
+        loginSuccessHandler.onAuthenticationSuccess(request, response, authentication);
+
+        assertThat(response.getRedirectedUrl()).isEqualTo("/login?error");
+        assertThat(session.isInvalid()).isTrue();
+    }
+
+    private Authentication oidcAuthentication(String email) {
+        Instant jetzt = Instant.now();
+        OidcIdToken token = new OidcIdToken("test-id-token", jetzt, jetzt.plusSeconds(300),
+                Map.of("iss", "https://issuer.example", "sub", "test-subject",
+                        "aud", List.of("test-client"), "iat", jetzt.getEpochSecond(),
+                        "exp", jetzt.plusSeconds(300).getEpochSecond(), "email", email));
+        OidcUser providerUser = new DefaultOidcUser(
+                List.of(new SimpleGrantedAuthority("ROLE_USER")), token, "sub");
+        OidcUser principal = new SponsorplatzOidcUser(providerUser.getAuthorities(), providerUser, email);
+        return new OAuth2AuthenticationToken(principal, principal.getAuthorities(), "test");
+    }
+
+    @TestConfiguration
+    static class OidcClientConfig {
+
+        @Bean
+        ClientRegistrationRepository testClientRegistrations() {
+            ClientRegistration registration = ClientRegistration.withRegistrationId("test")
+                    .clientId("test-client")
+                    .clientSecret("test-secret")
+                    .authorizationGrantType(
+                            org.springframework.security.oauth2.core.AuthorizationGrantType.AUTHORIZATION_CODE)
+                    .redirectUri("{baseUrl}/login/oauth2/code/{registrationId}")
+                    .scope("openid", "profile", "email")
+                    .authorizationUri("http://localhost/oauth2/authorize")
+                    .tokenUri("http://localhost/oauth2/token")
+                    .userInfoUri("http://localhost/userinfo")
+                    .userNameAttributeName("sub")
+                    .clientName("Test-Anbieter")
+                    .build();
+            return new InMemoryClientRegistrationRepository(registration);
+        }
+    }
+}

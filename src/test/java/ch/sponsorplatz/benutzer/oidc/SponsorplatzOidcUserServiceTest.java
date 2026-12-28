@@ -16,7 +16,21 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.client.registration.ClientRegistration;
+import org.springframework.security.oauth2.core.AuthorizationGrantType;
+import org.springframework.security.oauth2.core.OAuth2AccessToken;
+import org.springframework.security.oauth2.core.OAuth2AccessToken.TokenType;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -26,6 +40,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -126,6 +141,157 @@ class SponsorplatzOidcUserServiceTest {
     }
 
     @Test
+    @DisplayName("SSO-25: Bekannte Verknüpfung gewinnt bei Provider-Adresse eines anderen Kontos")
+    void bekannteVerknuepfungHatVorrangVorEmailTreffer() {
+        AppUser verknuepft = appUser("verbunden@muster.example", "Verknüpft");
+        FederierteIdentitaet identitaet = identitaet(verknuepft, "subject-1");
+        when(identitaetRepository.findByProviderAndSubject(IdentityProvider.ENTRA_ID, "subject-1"))
+                .thenReturn(Optional.of(identitaet));
+        when(appUserRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        AppUser ergebnis = service.identifizierenOderAnlegen(
+                "subject-1", "anderes-konto@example.ch", "Anbietername", List.of(),
+                IdentityProvider.ENTRA_ID);
+
+        assertThat(ergebnis).isSameAs(verknuepft);
+        assertThat(ergebnis.getEmail()).isEqualTo("verbunden@muster.example");
+        assertThat(identitaet.getEmailAtProvider()).isEqualTo("anderes-konto@example.ch");
+        verify(appUserRepository, never()).findByEmail(any());
+    }
+
+    @Test
+    @DisplayName("SSO-26: Stufe 2 normalisiert Gross-/Kleinschreibung und Rand-Leerzeichen")
+    void emailMatchNormalisiertProviderAdresse() {
+        AppUser bestehend = appUser("vorname.name@example.ch", "Beispiel");
+        when(identitaetRepository.findByProviderAndSubject(IdentityProvider.ENTRA_ID, "subject-normalisiert"))
+                .thenReturn(Optional.empty());
+        when(appUserRepository.findByEmail("vorname.name@example.ch")).thenReturn(Optional.of(bestehend));
+        when(appUserRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        AppUser ergebnis = service.identifizierenOderAnlegen(
+                "subject-normalisiert", " Vorname.Name@Example.ch ", "Beispiel", List.of(),
+                IdentityProvider.ENTRA_ID);
+
+        assertThat(ergebnis).isSameAs(bestehend);
+        verify(appUserRepository).findByEmail("vorname.name@example.ch");
+    }
+
+    @Test
+    @DisplayName("SSO-27: JIT speichert Provider-Adresse normalisiert")
+    void jitSpeichertNormalisierteEmail() {
+        when(identitaetRepository.findByProviderAndSubject(IdentityProvider.ENTRA_ID, "subject-jit"))
+                .thenReturn(Optional.empty());
+        when(appUserRepository.findByEmail("vorname.name@example.ch")).thenReturn(Optional.empty());
+        when(appUserRepository.save(any())).thenAnswer(inv -> {
+            AppUser user = inv.getArgument(0);
+            if (user.getId() == null) {
+                user.setId(UUID.randomUUID());
+            }
+            return user;
+        });
+
+        AppUser ergebnis = service.identifizierenOderAnlegen(
+                "subject-jit", " Vorname.Name@Example.ch ", "Beispiel", List.of(),
+                IdentityProvider.ENTRA_ID);
+
+        assertThat(ergebnis.getEmail()).isEqualTo("vorname.name@example.ch");
+    }
+
+    @Test
+    @DisplayName("SSO-28: Bekannte Verknüpfung erlaubt fehlende Provider-Adresse ohne Domain-Liste")
+    void bekannteVerknuepfungErlaubtFehlendeEmail() {
+        AppUser verknuepft = appUser("verbunden@muster.example", "Verknüpft");
+        FederierteIdentitaet identitaet = identitaet(verknuepft, "subject-ohne-email");
+        identitaet.setEmailAtProvider("alt@example.ch");
+        when(identitaetRepository.findByProviderAndSubject(IdentityProvider.ENTRA_ID, "subject-ohne-email"))
+                .thenReturn(Optional.of(identitaet));
+        when(appUserRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        AppUser ergebnis = service.identifizierenOderAnlegen(
+                "subject-ohne-email", "  ", "Beispiel", List.of(), IdentityProvider.ENTRA_ID);
+
+        assertThat(ergebnis).isSameAs(verknuepft);
+        assertThat(identitaet.getEmailAtProvider()).isEqualTo("alt@example.ch");
+        verify(appUserRepository, never()).findByEmail(any());
+    }
+
+    @Test
+    @DisplayName("SSO-29: Unbekannte Verknüpfung ohne Provider-Adresse wird sauber abgelehnt")
+    void unbekannteVerknuepfungOhneEmailWirdAbgelehnt() {
+        when(identitaetRepository.findByProviderAndSubject(IdentityProvider.ENTRA_ID, "subject-ohne-email"))
+                .thenReturn(Optional.empty());
+
+        for (String email : new String[]{null, ""}) {
+            assertThatThrownBy(() -> service.identifizierenOderAnlegen(
+                    "subject-ohne-email", email, "Beispiel", List.of(), IdentityProvider.ENTRA_ID))
+                    .isInstanceOf(OAuth2AuthenticationException.class)
+                    .hasMessageContaining("OIDC-Login ohne E-Mail-Adresse");
+        }
+        verify(appUserRepository, never()).save(any());
+        verify(identitaetRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("SSO-30: Domain-Liste lehnt fehlende Adresse auch bei bekannter Verknüpfung ab")
+    void domainListeLehntFehlendeEmailBeiBekannterVerknuepfungAb() {
+        SponsorplatzOidcUserService whitelisted = new SponsorplatzOidcUserService(
+                appUserRepository, identitaetRepository, Map.of(), Set.of("muster.example"));
+
+        assertThatThrownBy(() -> whitelisted.identifizierenOderAnlegen(
+                "subject-ohne-email", null, "Beispiel", List.of(), IdentityProvider.ENTRA_ID))
+                .isInstanceOf(OAuth2AuthenticationException.class);
+        verify(identitaetRepository, never()).findByProviderAndSubject(any(), any());
+    }
+
+    @Test
+    @DisplayName("SSO-31: loadUser setzt gespeicherte Adresse als Name und bewahrt ID-Token")
+    void loadUserVerwendetGespeicherteAdresseAlsPrincipalName() throws Exception {
+        AppUser verknuepft = appUser("gespeichert@muster.example", "Beispiel");
+        verknuepft.setPlatformRolle(PlatformRolle.PLATFORM_ADMIN);
+        AppUser anderesKonto = appUser("anderes-konto@example.ch", "Anderes Konto");
+        FederierteIdentitaet identitaet = identitaet(verknuepft, "subject-load-user");
+        when(identitaetRepository.findByProviderAndSubject(IdentityProvider.ENTRA_ID, "subject-load-user"))
+                .thenReturn(Optional.of(identitaet));
+        lenient().when(appUserRepository.findByEmail("anderes-konto@example.ch"))
+                .thenReturn(Optional.of(anderesKonto));
+        when(appUserRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        service.setOauth2UserService(request -> new org.springframework.security.oauth2.core.user.DefaultOAuth2User(
+                List.of(new SimpleGrantedAuthority("ROLE_USER")),
+                Map.of("sub", "subject-load-user",
+                        "email", "anderes-konto@example.ch",
+                        "name", "Providername",
+                        "groups", List.of("sponsorplatz-admins")),
+                "sub"));
+
+        OidcUser providerUser = service.loadUser(oidcUserRequest(
+                "subject-load-user", "anderes-konto@example.ch"));
+
+        assertThat(providerUser).isInstanceOf(SponsorplatzOidcUser.class);
+        assertThat(providerUser.getName()).isEqualTo("gespeichert@muster.example");
+        assertThat(providerUser.getEmail()).isEqualTo("anderes-konto@example.ch");
+        assertThat(providerUser.getIdToken().getTokenValue()).isEqualTo("test-id-token");
+        assertThat(providerUser.getAuthorities())
+                .extracting(GrantedAuthority::getAuthority)
+                .containsExactlyInAnyOrder("ROLE_USER", "ROLE_PLATFORM_ADMIN");
+        verify(appUserRepository, never()).findByEmail(any());
+
+        byte[] serialisiert;
+        try (ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+             ObjectOutputStream output = new ObjectOutputStream(bytes)) {
+            output.writeObject(providerUser);
+            serialisiert = bytes.toByteArray();
+        }
+        OidcUser kopie;
+        try (ObjectInputStream input = new ObjectInputStream(new ByteArrayInputStream(serialisiert))) {
+            kopie = (OidcUser) input.readObject();
+        }
+        assertThat(kopie).isEqualTo(providerUser);
+        assertThat(kopie.hashCode()).isEqualTo(providerUser.hashCode());
+        assertThat(new SponsorplatzOidcUser(providerUser.getAuthorities(), providerUser,
+                "anderes@muster.example")).isNotEqualTo(providerUser);
+    }
+
+    @Test
     @DisplayName("SSO-06: groups-Claim mit konfigurierter Group → PLATFORM_ADMIN gesetzt")
     void groupMappingSetztPlatformAdmin() {
         AppUser user = appUser("admin@muster.example", "Admin");
@@ -214,7 +380,8 @@ class SponsorplatzOidcUserServiceTest {
                 "subject-evil", "attacker@evil.ch", "Eve", List.of(),
                 IdentityProvider.ENTRA_ID))
                 .isInstanceOf(OAuth2AuthenticationException.class)
-                .hasMessageContaining("evil.ch");
+                .hasMessageContaining("OIDC-E-Mail-Domain ist für diese Plattform nicht freigeschaltet.")
+                .hasMessageNotContaining("evil.ch");
         verify(appUserRepository, never()).save(any());
         verify(identitaetRepository, never()).save(any());
     }
@@ -243,14 +410,46 @@ class SponsorplatzOidcUserServiceTest {
                 Map.of(), Set.of("muster.example"));
         when(identitaetRepository.findByProviderAndSubject(IdentityProvider.ENTRA_ID, "subject-x"))
                 .thenReturn(Optional.empty());
-        when(appUserRepository.findByEmail("Anna@MUSTER.EXAMPLE")).thenReturn(Optional.empty());
+        when(appUserRepository.findByEmail("anna@muster.example")).thenReturn(Optional.empty());
         when(appUserRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         AppUser ergebnis = whitelisted.identifizierenOderAnlegen(
                 "subject-x", "Anna@MUSTER.EXAMPLE", "Anna", List.of(),
                 IdentityProvider.ENTRA_ID);
 
-        assertThat(ergebnis.getEmail()).isEqualTo("Anna@MUSTER.EXAMPLE");
+        assertThat(ergebnis.getEmail()).isEqualTo("anna@muster.example");
+    }
+
+    private FederierteIdentitaet identitaet(AppUser user, String subject) {
+        FederierteIdentitaet identitaet = new FederierteIdentitaet();
+        identitaet.setUser(user);
+        identitaet.setProvider(IdentityProvider.ENTRA_ID);
+        identitaet.setSubject(subject);
+        return identitaet;
+    }
+
+    private OidcUserRequest oidcUserRequest(String subject, String email) {
+        Instant jetzt = Instant.now();
+        ClientRegistration registration = ClientRegistration.withRegistrationId("entra")
+                .clientId("test-client")
+                .clientSecret("test-secret")
+                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+                .redirectUri("http://localhost/login/oauth2/code/entra")
+                .scope("openid", "profile", "email")
+                .authorizationUri("http://localhost/authorize")
+                .tokenUri("http://localhost/token")
+                .userInfoUri("http://localhost/userinfo")
+                .userNameAttributeName("sub")
+                .clientName("Test-Anbieter")
+                .build();
+        OidcIdToken idToken = new OidcIdToken("test-id-token", jetzt, jetzt.plusSeconds(300),
+                Map.of("iss", "http://localhost", "sub", subject,
+                        "aud", List.of("test-client"), "iat", jetzt.getEpochSecond(),
+                        "exp", jetzt.plusSeconds(300).getEpochSecond(),
+                        "email", email, "name", "Providername"));
+        OAuth2AccessToken accessToken = new OAuth2AccessToken(TokenType.BEARER, "test-access-token",
+                jetzt, jetzt.plusSeconds(300), Set.of("openid", "profile", "email"));
+        return new OidcUserRequest(registration, accessToken, idToken);
     }
 
     private AppUser appUser(String email, String anzeigename) {

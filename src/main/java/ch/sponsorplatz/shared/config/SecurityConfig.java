@@ -2,6 +2,7 @@ package ch.sponsorplatz.shared.config;
 
 import java.time.Duration;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpMethod;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,9 +18,10 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
 import org.springframework.security.oauth2.client.oidc.web.logout.OidcClientInitiatedLogoutSuccessHandler;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
@@ -61,6 +63,11 @@ public class SecurityConfig {
     }
 
     @Bean
+    public LoginCsrfFehlerHandler loginCsrfFehlerHandler() {
+        return new LoginCsrfFehlerHandler();
+    }
+
+    @Bean
     public SessionRegistry sessionRegistry() {
         return new SessionRegistryImpl();
     }
@@ -70,22 +77,17 @@ public class SecurityConfig {
         return new HttpSessionEventPublisher();
     }
 
-    // Hinweis: Der konkrete LoginSuccessHandler wohnt im benutzer/-Package
-    // (gehört dort hin — er liest AppUser-Spracheinstellung beim Login). Bean-
-    // Definition steht in BenutzerSecurityConfig; SecurityConfig kennt nur den
-    // Spring-Interface-Typ AuthenticationSuccessHandler (ARCH-07).
-    //
-    // Fallback greift in WebMvcTests, die nur SecurityConfig importieren —
-    // sie sehen BenutzerSecurityConfig nicht und brauchen einen Default-Handler,
-    // damit die FilterChain initialisierbar bleibt.
-    @Bean
-    @ConditionalOnMissingBean(AuthenticationSuccessHandler.class)
-    public AuthenticationSuccessHandler loginSuccessHandler() {
+    // Schlanke Tests, die nur SecurityConfig importieren, erhalten Standard-
+    // Implementierungen; die Anwendung verwendet die Beans aus benutzer/.
+    private AuthenticationSuccessHandler standardLoginSuccessHandler() {
         SavedRequestAwareAuthenticationSuccessHandler h = new SavedRequestAwareAuthenticationSuccessHandler();
         h.setDefaultTargetUrl("/dashboard");
         return h;
     }
 
+    private SecurityContextRepository standardSecurityContextRepository() {
+        return new HttpSessionSecurityContextRepository();
+    }
 
     @Bean
     public RateLimitFilter rateLimitFilter(
@@ -124,12 +126,18 @@ public class SecurityConfig {
             RateLimitFilter rateLimitFilter,
             LoginSperreFilter loginSperreFilter,
             LoginFailureHandler loginFailureHandler,
+            LoginCsrfFehlerHandler loginCsrfFehlerHandler,
             FunktionSchalter funktionSchalter,
-            AuthenticationSuccessHandler loginSuccessHandler,
+            ObjectProvider<AuthenticationSuccessHandler> loginSuccessHandlers,
             ApiKeyFilter apiKeyFilter,
             ObjectProvider<ClientRegistrationRepository> oauth2Clients,
             ObjectProvider<OAuth2UserService<OidcUserRequest, OidcUser>> oidcUserService,
-            SessionRegistry sessionRegistry) throws Exception {
+            SessionRegistry sessionRegistry,
+            ObjectProvider<SecurityContextRepository> securityContextRepositories) throws Exception {
+        AuthenticationSuccessHandler loginSuccessHandler =
+                loginSuccessHandlers.getIfAvailable(this::standardLoginSuccessHandler);
+        SecurityContextRepository securityContextRepository =
+                securityContextRepositories.getIfAvailable(this::standardSecurityContextRepository);
         http
                 .authorizeHttpRequests(auth -> {
                     auth
@@ -144,7 +152,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/a/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/a/*/teilnahme", "/a/*/kontakt").permitAll()
                         .requestMatchers("/kunde", "/kunde/", "/css/vorteilsseite.css", "/js/vorteilsseite.js").permitAll()
-                        .requestMatchers("/", "/sponsoren", "/css/**", "/fonts/**", "/images/**", "/js/**", "/favicon.ico", "/sitemap.xml").permitAll()
+                        .requestMatchers("/", "/sponsoren", "/css/**", "/fonts/**", "/images/**", "/video/**", "/js/**", "/favicon.ico", "/sitemap.xml").permitAll()
                         .requestMatchers("/plz/**").permitAll()
                         .requestMatchers("/impressum", "/datenschutz", "/agb").permitAll()
                         .requestMatchers("/kontakt", "/pilot", "/pilot/**").permitAll()
@@ -212,9 +220,12 @@ public class SecurityConfig {
                     logout.permitAll();
                 })
                 .sessionManagement(session -> session.maximumSessions(-1).sessionRegistry(sessionRegistry))
+                .securityContext(context -> context.securityContextRepository(securityContextRepository))
                 .csrf(csrf -> csrf
                         .ignoringRequestMatchers(
                                 "/h2-console/**", "/benachrichtigungen/**", "/payment/webhook/**", "/api/**", "/a/**"))
+                .exceptionHandling(exceptions -> exceptions.defaultAccessDeniedHandlerFor(
+                        loginCsrfFehlerHandler, this::istLoginPost))
                 // Filter-Reihenfolge explizit linear: LoginSperre → RateLimit →
                 // ApiKey → UsernamePassword. So ist Brute-Force gegen den
                 // API-Key über RateLimitFilter abgedeckt.
@@ -250,12 +261,18 @@ public class SecurityConfig {
             RateLimitFilter rateLimitFilter,
             LoginSperreFilter loginSperreFilter,
             LoginFailureHandler loginFailureHandler,
+            LoginCsrfFehlerHandler loginCsrfFehlerHandler,
             FunktionSchalter funktionSchalter,
-            AuthenticationSuccessHandler loginSuccessHandler,
+            ObjectProvider<AuthenticationSuccessHandler> loginSuccessHandlers,
             ApiKeyFilter apiKeyFilter,
             ObjectProvider<ClientRegistrationRepository> oauth2Clients,
             ObjectProvider<OAuth2UserService<OidcUserRequest, OidcUser>> oidcUserService,
-            SessionRegistry sessionRegistry) throws Exception {
+            SessionRegistry sessionRegistry,
+            ObjectProvider<SecurityContextRepository> securityContextRepositories) throws Exception {
+        AuthenticationSuccessHandler loginSuccessHandler =
+                loginSuccessHandlers.getIfAvailable(this::standardLoginSuccessHandler);
+        SecurityContextRepository securityContextRepository =
+                securityContextRepositories.getIfAvailable(this::standardSecurityContextRepository);
         http
                 .authorizeHttpRequests(auth -> {
                     auth
@@ -269,7 +286,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/a/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/a/*/teilnahme", "/a/*/kontakt").permitAll()
                         .requestMatchers("/kunde", "/kunde/", "/css/vorteilsseite.css", "/js/vorteilsseite.js").permitAll()
-                        .requestMatchers("/", "/sponsoren", "/css/**", "/fonts/**", "/images/**", "/js/**", "/favicon.ico", "/sitemap.xml").permitAll()
+                        .requestMatchers("/", "/sponsoren", "/css/**", "/fonts/**", "/images/**", "/video/**", "/js/**", "/favicon.ico", "/sitemap.xml").permitAll()
                         .requestMatchers("/plz/**").permitAll()
                         .requestMatchers("/impressum", "/datenschutz", "/agb").permitAll()
                         .requestMatchers("/kontakt", "/pilot", "/pilot/**").permitAll()
@@ -334,8 +351,11 @@ public class SecurityConfig {
                         .failureHandler(loginFailureHandler)
                         .permitAll())
                 .sessionManagement(session -> session.maximumSessions(-1).sessionRegistry(sessionRegistry))
+                .securityContext(context -> context.securityContextRepository(securityContextRepository))
                 .csrf(csrf -> csrf
                         .ignoringRequestMatchers("/benachrichtigungen/**", "/payment/webhook/**", "/api/**", "/a/**"))
+                .exceptionHandling(exceptions -> exceptions.defaultAccessDeniedHandlerFor(
+                        loginCsrfFehlerHandler, this::istLoginPost))
                 // Filter-Reihenfolge explizit linear: LoginSperre → RateLimit →
                 // ApiKey → UsernamePassword. So ist Brute-Force gegen den
                 // API-Key über RateLimitFilter abgedeckt.
@@ -370,6 +390,12 @@ public class SecurityConfig {
 
         wendeOidcLoginAn(http, oauth2Clients, oidcUserService, loginSuccessHandler, loginFailureHandler);
         return http.build();
+    }
+
+    private boolean istLoginPost(HttpServletRequest request) {
+        String pfad = request.getRequestURI().substring(request.getContextPath().length());
+        return "POST".equals(request.getMethod())
+                && ("/login".equals(pfad) || "/login/2fa".equals(pfad));
     }
 
     @Bean

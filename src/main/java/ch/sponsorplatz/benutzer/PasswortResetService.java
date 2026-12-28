@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.UUID;
 
 /**
  * Service für Passwort-Reset per E-Mail-Token.
@@ -59,7 +60,8 @@ public class PasswortResetService {
 
             String link = basisUrl + "/passwort-reset?token=" + token;
             sendeMailIntern(user.getEmail(), user.getAnzeigename(), link);
-            log.info("Passwort-Reset-Mail gesendet an {}", user.getEmail());
+            UUID benutzerId = user.getId();
+            log.info("Passwort-Reset-Mail versendet für Benutzer {}", benutzerId);
         });
     }
 
@@ -102,7 +104,8 @@ public class PasswortResetService {
         // Sonst bliebe der Account 15 min gesperrt obwohl das Passwort schon neu ist.
         bruteForceSchutz.erfolgreichenLoginRegistrieren(user.getEmail());
 
-        log.info("Passwort zurückgesetzt für {}", user.getEmail());
+        UUID benutzerId = user.getId();
+        log.info("Passwort zurückgesetzt für Benutzer {}", benutzerId);
     }
 
     private void sendeMailIntern(String empfaenger, String name, String link) {

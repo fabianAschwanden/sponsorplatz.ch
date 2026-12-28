@@ -67,6 +67,43 @@ class HomeControllerTest {
     }
 
     @Test
+    void startseiteZeigtBeschriftetesVideoOhneAutoplayUndSzenenliste() throws Exception {
+        ohneEngagements();
+
+        String html = mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        var videoTag = Pattern.compile("<video\\b([^>]*)>").matcher(html);
+        assertThat(videoTag.find()).isTrue();
+        assertThat(videoTag.group(1))
+                .contains("controls", "playsinline", "preload=\"none\"",
+                        "poster=\"/video/sponsorplatz-erklaert-poster.jpg\"",
+                        "aria-labelledby=\"index-video-title\"")
+                .doesNotContain("autoplay", "loop");
+        assertThat(html).contains(
+                "Sponsorplatz in 80 Sekunden",
+                "<source src=\"/video/sponsorplatz-erklaert-16x9.mp4\" type=\"video/mp4\">",
+                "<track kind=\"captions\" srclang=\"de\" label=\"Deutsch\"",
+                "src=\"/video/sponsorplatz-erklaert-de.vtt\" default>",
+                "Was im Video gesagt wird");
+        String szenenliste = abschnitt(html, "<ol>", "</ol>");
+        int vorherigeSzene = -1;
+        for (String sprechtext : List.of(
+                "Weniger Bittbriefe. Mehr Partner, die wirklich passen.",
+                "Auf Sponsorplatz beschreibt ein Verein einmal, was er bietet. Zum Beispiel eine Standaktion am Turnier, den Newsletter an die Mitglieder oder die Hallenbande.",
+                "Sponsoren aus der Region suchen nach Ort und Sportart. Und finden Pakete, die zu ihnen passen.",
+                "Sie fragen gezielt an. Der Verein sagt zu, und ein Engagement entsteht.",
+                "Und die Mitglieder? Sie haben auch etwas davon. Der Verein zeigt ihnen seine Vorteile auf einer eigenen Seite. Teilen geht mit Link und QR-Plakat.",
+                "Der Sponsor sieht seine Engagements im Cockpit. Und beide Seiten sehen, wie oft die Vorteilsseite aufgerufen wird.",
+                "Für Vereine ist Sponsorplatz in der Pilotphase kostenlos. Die Daten bleiben in der Schweiz. Wir starten in ausgewählten Regionen.",
+                "Jetzt mitmachen, auf sponsorplatz.ch.")) {
+            int naechsteSzene = szenenliste.indexOf(sprechtext);
+            assertThat(naechsteSzene).isGreaterThan(vorherigeSzene);
+            vorherigeSzene = naechsteSzene;
+        }
+    }
+
+    @Test
     void sponsorenSeiteIstOeffentlichUndEnthaeltNurDenEinenAnmeldelink() throws Exception {
         String html = mockMvc.perform(get("/sponsoren"))
                 .andExpect(status().isOk())
@@ -135,13 +172,22 @@ class HomeControllerTest {
         mockMvc.perform(get("/").param("lang", "fr"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("De bons partenariats")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Nouveau ici ?")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Nouveau ici ?")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("La vidéo est parlée en allemand.")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Sponsorplatz en 80 secondes")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Sur Sponsorplatz, une association présente une fois ce qu’elle propose.")));
         mockMvc.perform(get("/").param("lang", "it"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("È la prima volta qui?")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("È la prima volta qui?")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Il video è parlato in tedesco.")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Sponsorplatz in 80 secondi")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Su Sponsorplatz, un’associazione presenta una volta ciò che offre.")));
         mockMvc.perform(get("/").param("lang", "en"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("New here?")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("New here?")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("The video is spoken in German.")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Sponsorplatz in 80 seconds")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("On Sponsorplatz, a club describes what it offers once.")));
     }
 
     @Test

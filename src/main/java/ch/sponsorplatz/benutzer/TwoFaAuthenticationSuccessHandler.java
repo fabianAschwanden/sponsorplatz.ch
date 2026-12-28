@@ -9,8 +9,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
 import java.io.IOException;
+import java.util.Optional;
 
 /**
  * Erweitert {@link LoginSuccessHandler} um die 2-Faktor-Authentifizierungs-
@@ -39,12 +42,15 @@ public class TwoFaAuthenticationSuccessHandler extends LoginSuccessHandler {
     public static final String SESSION_FAIL_COUNTER = "totp.failureCount";
 
     private final TwoFaService twoFaService;
+    private final SessionRegistry sessionRegistry;
 
     public TwoFaAuthenticationSuccessHandler(LoginBruteForceSchutz bruteForceSchutz,
                                              AppUserRepository appUserRepository,
-                                             TwoFaService twoFaService) {
+                                             TwoFaService twoFaService,
+                                             SessionRegistry sessionRegistry) {
         super(bruteForceSchutz, appUserRepository);
         this.twoFaService = twoFaService;
+        this.sessionRegistry = sessionRegistry;
     }
 
     @Override
@@ -52,20 +58,40 @@ public class TwoFaAuthenticationSuccessHandler extends LoginSuccessHandler {
                                         HttpServletResponse response,
                                         Authentication authentication)
             throws IOException, ServletException {
+        String email = authentication.getName();
+        Optional<TwoFaService.TwoFaStatus> oidcStatus = authentication.getPrincipal() instanceof OidcUser
+                ? twoFaService.findStatusWennVorhanden(email)
+                : Optional.empty();
+        if (authentication.getPrincipal() instanceof OidcUser && oidcStatus.isEmpty()) {
+            lehneOidcAnmeldungAb(request, response);
+            return;
+        }
         postLoginBookkeeping(authentication, response);
 
-        String email = authentication.getName();
-        TwoFaService.TwoFaStatus status = twoFaService.findStatus(email);
+        TwoFaService.TwoFaStatus status = oidcStatus.orElseGet(() -> twoFaService.findStatus(email));
         if (status.aktiv()) {
             HttpSession session = request.getSession(true);
+            sessionRegistry.removeSessionInformation(session.getId());
             session.setAttribute(SESSION_PENDING_AUTH, authentication);
             session.removeAttribute(SESSION_FAIL_COUNTER);
             SecurityContextHolder.clearContext();
-            log.debug("2FA-Challenge erforderlich für {} — Redirect /login/2fa", email);
+            log.debug("2FA-Challenge erforderlich — Redirect /login/2fa");
             response.sendRedirect(request.getContextPath() + "/login/2fa");
             return;
         }
 
         super.onAuthenticationSuccess(request, response, authentication);
+    }
+
+    private void lehneOidcAnmeldungAb(HttpServletRequest request, HttpServletResponse response)
+            throws IOException {
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            sessionRegistry.removeSessionInformation(session.getId());
+            session.invalidate();
+        }
+        SecurityContextHolder.clearContext();
+        log.warn("OIDC-Anmeldung abgelehnt: Konto für zweiten Faktor nicht gefunden.");
+        response.sendRedirect(request.getContextPath() + "/login?error");
     }
 }

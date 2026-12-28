@@ -7,8 +7,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -18,7 +21,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 @ActiveProfiles({"dev", "test"})
 @Import({OeffentlicheTestController.class, OeffentlicheTestSecurityConfig.class})
@@ -47,6 +50,12 @@ class OeffentlicheSeitenRessourcenTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private TestRestTemplate restTemplate;
+
+    @LocalServerPort
+    private int port;
 
     @Test
     void fragmentStylesheetUndSkriptNutzenNurLokaleAdressen() throws Exception {
@@ -103,5 +112,35 @@ class OeffentlicheSeitenRessourcenTest {
                     .andExpect(content().contentTypeCompatibleWith(MediaType.parseMediaType("font/woff2")))
                     .andExpect(result -> assertThat(result.getResponse().getContentAsByteArray()).isNotEmpty());
         }
+    }
+
+    @Test
+    void erklaervideoIstOhneAnmeldungMitByteBereichenErreichbar() throws Exception {
+        String pfad = "/video/sponsorplatz-erklaert-16x9.mp4";
+        var video = mockMvc.perform(get(pfad))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.parseMediaType("video/mp4")))
+                .andReturn().getResponse();
+        assertThat(video.getContentAsByteArray()).isNotEmpty();
+
+        var bereich = mockMvc.perform(get(pfad).header("Range", "bytes=0-99"))
+                .andExpect(status().isPartialContent())
+                .andReturn().getResponse();
+        assertThat(bereich.getContentAsByteArray()).hasSize(100);
+        assertThat(bereich.getHeader("Content-Range")).startsWith("bytes 0-99/");
+    }
+
+    @Test
+    void deutscheUntertitelSindOhneAnmeldungAlsWebvttErreichbar() throws Exception {
+        var response = restTemplate.getForEntity(
+                "http://localhost:" + port + "/video/sponsorplatz-erklaert-de.vtt", byte[].class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        MediaType contentType = response.getHeaders().getContentType();
+        assertThat(contentType).as("Content-Type der Untertitel").isEqualTo(MediaType.parseMediaType("text/vtt"));
+        assertThat(response.getBody()).isNotEmpty();
+        assertThat(new String(response.getBody(), java.nio.charset.StandardCharsets.UTF_8))
+                .startsWith("WEBVTT")
+                .contains("Für Vereine ist Sponsorplatz");
     }
 }

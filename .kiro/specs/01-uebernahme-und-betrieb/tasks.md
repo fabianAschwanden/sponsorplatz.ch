@@ -32,7 +32,7 @@ Aufgabe liefert für ihre Anforderungen den Nachweis nach `tech.md` und hakt ihr
 
 ## Welle 1 — Fundament
 ### Methode im Repo
-- [ ] 1.1 Leitplanken ausrollen [Infra] [Fabian]
+- [x] 1.1 Leitplanken ausrollen [Infra] [Fabian]
   - Hooks, geschützte Pfade, Secret-Scan, `ci-fehler.yml`; `main` schützen; `CLAUDE.md` und `AGENTS.md`.
   - _Anforderungen: 1.4_
 
@@ -80,7 +80,8 @@ Aufgabe liefert für ihre Anforderungen den Nachweis nach `tech.md` und hakt ihr
   - _Anforderungen: 5.5, 6.6_
   - _Abhängig von: 1.6, 1.8, 1.9_
 
-- [ ] 1.11 Sicherung und Wiederherstellungs-Probe [Infra] [Fabian]
+- [x] 1.11 Sicherung und Wiederherstellungs-Probe [Infra] [Fabian]
+  - Protokoll: `docs/betrieb/protokoll-wiederherstellung.md`.
   - _Anforderungen: 7.2, 7.3, 7.4_
   - _Abhängig von: 1.10_
 
@@ -89,7 +90,7 @@ Aufgabe liefert für ihre Anforderungen den Nachweis nach `tech.md` und hakt ihr
   - _Anforderungen: 9.1_
   - _Abhängig von: 1.10_
 
-- [ ] 1.13 Betriebsdokumentation [Infra]
+- [x] 1.13 Betriebsdokumentation [Infra]
   - `docs/betrieb/`: Deploy, Rollback, Wiederherstellung, Geheimnisse rotieren; README.
   - _Anforderungen: 7.5, 9.3_
   - _Abhängig von: 1.11_
@@ -112,7 +113,9 @@ Aufgabe liefert für ihre Anforderungen den Nachweis nach `tech.md` und hakt ihr
   - _Anforderungen: 14.2_
   - _Abhängig von: 1.10_
 
-- [ ] 3.2 Bisherige Pilot-Anmeldungen übernehmen [Fabian] [Backend]
+- [x] 3.2 Bisherige Pilot-Anmeldungen übernehmen [Fabian] [Backend]
+  - Entscheid Fabian 27.12.2026: Die bisherigen Anmeldungen sind Testdaten, ein Import ist nicht nötig. Die
+    Import-Funktion (PR #82) bleibt in der Verwaltung.
   - _Anforderungen: 14.4_
   - _Abhängig von: Spec 03: 2.7_
 

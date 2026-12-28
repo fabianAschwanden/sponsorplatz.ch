@@ -53,81 +53,160 @@
             </p>
         </div>
         <p th:unless="${betreiber.istVorhanden()}">
-            Verantwortlich für die Datenbearbeitung im Sinne des
-            <abbr title="Bundesgesetz über den Datenschutz">DSG</abbr> ist:<br>
-            Fabian Aschwanden,
-            <a href="mailto:fabian.aschwanden@gmail.com">fabian.aschwanden@gmail.com</a>
+            Die Angaben zur verantwortlichen Stelle sind derzeit nicht vollständig hinterlegt.
+            Du erreichst das Plattform-Team über das <a th:href="@{/kontakt}">Kontaktformular</a>.
         </p>
 
-        <h2>2. Welche Daten wir verarbeiten</h2>
-        <p>Wir verarbeiten ausschliesslich die Daten, die für den Betrieb der Plattform notwendig sind:</p>
-        <ul>
-            <li><strong>Konto-Daten:</strong> E-Mail-Adresse, Anzeigename, Passwort (nur als BCrypt-Hash gespeichert).</li>
-            <li><strong>Vereinsprofile:</strong> Name, Adresse, Branche, Beschreibung, Logo, Cover-Bild — soweit vom Verein selbst hinterlegt.</li>
-            <li><strong>Projekt-Daten:</strong> Titel, Beschreibung, Sponsoring-Pakete, Bilder.</li>
-            <li><strong>Anfragen + Konversationen:</strong> Sponsoring-Anfragen und nachfolgende Nachrichten zwischen Verein und Sponsor.</li>
-            <li><strong>Verifizierungs-Token:</strong> Einmal-Token für E-Mail-Bestätigung und Vereins-Einladungen (max. 7 Tage gültig).</li>
-            <li><strong>Audit-Log:</strong> Sicherheitsrelevante Aktionen (Verifizierung, Sperrung) für Nachvollziehbarkeit.</li>
-            <li><strong>Server-Logs:</strong> IP-Adresse, Zeitstempel, aufgerufene URL, User-Agent — für Betrieb, Fehlersuche und Missbrauchsabwehr.</li>
-            <li><strong>Kontakt-Anfragen (anonym):</strong> Name, E-Mail-Adresse, Betreff und Nachricht aus dem
-                <a th:href="@{/kontakt}">öffentlichen Kontakt-Formular</a>. Diese Daten werden nicht in der
-                Datenbank persistiert, sondern per Mail an das Plattform-Team weitergeleitet und im Server-Log
-                vermerkt (30 Tage Rotation).</li>
-        </ul>
+        <h2>2. Welche Daten wir bearbeiten</h2>
+        <h3>Pilot-Anfrage</h3>
+        <p>
+            Für eine Pilot-Anfrage brauchen wir den Namen der Organisation, die Art der Anfrage
+            (Verein oder Sponsor) und je nach Art den Sport- oder Gesundheitsbereich beziehungsweise
+            die Sponsor-Art, die Postleitzahl und den Ort sowie Vorname, Nachname und E-Mail-Adresse
+            der Kontaktperson. Die Einwilligung wird mit ihrem Wortlaut und dem Zeitpunkt gespeichert.
+        </p>
+        <p>
+            Freiwillig kannst du Angaben zum Paket, zu gewünschten Gegenleistungen, Mitgliederzahl,
+            nächstem Anlass, Interessen, Zielgruppe, Marktgebiet, Programmen, UID-Nummer, Funktion
+            und Telefonnummer machen. Updates zum Pilot schicken wir nur, wenn du das entsprechende
+            Kästchen auswählst.
+        </p>
+        <p>
+            Wir prüfen, ob die Organisation einen Bezug zu Sport oder Gesundheit und zur Schweiz hat
+            und ob die Angaben plausibel sind. Wenn du eine UID-Nummer angibst, kann sie für die
+            Plausibilitätsprüfung im Handelsregister Zefix abgeglichen werden.
+        </p>
+
+        <h3>Schutz vor Missbrauch</h3>
+        <p>
+            Um wiederholte Eingaben zu begrenzen, verarbeitet die Plattform die IP-Adresse für die
+            Prüfung und speichert statt der Adresse selbst nur einen mit einem geheimen Schlüssel
+            gebildeten Prüfwert. Er wird nach Ablauf von 24 Stunden beim nächsten stündlichen
+            Bereinigungslauf gelöscht.
+        </p>
+
+        <h3>Beratungsanfragen über eine Vorteilsseite</h3>
+        <p>
+            Wenn diese Funktion verfügbar ist, bearbeiten wir Vorname, Nachname und – je nach
+            gewähltem Kontaktweg – Telefonnummer und/oder E-Mail-Adresse. Gespeichert werden auch,
+            zu welcher Organisation und Vorteilsseite die Anfrage gehört, ihr Status sowie der
+            Wortlaut und Zeitpunkt deiner Einwilligung. Du kannst die Einwilligung über den Link in
+            der Bestätigungs-E-Mail widerrufen; dabei werden die Kontaktangaben und die Einwilligung
+            gelöscht.
+        </p>
+        <p>
+            Die zuständige Agentur sieht die Anfrage in ihrem geschützten Kontaktbereich. Ihre
+            Benachrichtigung enthält keine Personendaten. Wenn du eine E-Mail-Adresse angegeben hast,
+            erhältst du eine Bestätigung mit dem Widerrufslink.
+        </p>
+
+        <h3>Konto und Plattformnutzung</h3>
+        <p>
+            Je nach Nutzung speichern wir Konto- und Profildaten wie E-Mail-Adresse, Anzeigename,
+            Passwort-Hash, Sprache, Telefonnummer und weitere freiwillige Profilangaben sowie
+            Mitgliedschaften und Rollen. Zu Organisationen, Paketen, Anlässen, Sponsoring-Anfragen,
+            Nachrichten und Engagements speichern wir die von den Beteiligten eingetragenen Angaben,
+            Status und Zeitpunkte. Hochgeladene Logos, Bilder und weitere Medien werden der jeweiligen
+            Organisation zugeordnet. Passwörter werden nicht im Klartext gespeichert.
+        </p>
+        <p>
+            Das Audit-Protokoll hält Plattformaktionen, Zeitpunkte und technische Bezüge fest. Bei
+            einzelnen Einträgen werden auch Benutzer-E-Mail-Adressen gespeichert. Bei einer
+            Kontolöschung werden personenbezogene Bezüge im Protokoll pseudonymisiert. Die
+            Protokolleinträge werden 12 Monate nach ihrem Zeitpunkt gelöscht.
+        </p>
+
+        <h3>Kontakt mit dem Plattform-Team</h3>
+        <p>
+            Wenn du das <a th:href="@{/kontakt}">Kontaktformular</a> verwendest, bearbeiten wir
+            deinen Namen, deine E-Mail-Adresse, den Betreff und deine Nachricht. Die Angaben werden
+            per E-Mail an das Plattform-Team weitergeleitet und nicht in der Plattform-Datenbank
+            gespeichert.
+        </p>
+        <p>
+            Technische Anwendungsprotokolle enthalten ausserdem HTTP-Methode, aufgerufenen Pfad und
+            Zeitpunkt sowie technische Kennungen zur Fehlersuche. Kontaktformular- und
+            Passwort-Reset-Anfragen protokollieren im normalen Ablauf keine E-Mail-Adressen, Namen,
+            Betreffe oder Nachrichteninhalte. In Einzelfällen können technische Fehlerprotokolle
+            Angaben aus einer Anfrage enthalten. Für Anfragen über ein Formular wird die IP-Adresse für die
+            Drosselungsprüfung verarbeitet; in der Drosselungstabelle liegt nur der oben beschriebene
+            Prüfwert. Die Aufbewahrung der Anwendungs- und Infrastrukturprotokolle ist nicht durch
+            eine Frist in der Plattform konfiguriert.
+        </p>
 
         <h2>3. Zweck der Verarbeitung</h2>
         <ul>
-            <li>Bereitstellung der Plattform-Funktionen (Konto, Marktplatz, Anfragen, Konversationen).</li>
-            <li>Authentifizierung und Berechtigungsprüfung.</li>
-            <li>Kontaktaufnahme zwischen Vereinen und Sponsoren über die Plattform.</li>
-            <li>Sicherheit, Stabilität und Weiterentwicklung des Angebots.</li>
+            <li>Entgegennahme, Prüfung und Bearbeitung von Pilot-Anfragen sowie Kontaktaufnahme dazu.</li>
+            <li>Bearbeitung von Beratungsanfragen und Weiterleitung an die zuständige Agentur gemäss deiner Einwilligung.</li>
+            <li>Bereitstellung von Konten, Organisationen und den jeweils aktivierten Plattformfunktionen.</li>
+            <li>Beantwortung von Nachrichten an das Plattform-Team.</li>
+            <li>Schutz vor Missbrauch, Sicherheit, Betrieb und Fehlersuche.</li>
         </ul>
 
-        <h2>4. Empfänger / Auftragsbearbeiter</h2>
-        <p>Sponsorplatz nutzt für den Betrieb folgende Dienste:</p>
+        <h2>4. Wo deine Daten liegen und wer sie erhält</h2>
+        <p>
+            Plattform-, Konto-, Organisations- und Mediendaten werden bei Infomaniak auf einem
+            Server in der Schweiz gespeichert. Die verschlüsselten Sicherungen liegen bei
+            Infomaniak Swiss Backup in der Schweiz.
+        </p>
         <ul>
-            <li><strong>Oracle Cloud Infrastructure</strong> (Hosting, Region eu-zurich-1, Schweiz) — Server, Datenbank, Object Storage.</li>
-            <li><strong>Let's Encrypt</strong> — TLS-Zertifikate für die HTTPS-Verschlüsselung.</li>
-            <li><strong>SMTP-Provider</strong> für transaktionale E-Mails: E-Mail-Verifizierung, Vereins-Einladungen,
-                Anfrage-Benachrichtigungen sowie die Weiterleitung der über die öffentliche
-                <a th:href="@{/kontakt}">Kontakt-Seite</a> eingegangenen Nachrichten ans Plattform-Team.</li>
+            <li><strong>Plattform-Verwaltung:</strong> erhält Pilot-Anfragen und Nachrichten aus dem Kontaktformular, damit sie geprüft und beantwortet werden können.</li>
+            <li><strong>Zuständige Agentur:</strong> erhält die Kontaktangaben einer Beratungsanfrage nur mit deiner Einwilligung und sieht sie im geschützten Kontaktbereich.</li>
+            <li><strong>Infomaniak:</strong> Hosting der Plattform und Datenbank in der Schweiz.</li>
+            <li><strong>Infomaniak Swiss Backup:</strong> verschlüsselte Sicherung der Daten.</li>
+            <li><strong>Hostpoint:</strong> Versand von Plattform-E-Mails über SMTP und DNS der Domain. E-Mail-Adressen und der für den Versand nötige Nachrichteninhalt werden dabei verarbeitet.</li>
+            <li><strong>Let's Encrypt:</strong> stellt TLS-Zertifikate für HTTPS aus. Dabei erhält Let's Encrypt keine Personendaten der Nutzenden.</li>
         </ul>
-        <p>Eine Weitergabe deiner Daten zu Werbezwecken oder an Dritte zur Vermarktung findet nicht statt.</p>
+        <p>
+            Eine Weitergabe zu Werbezwecken findet nicht statt. Wir verwenden keine Analyse- oder
+            Tracking-Dienste. Schriften, Skripte und Stylesheets werden von der Plattform selbst
+            geladen; es werden keine entsprechenden Dienste Dritter eingebunden.
+        </p>
 
         <h2>5. Speicherdauer</h2>
         <ul>
-            <li>Konto-Daten: solange dein Konto besteht. Auf Antrag (siehe unten) löschen wir dein Konto.</li>
-            <li>Verifizierungs-Token: 7 Tage, danach automatischer Cleanup.</li>
-            <li>Audit-Logs: 12 Monate ab Eintrag.</li>
-            <li>Server-Logs: rotiert, maximal 30 Tage.</li>
-            <li>Backups: bis zu 365 Tage in versionierten Buckets, danach automatischer Lifecycle-Delete.</li>
+            <li>Abgeschlossene Pilot-Anfragen (zugesagt oder abgelehnt) und ihre Einwilligungen: automatische Löschung 12 Monate nach der letzten Änderung. Neue und vorgemerkte Pilot-Anfragen bleiben gespeichert, bis sie abgeschlossen sind oder du ihre Löschung verlangst. Eine aus einer Zusage entstandene Organisation bleibt von der Löschung der Anfrage unberührt.</li>
+            <li>Neue, noch nicht bearbeitete Beratungsanfragen: automatische Löschung 12 Monate nach Eingang. Bei Anfragen mit geändertem Status erfolgt die automatische Löschung 12 Monate nach der letzten Statusänderung. Einwilligung und Widerrufstoken werden zusammen mit der Anfrage gelöscht; Widerrufstoken werden nur als Prüfwert gespeichert.</li>
+            <li>E-Mail-Bestätigungslinks für Konten sind 24 Stunden, Passwort-Reset-Links 1 Stunde gültig. Abgelaufene Token werden nicht automatisch aufgrund ihrer Ablaufzeit gelöscht; sie werden bei erfolgreicher Verwendung, erneuter Anforderung oder Kontolöschung entfernt. Einladungen in Organisationen sind 7 Tage gültig; abgelaufene Einträge werden erst bei einer erneuten Einladung entfernt. Einladungen im Pilot sind 30 Tage gültig und werden nach Ablauf bei einem stündlichen Bereinigungslauf gelöscht.</li>
+            <li>Prüfwerte der Formular-Drosselung werden nach 24 Stunden beim nächsten stündlichen Bereinigungslauf gelöscht.</li>
+            <li>Konto-, Organisations-, Paket-, Anfrage-, Nachrichten-, Engagement- und Mediendaten: bis zur Löschung des Kontos oder der Organisation beziehungsweise bis eine Löschung verlangt und ausgeführt wird. Konten können in den Einstellungen gelöscht werden; die Löschung einer Organisation kann beim Plattform-Team verlangt werden.</li>
+            <li>Audit-Protokolle: automatische Löschung 12 Monate nach dem Zeitpunkt des Eintrags. Bei einer Kontolöschung werden personenbezogene Bezüge vor der Löschung pseudonymisiert.</li>
+            <li>Kontaktformular: die Nachricht wird per E-Mail weitergeleitet. Eine Aufbewahrungsfrist für E-Mails und Anwendungs- oder Infrastrukturprotokolle ist in der Plattform nicht festgelegt. Aufbewahrungsstände in Sicherungen laufen spätestens nach 12 Monaten aus.</li>
+            <li>Lokale Datenbank-Dumps: höchstens 3 Tage. Infomaniak Swiss Backup sichert täglich verschlüsselt und bewahrt bis zu 30 tägliche, 8 wöchentliche und 12 monatliche Stände auf (höchstens 12 Monate).</li>
         </ul>
 
         <h2>6. Cookies und Tracking</h2>
         <p>
-            Wir setzen ausschliesslich technisch notwendige Cookies (Session, CSRF-Schutz). Es gibt
-            <strong>kein Tracking</strong>, kein Werbe- oder Analyse-Cookie. Daher gibt es auch
-            keinen Cookie-Banner.
+            Für die Sitzung verwenden wir ein technisch notwendiges Cookie. Der CSRF-Schutz arbeitet
+            mit einem sitzungsgebundenen Formular-Token. Wenn du die Sprache änderst, speichert ein
+            Cookie namens «lang» die Auswahl bis zu 365 Tage. Es gibt keine Werbe-, Analyse- oder
+            Tracking-Cookies.
+        </p>
+        <p>
+            Das Farbschema wird lokal im Browser gespeichert. Wenn du auf der Startseite einen
+            Anfrageentwurf speicherst, bleiben Organisations- und Angebotsangaben im lokalen
+            Browserspeicher, bis du den Entwurf dort löschst oder die lokalen Browserdaten entfernst.
+            Die direkten Kontaktangaben werden nicht in diesem Entwurf gespeichert.
         </p>
 
         <h2>7. Deine Rechte</h2>
-        <p>Nach Schweizer DSG hast du das Recht auf:</p>
+        <p>
+            Nach dem Schweizer Datenschutzgesetz (DSG) kannst du im Rahmen der gesetzlichen
+            Voraussetzungen Auskunft, Berichtigung, Löschung und Herausgabe deiner Daten verlangen
+            sowie eine erteilte Einwilligung widerrufen.
+        </p>
         <ul>
-            <li><strong>Auskunft</strong> über die zu deiner Person gespeicherten Daten.</li>
-            <li><strong>Berichtigung</strong> falscher Daten — direkt unter
-                <a th:href="@{/einstellungen}">Einstellungen</a> oder per Mail.</li>
-            <li><strong>Datenexport</strong> — siehe Einstellungen → Datenexport (Format JSON).</li>
-            <li><strong>Löschung</strong> deines Kontos — auf Anfrage per Mail.</li>
-            <li><strong>Beschwerde</strong> beim Eidgenössischen Datenschutz- und Öffentlichkeitsbeauftragten
-                (EDÖB), <a href="https://www.edoeb.admin.ch/">edoeb.admin.ch</a>.</li>
+            <li>Deine Kontodaten kannst du in den Einstellungen exportieren oder dein Konto löschen.</li>
+            <li>Für Auskunft, Berichtigung, Widerruf oder die Löschung einer Organisation wendest du dich an die verantwortliche Stelle über die oben angegebenen Kontaktdaten oder das <a th:href="@{/kontakt}">Kontaktformular</a>.</li>
+            <li>Du kannst dich an den Eidgenössischen Datenschutz- und Öffentlichkeitsbeauftragten (EDÖB) wenden: <a href="https://www.edoeb.admin.ch/">edoeb.admin.ch</a>.</li>
         </ul>
 
         <h2>8. Sicherheit</h2>
         <ul>
-            <li>Verschlüsselte Verbindung (HTTPS / TLS 1.2+) für alle Seiten.</li>
-            <li>Passwörter werden ausschliesslich als BCrypt-Hash gespeichert, niemals im Klartext.</li>
-            <li>Tokens (Verifizierung, Einladung) sind einmal-gültig und zeitbegrenzt.</li>
-            <li>Backups werden in versionierten, nicht-öffentlichen Speicherbuckets abgelegt.</li>
+            <li>Die Verbindung zur Plattform wird mit HTTPS verschlüsselt.</li>
+            <li>Passwörter werden als Hash gespeichert und nicht im Klartext abgelegt.</li>
+            <li>Zugriffe auf geschützte Organisationsdaten werden anhand der jeweiligen Berechtigungen geprüft.</li>
+            <li>Sicherungen bei Infomaniak Swiss Backup werden verschlüsselt aufbewahrt.</li>
         </ul>
 
         <h2>9. Änderungen dieser Erklärung</h2>

@@ -113,7 +113,7 @@ Der HMAC-Aufruf liegt in `shared.crypto`; ARCH-23 beschränkt `javax.crypto` auf
 Die erste Aufgabe mit neuem Fachbereich ist 2.5. Sie setzt das Muster für alle weiteren.
 
 ## Open Points
-- U2, U3, E6, O1, O5, E5a (Tabelle in `requirements.md`).
+- U2, U3, E6, O1, O5 (Tabelle in `requirements.md`).
 - Ob die Liste der Sportarten der Startseite und die Branchen des Bestands zusammengeführt oder nebeneinander
   geführt werden (Requirement 4).
 - Wie Regionen aus PLZ entstehen, legt Spec 01, Requirement 11 fest.

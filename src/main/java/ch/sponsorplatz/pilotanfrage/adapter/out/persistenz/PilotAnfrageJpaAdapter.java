@@ -1,6 +1,7 @@
 package ch.sponsorplatz.pilotanfrage.adapter.out.persistenz;
 
 import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageAblage;
+import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageAufbewahrungAblage;
 import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageVerwaltungAblage;
 import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageVerwaltungView;
 import ch.sponsorplatz.pilotanfrage.domain.Einwilligung;
@@ -14,19 +15,26 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.PageRequest;
 
 @Repository
-public class PilotAnfrageJpaAdapter implements PilotAnfrageAblage, PilotAnfrageVerwaltungAblage {
+public class PilotAnfrageJpaAdapter
+        implements PilotAnfrageAblage, PilotAnfrageVerwaltungAblage, PilotAnfrageAufbewahrungAblage {
 
     private final PilotAnfrageRepository anfragen;
     private final EinwilligungRepository einwilligungen;
     private final OrganisationRepository organisationen;
+    private final PilotPaketEntwurfRepository paketEntwuerfe;
+    private final PilotEinladungRepository pilotEinladungen;
 
     public PilotAnfrageJpaAdapter(PilotAnfrageRepository anfragen, EinwilligungRepository einwilligungen,
-            OrganisationRepository organisationen) {
+            OrganisationRepository organisationen, PilotPaketEntwurfRepository paketEntwuerfe,
+            PilotEinladungRepository pilotEinladungen) {
         this.anfragen = anfragen;
         this.einwilligungen = einwilligungen;
         this.organisationen = organisationen;
+        this.paketEntwuerfe = paketEntwuerfe;
+        this.pilotEinladungen = pilotEinladungen;
     }
 
     @Override
@@ -84,9 +92,25 @@ public class PilotAnfrageJpaAdapter implements PilotAnfrageAblage, PilotAnfrageV
 
     @Override
     public void speichereEntscheid(
-            UUID id, PilotAnfrageStatus status, String grund, UUID organisationId) {
+            UUID id, PilotAnfrageStatus status, String grund, UUID organisationId, Instant geaendertAm) {
         PilotAnfrageEntity entity = anfragen.findeNachIdFuerUpdate(id)
                 .orElseThrow(() -> new IllegalArgumentException("Pilot-Anfrage wurde nicht gefunden."));
-        entity.speichereEntscheid(status, grund, organisationId);
+        entity.speichereEntscheid(status, grund, organisationId, geaendertAm);
+    }
+
+    @Override
+    @Transactional
+    public int loescheAbgeschlosseneVor(Instant stichtag, int stapelgroesse) {
+        List<PilotAnfrageEntity> abgelaufene = anfragen.findeAbgelaufeneAbgeschlossene(
+                stichtag, PageRequest.of(0, stapelgroesse));
+        if (abgelaufene.isEmpty()) {
+            return 0;
+        }
+        List<UUID> ids = abgelaufene.stream().map(PilotAnfrageEntity::getId).toList();
+        paketEntwuerfe.loescheFuerPilotAnfragen(ids);
+        pilotEinladungen.loescheFuerPilotAnfragen(ids);
+        anfragen.deleteAllByIdInBatch(ids);
+        einwilligungen.loescheFuerPilotAnfragen(ids);
+        return ids.size();
     }
 }

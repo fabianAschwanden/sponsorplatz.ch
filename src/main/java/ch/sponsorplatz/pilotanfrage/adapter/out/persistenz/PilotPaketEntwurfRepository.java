@@ -2,6 +2,9 @@ package ch.sponsorplatz.pilotanfrage.adapter.out.persistenz;
 
 import ch.sponsorplatz.pilotanfrage.domain.PilotPaketEntwurfStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
@@ -17,4 +20,8 @@ public interface PilotPaketEntwurfRepository extends JpaRepository<PilotPaketEnt
 
     Optional<PilotPaketEntwurfEntity> findByIdAndOrganisationIdAndStatus(
             UUID id, UUID organisationId, PilotPaketEntwurfStatus status);
+
+    @Modifying
+    @Query("delete from PilotPaketEntwurfEntity e where e.pilotAnfrageId in :anfrageIds")
+    int loescheFuerPilotAnfragen(@Param("anfrageIds") Collection<UUID> anfrageIds);
 }

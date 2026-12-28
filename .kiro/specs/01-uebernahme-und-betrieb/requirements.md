@@ -32,7 +32,7 @@ Umsetzungsplans und sind mit `[offen: …]` gekennzeichnet, wo sie davon abhäng
 | U1 | Domain-Umzug schon in der Vorschau | ja |
 | U4 | Absender der Mails | ein Postfach der Domain |
 | U5 | Gemeinsamer Server für die Vorschau | ja, wenn die Messung es zeigt |
-| E5a | Pilot-Anfragen auf dem gemeinsamen Server | ja, als bewusster Entscheid |
+| E5a | Pilot-Anfragen auf dem gemeinsamen Server | **entschieden 27.12.2026:** kein Import nötig, die bisherigen Anmeldungen sind Testdaten |
 
 ## Glossary
 - **Bestand** – Code, Tests und Verhalten der Plattform vor der Übernahme.
@@ -159,7 +159,7 @@ Daten läuft, damit sie andere Apps auf demselben Server nicht gefährdet.
    die älter als 3 Tage sind. Nachweis: JUnit.
 2. WENN der jüngste Dump älter als 26 Stunden ist, DANN SOLL die Überwachung das melden. Nachweis: Dokument.
 3. Die Sicherung SOLL das Volume `daten` täglich abholen und verschlüsselt bei einem Schweizer Anbieter ablegen.
-   Nachweis: Dokument. `[offen: I1]`
+   Nachweis: Dokument.
 4. Die Wiederherstellung SOLL als Probe geübt sein: Dump in eine leere Datenbank, Medien zurück, App startet,
    das Schema ist gültig, die Zeilenzahlen der Kerntabellen stimmen mit dem Stand der Sicherung überein.
    Nachweis: Dokument (Protokoll der Probe).
@@ -242,5 +242,5 @@ niemand ausser uns merkt.
 3. Die Domain SOLL nach dem Umzug nur noch auf den neuen Server zeigen, auch über IPv6. Nachweis: manuell
    [Fabian].
 4. Vor dem Umzug SOLLEN die bisherigen Pilot-Anmeldungen als Pilot-Anfragen übernommen sein, und die alte
-   Anmeldung SOLL gesperrt sein. Nachweis: manuell [Fabian]. `[offen: E5a]`
+   Anmeldung SOLL gesperrt sein. Nachweis: manuell [Fabian].
 5. Der alte Betrieb SOLL frühestens 14 Tage nach dem Umzug abgebaut werden. Nachweis: manuell [Fabian].

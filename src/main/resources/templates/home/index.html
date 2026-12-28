@@ -17,6 +17,30 @@
                 <h1 id="hero-title" th:text="#{index.hero.title}">Passende Sponsoren für euren Verein.</h1>
                 <p class="lead" th:text="#{index.hero.text}">Beschreibt euer Angebot einmal und findet Partner, die zu euch passen.</p>
             </div>
+            <figure class="hero-video">
+                <figcaption id="index-video-title" th:text="#{index.video.title}">Sponsorplatz in 80 Sekunden</figcaption>
+                <video controls playsinline preload="none" poster="/video/sponsorplatz-erklaert-poster.jpg"
+                       aria-labelledby="index-video-title">
+                    <source src="/video/sponsorplatz-erklaert-16x9.mp4" type="video/mp4">
+                    <track kind="captions" srclang="de" label="Deutsch"
+                           src="/video/sponsorplatz-erklaert-de.vtt" default>
+                </video>
+                <details>
+                    <summary th:text="#{index.video.scenes.title}">Was im Video gesagt wird</summary>
+                    <p class="video-language-note" th:if="${#locale.language != 'de'}"
+                       th:text="#{index.video.scenes.languageNote}">Das Video ist auf Deutsch gesprochen.</p>
+                    <ol>
+                        <li th:text="#{index.video.scene1}">Weniger Bittbriefe. Mehr Partner, die wirklich passen.</li>
+                        <li th:text="#{index.video.scene2}">Auf Sponsorplatz beschreibt ein Verein einmal, was er bietet. Zum Beispiel eine Standaktion am Turnier, den Newsletter an die Mitglieder oder die Hallenbande.</li>
+                        <li th:text="#{index.video.scene3}">Sponsoren aus der Region suchen nach Ort und Sportart. Und finden Pakete, die zu ihnen passen.</li>
+                        <li th:text="#{index.video.scene4}">Sie fragen gezielt an. Der Verein sagt zu, und ein Engagement entsteht.</li>
+                        <li th:text="#{index.video.scene5}">Und die Mitglieder? Sie haben auch etwas davon. Der Verein zeigt ihnen seine Vorteile auf einer eigenen Seite. Teilen geht mit Link und QR-Plakat.</li>
+                        <li th:text="#{index.video.scene6}">Der Sponsor sieht seine Engagements im Cockpit. Und beide Seiten sehen, wie oft die Vorteilsseite aufgerufen wird.</li>
+                        <li th:text="#{index.video.scene7}">Für Vereine ist Sponsorplatz in der Pilotphase kostenlos. Die Daten bleiben in der Schweiz. Wir starten in ausgewählten Regionen.</li>
+                        <li th:text="#{index.video.scene8}">Jetzt mitmachen, auf sponsorplatz.ch.</li>
+                    </ol>
+                </details>
+            </figure>
         </div>
     </section>
 
@@ -154,7 +178,7 @@
                 <p class="lead" th:text="#{index.signup.intro}">Füllt die Pflichtangaben aus; weitere Angaben sind freiwillig.</p>
                 <p class="signup-next" th:text="#{index.signup.nextStep}">Wir prüfen eure Angaben, bevor eine Organisation sichtbar wird.</p>
             </div>
-            <form class="signup-form" id="signup-form" th:action="@{/pilot}" method="post"
+            <form class="signup-form signup-card" id="signup-form" th:action="@{/pilot}" method="post"
                   th:attr="data-step-label=#{index.signup.stepLabel},data-saved-label=#{index.signup.savedLabel},data-save-failed-label=#{index.signup.saveFailedLabel},data-deleted-label=#{index.signup.deletedLabel},data-shared-label=#{index.signup.sharedLabel}">
                 <fieldset class="role-picker" th:aria-label="#{index.signup.roleLabel}">
                     <legend th:text="#{index.signup.roleLabel}">Anmelderolle</legend>

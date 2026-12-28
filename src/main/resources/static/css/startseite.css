@@ -30,6 +30,49 @@
   align-items: center;
 }
 
+.hero-video {
+  min-width: 0;
+  margin: 0;
+}
+
+.hero-video figcaption {
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+
+.hero-video video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) * 2);
+  background: var(--surface-2);
+}
+
+.hero-video details {
+  margin-top: 12px;
+  font-size: .95rem;
+}
+
+.hero-video summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.hero-video .video-language-note {
+  margin-top: 8px;
+  color: var(--muted);
+}
+
+.hero-video ol {
+  margin-top: 8px;
+  padding-left: 1.5rem;
+}
+
+.hero-video li + li {
+  margin-top: 4px;
+}
+
 .hero-copy h1,
 .landing h2 {
   max-width: 20ch;
@@ -71,8 +114,7 @@
 .engagement-card,
 .builder-preview,
 .search-demo,
-.cockpit-preview,
-.signup-form {
+.cockpit-preview {
   min-width: 0;
   padding: clamp(18px, 3vw, 28px);
   background: var(--surface);
@@ -212,25 +254,18 @@
   margin-top: 12px;
 }
 
-.band {
-  padding-block: clamp(44px, 8vw, 88px);
-  background: var(--surface-2);
-}
-
 .band-club {
   background: color-mix(in srgb, var(--verein) 9%, var(--bg));
 }
 
-.builder-grid,
-.signup-layout {
+.builder-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: start;
   gap: clamp(24px, 5vw, 56px);
 }
 
-.builder-grid h2,
-.signup-layout h2 {
+.builder-grid h2 {
   margin-bottom: 14px;
 }
 
@@ -239,17 +274,13 @@
 }
 
 .builder-label,
-.signup-form > label,
-.signup-form .signup-step > label,
 .optional-fields > label {
   display: block;
   margin: 16px 0 6px;
   font-weight: 700;
 }
 
-.field-control,
-.signup-form input:not([type="checkbox"]):not([type="radio"]),
-.signup-form select {
+.field-control {
   width: 100%;
   min-height: 46px;
   padding: 9px 11px;
@@ -339,54 +370,6 @@
   margin-top: 12px;
 }
 
-.band-signup {
-  background: color-mix(in srgb, var(--verein) 8%, var(--bg));
-}
-
-.signup-intro .lead,
-.signup-next {
-  margin-top: 14px;
-}
-
-.signup-next,
-.step-intro,
-.form-note {
-  color: var(--muted);
-}
-
-.signup-form {
-  box-shadow: none;
-}
-
-.role-picker {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin: 0;
-  border: 0;
-  padding: 0;
-}
-
-.role-picker legend {
-  grid-column: 1 / -1;
-  margin-bottom: 8px;
-  font-weight: 700;
-}
-
-.role-picker label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 46px;
-  padding: 8px;
-  border: 1px solid var(--line);
-  cursor: pointer;
-}
-
-.role-picker input {
-  accent-color: var(--verein);
-}
-
 .signup-progress {
   display: flex;
   gap: 8px;
@@ -416,20 +399,6 @@
   color: var(--muted);
 }
 
-.signup-step[hidden] {
-  display: none;
-}
-
-.step-intro {
-  margin-top: 12px;
-}
-
-.form-pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
 .optional-fields {
   margin-top: 18px;
   padding-top: 14px;
@@ -450,72 +419,6 @@
   margin-top: 12px;
   color: var(--muted);
   font-weight: 700;
-}
-
-.choice-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.choice-grid label {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 8px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-}
-
-.choice-grid input,
-.consent-row input {
-  flex: none;
-  margin: 3px 0 0;
-  accent-color: var(--verein);
-}
-
-.consent-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-top: 18px;
-}
-
-.consent-row input {
-  width: 20px;
-  height: 20px;
-}
-
-.consent-row label,
-.consent-link,
-.form-note {
-  font-size: .92rem;
-}
-
-.consent-link {
-  display: inline-block;
-  margin: 8px 0 0 30px;
-}
-
-.form-note {
-  margin-top: 10px;
-}
-
-.honeypot {
-  position: absolute;
-  left: -10000px;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-}
-
-.step-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 20px;
 }
 
 .draft-actions,
@@ -649,17 +552,19 @@
   margin-block: 28px;
 }
 
+@media (min-width: 1024px) {
+  .hero-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(24px, 4vw, 48px);
+  }
+}
+
 @media (max-width: 760px) {
-  .builder-grid,
-  .signup-layout {
+  .builder-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .builder-grid,
-  .signup-layout {
-    gap: 24px;
-  }
-
   .search-results {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -667,8 +572,6 @@
 
 @media (max-width: 480px) {
   .builder-options,
-  .choice-grid,
-  .form-pair,
   .cockpit-metrics {
     grid-template-columns: minmax(0, 1fr);
   }

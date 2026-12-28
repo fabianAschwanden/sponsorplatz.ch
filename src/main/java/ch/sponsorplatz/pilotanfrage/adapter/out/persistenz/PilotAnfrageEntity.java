@@ -114,6 +114,12 @@ public class PilotAnfrageEntity {
     @Column(name = "einwilligung_id")
     private UUID einwilligungId;
 
+    @Column(name = "herkunft", length = 20)
+    private String herkunft;
+
+    @Column(name = "herkunft_id", length = 20)
+    private String herkunftId;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "eingeladen_von_sponsor_org_id")
     private Organisation eingeladenVonSponsor;
@@ -153,8 +159,17 @@ public class PilotAnfrageEntity {
     }
 
     public UUID getId() { return id; }
+    public String getEmail() { return email; }
+    public String getOrganisationsName() { return organisationsName; }
+    public PilotAnfrageRolle getRolle() { return rolle; }
     public void setEinwilligungId(UUID einwilligungId) { this.einwilligungId = einwilligungId; }
     public void setAnfangsstatus(PilotAnfrageStatus anfangsstatus) { status = anfangsstatus.name(); }
+    public void setHerkunft(String herkunft, String herkunftId) {
+        this.herkunft = herkunft;
+        this.herkunftId = herkunftId;
+    }
+    public String getHerkunft() { return herkunft; }
+    public String getHerkunftId() { return herkunftId; }
 
     public PilotAnfrageVerwaltungView verwaltungsView() {
         PilotAnfrage anfrage = new PilotAnfrage(
@@ -163,14 +178,17 @@ public class PilotAnfrageEntity {
                 marktgebiet, programme, uid, funktion, telefon, updates, eingereichtAm, aktualisiertAm);
         return new PilotAnfrageVerwaltungView(
                 id, anfrage, PilotAnfrageStatus.valueOf(status), ablehnungsgrund, organisationId,
+                null, null, null,
                 eingeladenVonSponsor == null ? null : eingeladenVonSponsor.getId(),
-                eingeladenVonSponsor == null ? null : eingeladenVonSponsor.getName());
+                eingeladenVonSponsor == null ? null : eingeladenVonSponsor.getName(), herkunft);
     }
 
-    public void speichereEntscheid(PilotAnfrageStatus neuerStatus, String grund, UUID neueOrganisationId) {
+    public void speichereEntscheid(
+            PilotAnfrageStatus neuerStatus, String grund, UUID neueOrganisationId, Instant geaendertAm) {
         status = neuerStatus.name();
         ablehnungsgrund = grund;
         organisationId = neueOrganisationId;
+        aktualisiertAm = geaendertAm;
     }
 
     public void setzeEinladendenSponsor(Organisation sponsor) {

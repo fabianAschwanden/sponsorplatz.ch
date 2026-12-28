@@ -65,7 +65,7 @@ public class DateiBackupRestoreService {
                 }
                 String pfad = entry.getName();
                 if (pfad == null || pfad.isBlank() || pfad.contains("..")) {
-                    log.warn("Datei-Restore-Skip — verdächtiger Entry-Name: '{}'", pfad);
+                    log.warn("Datei-Restore-Skip — verdächtiger Entry-Name");
                     skipped++;
                     zip.closeEntry();
                     continue;
@@ -81,8 +81,8 @@ public class DateiBackupRestoreService {
         String detail = "restored=" + restored + ", skipped=" + skipped;
         auditService.protokolliere(AuditAktion.DATEI_BACKUP_RESTORED, ausgefuehrtVon, null,
                 "DATEI_BACKUP", detail);
-        log.info("Datei-Restore durch {}: {} Dateien wiederhergestellt, {} skipped",
-                ausgefuehrtVon, restored, skipped);
+        log.info("Datei-Restore abgeschlossen: {} Dateien wiederhergestellt, {} übersprungen",
+                restored, skipped);
         return new RestoreReport(restored, skipped);
     }
 

@@ -72,7 +72,7 @@ public class TwoFaLoginController {
 
         if (!ergebnis.matched()) {
             if (versuch >= MAX_FAILURES) {
-                log.warn("2FA-Lockout für {} nach {} Fehlversuchen — Session-Invalidate", email, versuch);
+                log.warn("2FA-Lockout nach {} Fehlversuchen — Session-Invalidate", versuch);
                 twoFaService.protokolliereLockout(email);
                 session.invalidate();
                 return "redirect:/login?error=2fa_locked";
@@ -87,7 +87,7 @@ public class TwoFaLoginController {
 
         session.removeAttribute(TwoFaAuthenticationSuccessHandler.SESSION_PENDING_AUTH);
         session.removeAttribute(TwoFaAuthenticationSuccessHandler.SESSION_FAIL_COUNTER);
-        log.debug("2FA-Login OK für {} (backup={})", email, ergebnis.backupCodeGenutzt());
+        log.debug("2FA-Login OK (backup={})", ergebnis.backupCodeGenutzt());
         return "redirect:/dashboard";
     }
 }
