@@ -207,8 +207,12 @@ public enum IdentityProvider {
 public OidcUser loadUser(OidcUserRequest request) {
     OidcUser oidc = super.loadUser(request);
     String subject = oidc.getSubject();          // entspricht Entra "oid"-Claim
-    String email   = oidc.getEmail();            // muss in scope=email enthalten sein
+    String email   = normalisiereEmail(oidc.getEmail()); // trim + lowercase(Locale.ROOT)
     String name    = oidc.getFullName();
+
+    // Domain-Liste wird vor jeder Zuordnung geprüft. Ohne Domain-Liste darf
+    // eine bekannte Verknüpfung auch ohne aktuelle Provider-Adresse anmelden.
+    pruefeDomainListe(email);
 
     // 1. Lookup via (provider, subject) — der stabile Pfad
     Optional<FederierteIdentitaet> identitaet =
@@ -217,20 +221,24 @@ public OidcUser loadUser(OidcUserRequest request) {
     if (identitaet.isPresent()) {
         AppUser user = identitaet.get().getUser();
         identitaet.get().setLetzterLoginAm(Instant.now());
-        return new SponsorplatzOidcUserAdapter(user, oidc);
+        if (email != null) identitaet.get().setEmailAtProvider(oidc.getEmail().trim());
+        return new SponsorplatzOidcUser(buildAuthorities(user), oidc, user.getEmail());
     }
+
+    // Neue Verknüpfung und JIT benötigen eine nicht-leere Provider-Adresse.
+    if (email == null) throw new OAuth2AuthenticationException(accessDeniedError());
 
     // 2. Email-Match auf bestehenden AppUser → Verknüpfung
     Optional<AppUser> bestehend = appUserRepository.findByEmail(email);
     if (bestehend.isPresent()) {
         verknuepfeIdentitaet(bestehend.get(), subject, email);
-        return new SponsorplatzOidcUserAdapter(bestehend.get(), oidc);
+        return new SponsorplatzOidcUser(buildAuthorities(bestehend.get()), oidc, bestehend.get().getEmail());
     }
 
     // 3. Just-in-Time-Provisionierung
     AppUser neu = createUserFromOidc(oidc);
     verknuepfeIdentitaet(neu, subject, email);
-    return new SponsorplatzOidcUserAdapter(neu, oidc);
+    return new SponsorplatzOidcUser(buildAuthorities(neu), oidc, neu.getEmail());
 }
 ```
 
@@ -239,13 +247,19 @@ public OidcUser loadUser(OidcUserRequest request) {
 Wenn ein User zum ersten Mal via Entra-SSO einloggt und es noch keinen AppUser mit derselben E-Mail gibt:
 
 - Neuer `AppUser` mit:
-  - `email` aus ID-Token
+  - `email` aus dem ID-Token, nach `trim` und Kleinschreibung mit `Locale.ROOT`
   - `anzeigename` aus `name`-Claim
   - `passwortHash = null` oder Marker `"OIDC-ONLY"` (Form-Login bleibt damit blockiert für diesen User)
   - `aktiv = true`
   - `emailVerifiziert = true` (Entra hat die Adresse bereits validiert)
   - `platformRolle = null` (default — Group-Mapping setzt ggf. später)
 - Verknüpfter `FederierteIdentitaet`-Eintrag
+
+Eine bekannte `(provider, subject)`-Verknüpfung hat Vorrang vor einem Treffer der aktuellen Provider-Adresse.
+Die gespeicherte `AppUser.email` bleibt massgeblich für die Anmeldung; `emailAtProvider` ist nur der zuletzt
+bekannte Wert des Anbieters. Fehlt die Adresse bei einer bekannten Verknüpfung und ist keine Domain-Liste
+konfiguriert, bleibt die Anmeldung möglich. Eine unbekannte Verknüpfung ohne nicht-leere Adresse wird über den
+bestehenden OAuth2-Fehlerweg zur Anmeldeseite abgelehnt; ein Konto wird dabei nicht angelegt.
 
 ### 6.3 Account-Verknüpfung (UC-SSO-2)
 
@@ -255,6 +269,14 @@ Bei Email-Match wird automatisch verknüpft. **Achtung:** Das ist eine Take-over
 - Optional: User-UI bei erstem Match zeigt Bestätigungs-Page "Verknüpfen mit bestehendem Konto X@Y.ch?"
 
 Initial gehen wir vom Single-Tenant-Setup aus → automatische Verknüpfung ist sicher.
+
+### 6.4 Principal-Name
+
+Der `OidcUser`-Principal behält ID-Token und User-Info des Anbieters. `getName()` liefert jedoch stets
+`AppUser.getEmail()` des zugeordneten Kontos. Sitzungszuordnung, zweiter Faktor, Erfolgsbehandlung und
+Kontolöschung verwenden diesen Namen; das E-Mail-Claim des Anbieters ist kein Kontoschlüssel.
+Ist das Konto nicht mehr auffindbar, wird die OIDC-Anmeldung abgelehnt. Ein aktiver zweiter Faktor des
+zugeordneten Kontos führt weiterhin über den bestehenden Challenge-Ablauf.
 
 ## 7. Rollen-Mapping
 
@@ -306,6 +328,18 @@ Test-IDs werden in `TESTSTRATEGIE.md` ergänzt — siehe Abschnitt SSO unten. In
 | **SSO-10** | `LogoutControllerTest` | Logout entfernt Spring-Session lokal (Provider-Logout out of scope für initial) |
 | **SSO-11** | `FederierteIdentitaetRepositoryTest` | `findByProviderAndSubject` findet bei Treffer, gibt `Optional.empty()` bei Miss zurück |
 | **SSO-12** | `FederierteIdentitaetRepositoryTest` | UNIQUE-Constraint auf (provider, subject) — zweiter Eintrag wirft DataIntegrityViolation |
+| **SSO-25** | `SponsorplatzOidcUserServiceTest` | Bekannte Verknüpfung bleibt bei abweichender Provider-Adresse vorrangig; Kontoadresse bleibt unverändert |
+| **SSO-26** | `SponsorplatzOidcUserServiceTest` | Stufe 2 normalisiert Gross-/Kleinschreibung und Rand-Leerzeichen |
+| **SSO-27** | `SponsorplatzOidcUserServiceTest` | JIT speichert die normalisierte Adresse |
+| **SSO-28** | `SponsorplatzOidcUserServiceTest` | Bekannte Verknüpfung erlaubt fehlende Adresse ohne Domain-Liste |
+| **SSO-29** | `SponsorplatzOidcUserServiceTest` | Unbekannte Verknüpfung ohne Adresse wird ohne Kontoanlage abgelehnt |
+| **SSO-30** | `SponsorplatzOidcUserServiceTest` | Aktive Domain-Liste lehnt fehlende Adresse vor der Zuordnung ab |
+| **SSO-31** | `SponsorplatzOidcUserServiceTest` | `loadUser` liefert gespeicherte Kontoadresse als `getName()`; Principal bleibt serialisierbar und enthält ID-Token |
+| **SSO-32** | `TwoFaAuthenticationTest` | Abweichende Provider-Adresse führt bei aktivem zweiten Faktor zur Code-Prüfung; abgeschlossene Anmeldung verwendet gespeicherte Adresse |
+| **SSO-33** | `TwoFaAuthenticationTest` | OIDC ohne zweiten Faktor und gleicher Adresse bleibt unverändert |
+| **AUTH-2FA-S-21** | `TwoFaAuthenticationTest`, `SecurityConfigProdTest` | OIDC ohne lokales Konto speichert keinen vollständigen SecurityContext und wird abgelehnt |
+| **SSO-34** | `DatenrechtePostgresIT` | Kontolöschung beendet OIDC-Sitzung auch bei abweichender Provider-Adresse |
+| **SSO-35** | `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Lokaler OIDC-Anbieter durchläuft Authorization-Callback, `loadUser`, zweiten Faktor, JIT-/E-Mail-Zuordnung und Abmeldung in `dev` und `prod` |
 
 ## 10. Migration / Rollout
 

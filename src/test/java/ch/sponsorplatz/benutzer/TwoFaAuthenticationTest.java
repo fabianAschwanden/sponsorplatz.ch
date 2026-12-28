@@ -1,5 +1,6 @@
 package ch.sponsorplatz.benutzer;
 
+import ch.sponsorplatz.benutzer.oidc.SponsorplatzOidcUser;
 import jakarta.servlet.http.HttpSession;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -7,13 +8,21 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.session.SessionInformation;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
@@ -23,6 +32,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -34,8 +45,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Prüfungen mit der echten Security-Filterkette; AUTH-2FA-S-15..20,
- * AUTH_2FA_TOTP.md Slice B.
+ * Prüfungen mit der echten Security-Filterkette; AUTH-2FA-S-15..21 und
+ * SSO-32..33, AUTH_2FA_TOTP.md Slice B.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @AutoConfigureMockMvc
@@ -52,6 +63,8 @@ class TwoFaAuthenticationTest {
     @Autowired private PasswordEncoder passwortEncoder;
     @Autowired private TotpService totpService;
     @Autowired private SessionRegistry sessionRegistry;
+    @Autowired private TwoFaSecurityContextStore securityContextStore;
+    @Autowired private TwoFaAuthenticationSuccessHandler loginSuccessHandler;
 
     private AppUser testKonto;
     private MockHttpSession sitzung;
@@ -63,8 +76,10 @@ class TwoFaAuthenticationTest {
         }
         if (testKonto != null) {
             sessionRegistry.getAllPrincipals().stream()
-                    .filter(principal -> principal instanceof org.springframework.security.core.userdetails.UserDetails details
-                            && details.getUsername().equals(testKonto.getEmail()))
+                    .filter(principal -> principal instanceof UserDetails details
+                                    && details.getUsername().equals(testKonto.getEmail())
+                            || principal instanceof OidcUser oidcUser
+                                    && oidcUser.getName().equals(testKonto.getEmail()))
                     .forEach(principal -> sessionRegistry.getAllSessions(principal, false)
                             .forEach(info -> sessionRegistry.removeSessionInformation(info.getSessionId())));
             benutzer.delete(testKonto);
@@ -230,6 +245,110 @@ class TwoFaAuthenticationTest {
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("**/organisationen/beispiel/bearbeiten?continue"));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"geändert", "gross-kleinschreibung"})
+    @DisplayName("SSO-32: Abweichende Provider-Adresse verlangt Code und meldet das gespeicherte Konto an")
+    void oidcMitAbweichenderAdresseBleibtBisZumZweitenFaktorAnonym(String variante) throws Exception {
+        testKonto = neuesKonto(true);
+        String providerEmail = variante.equals("geändert")
+                ? "neu-beim-anbieter@example.ch"
+                : testKonto.getEmail().toUpperCase(java.util.Locale.ROOT);
+        Authentication authentication = oidcAuthentication(testKonto.getEmail(), providerEmail);
+        sitzung = new MockHttpSession();
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setSession(sitzung);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(authentication);
+
+        securityContextStore.saveContext(context, request, response);
+        assertThat(sitzung.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY)).isNull();
+
+        loginSuccessHandler.onAuthenticationSuccess(request, response, authentication);
+
+        assertThat(response.getRedirectedUrl()).isEqualTo("/login/2fa");
+        assertThat(sitzung.getAttribute(TwoFaAuthenticationSuccessHandler.SESSION_PENDING_AUTH))
+                .isInstanceOf(Authentication.class);
+        assertThat(((Authentication) sitzung.getAttribute(
+                TwoFaAuthenticationSuccessHandler.SESSION_PENDING_AUTH)).getName())
+                .isEqualTo(testKonto.getEmail());
+
+        String code = totpService.generateCodeFor(testKonto.getTotpSecret(), Instant.now().getEpochSecond());
+        mockMvc.perform(post("/login/2fa")
+                        .session(sitzung)
+                        .param("code", code)
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/dashboard"));
+
+        SecurityContext angemeldeterKontext = (SecurityContext) sitzung.getAttribute(
+                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
+        assertThat(angemeldeterKontext.getAuthentication().getName()).isEqualTo(testKonto.getEmail());
+        Object principal = sessionRegistry.getAllPrincipals().stream()
+                .filter(p -> p instanceof OidcUser oidcUser && oidcUser.getName().equals(testKonto.getEmail()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(sessionRegistry.getAllSessions(principal, false))
+                .extracting(SessionInformation::getSessionId)
+                .containsExactly(sitzung.getId());
+    }
+
+    @Test
+    @DisplayName("AUTH-2FA-S-21: OIDC ohne lokales Konto wird auch bei fehlendem 2FA-Status abgelehnt")
+    void oidcOhneLokalemKontoWirdNichtAngemeldet() throws Exception {
+        Authentication authentication = oidcAuthentication(
+                "unbekannt@example.ch", "unbekannt@example.ch");
+        sitzung = new MockHttpSession();
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setSession(sitzung);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(authentication);
+
+        securityContextStore.saveContext(context, request, response);
+        assertThat(sitzung.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY)).isNull();
+
+        loginSuccessHandler.onAuthenticationSuccess(request, response, authentication);
+
+        assertThat(response.getRedirectedUrl()).isEqualTo("/login?error");
+        assertThat(sitzung.isInvalid()).isTrue();
+    }
+
+    @Test
+    @DisplayName("SSO-33: Konto ohne zweiten Faktor wird mit identischer Adresse unverändert angemeldet")
+    void oidcOhneZweitenFaktorBleibtUnveraendert() throws Exception {
+        testKonto = neuesKonto(false);
+        Authentication authentication = oidcAuthentication(testKonto.getEmail(), testKonto.getEmail());
+        sitzung = new MockHttpSession();
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setSession(sitzung);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(authentication);
+
+        securityContextStore.saveContext(context, request, response);
+        loginSuccessHandler.onAuthenticationSuccess(request, response, authentication);
+
+        assertThat(response.getRedirectedUrl()).isEqualTo("/dashboard");
+        SecurityContext gespeicherterKontext = (SecurityContext) sitzung.getAttribute(
+                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
+        assertThat(gespeicherterKontext.getAuthentication().getName()).isEqualTo(testKonto.getEmail());
+        assertThat(sitzung.getAttribute(TwoFaAuthenticationSuccessHandler.SESSION_PENDING_AUTH)).isNull();
+    }
+
+    private Authentication oidcAuthentication(String gespeicherteEmail, String providerEmail) {
+        Instant jetzt = Instant.now();
+        OidcIdToken token = new OidcIdToken("test-id-token", jetzt, jetzt.plusSeconds(300),
+                Map.of("iss", "https://issuer.example", "sub", "test-subject",
+                        "aud", List.of("test-client"), "iat", jetzt.getEpochSecond(),
+                        "exp", jetzt.plusSeconds(300).getEpochSecond(), "email", providerEmail));
+        OidcUser providerUser = new DefaultOidcUser(
+                List.of(new SimpleGrantedAuthority("ROLE_USER")), token, "sub");
+        OidcUser principal = new SponsorplatzOidcUser(
+                providerUser.getAuthorities(), providerUser, gespeicherteEmail);
+        return new OAuth2AuthenticationToken(principal, principal.getAuthorities(), "test");
     }
 
     private MockHttpSession starteZweiFaktorAnmeldung() throws Exception {

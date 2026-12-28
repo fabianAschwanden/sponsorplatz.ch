@@ -10,8 +10,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
 import java.io.IOException;
+import java.util.Optional;
 
 /**
  * Erweitert {@link LoginSuccessHandler} um die 2-Faktor-Authentifizierungs-
@@ -56,10 +58,17 @@ public class TwoFaAuthenticationSuccessHandler extends LoginSuccessHandler {
                                         HttpServletResponse response,
                                         Authentication authentication)
             throws IOException, ServletException {
+        String email = authentication.getName();
+        Optional<TwoFaService.TwoFaStatus> oidcStatus = authentication.getPrincipal() instanceof OidcUser
+                ? twoFaService.findStatusWennVorhanden(email)
+                : Optional.empty();
+        if (authentication.getPrincipal() instanceof OidcUser && oidcStatus.isEmpty()) {
+            lehneOidcAnmeldungAb(request, response);
+            return;
+        }
         postLoginBookkeeping(authentication, response);
 
-        String email = authentication.getName();
-        TwoFaService.TwoFaStatus status = twoFaService.findStatus(email);
+        TwoFaService.TwoFaStatus status = oidcStatus.orElseGet(() -> twoFaService.findStatus(email));
         if (status.aktiv()) {
             HttpSession session = request.getSession(true);
             sessionRegistry.removeSessionInformation(session.getId());
@@ -72,5 +81,17 @@ public class TwoFaAuthenticationSuccessHandler extends LoginSuccessHandler {
         }
 
         super.onAuthenticationSuccess(request, response, authentication);
+    }
+
+    private void lehneOidcAnmeldungAb(HttpServletRequest request, HttpServletResponse response)
+            throws IOException {
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            sessionRegistry.removeSessionInformation(session.getId());
+            session.invalidate();
+        }
+        SecurityContextHolder.clearContext();
+        log.warn("OIDC-Anmeldung abgelehnt: Konto für zweiten Faktor nicht gefunden.");
+        response.sendRedirect(request.getContextPath() + "/login?error");
     }
 }

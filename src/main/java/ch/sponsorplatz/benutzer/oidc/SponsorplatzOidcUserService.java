@@ -16,7 +16,6 @@ import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
-import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -87,23 +86,9 @@ public class SponsorplatzOidcUserService extends OidcUserService {
         IdentityProvider provider = resolveProvider(userRequest.getClientRegistration().getRegistrationId());
 
         AppUser user = identifizierenOderAnlegen(
-                oidc.getSubject(),
-                oidc.getEmail(),
-                oidc.getFullName(),
-                extrahiereGroups(oidc),
-                provider);
+                oidc.getSubject(), oidc.getEmail(), oidc.getFullName(), extrahiereGroups(oidc), provider);
 
-        // 'email' als nameAttributeKey: Spring-Default ist 'sub' (IdP-interne ID).
-        // Der Rest der App nutzt aber 'authentication.getName()' als Email-Lookup-
-        // Schlüssel (CurrentUserAdvice, LoginSuccessHandler, EinstellungenController
-        // etc.) — mit 'sub' würde dort 'Benutzer nicht gefunden' fliegen.
-        // Voraussetzung: Provider liefert 'email' im ID-Token (gilt für alle in
-        // IdentityProvider registrierten — scope=openid,profile,email).
-        return new DefaultOidcUser(
-                buildAuthorities(user),
-                oidc.getIdToken(),
-                oidc.getUserInfo(),
-                "email");
+        return new SponsorplatzOidcUser(buildAuthorities(user), oidc, user.getEmail());
     }
 
     /**
@@ -138,7 +123,8 @@ public class SponsorplatzOidcUserService extends OidcUserService {
      */
     public AppUser identifizierenOderAnlegen(String subject, String email, String name,
                                              List<String> groups, IdentityProvider provider) {
-        pruefeWhitelist(email);
+        String normalisierteEmail = normalisiereEmail(email);
+        pruefeWhitelist(normalisierteEmail);
 
         // Stufe 1: stabiler Lookup via (provider, subject)
         Optional<FederierteIdentitaet> bestehende =
@@ -146,14 +132,22 @@ public class SponsorplatzOidcUserService extends OidcUserService {
         if (bestehende.isPresent()) {
             FederierteIdentitaet identitaet = bestehende.get();
             identitaet.setLetzterLoginAm(Instant.now());
+            if (normalisierteEmail != null) {
+                identitaet.setEmailAtProvider(email.trim());
+            }
             identitaetRepository.save(identitaet);
             AppUser user = identitaet.getUser();
             wendeGroupMappingAn(user, groups);
             return appUserRepository.save(user);
         }
 
+        if (normalisierteEmail == null) {
+            throw new OAuth2AuthenticationException(new OAuth2Error("access_denied",
+                    "OIDC-Login ohne E-Mail-Adresse kann keinem Konto zugeordnet werden.", null));
+        }
+
         // Stufe 2: Email-Match auf bestehenden AppUser → Verknüpfung
-        Optional<AppUser> ueberEmail = appUserRepository.findByEmail(email);
+        Optional<AppUser> ueberEmail = appUserRepository.findByEmail(normalisierteEmail);
         if (ueberEmail.isPresent()) {
             AppUser user = ueberEmail.get();
             verknuepfeIdentitaet(user, provider, subject, email);
@@ -162,7 +156,7 @@ public class SponsorplatzOidcUserService extends OidcUserService {
         }
 
         // Stufe 3: JIT-Provisionierung
-        AppUser neu = jitProvisionieren(email, name);
+        AppUser neu = jitProvisionieren(normalisierteEmail, name);
         AppUser gespeichert = appUserRepository.save(neu);
         verknuepfeIdentitaet(gespeichert, provider, subject, email);
         wendeGroupMappingAn(gespeichert, groups);
@@ -220,6 +214,13 @@ public class SponsorplatzOidcUserService extends OidcUserService {
         return List.of();
     }
 
+    private String normalisiereEmail(String email) {
+        if (email == null || email.isBlank()) {
+            return null;
+        }
+        return email.trim().toLowerCase(Locale.ROOT);
+    }
+
     /**
      * Wirft {@link OAuth2AuthenticationException} wenn die Whitelist aktiv ist
      * und die Email-Domain nicht in der Allowlist steht. Greift vor allen
@@ -239,7 +240,7 @@ public class SponsorplatzOidcUserService extends OidcUserService {
             throw new OAuth2AuthenticationException(new OAuth2Error("access_denied",
                     "OIDC-Email ohne gültige Domain — Whitelist-Check fehlgeschlagen.", null));
         }
-        String domain = email.substring(at + 1).toLowerCase(Locale.ROOT);
+        String domain = email.substring(at + 1);
         if (!emailDomainWhitelist.contains(domain)) {
             log.warn("OIDC-Login verweigert: E-Mail-Domain nicht freigeschaltet.");
             throw new OAuth2AuthenticationException(new OAuth2Error("access_denied",
