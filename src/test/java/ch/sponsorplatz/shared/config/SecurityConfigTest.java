@@ -3,6 +3,8 @@ package ch.sponsorplatz.shared.config;
 import ch.sponsorplatz.benutzer.LoginController;
 import ch.sponsorplatz.organisation.OrganisationController;
 import ch.sponsorplatz.benutzer.RegistrierungController;
+import ch.sponsorplatz.admin.AdminDashboardController;
+import ch.sponsorplatz.admin.AdminService;
 import ch.sponsorplatz.organisation.AccessControl;
 import ch.sponsorplatz.benutzer.AppUserService;
 import ch.sponsorplatz.organisation.OrganisationService;
@@ -40,7 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Tests für Security-Konfiguration (SEC-01..06).
  */
 @WebMvcTest(controllers = {RegistrierungController.class, LoginController.class, OrganisationController.class,
-        VorteilsseiteController.class, VorteilsseiteOeffentlichController.class})
+        AdminDashboardController.class, VorteilsseiteController.class, VorteilsseiteOeffentlichController.class})
 @Import(SecurityConfig.class)
 @ActiveProfiles("dev")
 class SecurityConfigTest {
@@ -50,6 +52,12 @@ class SecurityConfigTest {
 
     @MockitoBean
     private AppUserService appUserService;
+
+    @MockitoBean
+    private AdminService adminService;
+
+    @Autowired
+    private LoginBruteForceSchutz loginBruteForceSchutz;
 
     @MockitoBean
     private SponsorplatzUserDetailsService userDetailsService;
@@ -265,6 +273,62 @@ class SecurityConfigTest {
                         .param("password", "passwort123"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/login?abgelaufen"));
+    }
+
+    @Test
+    void loginMitUngueltigemCsrfTokenLeitetZurAnmeldungUndZaehltNichtAlsFehlversuch() throws Exception {
+        int verbleibendVorher = loginBruteForceSchutz.verbleibendeVersuche("test@example.com");
+
+        mockMvc.perform(post("/login")
+                        .param("username", "test@example.com")
+                        .param("password", "passwort123")
+                        .with(csrf().useInvalidToken()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?abgelaufen"));
+
+        assertThat(loginBruteForceSchutz.verbleibendeVersuche("test@example.com"))
+                .isEqualTo(verbleibendVorher);
+    }
+
+    @Test
+    void angemeldetePersonMitUngueltigemLoginCsrfTokenWirdZumDashboardGeleitet() throws Exception {
+        mockMvc.perform(post("/login")
+                        .with(csrf().useInvalidToken())
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("benutzer")))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/dashboard"));
+    }
+
+    @Test
+    void loginHinweisWirdInAllenVierSprachenAlsStatusGerendert() throws Exception {
+        for (var sprachMeldung : List.<String[]>of(
+                new String[]{"de-CH", "Die Seite war abgelaufen, bitte nochmals anmelden."},
+                new String[]{"en", "The page expired. Please sign in again."},
+                new String[]{"fr-CH", "La page a expiré. Veuillez vous reconnecter."},
+                new String[]{"it-CH", "La pagina è scaduta. Accedi di nuovo."})) {
+            String html = mockMvc.perform(get("/login")
+                            .param("abgelaufen", "")
+                            .param("lang", sprachMeldung[0].substring(0, 2)))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+
+            assertThat(html).contains("class=\"app-meldung info login-abgelaufen\" role=\"status\"",
+                    sprachMeldung[1]);
+        }
+    }
+
+    @Test
+    void csrfFehlerAufAnderemFormularBleibt403() throws Exception {
+        mockMvc.perform(post("/v/abc23456/beratung")
+                        .with(csrf().useInvalidToken()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser
+    void adminSeiteOhneRechtBleibt403() throws Exception {
+        mockMvc.perform(get("/admin"))
+                .andExpect(status().isForbidden());
     }
 }
 

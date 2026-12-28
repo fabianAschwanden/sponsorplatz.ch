@@ -8,7 +8,7 @@
     <th:block th:replace="~{fragments/styles :: styles}"></th:block>
     <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
 </head>
-<body class="public-body">
+<body class="public-body public-login-body">
 
 <a th:replace="~{fragments/a11y :: skip-link}"></a>
 
@@ -33,6 +33,8 @@
         <div th:if="${param.error}" class="app-meldung fehler" role="alert" th:text="#{login.fehlerCredentials}">
             E-Mail oder Passwort ist falsch.
         </div>
+        <div th:if="${param.abgelaufen}" class="app-meldung info login-abgelaufen" role="status"
+             th:text="#{login.abgelaufen}">Die Seite war abgelaufen, bitte nochmals anmelden.</div>
         <div th:if="${param.gesperrt}" class="app-meldung fehler" role="alert">
             <span th:text="#{login.fehlerGesperrtBeginn}">Zu viele Fehlversuche…</span>
             <a th:href="@{/passwort-vergessen}" th:text="#{login.fehlerGesperrtLink}">setzen Sie Ihr Passwort zurck</a>.

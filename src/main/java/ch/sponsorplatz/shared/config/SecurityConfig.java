@@ -2,6 +2,7 @@ package ch.sponsorplatz.shared.config;
 
 import java.time.Duration;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpMethod;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -58,6 +59,11 @@ public class SecurityConfig {
     @Bean
     public LoginFailureHandler loginFailureHandler(LoginBruteForceSchutz bruteForceSchutz) {
         return new LoginFailureHandler(bruteForceSchutz);
+    }
+
+    @Bean
+    public LoginCsrfFehlerHandler loginCsrfFehlerHandler() {
+        return new LoginCsrfFehlerHandler();
     }
 
     @Bean
@@ -124,6 +130,7 @@ public class SecurityConfig {
             RateLimitFilter rateLimitFilter,
             LoginSperreFilter loginSperreFilter,
             LoginFailureHandler loginFailureHandler,
+            LoginCsrfFehlerHandler loginCsrfFehlerHandler,
             FunktionSchalter funktionSchalter,
             AuthenticationSuccessHandler loginSuccessHandler,
             ApiKeyFilter apiKeyFilter,
@@ -215,6 +222,8 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf
                         .ignoringRequestMatchers(
                                 "/h2-console/**", "/benachrichtigungen/**", "/payment/webhook/**", "/api/**", "/a/**"))
+                .exceptionHandling(exceptions -> exceptions.defaultAccessDeniedHandlerFor(
+                        loginCsrfFehlerHandler, this::istLoginPost))
                 // Filter-Reihenfolge explizit linear: LoginSperre → RateLimit →
                 // ApiKey → UsernamePassword. So ist Brute-Force gegen den
                 // API-Key über RateLimitFilter abgedeckt.
@@ -250,6 +259,7 @@ public class SecurityConfig {
             RateLimitFilter rateLimitFilter,
             LoginSperreFilter loginSperreFilter,
             LoginFailureHandler loginFailureHandler,
+            LoginCsrfFehlerHandler loginCsrfFehlerHandler,
             FunktionSchalter funktionSchalter,
             AuthenticationSuccessHandler loginSuccessHandler,
             ApiKeyFilter apiKeyFilter,
@@ -336,6 +346,8 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.maximumSessions(-1).sessionRegistry(sessionRegistry))
                 .csrf(csrf -> csrf
                         .ignoringRequestMatchers("/benachrichtigungen/**", "/payment/webhook/**", "/api/**", "/a/**"))
+                .exceptionHandling(exceptions -> exceptions.defaultAccessDeniedHandlerFor(
+                        loginCsrfFehlerHandler, this::istLoginPost))
                 // Filter-Reihenfolge explizit linear: LoginSperre → RateLimit →
                 // ApiKey → UsernamePassword. So ist Brute-Force gegen den
                 // API-Key über RateLimitFilter abgedeckt.
@@ -370,6 +382,12 @@ public class SecurityConfig {
 
         wendeOidcLoginAn(http, oauth2Clients, oidcUserService, loginSuccessHandler, loginFailureHandler);
         return http.build();
+    }
+
+    private boolean istLoginPost(HttpServletRequest request) {
+        String pfad = request.getRequestURI().substring(request.getContextPath().length());
+        return "POST".equals(request.getMethod())
+                && ("/login".equals(pfad) || "/login/2fa".equals(pfad));
     }
 
     @Bean

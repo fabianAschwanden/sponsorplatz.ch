@@ -733,6 +733,56 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("Abgelaufene Anmeldung lädt das Formular am Handy mit neuem Token erneut")
+    void abgelaufeneAnmeldeseiteErlaubtErneuteAnmeldung() {
+        try (BrowserContext abgelaufeneSitzung = browser.newContext(new Browser.NewContextOptions()
+                     .setViewportSize(360, 800));
+             Page page = abgelaufeneSitzung.newPage()) {
+            page.navigate("http://localhost:" + port + "/login");
+            page.locator("#username").fill("dev@sponsorplatz.ch");
+            page.locator("#password").fill("dev");
+
+            abgelaufeneSitzung.clearCookies();
+            page.locator("button[type=submit]").first().click();
+            page.waitForURL("**/login?abgelaufen");
+
+            assertThat(page.locator(".app-meldung.info[role=status]").innerText())
+                    .isEqualTo("Die Seite war abgelaufen, bitte nochmals anmelden.");
+            pruefeAxe(page, "/login-abgelaufen-360");
+            page.screenshot(new Page.ScreenshotOptions()
+                    .setPath(Path.of("target/login-abgelaufen-360.png"))
+                    .setType(ScreenshotType.PNG)
+                    .setFullPage(true));
+
+            for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+                for (int breite : List.of(360, 1280)) {
+                    if (breite == 360 && farbschema == ColorScheme.LIGHT) {
+                        continue;
+                    }
+                    try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                                 .setViewportSize(breite, 800)
+                                 .setColorScheme(farbschema));
+                         Page pruefseite = kontext.newPage()) {
+                        pruefseite.navigate("http://localhost:" + port + "/login?abgelaufen");
+                        assertThat((Boolean) pruefseite.evaluate(
+                                "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
+                                .as("Die abgelaufene Anmeldeseite darf bei %d px und %s nicht überlaufen",
+                                        breite, farbschema)
+                                .isTrue();
+                        pruefeAxe(pruefseite, "/login-abgelaufen-" + breite + "-" + farbschema.name());
+                    }
+                }
+            }
+
+            page.locator("#username").fill("dev@sponsorplatz.ch");
+            page.locator("#password").fill("dev");
+            page.locator("button[type=submit]").first().click();
+            page.waitForURL("**/dashboard");
+            assertThat(page.url()).endsWith("/dashboard");
+        }
+    }
+
+    @Test
     @DisplayName("A11Y-03: /kontakt hat keine kritischen WCAG-Verstösse")
     void kontakt() {
         pruefeSeite("/kontakt");
