@@ -9,7 +9,7 @@
 # - Summe der Limits höchstens das Budget (1'024 MiB, 1.0 CPU)
 # - Geheimnisse nur als Dateien unter /run/secrets, je Dienst nur die eigenen
 # - die Router eines Hosts schliessen sich gegenseitig aus (die Policy erlaubt kein priority)
-# - nur /livez ist ohne Vorschau-Schutz erreichbar
+# - nur /livez ist ohne Vorschau-Schutz erreichbar; /sca und www leiten weiter, der Schutz liegt dahinter
 name: sponsorplatz
 
 services:
@@ -129,23 +129,25 @@ services:
       traefik.http.routers.sponsorplatz-ch-health.tls.certresolver: le
       traefik.http.routers.sponsorplatz-ch-health.service: sponsorplatz
       traefik.http.routers.sponsorplatz-ch-health.middlewares: sponsorplatz-drossel-health
-      # Alte Links des SCA-Stands: /sca und alles darunter, ohne Vorschau-Schutz
-      traefik.http.middlewares.sponsorplatz-sca.redirectregex.regex: ^https?://[^/]+/sca(?:/(.*))?$$
+      # Alte Links des SCA-Stands: /sca und alles darunter. Die Weiterleitung greift zuerst und
+      # braucht keinen Zugang; dahinter liegt derselbe Schutz wie bei der Anwendung. Das Muster
+      # prüft weder Host noch Pfad (das tut die Regel), damit jede Anfrage des Routers passt.
+      traefik.http.middlewares.sponsorplatz-sca.redirectregex.regex: ^https?://[^/]+/[^/?]+/?(.*)$$
       traefik.http.middlewares.sponsorplatz-sca.redirectregex.replacement: https://sca.urinet.ch/$${1}
       traefik.http.routers.sponsorplatz-ch-sca.rule: Host(`sponsorplatz.ch`) && (Path(`/sca`) || PathPrefix(`/sca/`))
       traefik.http.routers.sponsorplatz-ch-sca.entrypoints: websecure
       traefik.http.routers.sponsorplatz-ch-sca.tls.certresolver: le
       traefik.http.routers.sponsorplatz-ch-sca.service: sponsorplatz
-      traefik.http.routers.sponsorplatz-ch-sca.middlewares: sponsorplatz-drossel,sponsorplatz-sca
-      # www auf die Domain ohne www, dauerhaft
-      traefik.http.middlewares.sponsorplatz-www.redirectregex.regex: ^https?://www\.sponsorplatz\.ch/(.*)
+      traefik.http.routers.sponsorplatz-ch-sca.middlewares: sponsorplatz-sca,${SPONSORPLATZ_MIDDLEWARES:-sponsorplatz-drossel,sponsorplatz-vorschau,sponsorplatz-noindex}
+      # www auf die Domain ohne www, dauerhaft; Aufbau wie bei /sca
+      traefik.http.middlewares.sponsorplatz-www.redirectregex.regex: ^https?://[^/?]+/?(.*)$$
       traefik.http.middlewares.sponsorplatz-www.redirectregex.replacement: https://sponsorplatz.ch/$${1}
       traefik.http.middlewares.sponsorplatz-www.redirectregex.permanent: "true"
       traefik.http.routers.sponsorplatz-www.rule: Host(`www.sponsorplatz.ch`)
       traefik.http.routers.sponsorplatz-www.entrypoints: websecure
       traefik.http.routers.sponsorplatz-www.tls.certresolver: le
       traefik.http.routers.sponsorplatz-www.service: sponsorplatz
-      traefik.http.routers.sponsorplatz-www.middlewares: sponsorplatz-drossel,sponsorplatz-www
+      traefik.http.routers.sponsorplatz-www.middlewares: sponsorplatz-www,${SPONSORPLATZ_MIDDLEWARES:-sponsorplatz-drossel,sponsorplatz-vorschau,sponsorplatz-noindex}
 
   db:
     image: sponsorplatz:db-current

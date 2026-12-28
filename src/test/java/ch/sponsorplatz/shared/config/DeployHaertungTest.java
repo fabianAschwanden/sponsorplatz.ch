@@ -159,8 +159,10 @@ class DeployHaertungTest {
                 .as("Die Domain hat denselben Vorschau-Schutz wie die Vorschau-Adresse")
                 .isEqualTo(labels.get(r + "sponsorplatz.middlewares"));
         assertThat(labels.get(r + "sponsorplatz-ch-health.middlewares")).isEqualTo("sponsorplatz-drossel-health");
-        assertThat(labels.get(r + "sponsorplatz-ch-sca.middlewares")).isEqualTo("sponsorplatz-drossel,sponsorplatz-sca");
-        assertThat(labels.get(r + "sponsorplatz-www.middlewares")).isEqualTo("sponsorplatz-drossel,sponsorplatz-www");
+        assertThat(labels.get(r + "sponsorplatz-ch-sca.middlewares"))
+                .isEqualTo("sponsorplatz-sca," + labels.get(r + "sponsorplatz.middlewares"));
+        assertThat(labels.get(r + "sponsorplatz-www.middlewares"))
+                .isEqualTo("sponsorplatz-www," + labels.get(r + "sponsorplatz.middlewares"));
         for (String router : List.of("sponsorplatz-ch", "sponsorplatz-ch-health", "sponsorplatz-ch-sca", "sponsorplatz-www")) {
             assertThat(labels.get(r + router + ".tls.certresolver")).as(router).isEqualTo("le");
             assertThat(labels.get(r + router + ".entrypoints")).as(router).isEqualTo("websecure");
@@ -176,22 +178,44 @@ class DeployHaertungTest {
                 String.valueOf(labels.get(m + "sponsorplatz-sca.redirectregex.regex")).replace("$$", "$"));
         String scaZiel = String.valueOf(labels.get(m + "sponsorplatz-sca.redirectregex.replacement")).replace("$$", "$");
         java.util.regex.Pattern www = java.util.regex.Pattern.compile(
-                String.valueOf(labels.get(m + "sponsorplatz-www.redirectregex.regex")));
+                String.valueOf(labels.get(m + "sponsorplatz-www.redirectregex.regex")).replace("$$", "$"));
         String wwwZiel = String.valueOf(labels.get(m + "sponsorplatz-www.redirectregex.replacement")).replace("$$", "$");
 
         assertThat(ersetze(sca, "https://sponsorplatz.ch/sca", scaZiel)).isEqualTo("https://sca.urinet.ch/");
         assertThat(ersetze(sca, "https://sponsorplatz.ch/sca/", scaZiel)).isEqualTo("https://sca.urinet.ch/");
         assertThat(ersetze(sca, "https://sponsorplatz.ch/sca/ok/liste?x=1", scaZiel))
                 .isEqualTo("https://sca.urinet.ch/ok/liste?x=1");
-        assertThat(sca.matcher("https://sponsorplatz.ch/scale").matches()).isFalse();
+        assertThat(ersetze(sca, "https://sponsorplatz.ch/sca?x=1", scaZiel)).isEqualTo("https://sca.urinet.ch/?x=1");
+        for (String host : List.of("www.sponsorplatz.ch", "WWW.Sponsorplatz.ch", "www.sponsorplatz.ch:443", "www.sponsorplatz.ch.")) {
+            assertThat(ersetze(www, "https://" + host + "/", wwwZiel)).as(host).isEqualTo("https://sponsorplatz.ch/");
+            assertThat(ersetze(www, "https://" + host + "/login?x=1", wwwZiel)).as(host)
+                    .isEqualTo("https://sponsorplatz.ch/login?x=1");
+        }
         assertThat(ersetze(www, "https://www.sponsorplatz.ch/kunde/?fuer=vorstand", wwwZiel))
                 .isEqualTo("https://sponsorplatz.ch/kunde/?fuer=vorstand");
         assertThat(labels.get(m + "sponsorplatz-www.redirectregex.permanent")).isEqualTo("true");
         assertThat(labels.keySet()).noneMatch(k -> k.startsWith(m + "sponsorplatz-sca.") && k.endsWith(".permanent"));
     }
 
-    /** Ersetzung wie Traefik: Go-Platzhalter ${1} entspricht Javas $1. */
+    @Test
+    @DisplayName("Jeder Router ausser dem Prüfpfad trägt die Schutz-Middlewares, auch hinter einer Weiterleitung")
+    void schutzAufJedemRouter() {
+        Map<String, Object> labels = labels();
+        String schutz = "${SPONSORPLATZ_MIDDLEWARES:-sponsorplatz-drossel,sponsorplatz-vorschau,sponsorplatz-noindex}";
+
+        labels.keySet().stream().filter(k -> k.matches("traefik\\.http\\.routers\\..+\\.rule")).forEach(regel -> {
+            String middlewares = String.valueOf(labels.get(regel.replaceFirst("\\.rule$", ".middlewares")));
+            if (String.valueOf(labels.get(regel)).endsWith(") && Path(`/livez`)")) {
+                assertThat(middlewares).as(regel).isEqualTo("sponsorplatz-drossel-health");
+            } else {
+                assertThat(middlewares).as(regel).endsWith(schutz);
+            }
+        });
+    }
+
+    /** Ersetzung wie Traefik: Go-Platzhalter ${1} entspricht Javas $1; ohne Treffer ginge die Anfrage durch. */
     private static String ersetze(java.util.regex.Pattern muster, String url, String ziel) {
+        assertThat(muster.matcher(url).find()).as("Weiterleitung greift für %s", url).isTrue();
         return muster.matcher(url).replaceFirst(ziel.replace("${", "$").replace("}", ""));
     }
 
