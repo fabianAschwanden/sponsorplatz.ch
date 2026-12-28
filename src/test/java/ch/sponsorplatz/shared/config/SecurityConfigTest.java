@@ -257,5 +257,14 @@ class SecurityConfigTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/login?error"));
     }
+
+    @Test
+    void loginOhneCsrfTokenLeitetZurAnmeldungMitHinweis() throws Exception {
+        mockMvc.perform(post("/login")
+                        .param("username", "test@example.com")
+                        .param("password", "passwort123"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?abgelaufen"));
+    }
 }
 
