@@ -1097,6 +1097,7 @@ fehl bei neuen `serious`/`critical`-Befunden — bekannte Baseline-Findings in
 | **SSO-32** | `TwoFaAuthenticationTest` | OIDC mit aktiver lokaler TOTP-Challenge verwendet gespeicherte Kontoadresse |
 | **SSO-33** | `TwoFaAuthenticationTest` | OIDC ohne aktiven zweiten Faktor bleibt unverändert |
 | **SSO-34** | `DatenrechtePostgresIT` | Kontolöschung beendet die OIDC-Sitzung über den Principal-Namen |
+| **SSO-35** | `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Lokaler OIDC-Anbieter durchläuft Authorization-Callback, `loadUser`, zweiten Faktor, JIT-/E-Mail-Zuordnung und Abmeldung in `dev` und `prod` |
 
 ### Persönliche Anfragen-Übersicht + Anfrage-Erstellung (MANF)
 

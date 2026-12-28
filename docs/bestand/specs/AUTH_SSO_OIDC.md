@@ -339,6 +339,7 @@ Test-IDs werden in `TESTSTRATEGIE.md` ergänzt — siehe Abschnitt SSO unten. In
 | **SSO-33** | `TwoFaAuthenticationTest` | OIDC ohne zweiten Faktor und gleicher Adresse bleibt unverändert |
 | **AUTH-2FA-S-21** | `TwoFaAuthenticationTest`, `SecurityConfigProdTest` | OIDC ohne lokales Konto speichert keinen vollständigen SecurityContext und wird abgelehnt |
 | **SSO-34** | `DatenrechtePostgresIT` | Kontolöschung beendet OIDC-Sitzung auch bei abweichender Provider-Adresse |
+| **SSO-35** | `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Lokaler OIDC-Anbieter durchläuft Authorization-Callback, `loadUser`, zweiten Faktor, JIT-/E-Mail-Zuordnung und Abmeldung in `dev` und `prod` |
 
 ## 10. Migration / Rollout
 

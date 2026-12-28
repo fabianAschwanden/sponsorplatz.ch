@@ -1,0 +1,462 @@
+package ch.sponsorplatz.benutzer;
+
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.RSASSASigner;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
+@AutoConfigureMockMvc
+abstract class OidcAnmeldeketteTestSupport {
+
+    private static final String CLIENT_ID = "test-client";
+    private static final LokalerOidcAnbieter ANBIETER = new LokalerOidcAnbieter();
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private AppUserRepository benutzer;
+
+    @Autowired
+    private FederierteIdentitaetRepository identitaeten;
+
+    @Autowired
+    private PasswordEncoder passwortEncoder;
+
+    @Autowired
+    private TotpService totpService;
+
+    @Autowired
+    private SessionRegistry sessionRegistry;
+
+    private final List<AppUser> angelegteKonten = new ArrayList<>();
+    private final List<MockHttpSession> sitzungen = new ArrayList<>();
+
+    @DynamicPropertySource
+    static void oidcAnbieterProperties(DynamicPropertyRegistry eigenschaften) {
+        String issuer = ANBIETER.starten();
+        String registration = "spring.security.oauth2.client.registration.entra.";
+        String provider = "spring.security.oauth2.client.provider.entra.";
+        eigenschaften.add(registration + "client-id", () -> CLIENT_ID);
+        eigenschaften.add(registration + "client-secret", () -> "test-secret");
+        eigenschaften.add(registration + "client-name", () -> "Test-Anbieter");
+        eigenschaften.add(registration + "scope", () -> "openid,email");
+        eigenschaften.add(registration + "authorization-grant-type", () -> "authorization_code");
+        eigenschaften.add(registration + "redirect-uri",
+                () -> "{baseUrl}/login/oauth2/code/{registrationId}");
+        eigenschaften.add(provider + "issuer-uri", () -> issuer);
+    }
+
+    @AfterAll
+    static void beendeLokalenOidcAnbieter() {
+        ANBIETER.beenden();
+    }
+
+    @AfterEach
+    void raeumeTestdatenAuf() {
+        for (MockHttpSession sitzung : sitzungen) {
+            if (!sitzung.isInvalid()) {
+                sitzung.invalidate();
+            }
+        }
+        for (AppUser konto : angelegteKonten) {
+            sessionRegistry.getAllPrincipals().stream()
+                    .filter(principal -> principal instanceof OidcUser oidcUser
+                            && oidcUser.getName().equals(konto.getEmail())
+                            || principal instanceof UserDetails details
+                            && details.getUsername().equals(konto.getEmail()))
+                    .toList()
+                    .forEach(principal -> sessionRegistry.getAllSessions(principal, false)
+                            .forEach(information ->
+                                    sessionRegistry.removeSessionInformation(information.getSessionId())));
+            identitaeten.deleteAll(identitaeten.findByUserId(konto.getId()));
+            identitaeten.flush();
+            benutzer.delete(konto);
+        }
+        benutzer.flush();
+        sitzungen.clear();
+        angelegteKonten.clear();
+    }
+
+    @Test
+    @DisplayName("SSO-35: Anbieteradresse geändert, anders geschrieben oder fremd bleibt dem Konto zugeordnet")
+    void geaenderteSchreibweiseUndFremdeAdresseVerlangenDenZweitenFaktor() throws Exception {
+        for (String variante : List.of("geaendert", "gross-klein", "fremdes-konto")) {
+            AppUser konto = neuesKonto(true, PlatformRolle.PLATFORM_ADMIN);
+            AppUser fremdesKonto = neuesKonto(false, PlatformRolle.PLATFORM_SUPPORT);
+            String subject = UUID.randomUUID().toString();
+
+            MockHttpSession ersteSitzung = neueSitzung();
+            MvcResult ersteAnmeldung = oidcAnmeldung(ersteSitzung, subject, konto.getEmail());
+            assertThat(ersteAnmeldung.getResponse().getRedirectedUrl())
+                    .as("erste Verknüpfung (%s)", variante)
+                    .isEqualTo("/login/2fa");
+
+            String providerAdresse = switch (variante) {
+                case "geaendert" -> "neu-" + subject + "@example.ch";
+                case "gross-klein" -> konto.getEmail().toUpperCase(java.util.Locale.ROOT);
+                default -> fremdesKonto.getEmail();
+            };
+            MockHttpSession sitzung = neueSitzung();
+            MvcResult antwort = oidcAnmeldung(sitzung, subject, providerAdresse);
+            assertThat(antwort.getResponse().getRedirectedUrl())
+                    .as("zweiter Faktor (%s)", variante)
+                    .isEqualTo("/login/2fa");
+            assertThat(sitzung.getAttribute(
+                    HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY)).isNull();
+
+            mockMvc.perform(get("/dashboard").secure(true).session(sitzung))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrlPattern("**/login"));
+
+            String code = totpService.generateCodeFor(
+                    konto.getTotpSecret(), Instant.now().getEpochSecond());
+            mockMvc.perform(post("/login/2fa")
+                            .secure(true)
+                            .session(sitzung)
+                            .param("code", code)
+                            .with(csrf()))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("/dashboard"));
+
+            Authentication angemeldet = sicherheitskontext(sitzung).getAuthentication();
+            assertThat(angemeldet.getName()).isEqualTo(konto.getEmail());
+            assertThat(angemeldet.getAuthorities())
+                    .extracting("authority")
+                    .contains("ROLE_PLATFORM_ADMIN")
+                    .doesNotContain("ROLE_PLATFORM_SUPPORT");
+            assertThat(benutzer.findById(konto.getId()).orElseThrow().getEmail())
+                    .isEqualTo(konto.getEmail());
+
+            FederierteIdentitaet verknuepfung = identitaeten
+                    .findByProviderAndSubject(IdentityProvider.ENTRA_ID, subject)
+                    .orElseThrow();
+            assertThat(verknuepfung.getUser().getId()).isEqualTo(konto.getId());
+            assertThat(verknuepfung.getEmailAtProvider()).isEqualTo(providerAdresse);
+        }
+    }
+
+    @Test
+    @DisplayName("SSO-35: Erstverknüpfung gleicht die gespeicherte Adresse ohne Beachtung der Schreibweise ab")
+    void ersteAnmeldungMitAbweichenderSchreibweiseVerknuepftDasBestehendeKonto() throws Exception {
+        String lokaleAdresse = "vorname.name-" + UUID.randomUUID() + "@example.ch";
+        AppUser konto = neuesKonto(lokaleAdresse, false, PlatformRolle.PLATFORM_ADMIN);
+        long kontenVorher = benutzer.count();
+        String subject = UUID.randomUUID().toString();
+        MockHttpSession sitzung = neueSitzung();
+
+        MvcResult antwort = oidcAnmeldung(
+                sitzung, subject, lokaleAdresse.toUpperCase(java.util.Locale.ROOT));
+
+        assertThat(antwort.getResponse().getRedirectedUrl()).isEqualTo("/dashboard");
+        assertThat(benutzer.count()).isEqualTo(kontenVorher);
+        assertThat(sicherheitskontext(sitzung).getAuthentication().getName()).isEqualTo(lokaleAdresse);
+        assertThat(identitaeten.findByProviderAndSubject(IdentityProvider.ENTRA_ID, subject))
+                .get()
+                .extracting(identitaet -> identitaet.getUser().getId())
+                .isEqualTo(konto.getId());
+    }
+
+    @Test
+    @DisplayName("SSO-35: Neue Kontoadresse wird normalisiert gespeichert")
+    void jitAnmeldungSpeichertNormalisierteAdresse() throws Exception {
+        String subject = UUID.randomUUID().toString();
+        String providerAdresse = "Neu-" + subject + "@Example.CH";
+        String gespeicherteAdresse = providerAdresse.toLowerCase(java.util.Locale.ROOT);
+        MockHttpSession sitzung = neueSitzung();
+
+        MvcResult antwort = oidcAnmeldung(sitzung, subject, providerAdresse);
+
+        assertThat(antwort.getResponse().getRedirectedUrl()).isEqualTo("/dashboard");
+        AppUser konto = benutzer.findByEmail(gespeicherteAdresse)
+                .orElseThrow(() -> new AssertionError("JIT-Konto wurde nicht gespeichert."));
+        angelegteKonten.add(konto);
+        assertThat(sicherheitskontext(sitzung).getAuthentication().getName())
+                .isEqualTo(gespeicherteAdresse);
+        assertThat(identitaeten.findByProviderAndSubject(IdentityProvider.ENTRA_ID, subject))
+                .get()
+                .extracting(identitaet -> identitaet.getUser().getId())
+                .isEqualTo(konto.getId());
+    }
+
+    @Test
+    @DisplayName("SSO-35: Fehlende Anbieteradresse ist nur für eine bekannte Verknüpfung zulässig")
+    void fehlendeAdresseErlaubtBekannteVerknuepfungUndLehntUnbekannteAb() throws Exception {
+        AppUser konto = neuesKonto(false, PlatformRolle.PLATFORM_ADMIN);
+        String bekannterSubject = UUID.randomUUID().toString();
+        MvcResult ersteAnmeldung = oidcAnmeldung(neueSitzung(), bekannterSubject, konto.getEmail());
+        assertThat(ersteAnmeldung.getResponse().getRedirectedUrl()).isEqualTo("/dashboard");
+        long kontenVorher = benutzer.count();
+
+        MockHttpSession bekannteSitzung = neueSitzung();
+        MvcResult bekannteAntwort = oidcAnmeldung(bekannteSitzung, bekannterSubject, null);
+        assertThat(bekannteAntwort.getResponse().getRedirectedUrl()).isEqualTo("/dashboard");
+        assertThat(sicherheitskontext(bekannteSitzung).getAuthentication().getName())
+                .isEqualTo(konto.getEmail());
+
+        MockHttpSession unbekannteSitzung = neueSitzung();
+        MvcResult unbekannteAntwort = oidcAnmeldung(
+                unbekannteSitzung, UUID.randomUUID().toString(), null);
+        assertThat(unbekannteAntwort.getResponse().getRedirectedUrl()).isEqualTo("/login?error");
+        assertThat(unbekannteSitzung.getAttribute(
+                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY)).isNull();
+        assertThat(benutzer.count()).isEqualTo(kontenVorher);
+    }
+
+    @Test
+    @DisplayName("SSO-35: Abmeldung übergibt das ID-Token an den OIDC-Anbieter")
+    void abmeldungVerwendetWeiterhinDasIdTokenDesAnbieters() throws Exception {
+        AppUser konto = neuesKonto(false, PlatformRolle.PLATFORM_ADMIN);
+        MockHttpSession sitzung = neueSitzung();
+        MvcResult anmeldungsAntwort = oidcAnmeldung(
+                sitzung, UUID.randomUUID().toString(), konto.getEmail());
+        assertThat(anmeldungsAntwort.getResponse().getRedirectedUrl()).isEqualTo("/dashboard");
+
+        OidcUser principal = (OidcUser) sicherheitskontext(sitzung).getAuthentication().getPrincipal();
+        String idToken = principal.getIdToken().getTokenValue();
+        assertThat(idToken).isNotBlank();
+
+        MvcResult abmeldung = mockMvc.perform(post("/logout")
+                        .secure(true)
+                        .session(sitzung)
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+
+        String weiterleitung = abmeldung.getResponse().getRedirectedUrl();
+        assertThat(weiterleitung).startsWith(ANBIETER.issuer() + "/end-session?");
+        var parameter = org.springframework.web.util.UriComponentsBuilder
+                .fromUriString(weiterleitung).build(true).getQueryParams();
+        assertThat(parameter.getFirst("id_token_hint")).isEqualTo(idToken);
+        assertThat(parameter.getFirst("post_logout_redirect_uri")).isEqualTo("http://localhost/");
+        assertThat(sitzung.isInvalid()).isTrue();
+    }
+
+    private AppUser neuesKonto(boolean mitZweitemFaktor, PlatformRolle rolle) {
+        return neuesKonto("oidc-" + UUID.randomUUID() + "@example.ch", mitZweitemFaktor, rolle);
+    }
+
+    private AppUser neuesKonto(String email, boolean mitZweitemFaktor, PlatformRolle rolle) {
+        AppUser konto = new AppUser();
+        konto.setEmail(email);
+        konto.setAnzeigename("Beispielkonto");
+        konto.setPasswortHash("test-passwort-hash");
+        konto.setEmailVerifiziert(true);
+        konto.setPlatformRolle(rolle);
+        if (mitZweitemFaktor) {
+            konto.setTotpSecret(totpService.generateSecret());
+            konto.setTotpAktiviertAm(Instant.now());
+            konto.setTotpBackupCodesHashed("[]");
+        }
+        AppUser gespeichert = benutzer.saveAndFlush(konto);
+        angelegteKonten.add(gespeichert);
+        return gespeichert;
+    }
+
+    private MockHttpSession neueSitzung() {
+        MockHttpSession sitzung = new MockHttpSession();
+        sitzungen.add(sitzung);
+        return sitzung;
+    }
+
+    private MvcResult oidcAnmeldung(MockHttpSession sitzung, String subject, String email)
+            throws Exception {
+        MvcResult start = mockMvc.perform(get("/oauth2/authorization/entra")
+                        .secure(true)
+                        .session(sitzung))
+                .andExpect(status().is3xxRedirection())
+                .andReturn();
+
+        String weiterleitung = start.getResponse().getRedirectedUrl();
+        var parameter = org.springframework.web.util.UriComponentsBuilder
+                .fromUriString(weiterleitung).build(true).getQueryParams();
+        String state = dekodiere(parameter.getFirst("state"));
+        String nonce = dekodiere(parameter.getFirst("nonce"));
+        ANBIETER.setzeTokenDaten(subject, email, nonce);
+
+        return mockMvc.perform(get("/login/oauth2/code/entra")
+                        .secure(true)
+                        .session(sitzung)
+                        .param("code", "test-code")
+                        .param("state", state))
+                .andReturn();
+    }
+
+    private String dekodiere(String wert) {
+        return URLDecoder.decode(wert, StandardCharsets.UTF_8);
+    }
+
+    private SecurityContext sicherheitskontext(MockHttpSession sitzung) {
+        Object wert = sitzung.getAttribute(
+                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
+        assertThat(wert).isInstanceOf(SecurityContext.class);
+        return (SecurityContext) wert;
+    }
+
+    private static final class LokalerOidcAnbieter {
+
+        private HttpServer server;
+        private RSAKey signaturschluessel;
+        private volatile TokenDaten tokenDaten;
+
+        synchronized String starten() {
+            if (server != null) {
+                return issuer();
+            }
+            try {
+                signaturschluessel = new RSAKeyGenerator(2048)
+                        .keyID("test-key")
+                        .generate();
+                server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+                server.createContext("/.well-known/openid-configuration", this::openIdKonfiguration);
+                server.createContext("/jwks", this::schluesselAntwort);
+                server.createContext("/token", this::tokenAntwort);
+                server.createContext("/userinfo", this::userInfoAntwort);
+                server.start();
+                return issuer();
+            } catch (IOException | JOSEException exception) {
+                throw new IllegalStateException("Lokaler OIDC-Testanbieter konnte nicht starten.", exception);
+            }
+        }
+
+        synchronized void beenden() {
+            if (server != null) {
+                server.stop(0);
+                server = null;
+                signaturschluessel = null;
+                tokenDaten = null;
+            }
+        }
+
+        synchronized String issuer() {
+            if (server == null) {
+                throw new IllegalStateException("Lokaler OIDC-Testanbieter ist nicht gestartet.");
+            }
+            return "http://127.0.0.1:" + server.getAddress().getPort();
+        }
+
+        void setzeTokenDaten(String subject, String email, String nonce) {
+            tokenDaten = new TokenDaten(subject, email, nonce);
+        }
+
+        private void openIdKonfiguration(HttpExchange anfrage) throws IOException {
+            String basis = issuer();
+            String dokument = """
+                    {"issuer":"%s","authorization_endpoint":"%s/authorize",
+                    "token_endpoint":"%s/token","userinfo_endpoint":"%s/userinfo",
+                    "jwks_uri":"%s/jwks","end_session_endpoint":"%s/end-session",
+                    "response_types_supported":["code"],"subject_types_supported":["public"],
+                    "id_token_signing_alg_values_supported":["RS256"],
+                    "grant_types_supported":["authorization_code"],
+                    "token_endpoint_auth_methods_supported":["client_secret_basic"]}
+                    """.formatted(basis, basis, basis, basis, basis, basis);
+            antwort(anfrage, 200, dokument);
+        }
+
+        private void schluesselAntwort(HttpExchange anfrage) throws IOException {
+            antwort(anfrage, 200, new JWKSet(signaturschluessel.toPublicJWK()).toString());
+        }
+
+        private void tokenAntwort(HttpExchange anfrage) throws IOException {
+            TokenDaten daten = tokenDaten;
+            if (daten == null) {
+                antwort(anfrage, 500, "{}");
+                return;
+            }
+            try {
+                Instant jetzt = Instant.now();
+                JWTClaimsSet.Builder claims = new JWTClaimsSet.Builder()
+                        .issuer(issuer())
+                        .subject(daten.subject())
+                        .audience(CLIENT_ID)
+                        .issueTime(Date.from(jetzt))
+                        .expirationTime(Date.from(jetzt.plusSeconds(300)))
+                        .claim("nonce", daten.nonce());
+                if (daten.email() != null) {
+                    claims.claim("email", daten.email());
+                    claims.claim("email_verified", true);
+                }
+                SignedJWT idToken = new SignedJWT(
+                        new JWSHeader.Builder(JWSAlgorithm.RS256)
+                                .keyID(signaturschluessel.getKeyID())
+                                .build(),
+                        claims.build());
+                idToken.sign(new RSASSASigner(signaturschluessel));
+                antwort(anfrage, 200, """
+                        {"access_token":"test-access-token","token_type":"Bearer",
+                        "expires_in":300,"id_token":"%s"}
+                        """.formatted(idToken.serialize()));
+            } catch (JOSEException exception) {
+                antwort(anfrage, 500, "{}");
+            }
+        }
+
+        private void userInfoAntwort(HttpExchange anfrage) throws IOException {
+            TokenDaten daten = tokenDaten;
+            if (daten == null) {
+                antwort(anfrage, 500, "{}");
+                return;
+            }
+            String emailClaim = daten.email() == null ? "" : ",\"email\":\"" + daten.email() + "\"";
+            antwort(anfrage, 200, "{\"sub\":\"" + daten.subject() + "\"" + emailClaim + "}");
+        }
+
+        private void antwort(HttpExchange anfrage, int status, String inhalt) throws IOException {
+            byte[] daten = inhalt.getBytes(StandardCharsets.UTF_8);
+            anfrage.getResponseHeaders().set("Content-Type", "application/json");
+            anfrage.sendResponseHeaders(status, daten.length);
+            try (var ausgabe = anfrage.getResponseBody()) {
+                ausgabe.write(daten);
+            }
+        }
+    }
+
+    private record TokenDaten(String subject, String email, String nonce) {
+    }
+}

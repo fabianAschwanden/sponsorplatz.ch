@@ -214,12 +214,6 @@ public class SponsorplatzOidcUserService extends OidcUserService {
         return List.of();
     }
 
-    /**
-     * Wirft {@link OAuth2AuthenticationException} wenn die Whitelist aktiv ist
-     * und die Email-Domain nicht in der Allowlist steht. Greift vor allen
-     * Lookups — auch bestehende AppUser werden über die Whitelist geschützt
-     * (Account-Takeover-Mitigation, Spec §6.3).
-     */
     private String normalisiereEmail(String email) {
         if (email == null || email.isBlank()) {
             return null;
@@ -227,6 +221,12 @@ public class SponsorplatzOidcUserService extends OidcUserService {
         return email.trim().toLowerCase(Locale.ROOT);
     }
 
+    /**
+     * Wirft {@link OAuth2AuthenticationException} wenn die Whitelist aktiv ist
+     * und die Email-Domain nicht in der Allowlist steht. Greift vor allen
+     * Lookups — auch bestehende AppUser werden über die Whitelist geschützt
+     * (Account-Takeover-Mitigation, Spec §6.3).
+     */
     private void pruefeWhitelist(String email) {
         if (emailDomainWhitelist.isEmpty()) {
             return;
