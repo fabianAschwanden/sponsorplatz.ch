@@ -83,7 +83,7 @@ class LeadAufbewahrungSchalterAusPostgresIT {
                 "beispiel@example.test",
                 erstelltAm,
                 "a".repeat(64),
-                LeadEinwilligung.beratungsanfrage(erstelltAm)));
+                LeadEinwilligung.beratungsanfrage(erstelltAm, "Testwortlaut")));
 
         assertThat(aufbewahrung.bereinigeAbgelaufeneKontakte()).isEqualTo(1);
         assertThat(jdbc.queryForObject("select count(*) from lead where id = ?", Integer.class, kontaktId))

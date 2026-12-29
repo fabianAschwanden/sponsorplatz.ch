@@ -53,7 +53,7 @@ class LeadServiceTest {
 
     @Test
     void erstelltKeinenKontaktOhneEinwilligung() {
-        assertThatThrownBy(() -> service.legeKontaktAn(eingabe(), false))
+        assertThatThrownBy(() -> service.legeKontaktAn(eingabe(), false, "Testwortlaut"))
                 .isInstanceOf(IllegalArgumentException.class);
         verify(ablage, never()).speichere(org.mockito.ArgumentMatchers.any());
         verify(token, never()).erzeuge();
@@ -115,7 +115,7 @@ class LeadServiceTest {
     void abgeschalteteFunktionVerhindertErstellung() {
         when(funktion.istAktiv()).thenReturn(false);
 
-        assertThatThrownBy(() -> service.legeKontaktAn(eingabe(), true))
+        assertThatThrownBy(() -> service.legeKontaktAn(eingabe(), true, "Testwortlaut"))
                 .isInstanceOf(LeadFunktionDeaktiviertException.class);
         verify(ablage, never()).speichere(org.mockito.ArgumentMatchers.any());
     }

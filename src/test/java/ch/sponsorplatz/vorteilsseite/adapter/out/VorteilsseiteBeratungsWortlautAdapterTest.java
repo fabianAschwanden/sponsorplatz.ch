@@ -22,10 +22,8 @@ class VorteilsseiteBeratungsWortlautAdapterTest {
         nachrichten.setBasename("messages");
         nachrichten.setDefaultEncoding("UTF-8");
 
-        String wortlaut = nachrichten.getMessage(
-                "vorteilsseite.beratung.einwilligungsWortlaut",
-                new Object[]{VEREIN, EMPFAENGERIN},
-                sprache);
+        String wortlaut = new VorteilsseiteBeratungsWortlautAdapter(nachrichten)
+                .einwilligungsWortlaut(VEREIN, EMPFAENGERIN, sprache);
 
         assertThat(wortlaut).isEqualTo(erwartet);
         assertThat(wortlaut).doesNotContain("{0}", "{1}");

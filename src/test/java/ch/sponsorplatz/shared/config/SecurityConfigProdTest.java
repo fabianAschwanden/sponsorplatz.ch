@@ -15,6 +15,16 @@ import ch.sponsorplatz.benutzer.oidc.SponsorplatzOidcUser;
 import ch.sponsorplatz.benutzer.TwoFaService;
 import ch.sponsorplatz.engagement.EngagementService;
 import ch.sponsorplatz.home.HomeController;
+import ch.sponsorplatz.vorteilsseite.adapter.in.web.VorteilsseiteOeffentlichController;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBasisAdressePort;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeratungService;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeratungsAnzeige;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeratungsLeadErgebnis;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeitragService;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseitePartnerbetriebService;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteReichweiteService;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteService;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteView;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -43,6 +53,7 @@ import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
@@ -52,6 +63,8 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doReturn;
@@ -70,10 +83,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = {LoginController.class, TwoFaLoginController.class, AdminDashboardController.class,
-        HomeController.class})
+        HomeController.class, VorteilsseiteOeffentlichController.class})
 @Import({SecurityConfig.class, BenutzerSecurityConfig.class, TwoFaSecurityContextStore.class,
         SecurityConfigProdTest.OidcClientConfig.class})
 @ActiveProfiles("prod")
+@TestPropertySource(properties = "sponsorplatz.funktion.kontakte=true")
 class SecurityConfigProdTest {
 
     @Autowired
@@ -111,6 +125,24 @@ class SecurityConfigProdTest {
 
     @MockitoBean
     private AdminService adminService;
+
+    @MockitoBean
+    private VorteilsseiteService vorteilsseiteService;
+
+    @MockitoBean
+    private VorteilsseiteBeratungService vorteilsseiteBeratungService;
+
+    @MockitoBean
+    private VorteilsseiteBeitragService vorteilsseiteBeitragService;
+
+    @MockitoBean
+    private VorteilsseitePartnerbetriebService vorteilsseitePartnerbetriebService;
+
+    @MockitoBean
+    private VorteilsseiteReichweiteService vorteilsseiteReichweiteService;
+
+    @MockitoBean
+    private VorteilsseiteBasisAdressePort vorteilsseiteBasisAdressePort;
 
     @BeforeEach
     void setzeStandardantworten() {
@@ -380,6 +412,59 @@ class SecurityConfigProdTest {
         mockMvc.perform(post("/admin")
                         .with(csrf().useInvalidToken()))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void beratungIstImProduktionsprofilMitCsrfFuerBesucherErreichbar() throws Exception {
+        when(vorteilsseiteService.findeOeffentlicheSeite("abc23456"))
+                .thenReturn(Optional.of(new VorteilsseiteView(
+                        "Beispielverein", "Versicherungspartnerin", "abc23456", 0, List.of(), List.of(), false)));
+        when(vorteilsseiteBeratungService.findeEinwilligungsAnzeige(
+                "abc23456", Locale.forLanguageTag("de-CH")))
+                .thenReturn(Optional.of(new VorteilsseiteBeratungsAnzeige("Testwortlaut", "aktuelle-kennung")));
+        when(vorteilsseiteBeratungService.pruefeDrosselung("abc23456", "127.0.0.1")).thenReturn(true);
+        when(vorteilsseiteBeratungService.absenden(
+                "abc23456", "Beispiel", "Kontakt", null, "kontakt@example.test", true,
+                "aktuelle-kennung", Locale.forLanguageTag("de-CH")))
+                .thenReturn(Optional.of(new VorteilsseiteBeratungsLeadErgebnis(UUID.randomUUID(), "test-token")));
+        when(vorteilsseiteBasisAdressePort.basisAdresse()).thenReturn("https://public.example");
+
+        mockMvc.perform(post("/v/abc23456/beratung")
+                        .param("vorname", "Beispiel")
+                        .param("nachname", "Kontakt")
+                        .param("email", "kontakt@example.test")
+                        .param("einwilligung", "true")
+                        .param("einwilligungsKennung", "aktuelle-kennung")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/v/abc23456"));
+
+        verify(vorteilsseiteBeratungService).absenden(
+                "abc23456", "Beispiel", "Kontakt", null, "kontakt@example.test", true,
+                "aktuelle-kennung", Locale.forLanguageTag("de-CH"));
+    }
+
+    @Test
+    void beratungBewahrtCsrfSchutzUndAnderePostPfadeBleibenGeschuetzt() throws Exception {
+        mockMvc.perform(post("/v/abc23456/beratung")
+                        .param("vorname", "Beispiel")
+                        .param("nachname", "Kontakt")
+                        .param("email", "kontakt@example.test")
+                        .param("einwilligung", "true")
+                        .param("einwilligungsKennung", "aktuelle-kennung"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/v/abc23456/andere").with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/login"));
+        verify(vorteilsseiteBeratungService, never()).absenden(
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.anyBoolean(),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.any(Locale.class));
     }
 
     @Test

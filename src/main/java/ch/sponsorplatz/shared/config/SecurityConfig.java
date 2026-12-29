@@ -286,6 +286,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/vereine/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/regionen/*/schaufenster").permitAll()
                         .requestMatchers(HttpMethod.GET, "/v/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/v/*/beratung").permitAll()
                         .requestMatchers(HttpMethod.GET, "/a/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/a/*/teilnahme", "/a/*/kontakt").permitAll()
                         .requestMatchers("/kunde", "/kunde/", "/css/vorteilsseite.css", "/js/vorteilsseite.js").permitAll()

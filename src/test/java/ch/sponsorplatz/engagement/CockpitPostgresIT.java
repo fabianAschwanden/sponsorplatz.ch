@@ -157,7 +157,7 @@ class CockpitPostgresIT {
             Organisation sponsor, UUID seiteId, LeadStatus status, String sponsorOwner) {
         var kontakt = leadEingang.legeKontaktAn(new LeadEingabe(
                 sponsor.getId(), LeadQuelle.VORTEILSSEITE, "VORTEILSSEITE", seiteId,
-                "Beispielvorname", "Beispielnachname", null, "kontakt@example.test"), true);
+                "Beispielvorname", "Beispielnachname", null, "kontakt@example.test"), true, "Testwortlaut");
         if (status != LeadStatus.NEU) {
             leads.aktualisiereStatus(sponsor.getSlug(), sponsorOwner, kontakt.leadId(), status);
         }
@@ -166,7 +166,7 @@ class CockpitPostgresIT {
     private void erstelleEmpfehlung(Organisation sponsor) {
         leadEingang.legeKontaktAn(new LeadEingabe(
                 sponsor.getId(), LeadQuelle.EMPFEHLUNG, "EMPFEHLUNG", UUID.randomUUID(),
-                "Beispielvorname", "Beispielnachname", null, "kontakt@example.test"), true);
+                "Beispielvorname", "Beispielnachname", null, "kontakt@example.test"), true, "Testwortlaut");
     }
 
     private String neuesMitglied(Organisation organisation, Rolle rolle) {

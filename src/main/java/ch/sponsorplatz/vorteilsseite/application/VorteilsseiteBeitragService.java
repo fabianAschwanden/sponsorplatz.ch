@@ -126,7 +126,7 @@ public class VorteilsseiteBeitragService {
                 .map(beitrag -> new BeitragView(
                         beitrag.autorOrganisationId().equals(seite.seite().vereinId())
                                 ? seite.vereinName()
-                                : seite.partnerName(),
+                                : seite.seite().oeffentlichePartnerinAnzeige(seite.partnerName()),
                         beitrag.autorOrganisationId().equals(seite.seite().vereinId()),
                         beitrag.titel(),
                         beitrag.text(),

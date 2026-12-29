@@ -147,7 +147,7 @@ public class CockpitSteps {
     private void erstelleKontakt(Organisation sponsor, UUID vorteilsseiteId, LeadStatus status) {
         var kontakt = leadEingang.legeKontaktAn(new LeadEingabe(
                 sponsor.getId(), LeadQuelle.VORTEILSSEITE, "VORTEILSSEITE", vorteilsseiteId,
-                "Beispielvorname", "Beispielnachname", null, "kontakt@example.test"), true);
+                "Beispielvorname", "Beispielnachname", null, "kontakt@example.test"), true, "Testwortlaut");
         if (status != LeadStatus.NEU) {
             leads.aktualisiereStatus(sponsor.getSlug(), E2EFixtures.SPONSOR_EMAIL, kontakt.leadId(), status);
         }
@@ -156,7 +156,7 @@ public class CockpitSteps {
     private void erstelleEmpfehlung(Organisation sponsor) {
         leadEingang.legeKontaktAn(new LeadEingabe(
                 sponsor.getId(), LeadQuelle.EMPFEHLUNG, "EMPFEHLUNG", UUID.randomUUID(),
-                "Beispielvorname", "Beispielnachname", null, "kontakt@example.test"), true);
+                "Beispielvorname", "Beispielnachname", null, "kontakt@example.test"), true, "Testwortlaut");
     }
 
     private Organisation neuerVerein(String suffix) {

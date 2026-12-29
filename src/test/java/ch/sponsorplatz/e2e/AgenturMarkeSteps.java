@@ -189,7 +189,7 @@ public class AgenturMarkeSteps {
     private void erstelleKontakt(Organisation sponsor, UUID seiteId, LeadStatus status) {
         var kontakt = leadEingang.legeKontaktAn(new LeadEingabe(
                 sponsor.getId(), LeadQuelle.VORTEILSSEITE, "VORTEILSSEITE", seiteId,
-                "Beispielvorname", "Beispielnachname", null, "kontakt@example.test"), true);
+                "Beispielvorname", "Beispielnachname", null, "kontakt@example.test"), true, "Testwortlaut");
         if (status != LeadStatus.NEU) {
             leads.aktualisiereStatus(sponsor.getSlug(), E2EFixtures.SPONSOR_EMAIL, kontakt.leadId(), status);
         }

@@ -73,7 +73,7 @@ public class LeadSteps {
                 "Beispielvorname",
                 "Beispielnachname",
                 null,
-                "kontakt@example.test"), true);
+                "kontakt@example.test"), true, "Testwortlaut");
         ctx.getDaten().put("leadId", ergebnis.leadId());
         ctx.getDaten().put("widerrufsToken", ergebnis.widerrufsToken());
     }

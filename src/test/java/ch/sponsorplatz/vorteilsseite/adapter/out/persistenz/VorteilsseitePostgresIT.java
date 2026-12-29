@@ -1,6 +1,7 @@
 package ch.sponsorplatz.vorteilsseite.adapter.out.persistenz;
 
 import ch.sponsorplatz.shared.config.BetriebsUmgebung;
+import ch.sponsorplatz.shared.config.ModelAttributeNames;
 import ch.sponsorplatz.projekt.MedienAssetService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteAblage;
 import ch.sponsorplatz.vorteilsseite.application.BeitragEingabe;
@@ -16,6 +17,7 @@ import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteRechtePort;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteReichweitePort;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteReichweiteService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteService;
+import ch.sponsorplatz.vorteilsseite.adapter.in.web.VorteilsseiteBeratungFormDto;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteVerbindungPort;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteVorteilDaten;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteZugriffVerweigertException;
@@ -48,6 +50,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import java.io.ByteArrayInputStream;
@@ -81,6 +84,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @AutoConfigureMockMvc
 @ActiveProfiles("prod")
+@TestPropertySource(properties = "sponsorplatz.funktion.kontakte=true")
 @ExtendWith(OutputCaptureExtension.class)
 class VorteilsseitePostgresIT {
 
@@ -116,6 +120,12 @@ class VorteilsseitePostgresIT {
     void bereinigeDaten() {
         medienIds.forEach(medien::loesche);
         seitenIds.forEach(id -> {
+            List<UUID> einwilligungsIds = jdbc.queryForList(
+                    "select einwilligung_id from lead where bezug_art = 'VORTEILSSEITE' and bezug_id = ?",
+                    UUID.class, id);
+            jdbc.update("delete from lead where bezug_art = 'VORTEILSSEITE' and bezug_id = ?", id);
+            einwilligungsIds.forEach(einwilligungsId ->
+                    jdbc.update("delete from einwilligung where id = ?", einwilligungsId));
             jdbc.update("delete from audit_log where ziel_id = ?", id);
             jdbc.update("delete from vorteil where vorteilsseite_id = ?", id);
             jdbc.update("delete from vorteilsseite where id = ?", id);
@@ -602,12 +612,94 @@ class VorteilsseitePostgresIT {
         assertThat(beitraegeHtml.indexOf("Beitrag des Partners"))
                 .isLessThan(beitraegeHtml.indexOf("Beitrag des Vereins"));
         assertThat(html).doesNotContain("Alter Beitrag", "<script>alert(1)", "<img src=x onerror=alert(1)>")
+                .doesNotContain("Muster Partnerin")
                 .contains("&lt;img src=x onerror=alert(1)&gt;", "/medien/" + fotoId,
                         "alt=\"Beispielbild\"", "loading=\"lazy\"");
 
         mockMvc.perform(get("/medien/{id}", fotoId))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType("image/png"));
+    }
+
+    @Test
+    void oeffentlicherPartnerbeitragNenntPartnerinNurBeiFreigabe() throws Exception {
+        when(rechte.kannOrganisationBearbeiten(any())).thenReturn(true);
+        Vorteilsseite ohneNamensfreigabe = neueSeite("abc23889", VorteilsseiteStatus.FREIGEGEBEN);
+        ablage.speichere(ohneNamensfreigabe);
+        beitragsService.speichere(
+                slug(ohneNamensfreigabe.partnerId()),
+                ohneNamensfreigabe.kurzlink().wert(),
+                null,
+                new BeitragEingabe("Beitrag der Partnerin", "Beispieltext", LocalDate.now(), null, null),
+                null);
+
+        String neutralesHtml = mockMvc.perform(get("/v/{kurzlink}", ohneNamensfreigabe.kurzlink().wert()))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertThat(neutralesHtml).contains("Versicherungspartnerin").doesNotContain("Muster Partnerin");
+
+        Vorteilsseite mitNamensfreigabe = neueSeiteMitNamensfreigabe("abc2388a");
+        ablage.speichere(mitNamensfreigabe);
+        beitragsService.speichere(
+                slug(mitNamensfreigabe.partnerId()),
+                mitNamensfreigabe.kurzlink().wert(),
+                null,
+                new BeitragEingabe("Beitrag der Partnerin", "Beispieltext", LocalDate.now(), null, null),
+                null);
+
+        String namentlichesHtml = mockMvc.perform(get("/v/{kurzlink}", mitNamensfreigabe.kurzlink().wert()))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertThat(namentlichesHtml).contains("Muster Partnerin");
+    }
+
+    @Test
+    void beratungsanfrageIstInDerProduktionsketteMitCsrfOeffentlichUndOhneCsrfGesperrt() throws Exception {
+        Vorteilsseite seite = neueSeiteMitNamensfreigabe("abc2388b");
+        ablage.speichere(seite);
+        var angezeigteSeite = mockMvc.perform(get("/v/{kurzlink}", seite.kurzlink().wert()))
+                .andExpect(status().isOk())
+                .andReturn();
+        VorteilsseiteBeratungFormDto form = (VorteilsseiteBeratungFormDto) angezeigteSeite.getModelAndView()
+                .getModel()
+                .get(ModelAttributeNames.VORTEILSSEITE_BERATUNGSFORM);
+
+        mockMvc.perform(post("/v/{kurzlink}/beratung", seite.kurzlink().wert())
+                        .param("vorname", "Beispiel")
+                        .param("nachname", "Kontakt")
+                        .param("email", "kontakt@example.test")
+                        .param("einwilligung", "true")
+                        .param("einwilligungsKennung", form.getEinwilligungsKennung())
+                        .with(csrf())
+                        .with(request -> {
+                            request.setRemoteAddr("198.51.100.41");
+                            return request;
+                        }))
+                .andExpect(status().is3xxRedirection());
+
+        assertThat(jdbc.queryForObject(
+                "select count(*) from lead where bezug_art = 'VORTEILSSEITE' and bezug_id = ?",
+                Integer.class, seite.id())).isEqualTo(1);
+
+        mockMvc.perform(post("/v/{kurzlink}/beratung", seite.kurzlink().wert())
+                        .param("vorname", "Beispiel")
+                        .param("nachname", "Kontakt")
+                        .param("email", "kontakt@example.test")
+                        .param("einwilligung", "true")
+                        .param("einwilligungsKennung", form.getEinwilligungsKennung())
+                        .with(request -> {
+                            request.setRemoteAddr("198.51.100.42");
+                            return request;
+                        }))
+                .andExpect(status().isForbidden());
+
+        assertThat(jdbc.queryForObject(
+                "select count(*) from lead where bezug_art = 'VORTEILSSEITE' and bezug_id = ?",
+                Integer.class, seite.id())).isEqualTo(1);
     }
 
     @Test
@@ -747,6 +839,21 @@ class VorteilsseitePostgresIT {
         return new Vorteilsseite(
                 seiteId, vereinId, partnerId, new Kurzlink(kurzlink), false,
                 status, freigabe, freigabe, "Schritte", vorteile);
+    }
+
+    private Vorteilsseite neueSeiteMitNamensfreigabe(String kurzlink) {
+        Vorteilsseite seite = neueSeite(kurzlink, VorteilsseiteStatus.FREIGEGEBEN);
+        return new Vorteilsseite(
+                seite.id(),
+                seite.vereinId(),
+                seite.partnerId(),
+                seite.kurzlink(),
+                true,
+                seite.status(),
+                seite.freigabeVereinAm(),
+                seite.freigabePartnerAm(),
+                seite.einloesenSchritte(),
+                seite.vorteile());
     }
 
     private void legeOrganisationAn(

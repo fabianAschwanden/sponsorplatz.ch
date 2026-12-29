@@ -67,6 +67,7 @@ class LeadPostgresIT {
         organisation.setStatus(OrgStatus.ACTIVE);
         organisationId = organisationen.saveAndFlush(organisation).getId();
 
+        String wortlaut = "Version 3: Testwortlaut";
         var ergebnis = leads.legeKontaktAn(new LeadEingabe(
                 organisationId,
                 LeadQuelle.VORTEILSSEITE,
@@ -75,7 +76,7 @@ class LeadPostgresIT {
                 "Beispielvorname",
                 "Beispielnachname",
                 null,
-                "kontakt@example.test"), true);
+                "kontakt@example.test"), true, wortlaut);
         leadId = ergebnis.leadId();
         String widerrufsToken = ergebnis.widerrufsToken();
 
@@ -89,8 +90,8 @@ class LeadPostgresIT {
                 .isNotEqualTo(widerrufsToken);
         assertThat(jdbc.queryForObject(
                 "select count(*) from einwilligung where id = ? and bezug_art = 'LEAD' "
-                        + "and bezug_id = ? and wortlaut like 'Version 1:%' and zeitpunkt is not null",
-                Integer.class, einwilligungId, leadId)).isEqualTo(1);
+                        + "and bezug_id = ? and wortlaut = ? and zeitpunkt is not null",
+                Integer.class, einwilligungId, leadId, wortlaut)).isEqualTo(1);
 
         assertThat(leads.widerrufe(widerrufsToken, "198.51.100.63")).isTrue();
         assertThat(jdbc.queryForObject(

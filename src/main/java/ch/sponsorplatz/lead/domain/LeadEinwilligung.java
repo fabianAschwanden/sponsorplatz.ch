@@ -5,10 +5,6 @@ import java.util.Objects;
 
 public record LeadEinwilligung(String zweck, String wortlaut, Instant zeitpunkt) {
 
-    private static final String BERATUNGSANFRAGE_V1 =
-            "Version 1: Ich willige ein, dass meine Angaben zur Bearbeitung meiner Beratungsanfrage "
-                    + "an die zuständige Agentur und mit Vermerk des Vereins weitergegeben werden.";
-
     public LeadEinwilligung {
         Objects.requireNonNull(zweck);
         Objects.requireNonNull(wortlaut);
@@ -18,16 +14,7 @@ public record LeadEinwilligung(String zweck, String wortlaut, Instant zeitpunkt)
         }
     }
 
-    public static LeadEinwilligung beratungsanfrage(Instant zeitpunkt) {
-        return beratungsanfrage(zeitpunkt, BERATUNGSANFRAGE_V1);
-    }
-
     public static LeadEinwilligung beratungsanfrage(Instant zeitpunkt, String wortlaut) {
         return new LeadEinwilligung("BERATUNGSANFRAGE", wortlaut, zeitpunkt);
     }
-
-    public static String beratungsanfrageWortlaut() {
-        return BERATUNGSANFRAGE_V1;
-    }
-
 }

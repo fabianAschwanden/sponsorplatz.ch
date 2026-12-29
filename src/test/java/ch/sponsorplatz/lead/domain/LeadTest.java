@@ -21,7 +21,7 @@ class LeadTest {
         assertThatIllegalArgumentException().isThrownBy(() -> new Lead(
                 UUID.randomUUID(), UUID.randomUUID(), LeadQuelle.ANLASS, "VEREIN", UUID.randomUUID(),
                 "Beispiel", "Kontakt", null, null, Instant.EPOCH, "a".repeat(64),
-                LeadEinwilligung.beratungsanfrage(Instant.EPOCH)));
+                LeadEinwilligung.beratungsanfrage(Instant.EPOCH, "Testwortlaut")));
     }
 
     @Test
@@ -29,6 +29,6 @@ class LeadTest {
         assertThatIllegalArgumentException().isThrownBy(() -> new Lead(
                 UUID.randomUUID(), UUID.randomUUID(), null, "VEREIN", UUID.randomUUID(),
                 "Beispiel", "Kontakt", null, "kontakt@example.test", Instant.EPOCH, "a".repeat(64),
-                LeadEinwilligung.beratungsanfrage(Instant.EPOCH)));
+                LeadEinwilligung.beratungsanfrage(Instant.EPOCH, "Testwortlaut")));
     }
 }

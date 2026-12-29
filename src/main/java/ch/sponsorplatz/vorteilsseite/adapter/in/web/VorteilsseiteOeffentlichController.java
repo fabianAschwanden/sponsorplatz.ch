@@ -4,6 +4,7 @@ import ch.sponsorplatz.shared.config.ModelAttributeNames;
 import ch.sponsorplatz.shared.config.FunktionSchalter;
 import ch.sponsorplatz.shared.config.Funktion;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeratungService;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeratungsAnzeige;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBasisAdressePort;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeitragService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseitePartnerbetriebService;
@@ -35,6 +36,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.net.URI;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 
 @Controller
 public class VorteilsseiteOeffentlichController {
@@ -113,7 +115,7 @@ public class VorteilsseiteOeffentlichController {
                     "einwilligungsKennung", "vorteilsseite.beratung.validierung.einwilligungGeaendert");
         }
         if (binding.hasErrors()) {
-            return seiteAnzeigen(seite, response, null, model);
+            return seiteAnzeigen(seite, response, null, model, Optional.of(angezeigteEinwilligung));
         }
 
         var ergebnis = beratungsanwendung.absenden(
@@ -163,6 +165,20 @@ public class VorteilsseiteOeffentlichController {
 
     private ModelAndView seiteAnzeigen(
             VorteilsseiteView seite, HttpServletResponse response, String fuer, Model model) {
+        return seiteAnzeigen(
+                seite,
+                response,
+                fuer,
+                model,
+                beratungsanwendung.findeEinwilligungsAnzeige(seite.kurzlink(), LocaleContextHolder.getLocale()));
+    }
+
+    private ModelAndView seiteAnzeigen(
+            VorteilsseiteView seite,
+            HttpServletResponse response,
+            String fuer,
+            Model model,
+            Optional<VorteilsseiteBeratungsAnzeige> einwilligungsAnzeige) {
         ModelAndView ansicht = new ModelAndView(VORLAGE);
         ansicht.addObject(ModelAttributeNames.VORTEILSSEITE_VIEW, seite);
         ansicht.addObject(ModelAttributeNames.VORTEILSSEITE_BEITRAEGE, seite.vorschau()
@@ -176,8 +192,6 @@ public class VorteilsseiteOeffentlichController {
         if (model != null) {
             ansicht.addAllObjects(model.asMap());
         }
-        var einwilligungsAnzeige = beratungsanwendung.findeEinwilligungsAnzeige(
-                seite.kurzlink(), LocaleContextHolder.getLocale());
         boolean formularVerfuegbar = kontakteAktiv && !seite.vorschau() && einwilligungsAnzeige.isPresent();
         ansicht.addObject(ModelAttributeNames.KONTAKTE_AKTIV, formularVerfuegbar);
         Object beratungForm = ansicht.getModel().computeIfAbsent(
