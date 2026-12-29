@@ -22,7 +22,8 @@ concurrency:
 
 env:
   APP: sponsorplatz
-  HOST_APP: sponsorplatz.apps.urinet.ch
+  # Hauptadresse: Vorschau, bis die Repo-Variable HOST_APP die Domain nennt (docs/betrieb: «Auf die Domain umschalten»)
+  HOST_APP: ${{ vars.HOST_APP || 'sponsorplatz.apps.urinet.ch' }}
   # Speicherbudget der App auf der gemeinsamen VPS (tech.md); liegt compose.yml darüber, gibt es keinen Deploy
   BUDGET_MEM_MIB: '1024'
   BUDGET_CPUS: '1.0'
@@ -177,6 +178,11 @@ jobs:
             exit 1
           fi
 
+      - name: Domain vor dem Deploy
+        # Zertifikate und DNS der Domain; scheitert es, hat sich auf dem Server nichts geändert
+        if: env.HOST_APP != 'sponsorplatz.apps.urinet.ch'
+        run: SCHUTZ_WWW="https://www.$HOST_APP" .github/scripts/schutz_pruefen.sh vorab
+
       - name: Deployen
         id: deploy
         env:
@@ -235,7 +241,14 @@ jobs:
           SITE_MODE: ${{ vars.SITE_MODE }}
           PREVIEW_USER: ${{ vars.PREVIEW_USER }}
           PREVIEW_PASSWORD: ${{ secrets.PREVIEW_PASSWORD }}
-        run: .github/scripts/schutz_pruefen.sh deploy
+        run: |
+          # Die erste gescheiterte Prüfung beendet den Schritt (bash -e)
+          .github/scripts/schutz_pruefen.sh deploy
+          # Nach dem Umschalten bleibt die Vorschau-Adresse erreichbar und braucht denselben Schutz
+          if [ "$HOST_APP" != sponsorplatz.apps.urinet.ch ]; then
+            SCHUTZ_WWW="https://www.$HOST_APP" .github/scripts/schutz_pruefen.sh weiterleitungen
+            HOST_APP=sponsorplatz.apps.urinet.ch .github/scripts/schutz_pruefen.sh deploy
+          fi
 
       - name: Andere Apps der VPS nach dem Deploy
         env:

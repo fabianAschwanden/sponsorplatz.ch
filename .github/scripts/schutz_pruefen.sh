@@ -3,11 +3,19 @@
 # Wiederholt wird nur, wenn keine Antwort kommt (Zeitüberschreitung, Verbindungsfehler) oder der
 # Reverse-Proxy 502/503/504 meldet: Ein Aussetzer der Verbindung soll keinen Rollback auslösen.
 # Eine falsche Antwort (z.B. 200 statt 401) scheitert sofort, damit eine offene Vorschau nicht länger offen bleibt.
-# Umgebung: HOST_APP, SITE_MODE (Standard vorschau), PREVIEW_USER, PREVIEW_PASSWORD.
-# Aufruf: schutz_pruefen.sh deploy|rollback
+# Umgebung: HOST_APP, SITE_MODE (Standard vorschau), PREVIEW_USER, PREVIEW_PASSWORD; SCHUTZ_WWW für «vorab» und «weiterleitungen».
+# «vorab» läuft vor dem Deploy: Sind Zertifikate, DNS oder HOST_APP falsch, ändert sich auf dem Server nichts.
+# Der Zustand der Anwendung zählt dort nicht, sonst liesse sich eine abgestürzte nicht mehr reparieren.
+# Aufruf: schutz_pruefen.sh deploy|rollback|vorab|weiterleitungen
 set -u
 umfang="${1:-}"
-case "$umfang" in deploy|rollback) ;; *) echo "Aufruf: schutz_pruefen.sh deploy|rollback" >&2; exit 2 ;; esac
+case "$umfang" in deploy|rollback|vorab|weiterleitungen) ;; *) echo "Aufruf: schutz_pruefen.sh deploy|rollback|vorab|weiterleitungen" >&2; exit 2 ;; esac
+# Nur eigene Adressen: Der Vorschau-Zugang geht nie an einen anderen Server
+if [ -z "${SCHUTZ_BASIS:-}" ]; then
+  case "${HOST_APP:-}" in sponsorplatz.apps.urinet.ch|sponsorplatz.ch) ;; *)
+    echo "::error::HOST_APP «${HOST_APP:-}» ist keine Adresse der Plattform"; exit 1 ;;
+  esac
+fi
 basis="${SCHUTZ_BASIS:-https://${HOST_APP:?HOST_APP fehlt}}"
 versuche="${SCHUTZ_VERSUCHE:-3}"
 pause="${SCHUTZ_PAUSE:-10}"
@@ -40,7 +48,44 @@ erwarte() {
   else echo "::error::$name → $ist, erwartet $soll"; fehler=1; fi
 }
 
-if [ "${SITE_MODE:-vorschau}" = vorschau ]; then
+# ziel <Bezeichnung> <Adresse>: Location der letzten Antwort. Der Code allein genügt nicht,
+# auch die Anwendung leitet unbekannte Pfade weiter (zur Anmeldung).
+ziel() {
+  local ort
+  ort=$(tr -d '\r' < "$kopf" | sed -n 's/^[Ll]ocation: *//p' | tail -n1)
+  if [ "$ort" = "$2" ]; then echo "ok: $1 führt nach $2"
+  else echo "::error::$1 führt nach «${ort}», erwartet $2"; fehler=1; fi
+}
+
+# server <Adresse>: IPv4 des antwortenden Servers, leer ohne Antwort oder ohne gültiges Zertifikat
+server() {
+  local v ip
+  for v in $(seq 1 "$versuche"); do
+    if ip=$(curl -4 -s -o /dev/null --max-time "${SCHUTZ_ZEITLIMIT:-15}" -w '%{remote_ip}' "$1/"); then
+      echo "$ip"; return 0
+    fi
+    if [ "$v" -lt "$versuche" ]; then sleep "$pause"; fi
+  done
+}
+
+echo "Geprüft wird $basis"
+if [ "$umfang" = vorab ]; then
+  vergleich="${SCHUTZ_VERGLEICH:-https://sponsorplatz.apps.urinet.ch}"
+  soll="${SCHUTZ_SERVER:-$(server "$vergleich")}"
+  if [ -z "$soll" ]; then
+    echo "::error::$vergleich: keine Antwort oder kein gültiges Zertifikat, Vergleich mit der Domain nicht möglich"
+    exit 1
+  fi
+  for adresse in "$basis" "${SCHUTZ_WWW:?SCHUTZ_WWW fehlt}"; do
+    ist=$(server "$adresse")
+    if [ -z "$ist" ]; then echo "::error::$adresse: keine Antwort oder kein gültiges Zertifikat"; fehler=1
+    elif [ "$ist" != "$soll" ]; then echo "::error::$adresse zeigt nicht auf den Server der Plattform (DNS)"; fehler=1
+    else echo "ok: $adresse hat ein gültiges Zertifikat und zeigt auf den Server der Plattform"; fi
+  done
+elif [ "$umfang" = weiterleitungen ]; then
+  erwarte 301 "www" "${SCHUTZ_WWW:?SCHUTZ_WWW fehlt}/"; ziel "www" "https://sponsorplatz.ch/"
+  erwarte 302 "/sca" "$basis/sca"; ziel "/sca" "https://sca.urinet.ch/"
+elif [ "${SITE_MODE:-vorschau}" = vorschau ]; then
   # Zugang über eine Datei, nie in der Befehlszeile
   printf 'user = "%s:%s"\n' "${PREVIEW_USER:-}" "${PREVIEW_PASSWORD:-}" > "$zugang"
   erwarte 401 "/ ohne Zugang" "$basis/"

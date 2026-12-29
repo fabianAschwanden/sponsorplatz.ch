@@ -20,7 +20,8 @@ concurrency:
 
 env:
   APP: sponsorplatz
-  HOST_APP: sponsorplatz.apps.urinet.ch
+  # Hauptadresse: Vorschau, bis die Repo-Variable HOST_APP die Domain nennt (docs/betrieb: «Auf die Domain umschalten»)
+  HOST_APP: ${{ vars.HOST_APP || 'sponsorplatz.apps.urinet.ch' }}
 
 jobs:
   rollback:
@@ -123,7 +124,14 @@ jobs:
           SITE_MODE: ${{ vars.SITE_MODE }}
           PREVIEW_USER: ${{ vars.PREVIEW_USER }}
           PREVIEW_PASSWORD: ${{ secrets.PREVIEW_PASSWORD }}
-        run: .github/scripts/schutz_pruefen.sh rollback
+        run: |
+          # Die erste gescheiterte Prüfung beendet den Schritt (bash -e)
+          .github/scripts/schutz_pruefen.sh rollback
+          # Nach dem Umschalten bleibt die Vorschau-Adresse erreichbar und braucht denselben Schutz
+          if [ "$HOST_APP" != sponsorplatz.apps.urinet.ch ]; then
+            SCHUTZ_WWW="https://www.$HOST_APP" .github/scripts/schutz_pruefen.sh weiterleitungen
+            HOST_APP=sponsorplatz.apps.urinet.ch .github/scripts/schutz_pruefen.sh rollback
+          fi
 
       - name: Andere Apps der VPS nach dem Rollback
         env:
