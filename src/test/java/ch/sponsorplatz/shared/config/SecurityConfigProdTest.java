@@ -74,9 +74,11 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
@@ -445,7 +447,7 @@ class SecurityConfigProdTest {
     }
 
     @Test
-    void beratungBewahrtCsrfSchutzUndAnderePostPfadeBleibenGeschuetzt() throws Exception {
+    void beratungBewahrtCsrfSchutzUndNichtFreigegebenePfadeUndMethodenSindGeschuetzt() throws Exception {
         mockMvc.perform(post("/v/abc23456/beratung")
                         .param("vorname", "Beispiel")
                         .param("nachname", "Kontakt")
@@ -453,7 +455,19 @@ class SecurityConfigProdTest {
                         .param("einwilligung", "true")
                         .param("einwilligungsKennung", "aktuelle-kennung"))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(post("/v/abc23456/andere").with(csrf()))
+        for (String pfad : List.of(
+                "/v/abc23456/andere",
+                "/v/abc23456/beratung/y",
+                "/v/abc23456/y/beratung",
+                "/v/abc23456")) {
+            mockMvc.perform(post(pfad).with(csrf()))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrlPattern("**/login"));
+        }
+        mockMvc.perform(put("/v/abc23456/beratung").with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/login"));
+        mockMvc.perform(delete("/v/abc23456/beratung").with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("**/login"));
         verify(vorteilsseiteBeratungService, never()).absenden(
