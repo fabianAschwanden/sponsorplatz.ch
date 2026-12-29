@@ -866,6 +866,8 @@ fehl bei neuen `serious`/`critical`-Befunden — bekannte Baseline-Findings in
 | **AUTH-2FA-S-28** | `AnmeldeDatenbankDevIT`, `AnmeldeDatenbankPostgresIT` | Codeverbrauch neben Kontosperre verändert den gesperrten Kontostand nicht |
 | **AUTH-2FA-S-29** | `SecurityConfigProdTest` | Passwort-Versuche werden reserviert wie Codes |
 | **AUTH-2FA-S-30** | `TwoFaLoginControllerTest` | Zweitfaktor-Versuche werden reserviert wie Codes |
+| **AUTH-2FA-S-31** | `SecurityConfigProdTest` | Konten mit unbestätigter Adresse antworten bei Fehlversuchen wie alle anderen |
+| **AUTH-2FA-S-32** | `SecurityConfigProdTest` | Durch das Rate-Limit abgewiesene Anmeldungen hinterlassen keinen Eintrag |
 | **SSO-40** | `AnmeldeDatenbankDevIT`, `AnmeldeDatenbankPostgresIT` | Firmenanmeldung verwendet Schreibsperre |
 | **SSO-41** | `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Admin-Sperre beendet Sitzungen aus der Firmenanmeldung |
 | **SSO-42** | `TwoFaSecurityContextStoreLogTest` | Protokollierung der Anmeldekontexte |
@@ -875,6 +877,7 @@ fehl bei neuen `serious`/`critical`-Befunden — bekannte Baseline-Findings in
 | **BF-11** | `LoginBruteForceSchutzTest` | Gleichzeitige Zweitfaktorversuche werden atomar reserviert |
 | **BF-12** | `LoginBruteForceSchutzTest` | Fehlversuche verschiedener Konten beeinflussen einander nicht |
 | **BF-13** | `LoginBruteForceSchutzTest` | Ablauf wird zusammen mit gleichzeitigen Passwort-Versuchen geprüft |
+| **BF-14** bis **BF-17** | `LoginBruteForceSchutzTest` | Lebensdauer der Einträge, überlange Adressen, Ablauf während einer Prüfung |
 | **AUSER-07**      | `AdminBenutzerControllerTest` | POST `/admin/benutzer/{id}/2fa-reset` ruft Service + Audit `TOTP_RECOVERY_DURCH_ADMIN`, Flash-Erfolg |
 | **AUSER-08**      | `AdminBenutzerControllerTest` | `2fa-reset` für unbekannten User → Fehler-Flash, kein Audit |
 

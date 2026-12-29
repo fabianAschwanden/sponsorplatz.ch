@@ -1,4 +1,5 @@
 package ch.sponsorplatz.benutzer;
+import ch.sponsorplatz.shared.config.LoginBruteForceSchutz;
 import ch.sponsorplatz.shared.mail.MailVersand;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -20,13 +21,15 @@ class VerifikationsServiceTest {
 
     private AppUserRepository repository;
     private MailVersand mailService;
+    private LoginBruteForceSchutz bruteForceSchutz;
     private VerifikationsService service;
 
     @BeforeEach
     void setUp() {
         repository = mock(AppUserRepository.class);
         mailService = mock(MailVersand.class);
-        service = new VerifikationsService(repository, mailService, "http://localhost:8080");
+        bruteForceSchutz = new LoginBruteForceSchutz();
+        service = new VerifikationsService(repository, mailService, bruteForceSchutz, "http://localhost:8080");
     }
 
     /** EV-01: sendeVerifikationsMail setzt Token + Ablaufdatum auf User. */
@@ -49,6 +52,7 @@ class VerifikationsServiceTest {
     @Test
     void verifiziereMitGueltigemToken() {
         AppUser user = new AppUser();
+        user.setEmail("test@example.com");
         user.setVerifikationsToken("gueltig-token");
         user.setTokenGueltigBis(Instant.now().plus(1, ChronoUnit.HOURS));
         user.setEmailVerifiziert(false);
@@ -60,6 +64,23 @@ class VerifikationsServiceTest {
         assertThat(user.isEmailVerifiziert()).isTrue();
         assertThat(user.getVerifikationsToken()).isNull();
         assertThat(user.getTokenGueltigBis()).isNull();
+    }
+
+    /** EV-05: Fehlversuche vor der Bestätigung sperren das Konto danach nicht mehr. */
+    @Test
+    void verifiziereHebtSperreAuf() {
+        AppUser user = new AppUser();
+        user.setEmail("test@example.com");
+        user.setVerifikationsToken("gueltig-token");
+        user.setTokenGueltigBis(Instant.now().plus(1, ChronoUnit.HOURS));
+        when(repository.findByVerifikationsToken("gueltig-token")).thenReturn(Optional.of(user));
+        while (bruteForceSchutz.istGesperrt("test@example.com") == 0) {
+            bruteForceSchutz.fehlversuchRegistrieren("test@example.com");
+        }
+
+        service.verifiziere("gueltig-token");
+
+        assertThat(bruteForceSchutz.istGesperrt("test@example.com")).isZero();
     }
 
     /** EV-03: verifiziere mit abgelaufenem Token → IllegalStateException. */

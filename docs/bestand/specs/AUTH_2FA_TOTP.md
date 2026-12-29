@@ -143,7 +143,10 @@ angefangene Anmeldungen gesperrter Konten, bevor ein Code akzeptiert wird.
 | **AUTH-2FA-S-28** | `AnmeldeDatenbankDevIT`, `AnmeldeDatenbankPostgresIT` | Codeverbrauch neben Kontosperre verändert den gesperrten Kontostand nicht |
 | **AUTH-2FA-S-29** | `SecurityConfigProdTest` | Passwort-Versuche werden reserviert wie Codes |
 | **AUTH-2FA-S-30** | `TwoFaLoginControllerTest` | Zweitfaktor-Versuche werden reserviert wie Codes |
+| **AUTH-2FA-S-31** | `SecurityConfigProdTest` | Konten mit unbestätigter Adresse antworten bei Fehlversuchen wie alle anderen |
+| **AUTH-2FA-S-32** | `SecurityConfigProdTest` | Durch das Rate-Limit abgewiesene Anmeldungen hinterlassen keinen Eintrag |
 | **BF-13** | `LoginBruteForceSchutzTest` | Ablauf wird zusammen mit gleichzeitigen Passwort-Versuchen geprüft |
+| **BF-14** bis **BF-17** | `LoginBruteForceSchutzTest` | Lebensdauer der Einträge, überlange Adressen, Ablauf während einer Prüfung |
 | **SSO-40** | `AnmeldeDatenbankDevIT`, `AnmeldeDatenbankPostgresIT` | Firmenanmeldung verwendet Schreibsperre |
 | **SSO-41** | `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Admin-Sperre beendet Sitzungen aus der Firmenanmeldung |
 | **SSO-42** | `TwoFaSecurityContextStoreLogTest` | Protokollierung der Anmeldekontexte |

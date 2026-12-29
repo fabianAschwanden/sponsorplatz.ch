@@ -46,9 +46,10 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-import java.util.Optional;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.List;
 import java.util.Map;
 
@@ -277,6 +278,51 @@ class SecurityConfigProdTest {
                 .andExpect(status().is3xxRedirection());
 
         assertThat(loginBruteForceSchutz.verbleibendeVersuche(email)).isEqualTo(5);
+    }
+
+    @Test
+    @DisplayName("AUTH-2FA-S-31: Konten mit unbestätigter Adresse antworten wie alle anderen")
+    void unbestaetigteAdresseZaehltFehlversuche() throws Exception {
+        String email = "unbestaetigt@example.test";
+        when(userDetailsService.loadUserByUsername(email)).thenAnswer(aufruf -> User.withUsername(email)
+                .password(passwordEncoder.encode("right-password"))
+                .disabled(true)
+                .authorities("ROLE_USER")
+                .build());
+
+        for (int i = 0; i < 5; i++) {
+            mockMvc.perform(anmeldung(email, "192.0.2.31")).andExpect(redirectedUrl("/login?error"));
+        }
+
+        mockMvc.perform(anmeldung(email, "192.0.2.31")).andExpect(redirectedUrlPattern("/login?gesperrt=*"));
+    }
+
+    @Test
+    @DisplayName("AUTH-2FA-S-32: Durch das Rate-Limit abgewiesene Anmeldungen hinterlassen keinen Eintrag")
+    void abgewieseneAnmeldungenHinterlassenKeinenEintrag() throws Exception {
+        String absender = "192.0.2.32";
+        int status = 0;
+        for (int i = 0; i < 200 && status != 429; i++) {
+            status = mockMvc.perform(anmeldung("limit-" + i + "@example.test", absender))
+                    .andReturn().getResponse().getStatus();
+        }
+        assertThat(status).isEqualTo(429);
+        int vorher = loginBruteForceSchutz.anzahlEintraege();
+
+        for (int i = 0; i < 20; i++) {
+            mockMvc.perform(anmeldung("abgewiesen-" + i + "@example.test", absender))
+                    .andExpect(status().isTooManyRequests());
+        }
+
+        assertThat(loginBruteForceSchutz.anzahlEintraege()).isEqualTo(vorher);
+    }
+
+    private static MockHttpServletRequestBuilder anmeldung(String email, String absender) {
+        return post("/login")
+                .header("X-Forwarded-For", absender)
+                .param("username", email)
+                .param("password", "wrong-password")
+                .with(csrf());
     }
 
     private void aktivesKonto(String email) {

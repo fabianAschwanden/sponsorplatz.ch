@@ -5,13 +5,14 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationFailureHandler;
 
 import java.io.IOException;
 
 /**
  * Custom Failure-Handler: registriert Fehlversuche im Brute-Force-Schutz.
+ * Nur technische Fehler zählen nicht, damit alle Adressen nach aussen gleich antworten.
  */
 public class LoginFailureHandler extends SimpleUrlAuthenticationFailureHandler {
 
@@ -29,10 +30,10 @@ public class LoginFailureHandler extends SimpleUrlAuthenticationFailureHandler {
         entferneZweitenFaktorZwischenstand(request);
         Object objekt = request.getAttribute(LoginSperreFilter.PASSWORT_VERSUCH);
         if (objekt instanceof LoginBruteForceSchutz.PasswortVersuch versuch) {
-            if (exception instanceof BadCredentialsException) {
-                bruteForceSchutz.passwortFehlversuchAbschliessen(versuch);
-            } else {
+            if (exception instanceof AuthenticationServiceException) {
                 bruteForceSchutz.passwortVersuchAbbrechen(versuch);
+            } else {
+                bruteForceSchutz.passwortFehlversuchAbschliessen(versuch);
             }
         }
         super.onAuthenticationFailure(request, response, exception);
