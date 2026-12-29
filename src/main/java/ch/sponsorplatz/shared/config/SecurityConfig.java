@@ -393,9 +393,8 @@ public class SecurityConfig {
     }
 
     private boolean istLoginPost(HttpServletRequest request) {
-        String pfad = request.getRequestURI().substring(request.getContextPath().length());
-        return "POST".equals(request.getMethod())
-                && ("/login".equals(pfad) || "/login/2fa".equals(pfad));
+        return LoginRequestMatchers.LOGIN_POST.matches(request)
+                || LoginRequestMatchers.ZWEITER_FAKTOR_POST.matches(request);
     }
 
     @Bean

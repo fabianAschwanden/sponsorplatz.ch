@@ -1,6 +1,7 @@
 package ch.sponsorplatz.architektur;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.DisplayName;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -35,6 +36,7 @@ class LogPersonendatenTest {
             Pattern.DOTALL);
 
     @Test
+    @DisplayName("Anwendungslogs enthalten keine Personenangaben oder Subject-Werte")
     void anwendungsprotokolleUebergebenKeinePersonendatenAlsArgumente() throws IOException {
         List<String> fundstellen = new ArrayList<>();
         Path javaOrdner = Path.of("src/main/java");

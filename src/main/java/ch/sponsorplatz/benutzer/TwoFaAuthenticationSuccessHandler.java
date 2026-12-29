@@ -1,6 +1,7 @@
 package ch.sponsorplatz.benutzer;
 
 import ch.sponsorplatz.shared.config.LoginBruteForceSchutz;
+import ch.sponsorplatz.shared.config.LoginZwischenstand;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -38,19 +39,17 @@ public class TwoFaAuthenticationSuccessHandler extends LoginSuccessHandler {
 
     private static final Logger log = LoggerFactory.getLogger(TwoFaAuthenticationSuccessHandler.class);
 
-    public static final String SESSION_PENDING_AUTH = "totp.pendingAuth";
-    public static final String SESSION_FAIL_COUNTER = "totp.failureCount";
+    public static final String SESSION_PENDING_AUTH =
+            LoginZwischenstand.ZWEITER_FAKTOR_AUTHENTIFIZIERUNG;
 
     private final TwoFaService twoFaService;
-    private final SessionRegistry sessionRegistry;
 
     public TwoFaAuthenticationSuccessHandler(LoginBruteForceSchutz bruteForceSchutz,
                                              AppUserRepository appUserRepository,
                                              TwoFaService twoFaService,
                                              SessionRegistry sessionRegistry) {
-        super(bruteForceSchutz, appUserRepository);
+        super(bruteForceSchutz, appUserRepository, sessionRegistry);
         this.twoFaService = twoFaService;
-        this.sessionRegistry = sessionRegistry;
     }
 
     @Override
@@ -66,6 +65,13 @@ public class TwoFaAuthenticationSuccessHandler extends LoginSuccessHandler {
             lehneOidcAnmeldungAb(request, response);
             return;
         }
+        if (!kontoIstAktiv(email)) {
+            lehneAnmeldungAb(request, response);
+            return;
+        }
+        if (!passwortVersuchAbschliessen(request, response)) {
+            return;
+        }
         postLoginBookkeeping(authentication, response);
 
         TwoFaService.TwoFaStatus status = oidcStatus.orElseGet(() -> twoFaService.findStatus(email));
@@ -73,7 +79,6 @@ public class TwoFaAuthenticationSuccessHandler extends LoginSuccessHandler {
             HttpSession session = request.getSession(true);
             sessionRegistry.removeSessionInformation(session.getId());
             session.setAttribute(SESSION_PENDING_AUTH, authentication);
-            session.removeAttribute(SESSION_FAIL_COUNTER);
             SecurityContextHolder.clearContext();
             log.debug("2FA-Challenge erforderlich — Redirect /login/2fa");
             response.sendRedirect(request.getContextPath() + "/login/2fa");

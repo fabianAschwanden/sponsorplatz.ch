@@ -7,6 +7,7 @@ import ch.sponsorplatz.benutzer.FederierteIdentitaetRepository;
 import ch.sponsorplatz.benutzer.IdentityProvider;
 import ch.sponsorplatz.benutzer.PlatformRolle;
 
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -60,6 +61,7 @@ class SponsorplatzOidcUserServiceTest {
 
     @Mock private AppUserRepository appUserRepository;
     @Mock private FederierteIdentitaetRepository identitaetRepository;
+    @Mock private EntityManager entityManager;
 
     private SponsorplatzOidcUserService service;
 
@@ -68,6 +70,7 @@ class SponsorplatzOidcUserServiceTest {
         service = new SponsorplatzOidcUserService(
                 appUserRepository,
                 identitaetRepository,
+                entityManager,
                 Map.of(PlatformRolle.PLATFORM_ADMIN, "sponsorplatz-admins"),
                 Set.of()); // leere Whitelist → alle Domains erlaubt (Backward-Compat)
     }
@@ -209,6 +212,44 @@ class SponsorplatzOidcUserServiceTest {
     }
 
     @Test
+    @DisplayName("SSO-38: Nicht bestätigte gespeicherte Adresse verhindert beide Zuordnungswege")
+    void unbestaetigteGespeicherteAdresseWirdVorJederAenderungAbgelehnt() {
+        AppUser bekannt = appUser("bekannt@muster.example", "Bekannt");
+        bekannt.setEmailVerifiziert(false);
+        bekannt.setPlatformRolle(PlatformRolle.PLATFORM_SUPPORT);
+        FederierteIdentitaet verknuepfung = identitaet(bekannt, "subject-bekannt");
+        verknuepfung.setEmailAtProvider("alt@muster.example");
+        verknuepfung.setLetzterLoginAm(Instant.parse("2026-12-01T10:00:00Z"));
+        Instant letzterLoginVorher = verknuepfung.getLetzterLoginAm();
+        when(identitaetRepository.findByProviderAndSubject(IdentityProvider.ENTRA_ID, "subject-bekannt"))
+                .thenReturn(Optional.of(verknuepfung));
+
+        assertThatThrownBy(() -> service.identifizierenOderAnlegen(
+                "subject-bekannt", "neu@muster.example", "Bekannt",
+                List.of("sponsorplatz-admins"), IdentityProvider.ENTRA_ID))
+                .isInstanceOfSatisfying(OAuth2AuthenticationException.class, exception ->
+                        assertThat(exception.getError().getErrorCode()).isEqualTo("access_denied"));
+
+        AppUser nurAdresse = appUser("adresse@muster.example", "Adresse");
+        nurAdresse.setEmailVerifiziert(false);
+        when(identitaetRepository.findByProviderAndSubject(IdentityProvider.ENTRA_ID, "subject-adresse"))
+                .thenReturn(Optional.empty());
+        when(appUserRepository.findByEmail("adresse@muster.example")).thenReturn(Optional.of(nurAdresse));
+
+        assertThatThrownBy(() -> service.identifizierenOderAnlegen(
+                "subject-adresse", "adresse@muster.example", "Adresse",
+                List.of(), IdentityProvider.ENTRA_ID))
+                .isInstanceOfSatisfying(OAuth2AuthenticationException.class, exception ->
+                        assertThat(exception.getError().getErrorCode()).isEqualTo("access_denied"));
+
+        assertThat(bekannt.getPlatformRolle()).isEqualTo(PlatformRolle.PLATFORM_SUPPORT);
+        assertThat(verknuepfung.getEmailAtProvider()).isEqualTo("alt@muster.example");
+        assertThat(verknuepfung.getLetzterLoginAm()).isEqualTo(letzterLoginVorher);
+        verify(identitaetRepository, never()).save(any());
+        verify(appUserRepository, never()).save(any());
+    }
+
+    @Test
     @DisplayName("SSO-25: Bekannte Verknüpfung gewinnt bei Provider-Adresse eines anderen Kontos")
     void bekannteVerknuepfungHatVorrangVorEmailTreffer() {
         AppUser verknuepft = appUser("verbunden@muster.example", "Verknüpft");
@@ -303,7 +344,8 @@ class SponsorplatzOidcUserServiceTest {
     @DisplayName("SSO-30: Domain-Liste lehnt fehlende Adresse auch bei bekannter Verknüpfung ab")
     void domainListeLehntFehlendeEmailBeiBekannterVerknuepfungAb() {
         SponsorplatzOidcUserService whitelisted = new SponsorplatzOidcUserService(
-                appUserRepository, identitaetRepository, Map.of(), Set.of("muster.example"));
+                appUserRepository, identitaetRepository, entityManager,
+                Map.of(), Set.of("muster.example"));
 
         assertThatThrownBy(() -> whitelisted.identifizierenOderAnlegen(
                 "subject-ohne-email", null, "Beispiel", List.of(), IdentityProvider.ENTRA_ID))
@@ -423,7 +465,7 @@ class SponsorplatzOidcUserServiceTest {
     @DisplayName("SSO-21: Whitelist gesetzt + Email in Whitelist → JIT erlaubt")
     void whitelistMitMatchErlaubtJit() {
         SponsorplatzOidcUserService whitelisted = new SponsorplatzOidcUserService(
-                appUserRepository, identitaetRepository,
+                appUserRepository, identitaetRepository, entityManager,
                 Map.of(), Set.of("muster.example", "sponsorplatz.ch"));
         when(identitaetRepository.findByProviderAndSubject(IdentityProvider.ENTRA_ID, "subject-1"))
                 .thenReturn(Optional.empty());
@@ -441,7 +483,7 @@ class SponsorplatzOidcUserServiceTest {
     @DisplayName("SSO-22: Whitelist gesetzt + Email NICHT in Whitelist → OAuth2AuthenticationException, kein DB-Side-Effect")
     void whitelistOhneMatchWirftException() {
         SponsorplatzOidcUserService whitelisted = new SponsorplatzOidcUserService(
-                appUserRepository, identitaetRepository,
+                appUserRepository, identitaetRepository, entityManager,
                 Map.of(), Set.of("muster.example"));
 
         assertThatThrownBy(() -> whitelisted.identifizierenOderAnlegen(
@@ -458,7 +500,7 @@ class SponsorplatzOidcUserServiceTest {
     @DisplayName("SSO-23: Whitelist greift auch bei Email-Match auf bestehenden AppUser (Account-Takeover-Schutz)")
     void whitelistGiltAuchBeiEmailMatch() {
         SponsorplatzOidcUserService whitelisted = new SponsorplatzOidcUserService(
-                appUserRepository, identitaetRepository,
+                appUserRepository, identitaetRepository, entityManager,
                 Map.of(), Set.of("muster.example"));
 
         assertThatThrownBy(() -> whitelisted.identifizierenOderAnlegen(
@@ -474,7 +516,7 @@ class SponsorplatzOidcUserServiceTest {
     @DisplayName("SSO-24: Whitelist-Check ist case-insensitive (RFC 5321 — Domain-Teil)")
     void whitelistIstCaseInsensitive() {
         SponsorplatzOidcUserService whitelisted = new SponsorplatzOidcUserService(
-                appUserRepository, identitaetRepository,
+                appUserRepository, identitaetRepository, entityManager,
                 Map.of(), Set.of("muster.example"));
         when(identitaetRepository.findByProviderAndSubject(IdentityProvider.ENTRA_ID, "subject-x"))
                 .thenReturn(Optional.empty());
@@ -534,6 +576,7 @@ class SponsorplatzOidcUserServiceTest {
         u.setEmail(email);
         u.setAnzeigename(anzeigename);
         u.setPasswortHash("$2a$test");
+        u.setEmailVerifiziert(true);
         return u;
     }
 }

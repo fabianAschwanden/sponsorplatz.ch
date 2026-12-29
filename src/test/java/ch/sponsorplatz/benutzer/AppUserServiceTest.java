@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -13,6 +15,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 class AppUserServiceTest {
@@ -20,6 +24,7 @@ class AppUserServiceTest {
     private AppUserRepository repository;
     private VerifikationsService verifikationsService;
     private FederierteIdentitaetRepository federierteIdentitaetRepository;
+    private KontoSitzungsService kontoSitzungsService;
     private AppUserService service;
 
     @BeforeEach
@@ -27,8 +32,10 @@ class AppUserServiceTest {
         repository = mock(AppUserRepository.class);
         verifikationsService = mock(VerifikationsService.class);
         federierteIdentitaetRepository = mock(FederierteIdentitaetRepository.class);
+        kontoSitzungsService = mock(KontoSitzungsService.class);
         PasswordEncoder encoder = new BCryptPasswordEncoder();
-        service = new AppUserService(repository, encoder, verifikationsService, federierteIdentitaetRepository);
+        service = new AppUserService(repository, encoder, verifikationsService,
+                federierteIdentitaetRepository, kontoSitzungsService);
     }
 
     /** AU-03: registriere hasht Passwort via BCrypt (Klartext ≠ gespeicherter Hash). */
@@ -112,6 +119,42 @@ class AppUserServiceTest {
         assertThatThrownBy(() -> service.aenderePasswort(UUID.randomUUID(), "alt", "kurz"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("8 Zeichen");
+    }
+
+    @Test
+    void sperrenBeendetOffeneSitzungen() {
+        UUID id = UUID.randomUUID();
+        AppUser user = new AppUser();
+        user.setId(id);
+        user.setEmail("konto@example.ch");
+        when(repository.findById(id)).thenReturn(Optional.of(user));
+        when(repository.save(any(AppUser.class))).thenReturn(user);
+
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            service.setzeAktiv(id, false);
+
+            verify(repository).save(user);
+            verify(kontoSitzungsService, never()).beendeOffeneSitzungen(any());
+            TransactionSynchronizationManager.getSynchronizations()
+                    .forEach(TransactionSynchronization::afterCommit);
+            verify(kontoSitzungsService).beendeOffeneSitzungen(user.getEmail());
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    void entsperrenBeendetKeineSitzungen() {
+        UUID id = UUID.randomUUID();
+        AppUser user = new AppUser();
+        user.setId(id);
+        when(repository.findById(id)).thenReturn(Optional.of(user));
+        when(repository.save(any(AppUser.class))).thenReturn(user);
+
+        service.setzeAktiv(id, true);
+
+        verify(kontoSitzungsService, never()).beendeOffeneSitzungen(any());
     }
 }
 

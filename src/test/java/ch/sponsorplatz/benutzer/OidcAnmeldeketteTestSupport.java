@@ -9,6 +9,7 @@ import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import ch.sponsorplatz.shared.config.LoginBruteForceSchutz;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -70,7 +71,13 @@ abstract class OidcAnmeldeketteTestSupport {
     private PasswordEncoder passwortEncoder;
 
     @Autowired
+    private AppUserService appUserService;
+
+    @Autowired
     private TotpService totpService;
+
+    @Autowired
+    private LoginBruteForceSchutz bruteForceSchutz;
 
     @Autowired
     private SessionRegistry sessionRegistry;
@@ -295,7 +302,7 @@ abstract class OidcAnmeldeketteTestSupport {
     }
 
     @Test
-    @DisplayName("SSO-37: Nicht bestätigte User-Info-Adresse verhindert jede Kontozuordnung")
+    @DisplayName("SSO-36: Nicht bestätigte User-Info-Adresse verhindert jede Kontozuordnung")
     void unbestaetigteUserInfoAdresseLehntUnbekannteUndBestehendeKontozuordnungAb() throws Exception {
         String unbekannteAdresse = "unbekannt-" + UUID.randomUUID() + "@example.ch";
         long kontenVorher = benutzer.count();
@@ -378,7 +385,8 @@ abstract class OidcAnmeldeketteTestSupport {
             AppUser konto = neuesKonto(mitZweitemFaktor, PlatformRolle.PLATFORM_ADMIN);
             String subject = UUID.randomUUID().toString();
 
-            MvcResult ersteAnmeldung = oidcAnmeldung(neueSitzung(), subject, konto.getEmail());
+            MockHttpSession ersteSitzung = neueSitzung();
+            MvcResult ersteAnmeldung = oidcAnmeldung(ersteSitzung, subject, konto.getEmail());
             assertThat(ersteAnmeldung.getResponse().getRedirectedUrl())
                     .isEqualTo(mitZweitemFaktor ? "/login/2fa" : "/dashboard");
             FederierteIdentitaet verknuepfungVorher = identitaeten
@@ -389,8 +397,15 @@ abstract class OidcAnmeldeketteTestSupport {
             konto.setAktiv(false);
             benutzer.saveAndFlush(konto);
 
-            MockHttpSession gesperrteSitzung = neueSitzung();
-            abgelehnteAnmeldung(gesperrteSitzung, subject, konto.getEmail(), Boolean.TRUE, null);
+            MockHttpSession gesperrteSitzung = mitZweitemFaktor ? ersteSitzung : neueSitzung();
+            if (mitZweitemFaktor) {
+                assertThat(gesperrteSitzung.getAttribute(
+                        TwoFaAuthenticationSuccessHandler.SESSION_PENDING_AUTH)).isNotNull();
+                abgelehnteAnmeldungMitZwischenstand(
+                        gesperrteSitzung, subject, konto.getEmail(), Boolean.TRUE, null);
+            } else {
+                abgelehnteAnmeldung(gesperrteSitzung, subject, konto.getEmail(), Boolean.TRUE, null);
+            }
             FederierteIdentitaet unveraendert = identitaeten
                     .findByProviderAndSubject(IdentityProvider.ENTRA_ID, subject)
                     .orElseThrow();
@@ -420,6 +435,167 @@ abstract class OidcAnmeldeketteTestSupport {
                     .extracting(identitaet -> identitaet.getUser().getId())
                     .isEqualTo(konto.getId());
         }
+    }
+
+    @Test
+    @DisplayName("SSO-38: Konto mit unbestätigter gespeicherter Adresse wird vor jeder Zuordnung abgelehnt")
+    void unbestaetigteGespeicherteAdresseWirdErstNachBestaetigungZugelassen() throws Exception {
+        AppUser konto = neuesKonto(false, PlatformRolle.PLATFORM_SUPPORT);
+        konto.setEmailVerifiziert(false);
+        String verifikationsToken = UUID.randomUUID().toString();
+        konto.setVerifikationsToken(verifikationsToken);
+        konto.setTokenGueltigBis(Instant.now().plusSeconds(3600));
+        benutzer.saveAndFlush(konto);
+        long kontenVorher = benutzer.count();
+        long verknuepfungenVorher = identitaeten.count();
+
+        String bekannterSubject = UUID.randomUUID().toString();
+        abgelehnteAnmeldung(neueSitzung(), bekannterSubject, konto.getEmail(), Boolean.TRUE, null);
+        assertThat(benutzer.count()).isEqualTo(kontenVorher);
+        assertThat(identitaeten.count()).isEqualTo(verknuepfungenVorher);
+        assertThat(identitaeten.findByProviderAndSubject(
+                IdentityProvider.ENTRA_ID, bekannterSubject)).isEmpty();
+
+        FederierteIdentitaet verknuepfung = new FederierteIdentitaet();
+        verknuepfung.setUser(konto);
+        verknuepfung.setProvider(IdentityProvider.ENTRA_ID);
+        verknuepfung.setSubject("subject-" + UUID.randomUUID());
+        verknuepfung.setEmailAtProvider("bisher@example.ch");
+        verknuepfung.setLetzterLoginAm(Instant.parse("2026-12-01T10:00:00Z"));
+        identitaeten.saveAndFlush(verknuepfung);
+        String verknuepfterSubject = verknuepfung.getSubject();
+        Instant letzterLoginVorher = verknuepfung.getLetzterLoginAm();
+        String emailAnbieterVorher = verknuepfung.getEmailAtProvider();
+        kontenVorher = benutzer.count();
+        verknuepfungenVorher = identitaeten.count();
+
+        abgelehnteAnmeldung(neueSitzung(), verknuepfterSubject,
+                "geaendert@example.ch", Boolean.TRUE, null);
+
+        assertThat(benutzer.count()).isEqualTo(kontenVorher);
+        assertThat(identitaeten.count()).isEqualTo(verknuepfungenVorher);
+        assertThat(konto.getPlatformRolle()).isEqualTo(PlatformRolle.PLATFORM_SUPPORT);
+        assertThat(verknuepfung.getLetzterLoginAm()).isEqualTo(letzterLoginVorher);
+        assertThat(verknuepfung.getEmailAtProvider()).isEqualTo(emailAnbieterVorher);
+
+        mockMvc.perform(get("/verifizieren").secure(true).param("token", verifikationsToken))
+                .andExpect(status().isOk());
+        assertThat(benutzer.findById(konto.getId()).orElseThrow().isEmailVerifiziert()).isTrue();
+
+        MockHttpSession bestaetigteSitzung = neueSitzung();
+        MvcResult bestaetigteAnmeldung = oidcAnmeldung(
+                bestaetigteSitzung, verknuepfterSubject, konto.getEmail());
+        assertThat(bestaetigteAnmeldung.getResponse().getRedirectedUrl()).isEqualTo("/dashboard");
+        assertThat(sicherheitskontext(bestaetigteSitzung).getAuthentication().getName())
+                .isEqualTo(konto.getEmail());
+    }
+
+    @Test
+    @DisplayName("SSO-39: Zweitfaktor-Sperre gilt über Sitzungen und Anmeldearten")
+    void zweitfaktorSperreGiltUeberSitzungenUndAnmeldearten() throws Exception {
+        AppUser konto = neuesKonto(true, PlatformRolle.PLATFORM_ADMIN);
+        konto.setPasswortHash(passwortEncoder.encode("Test-Passwort-2026!"));
+        benutzer.saveAndFlush(konto);
+        String subject = UUID.randomUUID().toString();
+        String falscherCode = falscherCode(konto);
+
+        for (int versuch = 1; versuch <= 2; versuch++) {
+            MockHttpSession sitzung = neueSitzung();
+            assertThat(oidcAnmeldung(sitzung, subject, konto.getEmail())
+                    .getResponse().getRedirectedUrl()).isEqualTo("/login/2fa");
+            mockMvc.perform(post("/login/2fa").secure(true).session(sitzung)
+                            .param("code", falscherCode).with(csrf()))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("/login/2fa?error"));
+        }
+        assertThat(bruteForceSchutz.verbleibendeZweiterFaktorVersuche(konto.getEmail())).isEqualTo(3);
+
+        MockHttpSession passwortSitzung = neueSitzung();
+        mockMvc.perform(post("/login").secure(true).session(passwortSitzung)
+                        .param("username", konto.getEmail())
+                        .param("password", "Test-Passwort-2026!").with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login/2fa"));
+        assertThat(bruteForceSchutz.verbleibendeZweiterFaktorVersuche(konto.getEmail())).isEqualTo(3);
+
+        String richtigerCode = totpService.generateCodeFor(
+                konto.getTotpSecret(), Instant.now().getEpochSecond());
+        mockMvc.perform(post("/login/2fa").secure(true).session(passwortSitzung)
+                        .param("code", richtigerCode).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/dashboard"));
+        assertThat(bruteForceSchutz.verbleibendeZweiterFaktorVersuche(konto.getEmail())).isEqualTo(5);
+
+        for (int versuch = 1; versuch <= 5; versuch++) {
+            MockHttpSession sitzung = neueSitzung();
+            assertThat(oidcAnmeldung(sitzung, subject, konto.getEmail())
+                    .getResponse().getRedirectedUrl()).isEqualTo("/login/2fa");
+            MvcResult antwort = mockMvc.perform(post("/login/2fa").secure(true).session(sitzung)
+                            .param("code", falscherCode).with(csrf()))
+                    .andExpect(status().is3xxRedirection())
+                    .andReturn();
+            if (versuch < 5) {
+                assertThat(antwort.getResponse().getRedirectedUrl()).isEqualTo("/login/2fa?error");
+            } else {
+                assertThat(antwort.getResponse().getRedirectedUrl()).isEqualTo("/login?error=2fa_locked");
+                assertThat(sitzung.isInvalid()).isTrue();
+            }
+        }
+        assertThat(bruteForceSchutz.istZweiterFaktorGesperrt(konto.getEmail())).isGreaterThan(0);
+
+        MockHttpSession korrekteAnmeldung = neueSitzung();
+        assertThat(oidcAnmeldung(korrekteAnmeldung, subject, konto.getEmail())
+                .getResponse().getRedirectedUrl()).isEqualTo("/login/2fa");
+        mockMvc.perform(post("/login/2fa").secure(true).session(korrekteAnmeldung)
+                        .param("code", richtigerCode).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?error=2fa_locked"));
+
+        AppUser anderesKonto = neuesKonto(true, PlatformRolle.PLATFORM_SUPPORT);
+        MockHttpSession andereSitzung = neueSitzung();
+        assertThat(oidcAnmeldung(andereSitzung, UUID.randomUUID().toString(), anderesKonto.getEmail())
+                .getResponse().getRedirectedUrl()).isEqualTo("/login/2fa");
+        String codeDesAnderenKontos = totpService.generateCodeFor(
+                anderesKonto.getTotpSecret(), Instant.now().getEpochSecond());
+        mockMvc.perform(post("/login/2fa").secure(true).session(andereSitzung)
+                        .param("code", codeDesAnderenKontos).with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/dashboard"));
+    }
+
+    @Test
+    @DisplayName("SSO-41: Admin-Sperre beendet Sitzungen aus der Firmenanmeldung")
+    void adminSperreBeendetFirmensitzungenUndVerwirftAngefangeneAnmeldung() throws Exception {
+        AppUser angemeldetesKonto = neuesKonto(false, PlatformRolle.PLATFORM_SUPPORT);
+        MockHttpSession angemeldeteSitzung = neueSitzung();
+        assertThat(oidcAnmeldung(angemeldeteSitzung, UUID.randomUUID().toString(),
+                angemeldetesKonto.getEmail()).getResponse().getRedirectedUrl()).isEqualTo("/dashboard");
+        String angemeldeteSitzungsId = angemeldeteSitzung.getId();
+
+        AppUser zweiterFaktorKonto = neuesKonto(true, PlatformRolle.PLATFORM_SUPPORT);
+        MockHttpSession angefangeneSitzung = neueSitzung();
+        assertThat(oidcAnmeldung(angefangeneSitzung, UUID.randomUUID().toString(),
+                zweiterFaktorKonto.getEmail()).getResponse().getRedirectedUrl()).isEqualTo("/login/2fa");
+
+        AppUser anderesKonto = neuesKonto(false, PlatformRolle.PLATFORM_SUPPORT);
+        MockHttpSession andereSitzung = neueSitzung();
+        assertThat(oidcAnmeldung(andereSitzung, UUID.randomUUID().toString(),
+                anderesKonto.getEmail()).getResponse().getRedirectedUrl()).isEqualTo("/dashboard");
+        String andereSitzungsId = andereSitzung.getId();
+
+        appUserService.setzeAktiv(angemeldetesKonto.getId(), false);
+        appUserService.setzeAktiv(zweiterFaktorKonto.getId(), false);
+
+        assertThat(sessionRegistry.getSessionInformation(angemeldeteSitzungsId).isExpired()).isTrue();
+        assertThat(sessionRegistry.getSessionInformation(andereSitzungsId).isExpired()).isFalse();
+        mockMvc.perform(get("/dashboard").secure(true).session(angemeldeteSitzung));
+        assertThat(angemeldeteSitzung.isInvalid()).isTrue();
+        mockMvc.perform(get("/login/2fa").secure(true).session(angefangeneSitzung))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?error"));
+        assertThat(angefangeneSitzung.isInvalid()).isTrue();
+        assertThat(andereSitzung.isInvalid()).isFalse();
+        assertThat(sessionRegistry.getSessionInformation(andereSitzungsId).isExpired()).isFalse();
     }
 
     @Test
@@ -523,10 +699,40 @@ abstract class OidcAnmeldeketteTestSupport {
         mockMvc.perform(get("/login/2fa").secure(true).session(sitzung))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/login"));
+        mockMvc.perform(post("/login/2fa").secure(true)
+                        .session(sitzung).param("code", "000000").with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
+    }
+
+    private void abgelehnteAnmeldungMitZwischenstand(
+            MockHttpSession sitzung, String subject, String email,
+            Object idTokenEmailVerified, Object userInfoEmailVerified) throws Exception {
+        MvcResult antwort = oidcAnmeldung(
+                sitzung, subject, email, idTokenEmailVerified, userInfoEmailVerified);
+        assertThat(antwort.getResponse().getRedirectedUrl()).isEqualTo("/login?error");
+        assertThat(sitzung.getAttribute(TwoFaAuthenticationSuccessHandler.SESSION_PENDING_AUTH)).isNull();
+        mockMvc.perform(get("/login/2fa").secure(true).session(sitzung))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
+        mockMvc.perform(post("/login/2fa").secure(true)
+                        .session(sitzung).param("code", "000000").with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
     }
 
     private String dekodiere(String wert) {
         return URLDecoder.decode(wert, StandardCharsets.UTF_8);
+    }
+
+    private String falscherCode(AppUser konto) {
+        for (int code = 0; code < 1_000_000; code++) {
+            String kandidat = "%06d".formatted(code);
+            if (!totpService.verifyCode(konto.getTotpSecret(), kandidat)) {
+                return kandidat;
+            }
+        }
+        throw new AssertionError("Es konnte kein ungültiger Prüfcode ermittelt werden.");
     }
 
     private SecurityContext sicherheitskontext(MockHttpSession sitzung) {

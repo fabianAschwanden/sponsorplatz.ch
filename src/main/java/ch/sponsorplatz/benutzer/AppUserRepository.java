@@ -1,6 +1,9 @@
 package ch.sponsorplatz.benutzer;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -28,4 +31,16 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
      * und E-Mail).
      */
     List<AppUser> findByPlatformRolle(PlatformRolle platformRolle);
+
+    @Modifying
+    @Query("""
+            update AppUser user
+            set user.totpBackupCodesHashed = :neueCodes
+            where user.id = :userId
+              and user.aktiv = true
+              and user.totpBackupCodesHashed = :bisherigeCodes
+            """)
+    int verbraucheBackupCode(@Param("userId") UUID userId,
+                             @Param("bisherigeCodes") String bisherigeCodes,
+                             @Param("neueCodes") String neueCodes);
 }

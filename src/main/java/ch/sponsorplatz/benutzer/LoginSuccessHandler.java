@@ -8,14 +8,17 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
 
 import ch.sponsorplatz.shared.config.LoginBruteForceSchutz;
+import ch.sponsorplatz.shared.config.LoginRequestMatchers;
+import ch.sponsorplatz.shared.config.LoginSperreFilter;
 
 /**
- * Custom Success-Handler: setzt Brute-Force-Zähler bei erfolgreichem Login
- * zurück und respektiert {@code savedRequest} — wenn der User auf eine
- * geschützte Seite (z.B. {@code /organisationen/x}) wollte und auf
+ * Custom Success-Handler: respektiert {@code savedRequest} — wenn der User
+ * auf eine geschützte Seite (z.B. {@code /organisationen/x}) wollte und auf
  * {@code /login} umgeleitet wurde, landet er nach dem Login wieder dort.
  * Ohne savedRequest fällt er auf {@code /dashboard} zurück.
  *
@@ -28,20 +31,67 @@ public class LoginSuccessHandler extends SavedRequestAwareAuthenticationSuccessH
 
     private final LoginBruteForceSchutz bruteForceSchutz;
     private final AppUserRepository appUserRepository;
+    protected final SessionRegistry sessionRegistry;
 
     public LoginSuccessHandler(LoginBruteForceSchutz bruteForceSchutz,
-            AppUserRepository appUserRepository) {
+            AppUserRepository appUserRepository,
+            SessionRegistry sessionRegistry) {
         setDefaultTargetUrl("/dashboard");
         this.bruteForceSchutz = bruteForceSchutz;
         this.appUserRepository = appUserRepository;
+        this.sessionRegistry = sessionRegistry;
     }
 
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request,
             HttpServletResponse response,
             Authentication authentication) throws IOException, ServletException {
+        if (!passwortVersuchAbschliessen(request, response)) {
+            return;
+        }
+        if (!kontoIstAktiv(authentication.getName())) {
+            lehneAnmeldungAb(request, response);
+            return;
+        }
         postLoginBookkeeping(authentication, response);
         super.onAuthenticationSuccess(request, response, authentication);
+    }
+
+    protected final boolean kontoIstAktiv(String email) {
+        return appUserRepository == null
+                || appUserRepository.findByEmail(email).map(AppUser::isAktiv).orElse(false);
+    }
+
+    protected final boolean passwortVersuchAbschliessen(HttpServletRequest request,
+                                                        HttpServletResponse response) throws IOException {
+        Object objekt = request.getAttribute(LoginSperreFilter.PASSWORT_VERSUCH);
+        if (!(objekt instanceof LoginBruteForceSchutz.PasswortVersuch versuch)) {
+            return !LoginRequestMatchers.LOGIN_POST.matches(request);
+        }
+        if (bruteForceSchutz.passwortErfolgAbschliessen(versuch)) {
+            return true;
+        }
+        var session = request.getSession(false);
+        if (session != null) {
+            sessionRegistry.removeSessionInformation(session.getId());
+            session.invalidate();
+        }
+        SecurityContextHolder.clearContext();
+        long verbleibend = bruteForceSchutz.istGesperrt(request.getParameter("username"));
+        response.sendRedirect(request.getContextPath() + "/login?gesperrt="
+                + (verbleibend > 0 ? verbleibend : LoginBruteForceSchutz.SPERRZEIT.toSeconds()));
+        return false;
+    }
+
+    protected final void lehneAnmeldungAb(HttpServletRequest request,
+                                          HttpServletResponse response) throws IOException {
+        var session = request.getSession(false);
+        if (session != null) {
+            sessionRegistry.removeSessionInformation(session.getId());
+            session.invalidate();
+        }
+        SecurityContextHolder.clearContext();
+        response.sendRedirect(request.getContextPath() + "/login?error");
     }
 
     /**
@@ -50,7 +100,6 @@ public class LoginSuccessHandler extends SavedRequestAwareAuthenticationSuccessH
      * für den 2.-Faktor-Schritt stashed wird.
      */
     protected final void postLoginBookkeeping(Authentication authentication, HttpServletResponse response) {
-        bruteForceSchutz.erfolgreichenLoginRegistrieren(authentication.getName());
         synchronisiereSprache(authentication, response);
     }
 

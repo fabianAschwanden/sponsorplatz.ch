@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import ch.sponsorplatz.shared.config.LoginBruteForceSchutz;
 
 import java.time.Instant;
 import java.util.List;
@@ -14,6 +15,8 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -32,6 +35,7 @@ class TwoFaServiceTest {
     private TotpService totpService;
     private BCryptPasswordEncoder encoder;
     private ApplicationEventPublisher events;
+    private LoginBruteForceSchutz bruteForceSchutz;
     private TwoFaService service;
     private AppUser user;
 
@@ -41,7 +45,8 @@ class TwoFaServiceTest {
         encoder = new BCryptPasswordEncoder();
         totpService = new TotpService(encoder);
         events = mock(ApplicationEventPublisher.class);
-        service = new TwoFaService(repository, totpService, encoder, events);
+        bruteForceSchutz = new LoginBruteForceSchutz();
+        service = new TwoFaService(repository, totpService, encoder, events, bruteForceSchutz);
 
         user = new AppUser();
         user.setId(UUID.randomUUID());
@@ -159,6 +164,8 @@ class TwoFaServiceTest {
         user.setTotpAktiviertAm(Instant.now());
         user.setTotpBackupCodesHashed(batch.hashedJson());
         String backupCode = batch.codes().get(3);
+        when(repository.verbraucheBackupCode(
+                eq(user.getId()), eq(batch.hashedJson()), anyString())).thenReturn(1, 0);
 
         TwoFaService.LoginVerifyResult result = service.verifyForLogin(EMAIL, backupCode, 1);
 
@@ -167,6 +174,7 @@ class TwoFaServiceTest {
         // Code wurde verbraucht — zweiter Hit darf nicht klappen
         TwoFaService.LoginVerifyResult zweiter = service.verifyForLogin(EMAIL, backupCode, 2);
         assertThat(zweiter.matched()).isFalse();
+        verify(repository, never()).save(any());
     }
 
     @Test
@@ -195,6 +203,21 @@ class TwoFaServiceTest {
     }
 
     @Test
+    @DisplayName("Zweiter Faktor wird für ein gesperrtes Konto nicht abgeschlossen")
+    void verifyForLoginLehntGesperrtesKontoAb() {
+        user.setAktiv(false);
+        user.setTotpSecret(totpService.generateSecret());
+        user.setTotpAktiviertAm(Instant.now());
+        user.setTotpBackupCodesHashed("[]");
+
+        TwoFaService.LoginVerifyResult result = service.verifyForLogin(EMAIL, "123456", 1);
+
+        assertThat(result.kontoGesperrt()).isTrue();
+        verify(events, never()).publishEvent(any());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
     @DisplayName("AUTH-2FA-S-11: protokolliereLockout publiziert TwoFaLockoutEvent")
     void protokolliereLockout() {
         service.protokolliereLockout(EMAIL);
@@ -208,6 +231,10 @@ class TwoFaServiceTest {
         user.setTotpAktiviertAm(Instant.now());
         user.setTotpBackupCodesHashed("[\"$2a$10$dummy\"]");
         when(repository.findById(user.getId())).thenReturn(Optional.of(user));
+        for (int i = 0; i < 5; i++) {
+            var versuch = bruteForceSchutz.zweitenFaktorVersuchReservieren(EMAIL).orElseThrow();
+            bruteForceSchutz.zweitenFaktorFehlversuchAbschliessen(versuch);
+        }
 
         Optional<TwoFaService.AdminResetErgebnis> ergebnis = service.adminResetFuerUser(user.getId());
 
@@ -217,6 +244,7 @@ class TwoFaServiceTest {
         assertThat(user.getTotpSecret()).isNull();
         assertThat(user.getTotpAktiviertAm()).isNull();
         assertThat(user.getTotpBackupCodesHashed()).isNull();
+        assertThat(bruteForceSchutz.istZweiterFaktorGesperrt(EMAIL)).isZero();
         verify(repository).save(user);
     }
 

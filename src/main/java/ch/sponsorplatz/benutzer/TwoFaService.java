@@ -1,5 +1,6 @@
 package ch.sponsorplatz.benutzer;
 
+import ch.sponsorplatz.shared.config.LoginBruteForceSchutz;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -28,15 +29,18 @@ public class TwoFaService {
     private final TotpService totpService;
     private final PasswordEncoder passwordEncoder;
     private final ApplicationEventPublisher events;
+    private final LoginBruteForceSchutz bruteForceSchutz;
 
     public TwoFaService(AppUserRepository repository,
                         TotpService totpService,
                         PasswordEncoder passwordEncoder,
-                        ApplicationEventPublisher events) {
+                        ApplicationEventPublisher events,
+                        LoginBruteForceSchutz bruteForceSchutz) {
         this.repository = repository;
         this.totpService = totpService;
         this.passwordEncoder = passwordEncoder;
         this.events = events;
+        this.bruteForceSchutz = bruteForceSchutz;
     }
 
     /** Aktueller 2FA-Status des Users. Wirft, wenn User nicht existiert. */
@@ -62,6 +66,10 @@ public class TwoFaService {
         return repository.findByEmail(email)
                 .map(AppUser::hatTotpAktiv)
                 .orElse(false);
+    }
+
+    public boolean kontoIstAktiv(String email) {
+        return repository.findByEmail(email).map(AppUser::isAktiv).orElse(false);
     }
 
     /**
@@ -135,11 +143,14 @@ public class TwoFaService {
      * publiziert, bei Miss ein {@link TwoFaEvents.TwoFaLoginFailEvent} mit
      * der Versuch-Nummer.
      *
-     * @param versuchNummer 1-basierter Zähler des aktuellen Versuchs (Caller hält Session-Counter)
+     * @param versuchNummer 1-basierter Zähler des reservierten Versuchs
      * @return {@link LoginVerifyResult} mit Treffer-Flag + Backup-Code-Flag (für UI/Audit)
      */
     public LoginVerifyResult verifyForLogin(String email, String code, int versuchNummer) {
         AppUser user = ladeOderWirf(email);
+        if (!user.isAktiv()) {
+            return LoginVerifyResult.KONTO_GESPERRT;
+        }
         if (!user.hatTotpAktiv()) {
             return LoginVerifyResult.NICHT_AKTIV;
         }
@@ -149,8 +160,11 @@ public class TwoFaService {
         }
         TotpService.BackupCodeResult bcr = totpService.consumeBackupCode(user.getTotpBackupCodesHashed(), code);
         if (bcr.matched()) {
-            user.setTotpBackupCodesHashed(bcr.neuesJson());
-            repository.save(user);
+            int aktualisiert = repository.verbraucheBackupCode(
+                    user.getId(), user.getTotpBackupCodesHashed(), bcr.neuesJson());
+            if (aktualisiert != 1) {
+                return LoginVerifyResult.MISS;
+            }
             events.publishEvent(new TwoFaEvents.TwoFaLoginOkEvent(user.getId(), user.getEmail(), true));
             return new LoginVerifyResult(true, true);
         }
@@ -159,9 +173,8 @@ public class TwoFaService {
     }
 
     /**
-     * Publiziert das {@link TwoFaEvents.TwoFaLockoutEvent} — vom Controller
-     * aufgerufen, wenn der Session-Counter 5 erreicht und die Session
-     * invalidiert wird.
+     * Publiziert das {@link TwoFaEvents.TwoFaLockoutEvent}, wenn der
+     * kontobasierte Zweitfaktor-Zähler die Grenze erreicht.
      */
     public void protokolliereLockout(String email) {
         AppUser user = ladeOderWirf(email);
@@ -187,6 +200,7 @@ public class TwoFaService {
             user.setTotpAktiviertAm(null);
             user.setTotpBackupCodesHashed(null);
             repository.save(user);
+            bruteForceSchutz.erfolgreichenZweitenFaktorRegistrieren(user.getEmail());
             return new AdminResetErgebnis(user.getEmail(), warAktiv);
         });
     }
@@ -236,9 +250,14 @@ public class TwoFaService {
      * backupCodeGenutzt=true wenn der Treffer über die Backup-Code-Liste lief
      * (für UI-Hinweis "noch N Codes übrig" + Audit-Differenzierung).
      */
-    public record LoginVerifyResult(boolean matched, boolean backupCodeGenutzt) {
-        public static final LoginVerifyResult MISS = new LoginVerifyResult(false, false);
-        public static final LoginVerifyResult NICHT_AKTIV = new LoginVerifyResult(false, false);
+    public record LoginVerifyResult(boolean matched, boolean backupCodeGenutzt, boolean kontoGesperrt) {
+        public LoginVerifyResult(boolean matched, boolean backupCodeGenutzt) {
+            this(matched, backupCodeGenutzt, false);
+        }
+
+        public static final LoginVerifyResult MISS = new LoginVerifyResult(false, false, false);
+        public static final LoginVerifyResult NICHT_AKTIV = new LoginVerifyResult(false, false, false);
+        public static final LoginVerifyResult KONTO_GESPERRT = new LoginVerifyResult(false, false, true);
     }
 
     /**

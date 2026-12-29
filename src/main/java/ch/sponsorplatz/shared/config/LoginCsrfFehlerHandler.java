@@ -16,18 +16,15 @@ import java.io.IOException;
 
 public class LoginCsrfFehlerHandler implements AccessDeniedHandler {
 
-    private static final String LOGIN_PFAD = "/login";
-    private static final String ZWEITER_FAKTOR_PFAD = "/login/2fa";
-
     private final AccessDeniedHandler standardHandler = new AccessDeniedHandlerImpl();
 
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response,
                        AccessDeniedException exception) throws IOException, ServletException {
-        String pfad = request.getRequestURI().substring(request.getContextPath().length());
+        boolean loginPfad = LoginRequestMatchers.LOGIN_POST.matches(request);
+        boolean zweiterFaktorPfad = LoginRequestMatchers.ZWEITER_FAKTOR_POST.matches(request);
         if (!(exception instanceof CsrfException)
-                || !"POST".equals(request.getMethod())
-                || !(LOGIN_PFAD.equals(pfad) || ZWEITER_FAKTOR_PFAD.equals(pfad))) {
+                || !(loginPfad || zweiterFaktorPfad)) {
             standardHandler.handle(request, response, exception);
             return;
         }
@@ -39,13 +36,13 @@ public class LoginCsrfFehlerHandler implements AccessDeniedHandler {
             return;
         }
 
-        if (ZWEITER_FAKTOR_PFAD.equals(pfad)) {
+        if (zweiterFaktorPfad) {
             HttpSession session = request.getSession(false);
             if (session != null) {
                 session.invalidate();
             }
         }
 
-        response.sendRedirect("/login?abgelaufen");
+        response.sendRedirect(request.getContextPath() + "/login?abgelaufen");
     }
 }
