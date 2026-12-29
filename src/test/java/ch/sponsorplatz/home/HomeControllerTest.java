@@ -26,6 +26,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(controllers = HomeController.class)
@@ -163,6 +164,26 @@ class HomeControllerTest {
 
         assertThat(html).contains("name=\"rolle\" value=\"SPONSOR\"");
         assertThat(SPONSORROLLE_VORGEWAEHLT.matcher(html).find()).isTrue();
+    }
+
+    @Test
+    void alteAdressenLeitenImDevProfilOhneAnmeldungDauerhaftWeiterUndBehaltenDieAbfrage() throws Exception {
+        for (var weiterleitung : java.util.Map.of(
+                "/index.html", "/",
+                "/kunde/index.html", "/kunde/").entrySet()) {
+            mockMvc.perform(get(weiterleitung.getKey()))
+                    .andExpect(status().isMovedPermanently())
+                    .andExpect(header().string("Location", weiterleitung.getValue()));
+            mockMvc.perform(get(weiterleitung.getKey()).queryParam("quelle", "verein"))
+                    .andExpect(status().isMovedPermanently())
+                    .andExpect(header().string("Location", weiterleitung.getValue() + "?quelle=verein"));
+            mockMvc.perform(head(weiterleitung.getKey()))
+                    .andExpect(status().isMovedPermanently())
+                    .andExpect(header().string("Location", weiterleitung.getValue()));
+            mockMvc.perform(head(weiterleitung.getKey()).queryParam("quelle", "verein"))
+                    .andExpect(status().isMovedPermanently())
+                    .andExpect(header().string("Location", weiterleitung.getValue() + "?quelle=verein"));
+        }
     }
 
     @Test

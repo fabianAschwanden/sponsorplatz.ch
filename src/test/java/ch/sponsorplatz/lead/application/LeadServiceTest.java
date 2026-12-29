@@ -121,6 +121,35 @@ class LeadServiceTest {
     }
 
     @Test
+    void widerrufIstBeiAbgeschalteterKontaktfunktionMoeglich() {
+        UUID leadId = UUID.randomUUID();
+        UUID einwilligungId = UUID.randomUUID();
+        when(funktion.istAktiv()).thenReturn(false);
+        when(drosselung.erlaubeWiderruf("192.0.2.1")).thenReturn(true);
+        when(token.hashe("test-token")).thenReturn("gehashter-token");
+        when(ablage.findeUndSperreNachWiderrufsTokenHash("gehashter-token"))
+                .thenReturn(Optional.of(new LeadWiderrufDaten(leadId, einwilligungId)));
+
+        assertThat(service.widerrufe("test-token", "192.0.2.1")).isTrue();
+
+        verify(ablage).loesche(new LeadWiderrufDaten(leadId, einwilligungId));
+        verify(protokoll).kontaktWiderrufen(leadId);
+        verify(funktion, never()).istAktiv();
+    }
+
+    @Test
+    void widerrufBleibtAuchBeiAbgeschalteterKontaktfunktionGedrosselt() {
+        when(funktion.istAktiv()).thenReturn(false);
+        when(drosselung.erlaubeWiderruf("192.0.2.1")).thenReturn(false);
+
+        assertThat(service.widerrufe("test-token", "192.0.2.1")).isFalse();
+
+        verify(token, never()).hashe(org.mockito.ArgumentMatchers.anyString());
+        verify(ablage, never()).findeUndSperreNachWiderrufsTokenHash(
+                org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @Test
     void speichertDenTatsaechlichAngezeigtenWortlautMitZeitpunkt() throws NoSuchAlgorithmException {
         String wortlaut = "Version 2: Weitergabe an die zuständige Agentur mit Vermerk des Vereins «Beispielverein».";
         String hash = HexFormat.of().formatHex(

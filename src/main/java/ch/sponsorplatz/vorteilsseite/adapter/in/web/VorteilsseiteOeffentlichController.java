@@ -4,6 +4,7 @@ import ch.sponsorplatz.shared.config.ModelAttributeNames;
 import ch.sponsorplatz.shared.config.FunktionSchalter;
 import ch.sponsorplatz.shared.config.Funktion;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeratungService;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBasisAdressePort;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeitragService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseitePartnerbetriebService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteReichweiteService;
@@ -30,6 +31,7 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.net.URI;
 import java.util.Locale;
 
 @Controller
@@ -42,18 +44,21 @@ public class VorteilsseiteOeffentlichController {
     private final VorteilsseiteBeitragService beitragsanwendung;
     private final VorteilsseitePartnerbetriebService partnerbetriebAnwendung;
     private final VorteilsseiteReichweiteService reichweite;
+    private final VorteilsseiteBasisAdressePort basisAdresse;
 
     public VorteilsseiteOeffentlichController(
             VorteilsseiteService anwendung,
             VorteilsseiteBeratungService beratungsanwendung,
             VorteilsseiteBeitragService beitragsanwendung,
             VorteilsseitePartnerbetriebService partnerbetriebAnwendung,
-            VorteilsseiteReichweiteService reichweite) {
+            VorteilsseiteReichweiteService reichweite,
+            VorteilsseiteBasisAdressePort basisAdresse) {
         this.anwendung = anwendung;
         this.beratungsanwendung = beratungsanwendung;
         this.beitragsanwendung = beitragsanwendung;
         this.partnerbetriebAnwendung = partnerbetriebAnwendung;
         this.reichweite = reichweite;
+        this.basisAdresse = basisAdresse;
     }
 
     @GetMapping("/v/{kurzlink}")
@@ -108,10 +113,11 @@ public class VorteilsseiteOeffentlichController {
         reichweite.erfasseBeratungsanfrage(kurzlink, request.getHeader("User-Agent"));
 
         redirectAttributes.addFlashAttribute(ModelAttributeNames.VORTEILSSEITE_BERATUNG_ERFOLG, true);
-        if (form.getEmail() == null || form.getEmail().isBlank()) {
-            redirectAttributes.addFlashAttribute(
-                    ModelAttributeNames.WIDERRUFS_LINK, "/widerruf/" + ergebnis.widerrufsToken());
-        }
+        redirectAttributes.addFlashAttribute(
+                ModelAttributeNames.WIDERRUFS_LINK,
+                URI.create(basisAdresse.basisAdresse())
+                        .resolve("/widerruf/" + ergebnis.widerrufsToken())
+                        .toASCIIString());
         return new ModelAndView("redirect:/v/" + kurzlink);
     }
 

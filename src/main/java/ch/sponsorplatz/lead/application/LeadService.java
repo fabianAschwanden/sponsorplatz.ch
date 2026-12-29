@@ -122,7 +122,6 @@ public class LeadService implements LeadEingangPort {
 
     @Transactional
     public boolean widerrufe(String widerrufsToken, String clientAdresse) {
-        pruefeFunktion();
         if (!drosselung.erlaubeWiderruf(clientAdresse)) {
             return false;
         }
