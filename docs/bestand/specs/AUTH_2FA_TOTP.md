@@ -147,6 +147,7 @@ angefangene Anmeldungen gesperrter Konten, bevor ein Code akzeptiert wird.
 | **SSO-40** | `AnmeldeDatenbankDevIT`, `AnmeldeDatenbankPostgresIT` | Firmenanmeldung verwendet Schreibsperre |
 | **SSO-41** | `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Admin-Sperre beendet Sitzungen aus der Firmenanmeldung |
 | **SSO-42** | `TwoFaSecurityContextStoreLogTest` | Protokollierung der Anmeldekontexte |
+| **SSO-43** | `KontoLoeschungServiceTest` | Sitzungsabschluss nach Transaktions-Commit |
 
 ## Sicherheits-Annahmen + Trade-offs
 

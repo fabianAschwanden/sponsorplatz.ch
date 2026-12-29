@@ -869,6 +869,7 @@ fehl bei neuen `serious`/`critical`-Befunden — bekannte Baseline-Findings in
 | **SSO-40** | `AnmeldeDatenbankDevIT`, `AnmeldeDatenbankPostgresIT` | Firmenanmeldung verwendet Schreibsperre |
 | **SSO-41** | `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Admin-Sperre beendet Sitzungen aus der Firmenanmeldung |
 | **SSO-42** | `TwoFaSecurityContextStoreLogTest` | Protokollierung der Anmeldekontexte |
+| **SSO-43** | `KontoLoeschungServiceTest` | Sitzungsabschluss nach Transaktions-Commit |
 | **BF-09** | `LoginBruteForceSchutzTest` | Zweitfaktor-Zähler bleibt von Passwortversuchen getrennt und die Sperre läuft nach 15 Minuten ab |
 | **BF-10** | `LoginBruteForceSchutzTest` | Erfolgreicher Zweitfaktor setzt nur dessen eigenen Zähler zurück |
 | **BF-11** | `LoginBruteForceSchutzTest` | Gleichzeitige Zweitfaktorversuche werden atomar reserviert |
