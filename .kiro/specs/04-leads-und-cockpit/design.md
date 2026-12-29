@@ -51,7 +51,10 @@ einmal geht.
 
 ### Anlass-Seite
 Öffentliche Seite je Anlass mit kurzem Link und QR-Code. Die Teilnahme am Wettbewerb braucht keine Angaben. Wer
-seinen Kontakt hinterlässt, tut das über dasselbe Formular und dieselbe Einwilligung wie auf der Vorteilsseite.
+seinen Kontakt hinterlässt, tut das über dasselbe Formular und dieselbe Einwilligungsversion wie auf der Vorteilsseite;
+genannt wird die Sponsororganisation des Engagements. Eine Kennung bindet Anlass, Verein, Engagement, empfangende
+Sponsororganisation, deren Namen, Sprache und Wortlaut an die Anzeige; bei einer Abweichung wird kein Kontakt
+angelegt und das Formular mit aktuellem Wortlaut und leerem Häkchen erneut gezeigt.
 Die neue hexagonale Fachlogik liegt im Paket `anlass`; dessen Persistence-Adapter verwendet das vorhandene
 `EventRepository`, während die Anwendungslogik für Kontakte ausschliesslich den Lead-Port aufruft. Wettbewerbsteilnahmen
 enthalten nur Anlass-ID, Losnummer und Erstellungszeit. Öffentliche Formulare verwenden einmalige, kurzlebige

@@ -6,6 +6,9 @@ import ch.sponsorplatz.anlass.domain.Wettbewerb;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -25,6 +28,7 @@ public class AnlassService {
     private final AnlassCsrfPort csrf;
     private final AnlassZeitPort zeit;
     private final AnlassZufallPort zufall;
+    private final AnlassEinwilligungsKennungPort kennungen;
 
     public AnlassService(
             AnlassAblage ablage,
@@ -37,7 +41,8 @@ public class AnlassService {
             AnlassQrCodePort qrCode,
             AnlassCsrfPort csrf,
             AnlassZeitPort zeit,
-            AnlassZufallPort zufall) {
+            AnlassZufallPort zufall,
+            AnlassEinwilligungsKennungPort kennungen) {
         this.ablage = ablage;
         this.engagements = engagements;
         this.kontakte = kontakte;
@@ -49,6 +54,7 @@ public class AnlassService {
         this.csrf = csrf;
         this.zeit = zeit;
         this.zufall = zufall;
+        this.kennungen = kennungen;
     }
 
     @Transactional(readOnly = true)
@@ -96,13 +102,13 @@ public class AnlassService {
     }
 
     @Transactional(readOnly = true)
-    public AnlassSeiteView findeOeffentlicheSeite(String kurzlink) {
+    public AnlassSeiteView findeOeffentlicheSeite(String kurzlink, Locale sprache) {
         AnlassDaten anlass = ablage.findeOeffentlicheSeite(kurzlink)
                 .orElseThrow(AnlassNichtGefundenException::new);
         AnlassEngagement engagement = findeEngagement(anlass);
         boolean kontaktMoeglich = engagement != null && funktion.kontakteAktiv();
-        String einwilligungsWortlaut = kontaktMoeglich
-                ? wortlaut.einwilligungsWortlaut(anlass.vereinName())
+        AnlassEinwilligungsAnzeige einwilligung = kontaktMoeglich
+                ? einwilligungsAnzeige(anlass, engagement, sprache)
                 : null;
         return new AnlassSeiteView(
                 kurzlink,
@@ -115,7 +121,8 @@ public class AnlassService {
                 anlass.wettbewerbAktiv(),
                 anlass.gewinnnummer(),
                 kontaktMoeglich,
-                einwilligungsWortlaut,
+                einwilligung == null ? null : einwilligung.wortlaut(),
+                einwilligung == null ? null : einwilligung.kennung(),
                 csrf.erzeugeToken(),
                 kontaktMoeglich ? csrf.erzeugeToken() : null);
     }
@@ -156,7 +163,7 @@ public class AnlassService {
     }
 
     @Transactional
-    public AnlassKontaktErgebnis hinterlasseKontakt(
+    public Optional<AnlassKontaktErgebnis> hinterlasseKontakt(
             String kurzlink,
             String clientAdresse,
             String vorname,
@@ -164,7 +171,9 @@ public class AnlassService {
             String telefon,
             String email,
             boolean einwilligung,
-            String csrfToken) {
+            String angezeigteKennung,
+            String csrfToken,
+            Locale sprache) {
         pruefeCsrf(csrfToken);
         if (!funktion.kontakteAktiv()) {
             throw new AnlassNichtGefundenException();
@@ -179,14 +188,18 @@ public class AnlassService {
         if (!einwilligung) {
             throw new IllegalArgumentException("Eine ausdrückliche Einwilligung ist erforderlich.");
         }
-        return kontakte.legeKontaktAn(
+        AnlassEinwilligungsAnzeige aktuelleEinwilligung = einwilligungsAnzeige(anlass, engagement, sprache);
+        if (!Objects.equals(angezeigteKennung, aktuelleEinwilligung.kennung())) {
+            return Optional.empty();
+        }
+        return Optional.of(kontakte.legeKontaktAn(
                 engagement.sponsorId(),
                 anlass.id(),
                 vorname.strip(),
                 nachname.strip(),
                 leereAlsNull(telefon),
                 leereAlsNull(email),
-                wortlaut.einwilligungsWortlaut(anlass.vereinName()));
+                aktuelleEinwilligung.wortlaut()));
     }
 
     private AnlassDaten oeffentlicherWettbewerb(String kurzlink) {
@@ -215,6 +228,23 @@ public class AnlassService {
             return null;
         }
         return engagements.findeNachIdFuerVerein(anlass.engagementId(), anlass.vereinId()).orElse(null);
+    }
+
+    private AnlassEinwilligungsAnzeige einwilligungsAnzeige(
+            AnlassDaten anlass, AnlassEngagement engagement, Locale sprache) {
+        String text = wortlaut.einwilligungsWortlaut(
+                anlass.vereinName(), engagement.sponsorName(), sprache);
+        String kennung = kennungen.berechne(
+                "ANLASS",
+                anlass.id().toString(),
+                anlass.vereinId().toString(),
+                anlass.vereinName(),
+                engagement.id().toString(),
+                engagement.sponsorId().toString(),
+                engagement.sponsorName(),
+                sprache.toLanguageTag(),
+                text);
+        return new AnlassEinwilligungsAnzeige(text, kennung);
     }
 
     private UUID pruefeEngagement(UUID vereinId, UUID engagementId) {
@@ -271,5 +301,8 @@ public class AnlassService {
 
     private static String leereAlsNull(String wert) {
         return wert == null || wert.isBlank() ? null : wert.strip();
+    }
+
+    private record AnlassEinwilligungsAnzeige(String wortlaut, String kennung) {
     }
 }

@@ -84,8 +84,12 @@ bin.
 **User Story:** Als Mitglied möchte ich unverbindlich fragen können, was für mich drinliegt.
 
 #### Acceptance Criteria
-1. Die Seite SOLL eine Anfrage mit Vorname, Nachname und einem Kontaktweg (Telefon oder E-Mail) annehmen, dazu
-   eine ausdrückliche Einwilligung in die Weitergabe an die zuständige Agentur mit Vermerk des Vereins.
+Änderung vom 29.12.2026 nach Entscheid Fabian: Die Einwilligung nennt die auf der Vorteilsseite mit Namen
+freigegebene Agentur oder Marke; das Formular erscheint erst nach dieser Freigabe.
+
+1. Die Seite SOLL eine Anfrage mit Vorname, Nachname und einem Kontaktweg (Telefon oder E-Mail) annehmen und
+   eine ausdrückliche Einwilligung in die Weitergabe an die mit Namen genannte Agentur oder Marke mit Vermerk
+   des Vereins einholen.
 2. Die Plattform SOLL daraus einen Kontakt der Agentur mit Quelle «Vorteilsseite» und Bezug zum Verein anlegen
    (Spec 04, Requirement 1).
 3. Die Seite SOLL keine Angaben zur Gesundheit erfragen.

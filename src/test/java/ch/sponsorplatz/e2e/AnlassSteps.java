@@ -163,6 +163,7 @@ public class AnlassSteps {
 
         mockMvc.perform(post("/a/{kurzlink}/kontakt", kurzlink)
                         .param("anlassCsrf", seite.kontaktCsrfToken())
+                        .param("einwilligungsKennung", seite.einwilligungsKennung())
                         .param("vorname", "Beispiel")
                         .param("nachname", "Mitglied")
                         .param("email", "mitglied@example.test")
@@ -175,9 +176,11 @@ public class AnlassSteps {
         assertThat(jdbc.queryForObject(
                 "select count(*) from lead where bezug_id = ?", Integer.class, eventId)).isZero();
 
-        AnlassSeiteView neu = anlaesse.findeOeffentlicheSeite(kurzlink);
+        AnlassSeiteView neu = anlaesse.findeOeffentlicheSeite(
+                kurzlink, java.util.Locale.forLanguageTag("de-CH"));
         mockMvc.perform(post("/a/{kurzlink}/kontakt", kurzlink)
                         .param("anlassCsrf", neu.kontaktCsrfToken())
+                        .param("einwilligungsKennung", neu.einwilligungsKennung())
                         .param("vorname", "Beispiel")
                         .param("nachname", "Mitglied")
                         .param("email", "mitglied@example.test")

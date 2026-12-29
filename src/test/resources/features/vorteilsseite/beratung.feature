@@ -10,6 +10,26 @@ Funktionalität: Beratungsanfrage über die Vorteilsseite
     Dann ist der Kontakt der Partnerorganisation mit Vereinsbezug gespeichert
     Und die Agentur erhält eine Benachrichtigung ohne Personendaten
 
+  @req-5.1 @req-5.2
+  Szenario: Die Einwilligung nennt die Agentur statt ihrer Marke
+    Angenommen eine freigegebene Agentur-Beratungsseite besteht
+    Wenn ich eine Beratungsanfrage mit E-Mail absende
+    Dann ist der Kontakt der Partnerorganisation mit Vereinsbezug gespeichert
+    Und die Einwilligung nennt die Agentur statt ihrer Marke
+
+  @req-5.1
+  Szenario: Ein geänderter Empfänger macht die angezeigte Einwilligung ungültig
+    Angenommen eine freigegebene Beratungsseite besteht
+    Wenn sich der Name der Partnerin nach der Anzeige ändert
+    Dann wird die Anfrage mit dem neuen Wortlaut und ohne Einwilligung erneut angezeigt
+
+  @req-5.1
+  Szenario: Ohne Freigabe des Namens gibt es weder Empfängername noch Kontaktformular
+    Angenommen eine freigegebene Beratungsseite ohne Namensfreigabe besteht
+    Wenn ich die öffentliche Beratungsseite öffne
+    Dann wird die Partnerin nur neutral angezeigt
+    Und eine direkte Kontaktanfrage ist nicht verfügbar
+
   @req-5.1 @req-8.1
   Szenario: Ohne Einwilligung und Kontaktweg bleibt das Formular mit Fehlern stehen
     Angenommen eine freigegebene Beratungsseite besteht

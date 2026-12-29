@@ -3,6 +3,10 @@ package ch.sponsorplatz.vorteilsseite.application;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
+
 @Service
 public class VorteilsseiteBeratungService {
 
@@ -11,35 +15,49 @@ public class VorteilsseiteBeratungService {
     private final VorteilsseiteBeratungsLeadPort leads;
     private final VorteilsseiteBeratungEreignisPort ereignisse;
     private final VorteilsseiteBeratungsWortlautPort wortlaut;
+    private final VorteilsseiteEinwilligungsKennungPort kennungen;
 
     public VorteilsseiteBeratungService(
             VorteilsseiteService vorteilsseiten,
             VorteilsseiteBeratungsDrosselungPort drosselung,
             VorteilsseiteBeratungsLeadPort leads,
             VorteilsseiteBeratungEreignisPort ereignisse,
-            VorteilsseiteBeratungsWortlautPort wortlaut) {
+            VorteilsseiteBeratungsWortlautPort wortlaut,
+            VorteilsseiteEinwilligungsKennungPort kennungen) {
         this.vorteilsseiten = vorteilsseiten;
         this.drosselung = drosselung;
         this.leads = leads;
         this.ereignisse = ereignisse;
         this.wortlaut = wortlaut;
+        this.kennungen = kennungen;
     }
 
     @Transactional
-    public VorteilsseiteBeratungsLeadErgebnis absenden(
+    public Optional<VorteilsseiteBeratungsAnzeige> findeEinwilligungsAnzeige(String kurzlink, Locale sprache) {
+        return vorteilsseiten.findeOeffentlicheBeratungsDaten(kurzlink)
+                .map(daten -> einwilligungsAnzeige(daten, sprache));
+    }
+
+    @Transactional
+    public Optional<VorteilsseiteBeratungsLeadErgebnis> absenden(
             String kurzlink,
             String vorname,
             String nachname,
             String telefon,
             String email,
-            boolean einwilligung) {
+            boolean einwilligung,
+            String angezeigteKennung,
+            Locale sprache) {
         VorteilsseiteBeratungsDaten seite = vorteilsseiten.findeOeffentlicheBeratungsDaten(kurzlink)
                 .orElseThrow(VorteilsseiteNichtGefundenException::new);
         if (!einwilligung) {
             throw new IllegalArgumentException("Eine ausdrückliche Einwilligung ist erforderlich.");
         }
 
-        String einwilligungsWortlaut = wortlaut.einwilligungsWortlaut(seite.vereinName());
+        VorteilsseiteBeratungsAnzeige aktuelleEinwilligung = einwilligungsAnzeige(seite, sprache);
+        if (!Objects.equals(angezeigteKennung, aktuelleEinwilligung.kennung())) {
+            return Optional.empty();
+        }
         VorteilsseiteBeratungsLeadErgebnis ergebnis = leads.legeKontaktAn(
                 seite.partnerId(),
                 seite.vorteilsseiteId(),
@@ -47,7 +65,7 @@ public class VorteilsseiteBeratungService {
                 nachname.strip(),
                 leereAlsNull(telefon),
                 leereAlsNull(email),
-                einwilligungsWortlaut);
+                aktuelleEinwilligung.wortlaut());
         ereignisse.beratungEingegangen(new VorteilsseiteBeratungEreignis(
                 ergebnis.leadId(),
                 seite.partnerId(),
@@ -55,7 +73,7 @@ public class VorteilsseiteBeratungService {
                 seite.vereinName(),
                 leereAlsNull(email),
                 ergebnis.widerrufsToken()));
-        return ergebnis;
+        return Optional.of(ergebnis);
     }
 
     public boolean pruefeDrosselung(String kurzlink, String clientAdresse) {
@@ -64,8 +82,20 @@ public class VorteilsseiteBeratungService {
         return drosselung.erfasseEingabe(clientAdresse);
     }
 
-    public String einwilligungsWortlaut(String vereinName) {
-        return wortlaut.einwilligungsWortlaut(vereinName);
+    private VorteilsseiteBeratungsAnzeige einwilligungsAnzeige(
+            VorteilsseiteBeratungsDaten seite, Locale sprache) {
+        String text = wortlaut.einwilligungsWortlaut(seite.vereinName(), seite.partnerName(), sprache);
+        String kennung = kennungen.berechne(
+                "VORTEILSSEITE",
+                seite.vorteilsseiteId().toString(),
+                seite.vereinId().toString(),
+                seite.vereinName(),
+                seite.partnerId().toString(),
+                seite.partnerName(),
+                seite.partnerSlug(),
+                sprache.toLanguageTag(),
+                text);
+        return new VorteilsseiteBeratungsAnzeige(text, kennung);
     }
 
     private static String leereAlsNull(String wert) {

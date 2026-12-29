@@ -16,10 +16,10 @@ public class VorteilsseiteBeratungsWortlautAdapter implements VorteilsseiteBerat
     }
 
     @Override
-    public String einwilligungsWortlaut(String vereinName) {
+    public String einwilligungsWortlaut(String vereinName, String empfaengerin, Locale sprache) {
         return nachrichten.getMessage(
                 "vorteilsseite.beratung.einwilligungsWortlaut",
-                new Object[]{vereinName},
-                Locale.forLanguageTag("de-CH"));
+                new Object[]{vereinName, empfaengerin},
+                sprache);
     }
 }

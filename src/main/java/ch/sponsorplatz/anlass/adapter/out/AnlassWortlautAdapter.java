@@ -1,20 +1,25 @@
 package ch.sponsorplatz.anlass.adapter.out;
 
 import ch.sponsorplatz.anlass.application.AnlassWortlautPort;
-import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeratungsWortlautPort;
+import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Component;
+
+import java.util.Locale;
 
 @Component
 public class AnlassWortlautAdapter implements AnlassWortlautPort {
 
-    private final VorteilsseiteBeratungsWortlautPort wortlaut;
+    private final MessageSource nachrichten;
 
-    public AnlassWortlautAdapter(VorteilsseiteBeratungsWortlautPort wortlaut) {
-        this.wortlaut = wortlaut;
+    public AnlassWortlautAdapter(MessageSource nachrichten) {
+        this.nachrichten = nachrichten;
     }
 
     @Override
-    public String einwilligungsWortlaut(String vereinName) {
-        return wortlaut.einwilligungsWortlaut(vereinName);
+    public String einwilligungsWortlaut(String vereinName, String empfaengerin, Locale sprache) {
+        return nachrichten.getMessage(
+                "vorteilsseite.beratung.einwilligungsWortlaut",
+                new Object[]{vereinName, empfaengerin},
+                sprache);
     }
 }

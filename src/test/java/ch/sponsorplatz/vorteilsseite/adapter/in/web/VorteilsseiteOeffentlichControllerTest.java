@@ -3,6 +3,7 @@ package ch.sponsorplatz.vorteilsseite.adapter.in.web;
 import ch.sponsorplatz.shared.config.ModelAttributeNames;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBasisAdressePort;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeratungService;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeratungsAnzeige;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeratungsLeadErgebnis;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeitragService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseitePartnerbetriebService;
@@ -19,6 +20,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -35,17 +37,23 @@ class VorteilsseiteOeffentlichControllerTest {
         VorteilsseiteReichweiteService reichweite = mock(VorteilsseiteReichweiteService.class);
         VorteilsseiteBasisAdressePort basisAdresse = mock(VorteilsseiteBasisAdressePort.class);
         VorteilsseiteOeffentlichController controller = new VorteilsseiteOeffentlichController(
-                seiten, beratung, beitraege, partnerbetriebe, reichweite, basisAdresse);
+                seiten, beratung, beitraege, partnerbetriebe, reichweite, basisAdresse, true);
         VorteilsseiteBeratungFormDto formular = new VorteilsseiteBeratungFormDto();
         formular.setVorname("Beispiel");
         formular.setNachname("Kontakt");
         formular.setEmail("kontakt@example.test");
         formular.setEinwilligung(true);
+        formular.setEinwilligungsKennung("aktuelle-kennung");
         when(seiten.findeOeffentlicheSeite("abc23456")).thenReturn(Optional.of(new VorteilsseiteView(
                 "Beispielverein", "Versicherungspartnerin", "abc23456", 0, List.of(), List.of(), false)));
         when(beratung.pruefeDrosselung("abc23456", "127.0.0.1")).thenReturn(true);
-        when(beratung.absenden("abc23456", "Beispiel", "Kontakt", null, "kontakt@example.test", true))
-                .thenReturn(new VorteilsseiteBeratungsLeadErgebnis(UUID.randomUUID(), "test-token"));
+        when(beratung.findeEinwilligungsAnzeige("abc23456", Locale.forLanguageTag("de-CH")))
+                .thenReturn(Optional.of(new VorteilsseiteBeratungsAnzeige("Einwilligung", "aktuelle-kennung")));
+        when(beratung.absenden(
+                "abc23456", "Beispiel", "Kontakt", null, "kontakt@example.test", true,
+                "aktuelle-kennung", Locale.forLanguageTag("de-CH")))
+                .thenReturn(Optional.of(new VorteilsseiteBeratungsLeadErgebnis(
+                        UUID.randomUUID(), "test-token")));
         when(basisAdresse.basisAdresse()).thenReturn("https://public.example");
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/v/abc23456/beratung");
         request.setRemoteAddr("127.0.0.1");
