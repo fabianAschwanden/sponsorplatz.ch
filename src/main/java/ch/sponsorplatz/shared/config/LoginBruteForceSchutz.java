@@ -21,9 +21,11 @@ import java.util.concurrent.atomic.AtomicReference;
  * <p>Eine Sperre endet nach 15 Minuten, durch den Admin-Reset oder beim
  * Ablauf ihrer Frist.</p>
  *
- * <p>Einträge ohne aktive Sperre werden entfernt, wenn sie seit 15 Minuten
- * ungenutzt sind. Die geplante Bereinigung läuft alle 30 Minuten und begrenzt
- * so den Speicherbedarf auch bei Versuchen mit nicht registrierten Adressen.</p>
+ * <p>Ein Eintrag bleibt nur bestehen, solange er einen Fehlversuch, eine offene
+ * Prüfung oder eine Sperre enthält. Einträge ohne aktive Sperre entfernt zudem die
+ * geplante Bereinigung (alle 30 Minuten), wenn sie seit 15 Minuten ungenutzt sind.
+ * Adressen, die länger sind als die Spalte {@code app_user.email}, können zu keinem
+ * Konto gehören und teilen sich einen Eintrag.</p>
  */
 public class LoginBruteForceSchutz {
 
@@ -34,6 +36,12 @@ public class LoginBruteForceSchutz {
 
     /** Dauer der temporären Sperre. */
     public static final Duration SPERRZEIT = Duration.ofMinutes(15);
+
+    /** Spaltenlänge von {@code app_user.email}. */
+    static final int MAX_ADRESSLAENGE = 255;
+
+    /** Leerzeichen kommen in bereinigten Adressen am Rand nie vor, darum keine Verwechslung. */
+    private static final String UEBERLANGE_ADRESSE = " ";
 
     private final ConcurrentHashMap<Sperrschluessel, LoginVersuchZaehler> zaehler =
             new ConcurrentHashMap<>();
@@ -128,8 +136,8 @@ public class LoginBruteForceSchutz {
                 return versuch.erfolgreich;
             }
             versuch.abgeschlossen = true;
-            versuch.erfolgreich = mitAktuellemZaehler(versuch.schluessel, versuch.konto,
-                    konto -> konto.erfolgAbschliessen(versuch.generation, uhr.instant()));
+            versuch.erfolgreich = Boolean.TRUE.equals(mitAktuellemZaehler(versuch.schluessel, versuch.konto,
+                    konto -> konto.erfolgAbschliessen(versuch.generation, uhr.instant())));
             return versuch.erfolgreich;
         }
     }
@@ -166,7 +174,7 @@ public class LoginBruteForceSchutz {
             if (aktuell == erwartet) {
                 resultat.set(operation.apply(aktuell));
             }
-            return aktuell;
+            return aktuell.istLeer() ? null : aktuell;
         });
         return resultat.get();
     }
@@ -308,7 +316,9 @@ public class LoginBruteForceSchutz {
     }
 
     private Sperrschluessel schluessel(String email, AnmeldeSchritt schritt) {
-        return new Sperrschluessel(email.toLowerCase().trim(), schritt);
+        String adresse = email.toLowerCase().trim();
+        return new Sperrschluessel(
+                adresse.length() > MAX_ADRESSLAENGE ? UEBERLANGE_ADRESSE : adresse, schritt);
     }
 
     private enum AnmeldeSchritt {
@@ -400,6 +410,10 @@ public class LoginBruteForceSchutz {
                 return -1;
             }
             return Duration.between(jetzt, sperreBis).getSeconds();
+        }
+
+        synchronized boolean istLeer() {
+            return anzahl == 0 && offeneVersuche == 0 && sperreBis == null;
         }
 
         synchronized boolean istIdle(Instant jetzt, Instant idleGrenze) {
