@@ -269,7 +269,7 @@ public class LoginBruteForceSchutz {
     private void zuruecksetzen(Sperrschluessel schluessel) {
         zaehler.computeIfPresent(schluessel, (key, konto) -> {
             konto.zuruecksetzen();
-            return konto;
+            return null;
         });
     }
 
@@ -287,6 +287,11 @@ public class LoginBruteForceSchutz {
             return MAX_VERSUCHE;
         }
         return Math.max(0, MAX_VERSUCHE - konto.getAnzahl());
+    }
+
+    /** Zählt alle Einträge, auch die mit offener Prüfung. */
+    int anzahlEintraege() {
+        return zaehler.size();
     }
 
     public int bereinigen() {

@@ -1,4 +1,5 @@
 package ch.sponsorplatz.benutzer;
+import ch.sponsorplatz.shared.config.LoginBruteForceSchutz;
 import ch.sponsorplatz.shared.mail.MailVersand;
 import ch.sponsorplatz.shared.util.TokenGenerator;
 
@@ -20,13 +21,16 @@ public class VerifikationsService {
 
     private final AppUserRepository repository;
     private final MailVersand mailService;
+    private final LoginBruteForceSchutz bruteForceSchutz;
     private final String basisUrl;
 
     public VerifikationsService(AppUserRepository repository,
                                 MailVersand mailService,
+                                LoginBruteForceSchutz bruteForceSchutz,
                                 @Value("${sponsorplatz.basis-url:http://localhost:8080}") String basisUrl) {
         this.repository = repository;
         this.mailService = mailService;
+        this.bruteForceSchutz = bruteForceSchutz;
         this.basisUrl = basisUrl;
     }
 
@@ -44,7 +48,8 @@ public class VerifikationsService {
     }
 
     /**
-     * Verifiziert einen Token und aktiviert die E-Mail-Adresse.
+     * Verifiziert einen Token und aktiviert die E-Mail-Adresse. Anmeldeversuche vor der
+     * Bestätigung sperren das Konto danach nicht mehr.
      *
      * @throws IllegalArgumentException wenn Token unbekannt/ungültig
      * @throws IllegalStateException wenn Token abgelaufen
@@ -61,6 +66,7 @@ public class VerifikationsService {
         user.setVerifikationsToken(null);
         user.setTokenGueltigBis(null);
         repository.save(user);
+        bruteForceSchutz.erfolgreichenLoginRegistrieren(user.getEmail());
     }
 
     private void sendeMail(String empfaenger, String name, String link) {

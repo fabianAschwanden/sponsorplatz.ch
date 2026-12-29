@@ -48,7 +48,6 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.List;
@@ -308,15 +307,14 @@ class SecurityConfigProdTest {
                     .andReturn().getResponse().getStatus();
         }
         assertThat(status).isEqualTo(429);
-        Instant spaeter = Instant.now().plus(Duration.ofHours(1));
-        loginBruteForceSchutz.bereinigen(spaeter);
+        int vorher = loginBruteForceSchutz.anzahlEintraege();
 
         for (int i = 0; i < 20; i++) {
             mockMvc.perform(anmeldung("abgewiesen-" + i + "@example.test", absender))
                     .andExpect(status().isTooManyRequests());
         }
 
-        assertThat(loginBruteForceSchutz.bereinigen(spaeter)).isZero();
+        assertThat(loginBruteForceSchutz.anzahlEintraege()).isEqualTo(vorher);
     }
 
     private static MockHttpServletRequestBuilder anmeldung(String email, String absender) {

@@ -256,7 +256,7 @@ class LoginBruteForceSchutzTest {
     }
 
     @Test
-    @DisplayName("BF-14: Abgebrochene und erfolgreiche Versuche hinterlassen keinen Eintrag")
+    @DisplayName("BF-14: Abbruch, Erfolg und Zurücksetzen hinterlassen keinen Eintrag")
     void keinEintragOhneFehlversuch() {
         for (int i = 0; i < 20; i++) {
             schutz.passwortVersuchAbbrechen(
@@ -266,8 +266,10 @@ class LoginBruteForceSchutzTest {
         }
         assertThat(schutz.passwortErfolgAbschliessen(
                 schutz.passwortVersuchReservieren("erfolg@sp.ch").orElseThrow())).isTrue();
+        schutz.fehlversuchRegistrieren("reset@sp.ch");
+        schutz.erfolgreichenLoginRegistrieren("reset@sp.ch");
 
-        assertThat(alleEintraegeEntfernen()).isZero();
+        assertThat(schutz.anzahlEintraege()).isZero();
     }
 
     @Test
@@ -292,7 +294,7 @@ class LoginBruteForceSchutzTest {
 
         assertThat(schutz.passwortVersuchReservieren(laengsteAdresse + "weitere")).isEmpty();
         assertThat(schutz.istGesperrt(laengsteAdresse)).isZero();
-        assertThat(alleEintraegeEntfernen()).isEqualTo(1);
+        assertThat(schutz.anzahlEintraege()).isEqualTo(1);
     }
 
     @Test
@@ -308,10 +310,6 @@ class LoginBruteForceSchutzTest {
         assertThat(schutz.istGesperrt("ablauf@sp.ch")).isZero();
 
         assertThat(schutz.passwortErfolgAbschliessen(offen)).isFalse();
-    }
-
-    private int alleEintraegeEntfernen() {
-        return schutz.bereinigen(Instant.now().plus(Duration.ofHours(1)));
     }
 
     private static final class BeweglicheUhr extends Clock {
