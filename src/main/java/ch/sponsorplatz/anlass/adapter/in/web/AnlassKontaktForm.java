@@ -24,6 +24,9 @@ public class AnlassKontaktForm {
 
     private boolean einwilligung;
 
+    @Size(max = 64, message = "{vorteilsseite.beratung.validierung.laenge}")
+    private String einwilligungsKennung;
+
     @AssertTrue(message = "{vorteilsseite.beratung.validierung.kontaktweg}")
     public boolean isKontaktwegVorhanden() {
         return nichtLeer(telefon) || nichtLeer(email);
@@ -48,4 +51,8 @@ public class AnlassKontaktForm {
     public void setEmail(String email) { this.email = email; }
     public boolean isEinwilligung() { return einwilligung; }
     public void setEinwilligung(boolean einwilligung) { this.einwilligung = einwilligung; }
+    public String getEinwilligungsKennung() { return einwilligungsKennung; }
+    public void setEinwilligungsKennung(String einwilligungsKennung) {
+        this.einwilligungsKennung = einwilligungsKennung;
+    }
 }

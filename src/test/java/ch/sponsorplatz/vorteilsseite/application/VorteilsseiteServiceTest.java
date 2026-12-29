@@ -85,6 +85,31 @@ class VorteilsseiteServiceTest {
     }
 
     @Test
+    void liefertEmpfaengernameUndIdNurNachFreigabeDerNamensnennungAusDerselbenSeite() {
+        VorteilsseiteDaten seite = daten(
+                VorteilsseiteStatus.FREIGEGEBEN, true, FREIGABE, FREIGABE, true, true);
+        when(ablage.findeNachKurzlink(KURZLINK)).thenReturn(Optional.of(seite));
+
+        VorteilsseiteBeratungsDaten beratungsDaten =
+                service.findeOeffentlicheBeratungsDaten(KURZLINK).orElseThrow();
+
+        assertThat(beratungsDaten.vorteilsseiteId()).isEqualTo(seite.seite().id());
+        assertThat(beratungsDaten.vereinId()).isEqualTo(seite.seite().vereinId());
+        assertThat(beratungsDaten.vereinName()).isEqualTo(seite.vereinName());
+        assertThat(beratungsDaten.partnerId()).isEqualTo(seite.seite().partnerId());
+        assertThat(beratungsDaten.partnerName()).isEqualTo(seite.partnerName());
+    }
+
+    @Test
+    void stelltOhneFreigabeDerNamensnennungKeinKontaktformularBereit() {
+        when(ablage.findeNachKurzlink(KURZLINK)).thenReturn(Optional.of(daten(
+                VorteilsseiteStatus.FREIGEGEBEN, false, FREIGABE, FREIGABE, true, true)));
+
+        assertThat(service.findeOeffentlicheSeite(KURZLINK)).isPresent();
+        assertThat(service.findeOeffentlicheBeratungsDaten(KURZLINK)).isEmpty();
+    }
+
+    @Test
     void unbekannteEntwuerfeUndNichtGepruefteOrganisationenSindNichtOeffentlich() {
         when(ablage.findeNachKurzlink(KURZLINK)).thenReturn(Optional.of(daten(
                 VorteilsseiteStatus.ENTWURF, true, FREIGABE, null, true, true)));

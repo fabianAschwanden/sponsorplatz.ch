@@ -67,11 +67,14 @@ public class VorteilsseiteService {
     @Transactional(readOnly = true)
     public Optional<VorteilsseiteBeratungsDaten> findeOeffentlicheBeratungsDaten(String kurzlink) {
         return findeOeffentlicheDaten(kurzlink)
+                .filter(daten -> daten.seite().darfPartnerinMitNamenNennen())
                 .map(daten -> new VorteilsseiteBeratungsDaten(
                         daten.seite().id(),
+                        daten.seite().vereinId(),
+                        daten.vereinName(),
                         daten.seite().partnerId(),
-                        daten.partnerSlug(),
-                        daten.vereinName()));
+                        daten.partnerName(),
+                        daten.partnerSlug()));
     }
 
     @Transactional(readOnly = true)

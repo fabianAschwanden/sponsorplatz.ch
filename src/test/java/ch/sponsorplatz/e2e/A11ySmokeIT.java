@@ -1480,7 +1480,7 @@ class A11ySmokeIT {
         Kurzlink kurzlink = new Kurzlink(VorteilsseiteService.BEISPIEL_KURZLINK);
         vorteilsseiten.speichere(new Vorteilsseite(
                 seiteId, gespeicherterVerein.getId(), gespeicherterPartner.getId(), kurzlink,
-                false, VorteilsseiteStatus.FREIGEGEBEN, freigabe, freigabe,
+                true, VorteilsseiteStatus.FREIGEGEBEN, freigabe, freigabe,
                 "Erster Einlöseschritt\nZweiter Einlöseschritt",
                 List.of(
                         new Vorteil(UUID.randomUUID(), seiteId, VorteilArt.RAHMENVERTRAG, "Gemeinsam bewegen",
@@ -1878,23 +1878,28 @@ class A11ySmokeIT {
             page.navigate("http://localhost:" + port + dynamischeVorteilsseitePfad);
             page.locator("#beratung-vorname").fill("Beispiel");
             page.locator("#beratung-nachname").fill("Mitglied");
+            page.locator("#beratung-telefon").fill("000 000 00 00");
+            page.locator("#beratung-einwilligung").check();
+            page.locator("input[name='einwilligungsKennung']")
+                    .evaluate("element => element.value = 'veraltete-kennung'");
             page.locator("#beratungsformular button[type=submit]").click();
             page.locator(".vorteilsseite-beratung-fehler").waitFor();
             page.waitForLoadState(LoadState.LOAD);
-            page.waitForFunction("() => document.activeElement.id === 'beratung-telefon'");
-            String telefonAutofokus = page.locator("#beratung-telefon").getAttribute("autofocus");
-            String fokussiertesFeld = (String) page.evaluate("() => document.activeElement.id");
-            assertThat((Boolean) page.locator("#beratung-telefon")
+            page.waitForFunction("() => document.activeElement.id === 'beratung-einwilligung'");
+            assertThat((Boolean) page.locator("#beratung-einwilligung")
                     .evaluate("element => element === document.activeElement"))
-                    .as("Das erste fehlerhafte Feld erhält den Fokus (autofocus=%s, Fokus=%s)",
-                            telefonAutofokus, fokussiertesFeld)
+                    .as("Die Einwilligung erhält bei geändertem Wortlaut den Fokus")
                     .isTrue();
-            assertThat(page.locator("#beratung-telefon").getAttribute("aria-describedby"))
-                    .contains("beratung-kontaktweg-fehler", "beratung-kontaktweg-hilfe");
-            assertThat(page.locator("#beratung-email").getAttribute("aria-describedby"))
-                    .contains("beratung-kontaktweg-fehler", "beratung-kontaktweg-hilfe");
             assertThat(page.locator("#beratung-einwilligung").getAttribute("aria-describedby"))
-                    .isEqualTo("beratung-einwilligung-fehler");
+                    .contains("beratung-einwilligung-kennung-fehler");
+            assertThat(page.locator(".vorteilsseite-beratung-fehler").innerText())
+                    .contains("Der Empfänger oder Wortlaut hat sich geändert.");
+            assertThat(page.locator("#beratung-einwilligung").isChecked()).isFalse();
+            assertThat(page.locator("#beratung-vorname").inputValue()).isEqualTo("Beispiel");
+            assertThat(page.locator("#beratung-nachname").inputValue()).isEqualTo("Mitglied");
+            assertThat(page.locator("#beratung-telefon").inputValue()).isEqualTo("000 000 00 00");
+            assertThat(page.locator("input[name='einwilligungsKennung']").inputValue())
+                    .isNotEqualTo("veraltete-kennung");
             assertThat((Boolean) page.evaluate(
                     "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
                     .as("Die Fehlerseite darf bei %d px im Farbschema %s nicht horizontal scrollen",

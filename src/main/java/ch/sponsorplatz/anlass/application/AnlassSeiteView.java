@@ -15,6 +15,7 @@ public record AnlassSeiteView(
         String gewinnnummer,
         boolean kontaktMoeglich,
         String einwilligungsWortlaut,
+        String einwilligungsKennung,
         String teilnahmeCsrfToken,
         String kontaktCsrfToken) {
 }

@@ -36,8 +36,11 @@ Seite, nicht in einem Cookie und nicht in `localStorage`.
 
 ### Beratungsanfrage
 Das Formular nimmt Vorname, Nachname, einen Kontaktweg und die Einwilligung an. Die Anwendung übergibt die
-Angaben mit Zeitpunkt und Wortlaut der Einwilligung an den Fachbereich `lead` (Spec 04, Requirement 1); dort
-entsteht der Kontakt. Die Agentur erhält eine Benachrichtigung ohne Personendaten.
+Angaben mit Zeitpunkt und serverseitig bestimmtem Wortlaut der Einwilligung an den Fachbereich `lead` (Spec 04,
+Requirement 1); dort entsteht der Kontakt. Der Wortlaut nennt die mit Namen freigegebene Partnerorganisation.
+Eine Kennung bindet Vorteilsseite, Verein, Partnerorganisation, deren Namen, Sprache und Wortlaut an die Anzeige;
+bei einer Abweichung wird kein Kontakt angelegt und das Formular mit aktuellem Wortlaut und leerem Häkchen
+erneut gezeigt. Die Partnerorganisation erhält eine Benachrichtigung ohne Personendaten.
 
 ### Teilen-Kit
 Link, Chat-Text und Mail-Vorlage sind Texte mit dem Namen des Vereins und der Adresse der Seite. Das Plakat

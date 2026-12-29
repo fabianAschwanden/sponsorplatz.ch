@@ -9,6 +9,7 @@ import ch.sponsorplatz.anlass.application.AnlassBasisAdressePort;
 import ch.sponsorplatz.shared.config.Funktion;
 import ch.sponsorplatz.shared.config.FunktionSchalter;
 import ch.sponsorplatz.shared.config.ModelAttributeNames;
+import org.springframework.context.i18n.LocaleContextHolder;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 
 import java.net.URI;
+import java.util.Objects;
 
 @Controller
 public class AnlassSeiteController {
@@ -41,7 +43,8 @@ public class AnlassSeiteController {
     public ModelAndView anzeigen(
             @PathVariable String kurzlink,
             HttpServletResponse response) {
-        return seite(anlaesse.findeOeffentlicheSeite(kurzlink), response, null, null, null);
+        return seite(anlaesse.findeOeffentlicheSeite(kurzlink, LocaleContextHolder.getLocale()),
+                response, null, null, null);
     }
 
     @PostMapping("/a/{kurzlink}/teilnahme")
@@ -51,7 +54,8 @@ public class AnlassSeiteController {
             HttpServletRequest request,
             HttpServletResponse response) {
         var losnummer = anlaesse.nehmeTeil(kurzlink, request.getRemoteAddr(), csrfToken);
-        return seite(anlaesse.findeOeffentlicheSeite(kurzlink), response, losnummer.wert(), null, null);
+        return seite(anlaesse.findeOeffentlicheSeite(kurzlink, LocaleContextHolder.getLocale()),
+                response, losnummer.wert(), null, null);
     }
 
     @PostMapping("/a/{kurzlink}/kontakt")
@@ -64,7 +68,17 @@ public class AnlassSeiteController {
             HttpServletRequest request,
             HttpServletResponse response) {
         if (binding.hasErrors()) {
-            return seite(anlaesse.findeOeffentlicheSeite(kurzlink), response, null, form, binding);
+            AnlassSeiteView aktuelleSeite = anlaesse.findeOeffentlicheSeite(
+                    kurzlink, LocaleContextHolder.getLocale());
+            if (!aktuelleSeite.kontaktMoeglich()) {
+                throw new AnlassNichtGefundenException();
+            }
+            if (!Objects.equals(form.getEinwilligungsKennung(), aktuelleSeite.einwilligungsKennung())) {
+                form.setEinwilligung(false);
+                binding.rejectValue(
+                        "einwilligungsKennung", "vorteilsseite.beratung.validierung.einwilligungGeaendert");
+            }
+            return seite(aktuelleSeite, response, null, form, binding);
         }
         var ergebnis = anlaesse.hinterlasseKontakt(
                 kurzlink,
@@ -74,12 +88,22 @@ public class AnlassSeiteController {
                 form.getTelefon(),
                 form.getEmail(),
                 form.isEinwilligung(),
-                csrfToken);
-        return seite(anlaesse.findeOeffentlicheSeite(kurzlink), response, null, null, null)
+                form.getEinwilligungsKennung(),
+                csrfToken,
+                LocaleContextHolder.getLocale());
+        if (ergebnis.isEmpty()) {
+            form.setEinwilligung(false);
+            binding.rejectValue(
+                    "einwilligungsKennung", "vorteilsseite.beratung.validierung.einwilligungGeaendert");
+            return seite(anlaesse.findeOeffentlicheSeite(kurzlink, LocaleContextHolder.getLocale()),
+                    response, null, form, binding);
+        }
+        return seite(anlaesse.findeOeffentlicheSeite(kurzlink, LocaleContextHolder.getLocale()),
+                response, null, null, null)
                 .addObject(ModelAttributeNames.ANLASS_KONTAKT_ERFOLG, true)
                 .addObject(ModelAttributeNames.ANLASS_WIDERRUFS_LINK,
                         URI.create(basisAdresse.basisAdresse())
-                                .resolve("/widerruf/" + ergebnis.widerrufsToken())
+                                .resolve("/widerruf/" + ergebnis.orElseThrow().widerrufsToken())
                                 .toASCIIString());
     }
 

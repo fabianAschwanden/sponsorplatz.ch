@@ -89,6 +89,8 @@
               th:attr="action=@{/a/{kurzlink}/kontakt(kurzlink=${anlassSeiteView.kurzlink()})}"
               th:object="${anlassKontaktform}" method="post" class="anlass-form">
             <input type="hidden" name="anlassCsrf" th:value="${anlassSeiteView.kontaktCsrfToken()}">
+            <input type="hidden" name="einwilligungsKennung"
+                   th:value="${anlassSeiteView.einwilligungsKennung()}">
             <div class="anlass-form-fehler" role="alert" th:if="${#fields.hasAnyErrors()}">
                 <p th:text="#{vorteilsseite.beratung.fehlerTitel}">Bitte prüf deine Angaben.</p>
                 <ul><li th:each="fehler : ${#fields.allErrors()}" th:text="${fehler}">Angabe fehlt.</li></ul>
@@ -124,13 +126,19 @@
             <p class="anlass-form-fehler" th:if="${#fields.hasErrors('kontaktwegVorhanden')}"
                th:errors="*{kontaktwegVorhanden}">Ein Kontaktweg fehlt.</p>
             <div class="anlass-einwilligung">
-                <input id="anlass-einwilligung" type="checkbox" th:field="*{einwilligung}">
+                <input id="anlass-einwilligung" type="checkbox" th:field="*{einwilligung}"
+                       th:attr="aria-describedby=${#fields.hasErrors('einwilligungsKennung')
+                           ? 'anlass-einwilligung-kennung-fehler' : null},
+                                aria-invalid=${#fields.hasErrors('einwilligungsKennung')}">
                 <label for="anlass-einwilligung" th:text="${anlassSeiteView.einwilligungsWortlaut()}">
                     Einwilligungstext
                 </label>
             </div>
             <p class="anlass-form-fehler" th:if="${#fields.hasErrors('einwilligungErteilt')}"
                th:errors="*{einwilligungErteilt}">Die Einwilligung fehlt.</p>
+            <p id="anlass-einwilligung-kennung-fehler" class="anlass-form-fehler"
+               th:if="${#fields.hasErrors('einwilligungsKennung')}"
+               th:errors="*{einwilligungsKennung}">Der Empfänger oder Wortlaut hat sich geändert.</p>
             <button type="submit" class="anlass-button" th:text="#{anlass.kontakt.absenden}">
                 Kontakt senden
             </button>

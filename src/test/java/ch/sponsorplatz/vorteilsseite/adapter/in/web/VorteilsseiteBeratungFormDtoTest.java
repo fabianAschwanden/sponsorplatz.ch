@@ -37,7 +37,7 @@ class VorteilsseiteBeratungFormDtoTest {
                 .collect(java.util.stream.Collectors.toSet());
 
         assertThat(felder).containsExactlyInAnyOrder(
-                "vorname", "nachname", "telefon", "email", "einwilligung", "homepage");
+                "vorname", "nachname", "telefon", "email", "einwilligung", "einwilligungsKennung", "homepage");
     }
 
     @Test

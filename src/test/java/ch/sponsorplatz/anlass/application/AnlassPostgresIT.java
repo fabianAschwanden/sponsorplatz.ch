@@ -19,6 +19,8 @@ import ch.sponsorplatz.projekt.SponsoringPaket;
 import ch.sponsorplatz.projekt.SponsoringPaketRepository;
 import ch.sponsorplatz.shared.config.BetriebsUmgebung;
 import ch.sponsorplatz.shared.config.ModelAttributeNames;
+import ch.sponsorplatz.sponsorart.application.SponsorArtSpeicherPort;
+import ch.sponsorplatz.sponsorart.domain.SponsorArt;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -33,6 +35,8 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -66,6 +70,7 @@ class AnlassPostgresIT {
     @Autowired private SponsoringAnfrageService anfragen;
     @Autowired private EngagementAbfragen engagemente;
     @Autowired private GegenleistungPaketAnwendung gegenleistungen;
+    @Autowired private SponsorArtSpeicherPort sponsorArten;
 
     @Test
     void oeffentlicheSeiteUndTeilnahmeSpeichernKeinePersonendatenOderCookies() throws Exception {
@@ -114,6 +119,7 @@ class AnlassPostgresIT {
     void kontaktGehtMitEinwilligungAnSponsorUndFremderVereinErhaelt404() throws Exception {
         Organisation verein = neueOrganisation(OrgTyp.VEREIN, OrgStatus.VERIFIED);
         Organisation sponsor = neueOrganisation(OrgTyp.UNTERNEHMEN, OrgStatus.VERIFIED);
+        sponsorArten.setzeArtAusPilot(sponsor.getId(), SponsorArt.MARKE);
         Organisation fremderVerein = neueOrganisation(OrgTyp.VEREIN, OrgStatus.VERIFIED);
         Event event = neuerAnlass(verein);
         UUID engagementId = erstelleEngagement(sponsor, verein);
@@ -127,10 +133,12 @@ class AnlassPostgresIT {
         assertThat(((AnlassSeiteView) seite.getModelAndView().getModel()
                 .get(ModelAttributeNames.ANLASS_SEITE_VIEW)).sponsorName()).isEqualTo(sponsor.getName());
 
-        String csrfOhneEinwilligung = ((AnlassSeiteView) seite.getModelAndView().getModel()
-                .get(ModelAttributeNames.ANLASS_SEITE_VIEW)).kontaktCsrfToken();
+        AnlassSeiteView angezeigteSeite = (AnlassSeiteView) seite.getModelAndView().getModel()
+                .get(ModelAttributeNames.ANLASS_SEITE_VIEW);
+        String csrfOhneEinwilligung = angezeigteSeite.kontaktCsrfToken();
         mockMvc.perform(post("/a/{kurzlink}/kontakt", verwaltung.kurzlink())
                         .param("anlassCsrf", csrfOhneEinwilligung)
+                        .param("einwilligungsKennung", angezeigteSeite.einwilligungsKennung())
                         .param("vorname", "Beispiel")
                         .param("nachname", "Person")
                         .param("email", "kontakt@example.test")
@@ -144,9 +152,14 @@ class AnlassPostgresIT {
                 "select count(*) from lead where bezug_id = ?", Integer.class, event.getId()))
                 .isZero();
 
-        AnlassSeiteView neueSeite = anlaesse.findeOeffentlicheSeite(verwaltung.kurzlink());
+        MvcResult neueSeiteAntwort = mockMvc.perform(get("/a/{kurzlink}", verwaltung.kurzlink()))
+                .andExpect(status().isOk())
+                .andReturn();
+        AnlassSeiteView neueSeite = (AnlassSeiteView) neueSeiteAntwort.getModelAndView().getModel()
+                .get(ModelAttributeNames.ANLASS_SEITE_VIEW);
         MvcResult kontakt = mockMvc.perform(post("/a/{kurzlink}/kontakt", verwaltung.kurzlink())
                         .param("anlassCsrf", neueSeite.kontaktCsrfToken())
+                        .param("einwilligungsKennung", neueSeite.einwilligungsKennung())
                         .param("vorname", "Beispiel")
                         .param("nachname", "Person")
                         .param("email", "kontakt@example.test")
@@ -167,12 +180,171 @@ class AnlassPostgresIT {
                 "select count(*) from einwilligung where bezug_art = 'LEAD' and bezug_id in "
                         + "(select id from lead where bezug_id = ?)",
                 Integer.class, event.getId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "select wortlaut from einwilligung where bezug_art = 'LEAD' and bezug_id in "
+                        + "(select id from lead where bezug_id = ?)",
+                String.class, event.getId())).isEqualTo(neueSeite.einwilligungsWortlaut());
 
         mockMvc.perform(post("/organisationen/{slug}/events/{eventId}/anlass-seite", fremderVerein.getSlug(),
                         event.getId())
                         .with(user("fremd@example.test"))
                         .with(csrf()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void kontaktGehtAnAgenturUndNenntNichtDieZugeordneteMarke() throws Exception {
+        Organisation verein = neueOrganisation(OrgTyp.VEREIN, OrgStatus.VERIFIED);
+        Organisation marke = neueOrganisation(OrgTyp.UNTERNEHMEN, OrgStatus.VERIFIED);
+        marke.setName("Beispielmarke");
+        organisationen.saveAndFlush(marke);
+        sponsorArten.setzeArtAusPilot(marke.getId(), SponsorArt.MARKE);
+        Organisation agentur = neueOrganisation(OrgTyp.UNTERNEHMEN, OrgStatus.VERIFIED);
+        agentur.setName("Beispielagentur");
+        organisationen.saveAndFlush(agentur);
+        sponsorArten.speichereProfil(agentur.getId(), SponsorArt.AGENTUR, marke.getId(), Set.of());
+        Event event = neuerAnlass(verein);
+        UUID engagementId = erstelleEngagement(agentur, verein);
+        var verwaltung = anlaesse.konfiguriere(
+                verein.getId(), verein.getSlug(), event.getId(), true, "Beispielangebot", engagementId, false);
+        AnlassSeiteView seite = seitenView(verwaltung.kurzlink());
+
+        assertThat(seite.einwilligungsWortlaut()).contains(agentur.getName()).doesNotContain(marke.getName());
+        kontaktAbsenden(
+                verwaltung.kurzlink(), seite, seite.einwilligungsKennung(),
+                Locale.forLanguageTag("de-CH"), "198.51.100.40");
+
+        assertThat(jdbc.queryForObject(
+                "select besitzende_organisation_id from lead where bezug_id = ?", UUID.class, event.getId()))
+                .isEqualTo(agentur.getId());
+        assertThat(jdbc.queryForObject(
+                "select wortlaut from einwilligung where bezug_art = 'LEAD' and bezug_id in "
+                        + "(select id from lead where bezug_id = ?)",
+                String.class, event.getId())).isEqualTo(seite.einwilligungsWortlaut());
+    }
+
+    @Test
+    void engagementwechselZwischenAnzeigeUndAbsendenVerhindertKontaktAnAltePartnerin() throws Exception {
+        Organisation verein = neueOrganisation(OrgTyp.VEREIN, OrgStatus.VERIFIED);
+        Organisation alterSponsor = neueOrganisation(OrgTyp.UNTERNEHMEN, OrgStatus.VERIFIED);
+        Organisation neuePartnerin = neueOrganisation(OrgTyp.UNTERNEHMEN, OrgStatus.VERIFIED);
+        neuePartnerin.setName("Beispielmarke");
+        organisationen.saveAndFlush(neuePartnerin);
+        Event event = neuerAnlass(verein);
+        UUID altesEngagement = erstelleEngagement(alterSponsor, verein);
+        UUID neuesEngagement = erstelleEngagement(neuePartnerin, verein);
+        var verwaltung = anlaesse.konfiguriere(
+                verein.getId(), verein.getSlug(), event.getId(), true, "Beispielangebot", altesEngagement, false);
+        AnlassSeiteView angezeigteSeite = seitenView(verwaltung.kurzlink());
+        assertThat(angezeigteSeite.einwilligungsWortlaut()).contains(alterSponsor.getName());
+
+        anlaesse.konfiguriere(
+                verein.getId(), verein.getSlug(), event.getId(), true, "Beispielangebot", neuesEngagement, false);
+        AnlassSeiteView aktuelleSeite = seitenView(verwaltung.kurzlink());
+
+        MvcResult antwort = kontaktAbsenden(
+                verwaltung.kurzlink(), angezeigteSeite, angezeigteSeite.einwilligungsKennung(),
+                Locale.forLanguageTag("de-CH"), "198.51.100.35");
+        String html = antwort.getResponse().getContentAsString();
+        assertThat(html)
+                .contains("Der Empfänger oder Wortlaut hat sich geändert.", neuePartnerin.getName(),
+                        "name=\"vorname\" value=\"Beispielkontakt\"", "name=\"nachname\" value=\"Beispielperson\"")
+                .doesNotContain("checked=\"checked\"");
+        assertThat(html).contains("name=\"einwilligungsKennung\"", aktuelleSeite.einwilligungsKennung());
+        assertThat(jdbc.queryForObject(
+                "select count(*) from lead where bezug_id = ?", Integer.class, event.getId())).isZero();
+    }
+
+    @Test
+    void geaenderteEinwilligungWirdAuchBeiWeiterenFormularfehlernZurueckgesetzt() throws Exception {
+        Organisation verein = neueOrganisation(OrgTyp.VEREIN, OrgStatus.VERIFIED);
+        Organisation alterSponsor = neueOrganisation(OrgTyp.UNTERNEHMEN, OrgStatus.VERIFIED);
+        Organisation neuerSponsor = neueOrganisation(OrgTyp.UNTERNEHMEN, OrgStatus.VERIFIED);
+        Event event = neuerAnlass(verein);
+        UUID altesEngagement = erstelleEngagement(alterSponsor, verein);
+        UUID neuesEngagement = erstelleEngagement(neuerSponsor, verein);
+        var verwaltung = anlaesse.konfiguriere(
+                verein.getId(), verein.getSlug(), event.getId(), true, "Beispielangebot", altesEngagement, false);
+        AnlassSeiteView angezeigteSeite = seitenView(verwaltung.kurzlink());
+        anlaesse.konfiguriere(
+                verein.getId(), verein.getSlug(), event.getId(), true, "Beispielangebot", neuesEngagement, false);
+
+        MvcResult antwort = mockMvc.perform(post("/a/{kurzlink}/kontakt", verwaltung.kurzlink())
+                        .param("anlassCsrf", angezeigteSeite.kontaktCsrfToken())
+                        .param("einwilligungsKennung", angezeigteSeite.einwilligungsKennung())
+                        .param("vorname", "")
+                        .param("nachname", "")
+                        .param("email", "kontakt@example.test")
+                        .param("einwilligung", "true")
+                        .with(request -> {
+                            request.setRemoteAddr("198.51.100.39");
+                            return request;
+                        }))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        assertThat(antwort.getResponse().getContentAsString())
+                .contains("Der Empfänger oder Wortlaut hat sich geändert.",
+                        "name=\"email\" value=\"kontakt@example.test\"")
+                .doesNotContain("checked=\"checked\"");
+        assertThat(jdbc.queryForObject(
+                "select count(*) from lead where bezug_id = ?", Integer.class, event.getId())).isZero();
+    }
+
+    @Test
+    void geaenderteSpracheFehlendeOderGefalschteKennungVerhindernKontakt() throws Exception {
+        Organisation verein = neueOrganisation(OrgTyp.VEREIN, OrgStatus.VERIFIED);
+        Organisation sponsor = neueOrganisation(OrgTyp.UNTERNEHMEN, OrgStatus.VERIFIED);
+        Event event = neuerAnlass(verein);
+        UUID engagementId = erstelleEngagement(sponsor, verein);
+        var verwaltung = anlaesse.konfiguriere(
+                verein.getId(), verein.getSlug(), event.getId(), true, "Beispielangebot", engagementId, false);
+
+        AnlassSeiteView deutscheSeite = seitenView(verwaltung.kurzlink());
+        MvcResult sprachwechsel = kontaktAbsenden(
+                verwaltung.kurzlink(), deutscheSeite, deutscheSeite.einwilligungsKennung(),
+                Locale.ENGLISH, "198.51.100.36");
+        assertThat(sprachwechsel.getResponse().getContentAsString())
+                .contains("The recipient or wording has changed.")
+                .contains(sponsor.getName())
+                .doesNotContain("checked=\"checked\"");
+
+        for (String kennung : new String[]{null, "gefaelschte-kennung"}) {
+            AnlassSeiteView seite = seitenView(verwaltung.kurzlink());
+            MvcResult antwort = kontaktAbsenden(
+                    verwaltung.kurzlink(), seite, kennung, Locale.forLanguageTag("de-CH"), "198.51.100.37");
+            assertThat(antwort.getResponse().getContentAsString())
+                    .contains("Der Empfänger oder Wortlaut hat sich geändert.")
+                    .doesNotContain("checked=\"checked\"");
+        }
+        assertThat(jdbc.queryForObject(
+                "select count(*) from lead where bezug_id = ?", Integer.class, event.getId())).isZero();
+    }
+
+    @Test
+    void geaenderterSponsornameWirdNichtMitAltemWortlautGespeichert() throws Exception {
+        Organisation verein = neueOrganisation(OrgTyp.VEREIN, OrgStatus.VERIFIED);
+        Organisation sponsor = neueOrganisation(OrgTyp.UNTERNEHMEN, OrgStatus.VERIFIED);
+        Event event = neuerAnlass(verein);
+        UUID engagementId = erstelleEngagement(sponsor, verein);
+        var verwaltung = anlaesse.konfiguriere(
+                verein.getId(), verein.getSlug(), event.getId(), true, "Beispielangebot", engagementId, false);
+        AnlassSeiteView angezeigteSeite = seitenView(verwaltung.kurzlink());
+
+        sponsor.setName("Geänderter Beispielsponsor");
+        organisationen.saveAndFlush(sponsor);
+        AnlassSeiteView aktuelleSeite = seitenView(verwaltung.kurzlink());
+
+        MvcResult antwort = kontaktAbsenden(
+                verwaltung.kurzlink(), angezeigteSeite, angezeigteSeite.einwilligungsKennung(),
+                Locale.forLanguageTag("de-CH"), "198.51.100.38");
+        assertThat(antwort.getResponse().getContentAsString())
+                .contains("Der Empfänger oder Wortlaut hat sich geändert.", "Geänderter Beispielsponsor")
+                .doesNotContain("checked=\"checked\"");
+        assertThat(antwort.getResponse().getContentAsString())
+                .contains("name=\"einwilligungsKennung\"", aktuelleSeite.einwilligungsKennung());
+        assertThat(jdbc.queryForObject(
+                "select count(*) from lead where bezug_id = ?", Integer.class, event.getId())).isZero();
     }
 
     @Test
@@ -204,6 +376,37 @@ class AnlassPostgresIT {
         return events.erstelle(
                 verein.getId(), "Beispielanlass", null, "Beispielort",
                 LocalDate.now().plusDays(5), null, null);
+    }
+
+    private AnlassSeiteView seitenView(String kurzlink) throws Exception {
+        MvcResult antwort = mockMvc.perform(get("/a/{kurzlink}", kurzlink)
+                        .locale(Locale.forLanguageTag("de-CH")))
+                .andExpect(status().isOk())
+                .andReturn();
+        return (AnlassSeiteView) antwort.getModelAndView().getModel()
+                .get(ModelAttributeNames.ANLASS_SEITE_VIEW);
+    }
+
+    private MvcResult kontaktAbsenden(
+            String kurzlink, AnlassSeiteView seite, String kennung, Locale sprache, String ip) throws Exception {
+        var anfrage = post("/a/{kurzlink}/kontakt", kurzlink)
+                .param("anlassCsrf", seite.kontaktCsrfToken())
+                .param("vorname", "Beispielkontakt")
+                .param("nachname", "Beispielperson")
+                .param("email", "kontakt@example.test")
+                .param("einwilligung", "true");
+        if (Locale.ENGLISH.equals(sprache)) {
+            anfrage.param("lang", "en");
+        }
+        if (kennung != null) {
+            anfrage.param("einwilligungsKennung", kennung);
+        }
+        return mockMvc.perform(anfrage.with(request -> {
+                    request.setRemoteAddr(ip);
+                    return request;
+                }))
+                .andExpect(status().isOk())
+                .andReturn();
     }
 
     private UUID erstelleEngagement(Organisation sponsor, Organisation verein) {

@@ -6,6 +6,9 @@ import ch.sponsorplatz.organisation.OrgStatus;
 import ch.sponsorplatz.organisation.OrgTyp;
 import ch.sponsorplatz.organisation.Organisation;
 import ch.sponsorplatz.organisation.OrganisationRepository;
+import ch.sponsorplatz.organisation.SponsorBranche;
+import ch.sponsorplatz.sponsorart.application.SponsorArtSpeicherPort;
+import ch.sponsorplatz.sponsorart.domain.SponsorArt;
 import ch.sponsorplatz.shared.config.Formular;
 import ch.sponsorplatz.shared.config.FormularDrosselungService;
 import ch.sponsorplatz.shared.config.ModelAttributeNames;
@@ -27,6 +30,8 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -49,6 +54,7 @@ public class VorteilsseiteBeratungSteps {
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private OrganisationRepository organisationen;
+    @Autowired private SponsorArtSpeicherPort sponsorArten;
     @Autowired private VorteilsseiteAblage ablage;
     @Autowired private VorteilsseiteBeratungService beratungsanwendung;
     @Autowired private Clock clock;
@@ -71,6 +77,29 @@ public class VorteilsseiteBeratungSteps {
         legeSeiteAn(VorteilsseiteStatus.ENTWURF);
     }
 
+    @Angenommen("eine freigegebene Agentur-Beratungsseite besteht")
+    public void freigegebeneAgenturBeratungsseiteErstellen() {
+        mails.leere();
+        Organisation marke = organisationen.findBySlug(PARTNER_SLUG).orElseThrow();
+        sponsorArten.setzeArtAusPilot(marke.getId(), SponsorArt.MARKE);
+        Organisation agentur = new Organisation();
+        agentur.setName("Beispielagentur");
+        agentur.setSlug("beispielagentur-" + UUID.randomUUID());
+        agentur.setTyp(OrgTyp.UNTERNEHMEN);
+        agentur.setSponsorBranche(SponsorBranche.VERSICHERUNG);
+        agentur.setStatus(OrgStatus.ACTIVE);
+        agentur.setBeispiel(true);
+        agentur = organisationen.saveAndFlush(agentur);
+        sponsorArten.speichereProfil(agentur.getId(), SponsorArt.AGENTUR, marke.getId(), Set.of());
+        legeSeiteAn(VorteilsseiteStatus.FREIGEGEBEN, true, agentur);
+    }
+
+    @Angenommen("eine freigegebene Beratungsseite ohne Namensfreigabe besteht")
+    public void freigegebeneBeratungsseiteOhneNamensfreigabeErstellen() {
+        mails.leere();
+        legeSeiteAn(VorteilsseiteStatus.FREIGEGEBEN, false);
+    }
+
     @Wenn("ich eine Beratungsanfrage mit E-Mail absende")
     public void beratungsanfrageMitEmailAbsenden() throws Exception {
         antwort = mockMvc.perform(post("/v/{kurzlink}/beratung", KURZLINK)
@@ -80,6 +109,7 @@ public class VorteilsseiteBeratungSteps {
                         .param("nachname", NACHNAME)
                         .param("email", EMAIL)
                         .param("telefon", "")
+                        .param("einwilligungsKennung", einwilligungsKennung())
                         .param("einwilligung", "true"))
                 .andReturn();
     }
@@ -112,6 +142,7 @@ public class VorteilsseiteBeratungSteps {
                         .param("nachname", NACHNAME)
                         .param("telefon", TELEFON)
                         .param("email", "")
+                        .param("einwilligungsKennung", einwilligungsKennung())
                         .param("einwilligung", "true"))
                 .andReturn();
     }
@@ -121,6 +152,81 @@ public class VorteilsseiteBeratungSteps {
         antwort = mockMvc.perform(get("/v/{kurzlink}", KURZLINK))
                 .andExpect(status().isOk())
                 .andReturn();
+    }
+
+    @Wenn("sich der Name der Partnerin nach der Anzeige ändert")
+    public void partnernameNachAnzeigeAendern() throws Exception {
+        MvcResult angezeigteSeite = mockMvc.perform(get("/v/{kurzlink}", KURZLINK))
+                .andExpect(status().isOk())
+                .andReturn();
+        String angezeigteKennung = einwilligungsKennung();
+        assertThat(angezeigteSeite.getResponse().getContentAsString()).contains(E2EFixtures.SPONSOR_NAME);
+
+        Organisation partner = organisationen.findById(partnerId).orElseThrow();
+        partner.setName("Geänderte O'Connor {Beispiel} <Partner & Co>");
+        organisationen.saveAndFlush(partner);
+
+        antwort = mockMvc.perform(post("/v/{kurzlink}/beratung", KURZLINK)
+                        .with(csrf())
+                        .with(adresse(IP))
+                        .param("vorname", VORNAME)
+                        .param("nachname", NACHNAME)
+                        .param("email", EMAIL)
+                        .param("telefon", "")
+                        .param("einwilligungsKennung", angezeigteKennung)
+                        .param("einwilligung", "true"))
+                .andReturn();
+    }
+
+    @Dann("wird die Anfrage mit dem neuen Wortlaut und ohne Einwilligung erneut angezeigt")
+    public void geaenderteEinwilligungErneutAnzeigen() throws Exception {
+        String html = antwort.getResponse().getContentAsString();
+        assertThat(antwort.getResponse().getStatus()).isEqualTo(200);
+        assertThat(html)
+                .contains("Der Empfänger oder Wortlaut hat sich geändert.",
+                        "Geänderte O&#39;Connor {Beispiel} &lt;Partner &amp; Co&gt;",
+                        "name=\"vorname\" value=\"" + VORNAME + "\"",
+                        "name=\"nachname\" value=\"" + NACHNAME + "\"")
+                .doesNotContain("checked=\"checked\"", "{0}", "{1}");
+        assertThat(jdbc.queryForObject(
+                "select count(*) from lead where bezug_id = ?", Integer.class, seiteId)).isZero();
+        assertThat(mails.nachrichten()).isEmpty();
+    }
+
+    @Dann("wird die Partnerin nur neutral angezeigt")
+    public void partnerinNeutralAnzeigen() throws Exception {
+        String html = antwort.getResponse().getContentAsString();
+        assertThat(html)
+                .contains("Versicherungspartnerin")
+                .doesNotContain(E2EFixtures.SPONSOR_NAME, "id=\"beratungsformular\"",
+                        "einwilligungsWortlaut");
+    }
+
+    @Und("die Einwilligung nennt die Agentur statt ihrer Marke")
+    public void einwilligungNenntAgenturNichtMarke() {
+        String wortlaut = jdbc.queryForObject(
+                "select e.wortlaut from einwilligung e join lead l "
+                        + "on e.bezug_art = 'LEAD' and e.bezug_id = l.id where l.bezug_id = ?",
+                String.class, seiteId);
+        assertThat(wortlaut)
+                .contains("«Beispielagentur»")
+                .doesNotContain(E2EFixtures.SPONSOR_NAME);
+    }
+
+    @Und("eine direkte Kontaktanfrage ist nicht verfügbar")
+    public void direkteKontaktanfrageNichtVerfuegbar() throws Exception {
+        MvcResult postAntwort = mockMvc.perform(post("/v/{kurzlink}/beratung", KURZLINK)
+                        .with(csrf())
+                        .with(adresse(IP))
+                        .param("vorname", VORNAME)
+                        .param("nachname", NACHNAME)
+                        .param("email", EMAIL)
+                        .param("einwilligung", "true"))
+                .andReturn();
+        assertThat(postAntwort.getResponse().getStatus()).isEqualTo(404);
+        assertThat(jdbc.queryForObject(
+                "select count(*) from lead where bezug_id = ?", Integer.class, seiteId)).isZero();
+        assertThat(mails.nachrichten()).isEmpty();
     }
 
     @Dann("ist der Kontakt der Partnerorganisation mit Vereinsbezug gespeichert")
@@ -139,7 +245,8 @@ public class VorteilsseiteBeratungSteps {
                 "select count(*) from einwilligung where bezug_art = 'LEAD' and bezug_id = ? "
                         + "and wortlaut = ? and zeitpunkt is not null",
                 Integer.class, leadId,
-                beratungsanwendung.einwilligungsWortlaut("Turnverein Beispiel")))
+                beratungsanwendung.findeEinwilligungsAnzeige(KURZLINK, Locale.forLanguageTag("de-CH"))
+                        .orElseThrow().wortlaut()))
                 .isEqualTo(1);
     }
 
@@ -182,7 +289,7 @@ public class VorteilsseiteBeratungSteps {
                 .contains("role=\"alert\"", "tabindex=\"-1\"", "autofocus",
                         "aria-labelledby=\"beratung-fehler-titel\"",
                         "aria-describedby=\"beratung-kontaktweg-fehler beratung-kontaktweg-hilfe\"",
-                        "aria-describedby=\"beratung-einwilligung-fehler\"",
+                        "aria-describedby=\"beratung-einwilligung-fehler beratung-einwilligung-kennung-fehler\"",
                         "id=\"beratung-kontaktweg-fehler\"", "id=\"beratung-einwilligung-fehler\"")
                 .doesNotContain("Beratungsanfrage über die Vorteilsseite");
         assertThat(jdbc.queryForObject("select count(*) from lead", Integer.class)).isZero();
@@ -262,6 +369,7 @@ public class VorteilsseiteBeratungSteps {
                         .param("vorname", VORNAME)
                         .param("nachname", NACHNAME)
                         .param("telefon", TELEFON)
+                        .param("einwilligungsKennung", einwilligungsKennung())
                         .param("einwilligung", "true"))
                 .andReturn();
     }
@@ -274,7 +382,17 @@ public class VorteilsseiteBeratungSteps {
     }
 
     private void legeSeiteAn(VorteilsseiteStatus status) {
-        var partner = organisationen.findBySlug(PARTNER_SLUG).orElseThrow();
+        legeSeiteAn(status, status == VorteilsseiteStatus.FREIGEGEBEN);
+    }
+
+    private void legeSeiteAn(VorteilsseiteStatus status, boolean partnerinMitNamen) {
+        Organisation marke = organisationen.findBySlug(PARTNER_SLUG).orElseThrow();
+        sponsorArten.setzeArtAusPilot(marke.getId(), SponsorArt.MARKE);
+        legeSeiteAn(status, partnerinMitNamen, marke);
+    }
+
+    private void legeSeiteAn(
+            VorteilsseiteStatus status, boolean partnerinMitNamen, Organisation partner) {
         partnerId = partner.getId();
         Organisation verein = new Organisation();
         verein.setName("Turnverein Beispiel");
@@ -291,7 +409,7 @@ public class VorteilsseiteBeratungSteps {
                 vereinId,
                 partnerId,
                 new Kurzlink(KURZLINK),
-                false,
+                partnerinMitNamen,
                 status,
                 freigabe,
                 freigabe,
@@ -306,5 +424,10 @@ public class VorteilsseiteBeratungSteps {
             request.setRemoteAddr(adresse);
             return request;
         };
+    }
+
+    private String einwilligungsKennung() {
+        return beratungsanwendung.findeEinwilligungsAnzeige(
+                KURZLINK, Locale.forLanguageTag("de-CH")).map(anzeige -> anzeige.kennung()).orElse("");
     }
 }

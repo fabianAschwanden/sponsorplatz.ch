@@ -11,11 +11,14 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.validation.BeanPropertyBindingResult;
 
 import java.util.UUID;
+import java.util.Locale;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 class AnlassSeiteControllerTest {
@@ -30,8 +33,9 @@ class AnlassSeiteControllerTest {
         AnlassBasisAdressePort basisAdresse = () -> BASIS_ADRESSE;
         AnlassSeiteController controller = new AnlassSeiteController(anlaesse, basisAdresse);
         when(anlaesse.hinterlasseKontakt(
-                "test-kurzlink", "192.0.2.1", "Beispiel", "Kontakt", telefon, email, true, "csrf"))
-                .thenReturn(new AnlassKontaktErgebnis(UUID.randomUUID(), TOKEN));
+                eq("test-kurzlink"), eq("192.0.2.1"), eq("Beispiel"), eq("Kontakt"),
+                eq(telefon), eq(email), eq(true), eq("aktuelle-kennung"), eq("csrf"), any(Locale.class)))
+                .thenReturn(java.util.Optional.of(new AnlassKontaktErgebnis(UUID.randomUUID(), TOKEN)));
 
         AnlassKontaktForm form = new AnlassKontaktForm();
         form.setVorname("Beispiel");
@@ -39,6 +43,7 @@ class AnlassSeiteControllerTest {
         form.setTelefon(telefon);
         form.setEmail(email);
         form.setEinwilligung(true);
+        form.setEinwilligungsKennung("aktuelle-kennung");
         var binding = new BeanPropertyBindingResult(form, ModelAttributeNames.ANLASS_KONTAKTFORM);
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setRemoteAddr("192.0.2.1");

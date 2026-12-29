@@ -4,7 +4,9 @@ import java.util.UUID;
 
 public record VorteilsseiteBeratungsDaten(
         UUID vorteilsseiteId,
+        UUID vereinId,
+        String vereinName,
         UUID partnerId,
-        String partnerSlug,
-        String vereinName) {
+        String partnerName,
+        String partnerSlug) {
 }

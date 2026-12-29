@@ -20,6 +20,7 @@ import org.springframework.ui.Model;
 import org.springframework.stereotype.Controller;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindingResult;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -33,6 +34,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.net.URI;
 import java.util.Locale;
+import java.util.Objects;
 
 @Controller
 public class VorteilsseiteOeffentlichController {
@@ -45,6 +47,7 @@ public class VorteilsseiteOeffentlichController {
     private final VorteilsseitePartnerbetriebService partnerbetriebAnwendung;
     private final VorteilsseiteReichweiteService reichweite;
     private final VorteilsseiteBasisAdressePort basisAdresse;
+    private final boolean kontakteAktiv;
 
     public VorteilsseiteOeffentlichController(
             VorteilsseiteService anwendung,
@@ -52,13 +55,15 @@ public class VorteilsseiteOeffentlichController {
             VorteilsseiteBeitragService beitragsanwendung,
             VorteilsseitePartnerbetriebService partnerbetriebAnwendung,
             VorteilsseiteReichweiteService reichweite,
-            VorteilsseiteBasisAdressePort basisAdresse) {
+            VorteilsseiteBasisAdressePort basisAdresse,
+            @Value("${sponsorplatz.funktion.kontakte:false}") boolean kontakteAktiv) {
         this.anwendung = anwendung;
         this.beratungsanwendung = beratungsanwendung;
         this.beitragsanwendung = beitragsanwendung;
         this.partnerbetriebAnwendung = partnerbetriebAnwendung;
         this.reichweite = reichweite;
         this.basisAdresse = basisAdresse;
+        this.kontakteAktiv = kontakteAktiv;
     }
 
     @GetMapping("/v/{kurzlink}")
@@ -91,6 +96,9 @@ public class VorteilsseiteOeffentlichController {
         erzwingeDeutsch();
         VorteilsseiteView seite = anwendung.findeOeffentlicheSeite(kurzlink)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        Locale sprache = LocaleContextHolder.getLocale();
+        var angezeigteEinwilligung = beratungsanwendung.findeEinwilligungsAnzeige(kurzlink, sprache)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (!beratungsanwendung.pruefeDrosselung(kurzlink, request.getRemoteAddr())) {
             response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
             return new ModelAndView("shared/formular-drosselung");
@@ -98,6 +106,11 @@ public class VorteilsseiteOeffentlichController {
         if (form.getHomepage() != null && !form.getHomepage().isBlank()) {
             redirectAttributes.addFlashAttribute(ModelAttributeNames.VORTEILSSEITE_BERATUNG_ERFOLG, true);
             return new ModelAndView("redirect:/v/" + kurzlink);
+        }
+        if (!Objects.equals(form.getEinwilligungsKennung(), angezeigteEinwilligung.kennung())) {
+            form.setEinwilligung(false);
+            binding.rejectValue(
+                    "einwilligungsKennung", "vorteilsseite.beratung.validierung.einwilligungGeaendert");
         }
         if (binding.hasErrors()) {
             return seiteAnzeigen(seite, response, null, model);
@@ -109,14 +122,22 @@ public class VorteilsseiteOeffentlichController {
                 form.getNachname(),
                 form.getTelefon(),
                 form.getEmail(),
-                form.isEinwilligung());
+                form.isEinwilligung(),
+                form.getEinwilligungsKennung(),
+                sprache);
+        if (ergebnis.isEmpty()) {
+            form.setEinwilligung(false);
+            binding.rejectValue(
+                    "einwilligungsKennung", "vorteilsseite.beratung.validierung.einwilligungGeaendert");
+            return seiteAnzeigen(seite, response, null, model);
+        }
         reichweite.erfasseBeratungsanfrage(kurzlink, request.getHeader("User-Agent"));
 
         redirectAttributes.addFlashAttribute(ModelAttributeNames.VORTEILSSEITE_BERATUNG_ERFOLG, true);
         redirectAttributes.addFlashAttribute(
                 ModelAttributeNames.WIDERRUFS_LINK,
                 URI.create(basisAdresse.basisAdresse())
-                        .resolve("/widerruf/" + ergebnis.widerrufsToken())
+                        .resolve("/widerruf/" + ergebnis.orElseThrow().widerrufsToken())
                         .toASCIIString());
         return new ModelAndView("redirect:/v/" + kurzlink);
     }
@@ -155,13 +176,21 @@ public class VorteilsseiteOeffentlichController {
         if (model != null) {
             ansicht.addAllObjects(model.asMap());
         }
+        var einwilligungsAnzeige = beratungsanwendung.findeEinwilligungsAnzeige(
+                seite.kurzlink(), LocaleContextHolder.getLocale());
+        boolean formularVerfuegbar = kontakteAktiv && !seite.vorschau() && einwilligungsAnzeige.isPresent();
+        ansicht.addObject(ModelAttributeNames.KONTAKTE_AKTIV, formularVerfuegbar);
         Object beratungForm = ansicht.getModel().computeIfAbsent(
                 ModelAttributeNames.VORTEILSSEITE_BERATUNGSFORM, ignoriert -> new VorteilsseiteBeratungFormDto());
+        if (formularVerfuegbar) {
+            VorteilsseiteBeratungFormDto form = (VorteilsseiteBeratungFormDto) beratungForm;
+            var anzeige = einwilligungsAnzeige.orElseThrow();
+            form.setEinwilligungsKennung(anzeige.kennung());
+            ansicht.addObject(ModelAttributeNames.VORTEILSSEITE_BERATUNG_WORTLAUT, anzeige.wortlaut());
+        }
         ansicht.getModel().putIfAbsent(
                 BindingResult.MODEL_KEY_PREFIX + ModelAttributeNames.VORTEILSSEITE_BERATUNGSFORM,
                 new BeanPropertyBindingResult(beratungForm, ModelAttributeNames.VORTEILSSEITE_BERATUNGSFORM));
-        ansicht.addObject(ModelAttributeNames.VORTEILSSEITE_BERATUNG_WORTLAUT,
-                beratungsanwendung.einwilligungsWortlaut(seite.vereinName()));
         response.setHeader("X-Robots-Tag", "noindex, nofollow");
         return ansicht;
     }
