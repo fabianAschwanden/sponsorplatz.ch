@@ -31,7 +31,7 @@
             </div>
         </div>
         <div th:unless="${erfolg}">
-            <h1 style="color: var(--dash-coral);" th:text="#{verifizierung.fehlerTitel}">Verifizierung fehlgeschlagen</h1>
+            <h1 style="color: var(--dash-coral-text);" th:text="#{verifizierung.fehlerTitel}">Verifizierung fehlgeschlagen</h1>
             <p class="app-meldung fehler" th:text="${fehlermeldung}">Fehler</p>
             <div class="app-form-actions" style="margin-top: 1.5rem;">
                 <a th:href="@{/login}" class="app-btn app-btn-secondary" style="width: 100%; justify-content: center;"

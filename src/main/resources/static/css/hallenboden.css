@@ -107,19 +107,6 @@
 }
 
 :root {
-  --bg: #F3F5F2;
-  --surface: #FFFFFF;
-  --surface-2: #E9EEEA;
-  --ink: #13221B;
-  --muted: #4C5C54;
-  --line: #D5DCD7;
-  --verein: #0A7A5C;
-  --sponsor: #B5400F;
-  --mitglieder: #E3B518;
-  --on-mitglieder: #13221B;
-  --danger: #A61B29;
-  --on-accent: #FFFFFF;
-  --focus: #13221B;
   --font-display: "Barlow Condensed", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
   --font-body: "Barlow", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --maxw: 1160px;
@@ -135,24 +122,10 @@
   --leiste-strich: color-mix(in srgb, var(--ink) 45%, transparent);
   --placeholder: #757575;
   --band-fill: var(--on-accent);
-  color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #1D2B25;
-    --surface: #273830;
-    --surface-2: #30433A;
-    --ink: #E8F0EB;
-    --muted: #B4C3BB;
-    --line: #43574D;
-    --verein: #45C99C;
-    --sponsor: #F4936A;
-    --mitglieder: #E9C445;
-    --on-mitglieder: #0E1915;
-    --danger: #FF8A8A;
-    --on-accent: #0E1915;
-    --focus: #E9C445;
+  :root.farbschema-aktiv:not([data-theme="light"]) {
     --shadow-card: 0 14px 34px rgb(5 12 9 / 0.55), 0 0 0 1px var(--line);
     --control-border: var(--field-border);
     --track: color-mix(in srgb, var(--muted) 55%, var(--surface));
@@ -161,24 +134,10 @@
     --leiste-strich: color-mix(in srgb, var(--muted) 70%, transparent);
     --placeholder: #9DAEA5;
     --band-fill: var(--bg);
-    color-scheme: dark;
   }
 }
 
-:root[data-theme="dark"] {
-  --bg: #1D2B25;
-  --surface: #273830;
-  --surface-2: #30433A;
-  --ink: #E8F0EB;
-  --muted: #B4C3BB;
-  --line: #43574D;
-  --verein: #45C99C;
-  --sponsor: #F4936A;
-  --mitglieder: #E9C445;
-  --on-mitglieder: #0E1915;
-  --danger: #FF8A8A;
-  --on-accent: #0E1915;
-  --focus: #E9C445;
+:root.farbschema-aktiv[data-theme="dark"] {
   --shadow-card: 0 14px 34px rgb(5 12 9 / 0.55), 0 0 0 1px var(--line);
   --control-border: var(--field-border);
   --track: color-mix(in srgb, var(--muted) 55%, var(--surface));
@@ -187,7 +146,6 @@
   --leiste-strich: color-mix(in srgb, var(--muted) 70%, transparent);
   --placeholder: #9DAEA5;
   --band-fill: var(--bg);
-  color-scheme: dark;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -308,9 +266,11 @@ svg.ico { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-wi
   .header-inner { gap: 6px; }
 }
 @media (max-width: 480px) {
+  .header-inner { flex-wrap: wrap; }
   .site-nav {
-    flex: 0 1 auto; max-width: 42vw; min-width: 0; gap: 8px; overflow-x: auto;
-    overscroll-behavior-inline: contain; padding: 3px 4px; scrollbar-width: thin; white-space: nowrap;
+    order: 3; flex: 1 0 100%; max-width: none; min-width: 0; gap: 0 12px;
+    justify-content: space-between; margin-left: 0; overflow: visible; padding: 0;
+    white-space: normal;
   }
   .site-nav a { font-size: 0.92rem; }
 }

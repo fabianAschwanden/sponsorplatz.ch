@@ -4,6 +4,9 @@ import ch.sponsorplatz.engagement.EngagementService;
 import ch.sponsorplatz.engagement.StartseitenTeaser;
 import ch.sponsorplatz.shared.config.ModelAttributeNames;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -27,6 +30,23 @@ public class HomeController {
 
     public HomeController(EngagementService engagementService) {
         this.engagementService = engagementService;
+    }
+
+    @GetMapping("/index.html")
+    public void alteStartseiteWeiterleiten(HttpServletRequest request, HttpServletResponse response) {
+        leiteDauerhaftWeiter("/", request, response);
+    }
+
+    @GetMapping("/kunde/index.html")
+    public void alteVorteilsseiteWeiterleiten(HttpServletRequest request, HttpServletResponse response) {
+        leiteDauerhaftWeiter("/kunde/", request, response);
+    }
+
+    private void leiteDauerhaftWeiter(
+            String ziel, HttpServletRequest request, HttpServletResponse response) {
+        String abfrage = request.getQueryString();
+        response.setStatus(HttpStatus.MOVED_PERMANENTLY.value());
+        response.setHeader(HttpHeaders.LOCATION, abfrage == null ? ziel : ziel + "?" + abfrage);
     }
 
     @GetMapping("/")

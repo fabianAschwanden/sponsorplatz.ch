@@ -698,6 +698,36 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("Anmelden bleibt auf der Startseite bei 360 px ohne JavaScript sichtbar und per Tastatur erreichbar")
+    void homeAnmeldenIstAmHandySichtbarUndMitTastaturErreichbar() {
+        try (BrowserContext handy = browser.newContext(new Browser.NewContextOptions()
+                     .setViewportSize(360, 800)
+                     .setJavaScriptEnabled(false));
+             Page page = handy.newPage()) {
+            page.navigate("http://localhost:" + port + "/");
+            var anmelden = page.locator(".site-nav a[href=\"#anmelden\"]");
+
+            assertThat(anmelden.isVisible()).isTrue();
+            assertThat((Boolean) page.evaluate(
+                    "() => {"
+                            + "const link = document.querySelector('.site-nav a[href=\"#anmelden\"]');"
+                            + "const bounds = link.getBoundingClientRect();"
+                            + "return bounds.left >= 0 && bounds.right <= window.innerWidth;"
+                            + "}"))
+                    .isTrue();
+
+            for (int schritt = 0; schritt < 8; schritt++) {
+                if ((Boolean) anmelden.evaluate("element => element === document.activeElement")) {
+                    break;
+                }
+                page.keyboard().press("Tab");
+            }
+            assertThat((Boolean) anmelden.evaluate("element => element === document.activeElement"))
+                    .isTrue();
+        }
+    }
+
+    @Test
     @DisplayName("A11Y-23: /sponsoren am Handy im hellen Farbschema ist zugänglich")
     void sponsorenHandyHell() {
         pruefeOeffentlicheSeiteAmHandy("/sponsoren", ColorScheme.LIGHT);
@@ -842,6 +872,23 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("Öffentliche Auth- und Fehlerseiten sind ohne Anmeldung zugänglich und am Handy überlauffrei")
+    void weitereOeffentlicheSeitenSindOhneAnmeldungZugaenglich() {
+        for (String pfad : List.of(
+                "/registrieren",
+                "/passwort-vergessen",
+                "/passwort-reset?token=ungueltig",
+                "/verifizieren?token=ungueltig",
+                "/login/2fa",
+                "/einladung/annehmen?token=" + UUID.randomUUID(),
+                "/vereine/verein-fuer-a11y-nicht-vorhanden",
+                vereinsprofilPfad)) {
+            pruefeSeite(pfad);
+            pruefeOeffentlicheSeiteAmHandy(pfad, ColorScheme.LIGHT);
+        }
+    }
+
+    @Test
     @DisplayName("Widerrufsseite ist öffentlich, enthält keine Kontaktdaten und ist zugänglich")
     void widerrufsseite() {
         String pfad = "/widerruf/" + "a".repeat(43);
@@ -931,6 +978,40 @@ class A11ySmokeIT {
     @DisplayName("A11Y-06: /agb hat keine kritischen WCAG-Verstösse")
     void agb() {
         pruefeSeite("/agb");
+    }
+
+    @Test
+    @DisplayName("Rechtsseiten, Kontakt und Pilotbestätigung sind bei 360 und 1280 px hell und dunkel überlauffrei")
+    void rechtsseitenUndKontaktSindAufHandyUndDesktopHellUndDunkelUeberlauffrei() {
+        List<String> pfade = List.of(
+                "/impressum", "/datenschutz", "/agb", "/kontakt", "/pilot/bestaetigung");
+        for (String pfad : pfade) {
+            for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+                for (int breite : List.of(360, 1280)) {
+                    pruefeOeffentlicheSeiteOhneHorizontalenUeberlauf(pfad, breite, farbschema);
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Kontakt und Pilotbestätigung bleiben bei dunkler Systemeinstellung hell")
+    void andereOeffentlicheSeitenBleibenHell() {
+        for (String pfad : List.of("/kontakt", "/pilot/bestaetigung")) {
+            String helleHintergrundfarbe = bodyHintergrundfarbe(pfad, ColorScheme.LIGHT);
+            String dunkleHintergrundfarbe = bodyHintergrundfarbe(pfad, ColorScheme.DARK);
+            assertThat(dunkleHintergrundfarbe).isEqualTo(helleHintergrundfarbe);
+        }
+    }
+
+    @Test
+    @DisplayName("Rechtsseiten übernehmen den dunklen Systemmodus")
+    void rechtsseitenFolgenDemSystemfarbschema() {
+        for (String pfad : List.of("/impressum", "/datenschutz", "/agb")) {
+            String helleHintergrundfarbe = bodyHintergrundfarbe(pfad, ColorScheme.LIGHT);
+            String dunkleHintergrundfarbe = bodyHintergrundfarbe(pfad, ColorScheme.DARK);
+            assertThat(dunkleHintergrundfarbe).isNotEqualTo(helleHintergrundfarbe);
+        }
     }
 
     // ── Phase 13.1 — Auth-pflichtige Seiten (Backlog-V40) ─────────────
@@ -1491,6 +1572,44 @@ class A11ySmokeIT {
                 .setViewportSize(1280, 800)
                 .setColorScheme(farbschema))) {
             pruefeMitContext(pfad, desktop);
+        }
+    }
+
+    private void pruefeOeffentlicheSeiteOhneHorizontalenUeberlauf(
+            String pfad, int breite, ColorScheme farbschema) {
+        try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                     .setViewportSize(breite, 800)
+                     .setColorScheme(farbschema));
+             Page page = kontext.newPage()) {
+            var antwort = page.navigate("http://localhost:" + port + pfad);
+            assertThat(antwort).as("Die Seite %s wird geladen", pfad).isNotNull();
+            assertThat(antwort.status()).as("HTTP-Status auf %s", pfad).isEqualTo(200);
+            String dimensionen = (String) page.evaluate(
+                    "() => JSON.stringify({"
+                            + "viewport: document.documentElement.clientWidth,"
+                            + "document: document.documentElement.scrollWidth"
+                            + "})");
+            assertThat((Boolean) page.evaluate(
+                    "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
+                    .as("Die Seite %s darf bei %d px und %s nicht horizontal überlaufen (%s)",
+                            pfad, breite, farbschema, dimensionen)
+                    .isTrue();
+            pruefeAxe(page, pfad + "-" + breite + "-" + farbschema.name());
+            if (breite == 360 && List.of("/impressum", "/datenschutz", "/agb").contains(pfad)) {
+                String farbname = farbschema == ColorScheme.LIGHT ? "hell" : "dunkel";
+                page.screenshot(new Page.ScreenshotOptions().setPath(
+                        Path.of("target/auftrag-2.10-nachher-" + pfad.substring(1)
+                                + "-360-" + farbname + ".png")));
+            }
+        }
+    }
+
+    private String bodyHintergrundfarbe(String pfad, ColorScheme farbschema) {
+        try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                     .setColorScheme(farbschema));
+             Page page = kontext.newPage()) {
+            page.navigate("http://localhost:" + port + pfad);
+            return (String) page.evaluate("() => getComputedStyle(document.body).backgroundColor");
         }
     }
 

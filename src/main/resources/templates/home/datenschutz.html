@@ -1,15 +1,17 @@
 <!DOCTYPE html>
-<html lang="de-CH" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<html lang="de-CH" class="farbschema-aktiv" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
     <title th:text="#{info.datenschutz.titel} + ' — Sponsorplatz'">Datenschutzerklärung — Sponsorplatz</title>
     <meta name="description" content="Datenschutzerklärung von Sponsorplatz nach Schweizer DSG: welche Daten wir wofür verarbeiten und wie du deine Rechte wahrnimmst.">
     <link rel="stylesheet" th:href="@{/css/main.css}">
+    <link rel="stylesheet" th:href="@{/css/farben.css}">
     <th:block th:replace="~{fragments/styles :: styles}"></th:block>
     <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
 </head>
-<body class="public-body">
+<body class="public-body public-legal-page">
 
 <header class="public-topbar">
     <div class="public-topbar-inner">
@@ -29,7 +31,7 @@
     <article class="app-card" style="max-width: 760px; margin: 2rem auto;">
         <h1 th:text="#{info.datenschutz.titel}">Datenschutzerklärung</h1>
         <p style="color: var(--dash-grau);">
-            Stand: <span th:text="${#dates.format(#dates.createNow(), 'dd.MM.yyyy')}">01.01.2026</span>
+            Stand: <span th:text="${#dates.format(#dates.create(2026, 12, 29), 'dd.MM.yyyy')}">29.12.2026</span>
         </p>
 
         <h2>1. Verantwortliche Stelle</h2>
@@ -73,8 +75,7 @@
         </p>
         <p>
             Wir prüfen, ob die Organisation einen Bezug zu Sport oder Gesundheit und zur Schweiz hat
-            und ob die Angaben plausibel sind. Wenn du eine UID-Nummer angibst, kann sie für die
-            Plausibilitätsprüfung im Handelsregister Zefix abgeglichen werden.
+            und ob die Angaben plausibel sind.
         </p>
 
         <h3>Schutz vor Missbrauch</h3>
@@ -99,6 +100,10 @@
             Benachrichtigung enthält keine Personendaten. Wenn du eine E-Mail-Adresse angegeben hast,
             erhältst du eine Bestätigung mit dem Widerrufslink.
         </p>
+
+        <h3>Anlass-Seiten und Wettbewerb</h3>
+        <p>Für die Teilnahme an einem Wettbewerb auf einer Anlass-Seite brauchen wir keine Angaben zu deiner Person. Gespeichert werden nur eine zufällige Losnummer und der Zeitpunkt.</p>
+        <p>Wenn die Kontaktfunktion verfügbar ist, kannst du auf der Anlass-Seite freiwillig Vorname, Nachname und Telefonnummer und/oder E-Mail-Adresse hinterlassen, unabhängig vom Wettbewerb. Gespeichert werden auch, zu welchem Anlass und welcher Organisation die Anfrage gehört, ihr Status sowie der Wortlaut und Zeitpunkt deiner Einwilligung. Die zuständige Agentur sieht die Angaben in ihrem geschützten Kontaktbereich. Den Link für den Widerruf zeigen wir dir direkt nach dem Absenden. Bewahre ihn auf, wir verschicken ihn hier nicht per E-Mail. Beim Widerruf werden die Kontaktangaben und die Einwilligung gelöscht.</p>
 
         <h3>Konto und Plattformnutzung</h3>
         <p>
@@ -166,7 +171,7 @@
         <h2>5. Speicherdauer</h2>
         <ul>
             <li>Abgeschlossene Pilot-Anfragen (zugesagt oder abgelehnt) und ihre Einwilligungen: automatische Löschung 12 Monate nach der letzten Änderung. Neue und vorgemerkte Pilot-Anfragen bleiben gespeichert, bis sie abgeschlossen sind oder du ihre Löschung verlangst. Eine aus einer Zusage entstandene Organisation bleibt von der Löschung der Anfrage unberührt.</li>
-            <li>Neue, noch nicht bearbeitete Beratungsanfragen: automatische Löschung 12 Monate nach Eingang. Bei Anfragen mit geändertem Status erfolgt die automatische Löschung 12 Monate nach der letzten Statusänderung. Einwilligung und Widerrufstoken werden zusammen mit der Anfrage gelöscht; Widerrufstoken werden nur als Prüfwert gespeichert.</li>
+            <li>Neue, noch nicht bearbeitete Beratungsanfragen: automatische Löschung 12 Monate nach Eingang. Bei Anfragen mit geändertem Status erfolgt die automatische Löschung 12 Monate nach der letzten Statusänderung. Einwilligung und Widerrufstoken werden zusammen mit der Anfrage gelöscht; Widerrufstoken werden nur als Prüfwert gespeichert. Dasselbe gilt für Kontaktangaben, die du auf einer Anlass-Seite hinterlässt.</li>
             <li>E-Mail-Bestätigungslinks für Konten sind 24 Stunden, Passwort-Reset-Links 1 Stunde gültig. Abgelaufene Token werden nicht automatisch aufgrund ihrer Ablaufzeit gelöscht; sie werden bei erfolgreicher Verwendung, erneuter Anforderung oder Kontolöschung entfernt. Einladungen in Organisationen sind 7 Tage gültig; abgelaufene Einträge werden erst bei einer erneuten Einladung entfernt. Einladungen im Pilot sind 30 Tage gültig und werden nach Ablauf bei einem stündlichen Bereinigungslauf gelöscht.</li>
             <li>Prüfwerte der Formular-Drosselung werden nach 24 Stunden beim nächsten stündlichen Bereinigungslauf gelöscht.</li>
             <li>Konto-, Organisations-, Paket-, Anfrage-, Nachrichten-, Engagement- und Mediendaten: bis zur Löschung des Kontos oder der Organisation beziehungsweise bis eine Löschung verlangt und ausgeführt wird. Konten können in den Einstellungen gelöscht werden; die Löschung einer Organisation kann beim Plattform-Team verlangt werden.</li>
@@ -182,6 +187,7 @@
             Cookie namens «lang» die Auswahl bis zu 365 Tage. Es gibt keine Werbe-, Analyse- oder
             Tracking-Cookies.
         </p>
+        <p>Für die Vorteilsseiten zählen wir selbst, wie oft eine Seite pro Tag aufgerufen wird, wie viele Aufrufe über einen QR-Code kommen und wie viele Beratungsanfragen eingehen. Gespeichert werden nur diese Tagessummen, keine IP-Adressen, Gerätekennungen oder anderen Angaben zu einzelnen Personen.</p>
         <p>
             Das Farbschema wird lokal im Browser gespeichert. Wenn du auf der Startseite einen
             Anfrageentwurf speicherst, bleiben Organisations- und Angebotsangaben im lokalen

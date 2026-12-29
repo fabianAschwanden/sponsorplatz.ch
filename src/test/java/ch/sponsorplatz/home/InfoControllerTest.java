@@ -17,6 +17,9 @@ import org.springframework.security.test.context.support.WithAnonymousUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.List;
+import java.util.Map;
+
 import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -120,9 +123,14 @@ class InfoControllerTest {
                 .contains("Infomaniak", "Swiss Backup", "Hostpoint")
                 .contains("12 Monate nach der letzten Änderung")
                 .contains("12 Monate nach ihrem Zeitpunkt")
+                .contains("Anlass-Seiten und Wettbewerb")
+                .contains("Für die Teilnahme an einem Wettbewerb auf einer Anlass-Seite brauchen wir keine Angaben zu deiner Person. Gespeichert werden nur eine zufällige Losnummer und der Zeitpunkt.")
+                .contains("Wenn die Kontaktfunktion verfügbar ist, kannst du auf der Anlass-Seite freiwillig Vorname, Nachname und Telefonnummer und/oder E-Mail-Adresse hinterlassen, unabhängig vom Wettbewerb. Gespeichert werden auch, zu welchem Anlass und welcher Organisation die Anfrage gehört, ihr Status sowie der Wortlaut und Zeitpunkt deiner Einwilligung. Die zuständige Agentur sieht die Angaben in ihrem geschützten Kontaktbereich. Den Link für den Widerruf zeigen wir dir direkt nach dem Absenden. Bewahre ihn auf, wir verschicken ihn hier nicht per E-Mail. Beim Widerruf werden die Kontaktangaben und die Einwilligung gelöscht.")
+                .contains("Für die Vorteilsseiten zählen wir selbst, wie oft eine Seite pro Tag aufgerufen wird, wie viele Aufrufe über einen QR-Code kommen und wie viele Beratungsanfragen eingehen. Gespeichert werden nur diese Tagessummen, keine IP-Adressen, Gerätekennungen oder anderen Angaben zu einzelnen Personen.")
                 .contains("protokollieren im normalen Ablauf keine E-Mail-Adressen, Namen,")
                 .doesNotContain("keine automatische Löschfrist eingerichtet")
                 .doesNotContain("erscheinen derzeit zusätzlich in den")
+                .doesNotContain("Wenn du eine UID-Nummer angibst, kann sie für die Plausibilitätsprüfung im Handelsregister Zefix abgeglichen werden.")
                 .doesNotContain("Oracle", "Azure", "Google");
     }
 
@@ -145,6 +153,22 @@ class InfoControllerTest {
                         org.hamcrest.Matchers.containsString("keine Analyse- oder")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(
                         "Angaben zur verantwortlichen Stelle sind derzeit nicht vollständig hinterlegt")));
+    }
+
+    @Test
+    @DisplayName("Stand-Daten sind fest und bleiben in allen Sprachen im Schweizer Format")
+    @WithAnonymousUser
+    void rechtsseitenVerwendenFesteStandDatenInAllenSprachen() throws Exception {
+        for (String sprache : List.of("de", "fr", "it", "en")) {
+            for (Map.Entry<String, String> seite : Map.of(
+                    "/datenschutz", "29.12.2026",
+                    "/agb", "26.11.2026").entrySet()) {
+                mockMvc.perform(get(seite.getKey()).param("lang", sprache))
+                        .andExpect(status().isOk())
+                        .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                                "Stand: <span>" + seite.getValue() + "</span>")));
+            }
+        }
     }
 
     @Test

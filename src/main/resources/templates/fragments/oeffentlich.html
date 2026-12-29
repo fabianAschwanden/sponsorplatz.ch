@@ -8,6 +8,7 @@
     <meta th:if="${aktiveSeite == 'home'}" name="description" th:content="#{index.metaDescription}">
     <meta th:if="${aktiveSeite == 'sponsoren'}" name="description" th:content="#{index.sponsors.metaDescription}">
     <script th:src="@{/js/farbschema.js}"></script>
+    <link rel="stylesheet" th:href="@{/css/farben.css}">
     <link rel="stylesheet" th:href="@{/css/hallenboden.css}">
     <link th:if="${aktiveSeite == 'home' or aktiveSeite == 'sponsoren'}" rel="stylesheet" th:href="@{/css/startseite.css}">
     <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">

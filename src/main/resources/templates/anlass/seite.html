@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de-CH" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
+<html lang="de-CH" th:lang="${#locale.toLanguageTag()}" class="farbschema-aktiv" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,6 +8,7 @@
     <title th:text="${anlassSeiteView.name()} + ' · ' + #{anlass.titel}">Anlass</title>
     <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
     <script defer th:src="@{/js/farbschema.js}"></script>
+    <link rel="stylesheet" th:href="@{/css/farben.css}">
     <link rel="stylesheet" th:href="@{/css/hallenboden.css}">
     <link rel="stylesheet" th:href="@{/css/vorteilsseite.css}">
     <link rel="stylesheet" th:href="@{/css/anlass.css}">

@@ -12,6 +12,8 @@ import ch.sponsorplatz.benutzer.TwoFaLoginSession;
 import ch.sponsorplatz.benutzer.TwoFaSecurityContextStore;
 import ch.sponsorplatz.benutzer.oidc.SponsorplatzOidcUser;
 import ch.sponsorplatz.benutzer.TwoFaService;
+import ch.sponsorplatz.engagement.EngagementService;
+import ch.sponsorplatz.home.HomeController;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -57,12 +59,15 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(controllers = {LoginController.class, TwoFaLoginController.class, AdminDashboardController.class})
+@WebMvcTest(controllers = {LoginController.class, TwoFaLoginController.class, AdminDashboardController.class,
+        HomeController.class})
 @Import({SecurityConfig.class, BenutzerSecurityConfig.class, TwoFaSecurityContextStore.class,
         SecurityConfigProdTest.OidcClientConfig.class})
 @ActiveProfiles("prod")
@@ -96,6 +101,9 @@ class SecurityConfigProdTest {
     private TwoFaService twoFaService;
 
     @MockitoBean
+    private EngagementService engagementService;
+
+    @MockitoBean
     private TwoFaLoginSession loginSession;
 
     @MockitoBean
@@ -110,6 +118,26 @@ class SecurityConfigProdTest {
                 .thenReturn(Optional.empty());
         when(appUserRepository.findByEmail(org.mockito.ArgumentMatchers.anyString()))
                 .thenReturn(Optional.empty());
+    }
+
+    @Test
+    void alteAdressenLeitenImProdProfilOhneAnmeldungDauerhaftWeiterUndBehaltenDieAbfrage() throws Exception {
+        for (var weiterleitung : Map.of(
+                "/index.html", "/",
+                "/kunde/index.html", "/kunde/").entrySet()) {
+            mockMvc.perform(get(weiterleitung.getKey()))
+                    .andExpect(status().isMovedPermanently())
+                    .andExpect(header().string("Location", weiterleitung.getValue()));
+            mockMvc.perform(get(weiterleitung.getKey()).queryParam("quelle", "verein"))
+                    .andExpect(status().isMovedPermanently())
+                    .andExpect(header().string("Location", weiterleitung.getValue() + "?quelle=verein"));
+            mockMvc.perform(head(weiterleitung.getKey()))
+                    .andExpect(status().isMovedPermanently())
+                    .andExpect(header().string("Location", weiterleitung.getValue()));
+            mockMvc.perform(head(weiterleitung.getKey()).queryParam("quelle", "verein"))
+                    .andExpect(status().isMovedPermanently())
+                    .andExpect(header().string("Location", weiterleitung.getValue() + "?quelle=verein"));
+        }
     }
 
     @Test

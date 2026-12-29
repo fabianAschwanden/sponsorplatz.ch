@@ -1,15 +1,17 @@
 <!DOCTYPE html>
-<html lang="de-CH" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<html lang="de-CH" class="farbschema-aktiv" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
     <title th:text="#{agb.titel} + ' — Sponsorplatz'">Allgemeine Geschäftsbedingungen — Sponsorplatz</title>
     <meta name="description" content="AGB von Sponsorplatz, der Schweizer Sponsoring-Plattform für Sport und Gesundheit.">
     <link rel="stylesheet" th:href="@{/css/main.css}">
+    <link rel="stylesheet" th:href="@{/css/farben.css}">
     <th:block th:replace="~{fragments/styles :: styles}"></th:block>
     <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
 </head>
-<body class="public-body">
+<body class="public-body public-legal-page">
 
 <header class="public-topbar">
     <div class="public-topbar-inner">
@@ -29,7 +31,7 @@
     <article class="app-card" style="max-width: 760px; margin: 2rem auto;">
         <h1 th:text="#{agb.titel}">Allgemeine Geschäftsbedingungen (AGB)</h1>
         <p style="color: var(--dash-grau);">
-            Stand: <span th:text="${#dates.format(#dates.createNow(), 'dd.MM.yyyy')}">15.05.2026</span>
+            Stand: <span th:text="${#dates.format(#dates.create(2026, 11, 26), 'dd.MM.yyyy')}">26.11.2026</span>
         </p>
 
         <h2 th:text="#{agb.geltungsbereich.titel}">1. Geltungsbereich</h2>

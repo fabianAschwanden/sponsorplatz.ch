@@ -1,9 +1,10 @@
 <!doctype html>
-<html lang="de-CH" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
+<html lang="de-CH" th:lang="${#locale.toLanguageTag()}" class="farbschema-aktiv" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="#{anlass.fehler.titel}">Anlass nicht verfügbar</title>
+    <link rel="stylesheet" th:href="@{/css/farben.css}">
     <link rel="stylesheet" th:href="@{/css/hallenboden.css}">
     <link rel="stylesheet" th:href="@{/css/vorteilsseite.css}">
     <link rel="stylesheet" th:href="@{/css/anlass.css}">

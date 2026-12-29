@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de-CH" th:lang="${#locale.toLanguageTag()}" th:inline="text"
+<html lang="de-CH" th:lang="${#locale.toLanguageTag()}" th:inline="text" class="farbschema-aktiv"
       xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="utf-8">
@@ -11,6 +11,7 @@
     <meta name="robots" content="noindex, nofollow">
     <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
     <script defer th:src="@{/js/farbschema.js}"></script>
+    <link rel="stylesheet" th:href="@{/css/farben.css}">
     <link rel="stylesheet" th:href="@{/css/hallenboden.css}">
     <link rel="stylesheet" th:href="@{/css/vorteilsseite.css}">
     <script defer th:src="@{/js/vorteilsseite.js}"></script>
