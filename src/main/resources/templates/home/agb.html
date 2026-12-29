@@ -185,6 +185,7 @@
     <div class="public-footer-inner">
         <p style="margin:0;">&copy; <span th:text="${#dates.year(#dates.createNow())}">2026</span> Sponsorplatz · Schweiz</p>
         <nav>
+            <a th:href="@{/so-funktioniert-es}" th:text="#{footer.soFunktioniert}">So funktioniert es</a>
             <a th:href="@{/impressum}" th:text="#{footer.impressum}">Impressum</a>
             <a th:href="@{/datenschutz}" th:text="#{footer.datenschutz}">Datenschutz</a>
             <a th:href="@{/agb}" th:text="#{layout.agb}">AGB</a>

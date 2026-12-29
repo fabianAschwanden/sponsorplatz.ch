@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 import java.util.Map;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -66,6 +67,26 @@ class InfoControllerTest {
         mockMvc.perform(get("/impressum"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("home/impressum"));
+    }
+
+    @Test
+    @WithAnonymousUser
+    void rechtstextFusszeilenVerlinkenAufDieHilfeseite() throws Exception {
+        for (String pfad : List.of("/impressum", "/datenschutz", "/agb")) {
+            String html = mockMvc.perform(get(pfad))
+                    .andExpect(status().isOk())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString();
+            int fussBeginn = html.indexOf("<footer");
+            int fussEnde = html.indexOf("</footer>", fussBeginn);
+
+            assertThat(fussBeginn).as("Fusszeile auf %s", pfad).isGreaterThanOrEqualTo(0);
+            assertThat(fussEnde).as("Ende der Fusszeile auf %s", pfad).isGreaterThan(fussBeginn);
+            assertThat(html.substring(0, fussBeginn)).doesNotContain("href=\"/so-funktioniert-es\"");
+            assertThat(html.substring(fussBeginn, fussEnde))
+                    .contains("href=\"/so-funktioniert-es\"", "So funktioniert es");
+        }
     }
 
     @Test

@@ -94,7 +94,7 @@
   margin-bottom: 8px;
 }
 
-.video-transkript > p + p {
+.video-transkript > * + * {
   margin-top: 24px;
 }
 

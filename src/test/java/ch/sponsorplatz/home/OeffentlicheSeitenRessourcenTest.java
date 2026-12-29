@@ -133,6 +133,17 @@ class OeffentlicheSeitenRessourcenTest {
     @Test
     void hilfeseitenvideoUntertitelUndFusszeilenlinkSindOeffentlichErreichbar() throws Exception {
         String pfad = "/video/sponsorplatz-demo-16x9.mp4";
+        String html = mockMvc.perform(get("/so-funktioniert-es"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(html).contains("<source src=\"" + pfad + "\" type=\"video/mp4\">");
+
+        var videodatei = mockMvc.perform(get(pfad))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.parseMediaType("video/mp4")))
+                .andReturn().getResponse();
+        assertThat(videodatei.getContentAsByteArray()).isNotEmpty();
+
         var bereich = mockMvc.perform(get(pfad).header("Range", "bytes=0-99"))
                 .andExpect(status().isPartialContent())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.parseMediaType("video/mp4")))

@@ -378,6 +378,29 @@ class A11ySmokeIT {
                             .as("Die Hilfeseite darf bei %d px und %s nicht horizontal überlaufen",
                                     breite, farbschema)
                             .isTrue();
+                    Map<?, ?> abstaende = (Map<?, ?>) page.evaluate("""
+                            () => {
+                              const bereich = document.querySelector('.video-transkript');
+                              const [titel, einleitung, liste, schluss] = [
+                                bereich.querySelector(':scope > h2'),
+                                bereich.querySelector(':scope > p'),
+                                bereich.querySelector(':scope > ol'),
+                                bereich.querySelector(':scope > p:last-child')
+                              ];
+                              const luecke = (oben, unten) =>
+                                unten.getBoundingClientRect().top - oben.getBoundingClientRect().bottom;
+                              return {
+                                titelEinleitung: luecke(titel, einleitung),
+                                einleitungListe: luecke(einleitung, liste),
+                                listeSchluss: luecke(liste, schluss)
+                              };
+                            }
+                            """);
+                    for (String abstand : List.of("titelEinleitung", "einleitungListe", "listeSchluss")) {
+                        assertThat(((Number) abstaende.get(abstand)).doubleValue())
+                                .as("%s Abstand bei %d px und %s", abstand, breite, farbschema)
+                                .isEqualTo(24.0);
+                    }
                     pruefeAxe(page, "/so-funktioniert-es-" + breite + "-" + farbschema.name());
                 }
             }

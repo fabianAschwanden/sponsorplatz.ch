@@ -256,7 +256,8 @@ auch ohne Ton nachvollziehen können.
 3. Die Seite SOLL Einleitung, Schluss und fünf stets sichtbare Schritte mit den Überschriften «Angebot», «Suche»,
    «Zusage», «Vorteile» und «Wirkung» zeigen. Die Abschrift SOLL in allen angebotenen Sprachen vorliegen; ausserhalb
    der deutschen Fassung SOLL sie darauf hinweisen, dass das Video deutsch gesprochen ist. Startseite und
-   Fusszeile der öffentlichen Seiten SOLLEN auf die Hilfeseite verlinken; ihr Schluss SOLL zur Pilot-Anmeldung der
-   Startseite führen. Nachweis: JUnit.
+   Fusszeile aller öffentlichen Seiten ausser `/kunde/` SOLLEN auf die Hilfeseite verlinken; ihr Schluss SOLL zur
+   Pilot-Anmeldung der Startseite führen. Änderung vom 29.12.2026 nach Entscheid Fabian: `/kunde/` bleibt
+   unverändert. Nachweis: JUnit.
 4. Die automatische Prüfung der Zugänglichkeit SOLL auf der Hilfeseite bei 360 und 1280 px in hellem und dunklem
    Farbschema keinen neuen Befund zeigen und kein waagrechtes Scrollen feststellen. Nachweis: JUnit.

@@ -132,7 +132,7 @@ class SecurityConfigTest {
                     .andReturn().getResponse().getContentAsString();
             assertThat(html).contains("Beispiel", "name=\"robots\" content=\"noindex, nofollow\"",
                     "/css/vorteilsseite.css", "/js/vorteilsseite.js")
-                    .doesNotContain("https://", "http://");
+                    .doesNotContain("https://", "http://", "href=\"/so-funktioniert-es\"");
         }
 
         mockMvc.perform(get("/kunde/privat"))
