@@ -34,6 +34,11 @@ Nachweis wie in Spec 01, `tasks.md`.
   - _Anforderungen: 16.6_
   - _Abhängig von: 2.4, Spec 02: 2.9, Spec 06: 2.8_
 
+- [x] 2.11 Hilfeseite «So funktioniert es» mit Demo-Video [Frontend] [Copilot]
+  - Fünf Schritte, übersetzte Abschrift, öffentliche Verlinkung, Sitemap und Zugänglichkeitsprüfung.
+  - _Anforderungen: 17.1, 17.2, 17.3, 17.4_
+  - _Abhängig von: 2.3_
+
 ## Welle 4 — Stufe 1: Angebot und Vorteile (Anteil dieser Spec)
 - [x] 4.1 Vereinsprofil [Backend] [Frontend]
   - Sportart, Mitgliederzahl, Region aus PLZ; Formular für Anlässe.

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="de-CH" th:lang="${#locale.toLanguageTag()}" class="farbschema-aktiv"
+      xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/oeffentlich :: kopf(#{hilfeseite.title})}"></head>
+<body>
+<a th:replace="~{fragments/oeffentlich :: sprungmarke}"></a>
+<header th:replace="~{fragments/oeffentlich :: kopfzeile}"></header>
+
+<main class="landing" id="inhalt" tabindex="-1">
+    <section class="hero" aria-labelledby="so-funktioniert-es-titel">
+        <div class="wrap hero-grid">
+            <div class="hero-copy">
+                <p class="kicker" th:text="#{hilfeseite.kicker}">Der Ablauf</p>
+                <h1 id="so-funktioniert-es-titel" th:text="#{hilfeseite.heading}">So funktioniert es</h1>
+                <p class="lead" th:text="#{hilfeseite.einleitung}">
+                    Vom Angebot des Vereins bis zur Wirkung der Partnerschaft.
+                </p>
+            </div>
+            <figure class="hero-video">
+                <figcaption id="so-funktioniert-es-video-titel" th:text="#{hilfeseite.video.title}">
+                    Sponsorplatz: Schritt für Schritt
+                </figcaption>
+                <video controls playsinline preload="none" poster="/video/sponsorplatz-demo-poster.jpg"
+                       aria-labelledby="so-funktioniert-es-video-titel">
+                    <source src="/video/sponsorplatz-demo-16x9.mp4" type="video/mp4">
+                    <track kind="captions" srclang="de" label="Deutsch"
+                           src="/video/sponsorplatz-demo-de.vtt" default>
+                </video>
+                <p class="video-language-note" th:if="${#locale.language != 'de'}"
+                   th:text="#{index.video.scenes.languageNote}">Das Video ist auf Deutsch gesprochen.</p>
+            </figure>
+        </div>
+    </section>
+
+    <section class="section wrap" aria-labelledby="so-funktioniert-es-abschrift-titel">
+        <div class="video-transkript">
+            <h2 id="so-funktioniert-es-abschrift-titel" th:text="#{hilfeseite.abschrift.title}">
+                Der Ablauf in fünf Schritten
+            </h2>
+            <p class="transkript-aussage" th:text="#{hilfeseite.transkript.einleitung}">
+                Sponsorplatz Gesundheit bringt drei Seiten zusammen: Vereine, Sponsoren und Mitglieder.
+            </p>
+            <ol>
+                <li>
+                    <h3 th:text="#{hilfeseite.schritt.angebot}">Angebot</h3>
+                    <p class="transkript-aussage" th:text="#{hilfeseite.transkript.angebot}">
+                        Der Verein meldet sich für den Pilot an.
+                    </p>
+                </li>
+                <li>
+                    <h3 th:text="#{hilfeseite.schritt.suche}">Suche</h3>
+                    <p class="transkript-aussage" th:text="#{hilfeseite.transkript.suche}">
+                        Geprüfte Sponsoren suchen in den freigeschalteten Regionen.
+                    </p>
+                </li>
+                <li>
+                    <h3 th:text="#{hilfeseite.schritt.zusage}">Zusage</h3>
+                    <p class="transkript-aussage" th:text="#{hilfeseite.transkript.zusage}">
+                        Der Verein sieht die Anfrage und sagt zu oder ab.
+                    </p>
+                </li>
+                <li>
+                    <h3 th:text="#{hilfeseite.schritt.vorteile}">Vorteile</h3>
+                    <p class="transkript-aussage" th:text="#{hilfeseite.transkript.vorteile}">
+                        Aus der Partnerschaft kann eine Vorteilsseite für die Mitglieder entstehen.
+                    </p>
+                </li>
+                <li>
+                    <h3 th:text="#{hilfeseite.schritt.wirkung}">Wirkung</h3>
+                    <p class="transkript-aussage" th:text="#{hilfeseite.transkript.wirkung}">
+                        Im Cockpit sieht der Sponsor seine Engagements auf einen Blick.
+                    </p>
+                </li>
+            </ol>
+            <p class="transkript-aussage" th:text="#{hilfeseite.transkript.schluss}">
+                Für Vereine ist Sponsorplatz in der Pilotphase kostenlos.
+            </p>
+        </div>
+    </section>
+
+    <section class="band band-signup" aria-labelledby="so-funktioniert-es-mitmachen-titel">
+        <div class="wrap signup-layout">
+            <div>
+                <p class="kicker" th:text="#{hilfeseite.mitmachen.kicker}">Der nächste Schritt</p>
+                <h2 id="so-funktioniert-es-mitmachen-titel" th:text="#{hilfeseite.mitmachen.title}">
+                    Mitmachen
+                </h2>
+            </div>
+            <a class="btn btn-primary" th:href="@{/#anmelden}" th:text="#{hilfeseite.mitmachen.button}">
+                Mitmachen
+            </a>
+        </div>
+    </section>
+
+    <nav class="language-switch wrap" th:aria-label="#{index.languageLabel}" aria-label="Sprache wählen">
+        <a th:href="@{/so-funktioniert-es(lang='de')}" lang="de">DE</a>
+        <a th:href="@{/so-funktioniert-es(lang='fr')}" lang="fr">FR</a>
+        <a th:href="@{/so-funktioniert-es(lang='it')}" lang="it">IT</a>
+        <a th:href="@{/so-funktioniert-es(lang='en')}" lang="en">EN</a>
+    </nav>
+</main>
+<footer th:replace="~{fragments/oeffentlich :: fuss}"></footer>
+<script th:src="@{/js/startseite.js}" defer></script>
+</body>
+</html>

@@ -7,10 +7,25 @@
     <title th:text="${titel}">Sponsorplatz</title>
     <meta th:if="${aktiveSeite == 'home'}" name="description" th:content="#{index.metaDescription}">
     <meta th:if="${aktiveSeite == 'sponsoren'}" name="description" th:content="#{index.sponsors.metaDescription}">
+    <meta th:if="${aktiveSeite == 'so-funktioniert-es'}" name="description" th:content="#{hilfeseite.metaDescription}">
+    <link th:if="${aktiveSeite == 'so-funktioniert-es'}" rel="canonical" th:href="${kanonischeAdresse}">
+    <meta th:if="${aktiveSeite == 'so-funktioniert-es'}" property="og:type" content="website">
+    <meta th:if="${aktiveSeite == 'so-funktioniert-es'}" property="og:title"
+          th:content="#{hilfeseite.title} + ' — Sponsorplatz'">
+    <meta th:if="${aktiveSeite == 'so-funktioniert-es'}" property="og:description"
+          th:content="#{hilfeseite.metaDescription}">
+    <meta th:if="${aktiveSeite == 'so-funktioniert-es'}" property="og:url" th:content="${kanonischeAdresse}">
+    <meta th:if="${aktiveSeite == 'so-funktioniert-es'}" property="og:image" th:content="${vorschauBildAdresse}">
+    <meta th:if="${aktiveSeite == 'so-funktioniert-es'}" property="og:image:alt"
+          th:content="#{hilfeseite.ogImageAlt}">
+    <meta th:if="${aktiveSeite == 'so-funktioniert-es'}" property="og:image:width" content="1280">
+    <meta th:if="${aktiveSeite == 'so-funktioniert-es'}" property="og:image:height" content="720">
+    <meta th:if="${aktiveSeite == 'so-funktioniert-es'}" name="twitter:card" content="summary_large_image">
     <script th:src="@{/js/farbschema.js}"></script>
     <link rel="stylesheet" th:href="@{/css/farben.css}">
     <link rel="stylesheet" th:href="@{/css/hallenboden.css}">
-    <link th:if="${aktiveSeite == 'home' or aktiveSeite == 'sponsoren'}" rel="stylesheet" th:href="@{/css/startseite.css}">
+    <link th:if="${aktiveSeite == 'home' or aktiveSeite == 'sponsoren' or aktiveSeite == 'so-funktioniert-es'}"
+          rel="stylesheet" th:href="@{/css/startseite.css}">
     <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
 </head>
 <body>
@@ -69,6 +84,7 @@
             <p th:text="#{index.footerText}">Der Sponsoring-Marktplatz für Sport und Gesundheit.</p>
         </div>
         <ul class="footer-links">
+            <li><a th:href="@{/so-funktioniert-es}" th:text="#{footer.soFunktioniert}">So funktioniert es</a></li>
             <li><a id="datenschutzerklaerung" th:href="@{/datenschutz}" th:text="#{footer.datenschutz}">Datenschutz</a></li>
             <li><a id="impressum" th:href="@{/impressum}" th:text="#{footer.impressum}">Impressum</a></li>
         </ul>

@@ -25,6 +25,11 @@
                     <track kind="captions" srclang="de" label="Deutsch"
                            src="/video/sponsorplatz-erklaert-de.vtt" default>
                 </video>
+                <p class="video-detail-link">
+                    <a th:href="@{/so-funktioniert-es}" th:text="#{index.video.hilfeseite}">
+                        So funktioniert es, Schritt für Schritt
+                    </a>
+                </p>
                 <details>
                     <summary th:text="#{index.video.scenes.title}">Was im Video gesagt wird</summary>
                     <p class="video-language-note" th:if="${#locale.language != 'de'}"

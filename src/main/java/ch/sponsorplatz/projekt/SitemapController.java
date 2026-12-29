@@ -35,6 +35,7 @@ public class SitemapController {
 
         // Statische Seiten
         fuegeUrlHinzu(xml, "/", "1.0", "daily");
+        fuegeUrlHinzu(xml, "/so-funktioniert-es", "0.8", "monthly");
         fuegeUrlHinzu(xml, "/marktplatz", "0.9", "daily");
 
         // Öffentliche Projekte (Slugs)

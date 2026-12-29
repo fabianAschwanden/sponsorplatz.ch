@@ -131,6 +131,27 @@ class OeffentlicheSeitenRessourcenTest {
     }
 
     @Test
+    void hilfeseitenvideoUntertitelUndFusszeilenlinkSindOeffentlichErreichbar() throws Exception {
+        String pfad = "/video/sponsorplatz-demo-16x9.mp4";
+        var bereich = mockMvc.perform(get(pfad).header("Range", "bytes=0-99"))
+                .andExpect(status().isPartialContent())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.parseMediaType("video/mp4")))
+                .andReturn().getResponse();
+        assertThat(bereich.getContentAsByteArray()).hasSize(100);
+        assertThat(bereich.getHeader("Content-Range")).startsWith("bytes 0-99/");
+
+        var untertitel = restTemplate.getForEntity(
+                "http://localhost:" + port + "/video/sponsorplatz-demo-de.vtt", byte[].class);
+        assertThat(untertitel.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(untertitel.getHeaders().getContentType()).isEqualTo(MediaType.parseMediaType("text/vtt"));
+        assertThat(new String(untertitel.getBody(), java.nio.charset.StandardCharsets.UTF_8)).startsWith("WEBVTT");
+
+        mockMvc.perform(get("/sponsoren"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("href=\"/so-funktioniert-es\"")));
+    }
+
+    @Test
     void deutscheUntertitelSindOhneAnmeldungAlsWebvttErreichbar() throws Exception {
         var response = restTemplate.getForEntity(
                 "http://localhost:" + port + "/video/sponsorplatz-erklaert-de.vtt", byte[].class);
