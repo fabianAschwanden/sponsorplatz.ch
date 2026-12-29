@@ -10,18 +10,15 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Zählt fehlgeschlagene Anmeldeschritte je Konto und schützt vor Brute-Force-Angriffen.
+ * Verwaltet Passwort- und Zweitfaktorversuche je Konto.
  *
- * <p>Passwort- und Zweitfaktor-Versuche haben getrennte Zähler. Die Werte liegen
- * im Arbeitsspeicher und werden beim Neustart aufgehoben. Für den Zweitfaktor
- * reserviert jede laufende Codeprüfung atomar einen Versuch, bevor der Code
- * geprüft wird.</p>
+ * <p>Passwort-Versuche werden reserviert wie Codes. Die Werte liegen im
+ * Arbeitsspeicher und werden beim Neustart aufgehoben.</p>
  *
- * <p>Ein erfolgreicher Passwortschritt setzt nur den Passwortzähler zurück.
- * Ein erfolgreicher Zweitfaktor setzt dessen Zähler zurück, aber keine aktive
- * Sperre. Eine Sperre endet nach 15 Minuten, durch den Admin-Reset oder beim
+ * <p>Eine Sperre endet nach 15 Minuten, durch den Admin-Reset oder beim
  * Ablauf ihrer Frist.</p>
  *
  * <p>Einträge ohne aktive Sperre werden entfernt, wenn sie seit 15 Minuten
@@ -36,7 +33,7 @@ public class LoginBruteForceSchutz {
     static final int MAX_VERSUCHE = 5;
 
     /** Dauer der temporären Sperre. */
-    static final Duration SPERRZEIT = Duration.ofMinutes(15);
+    public static final Duration SPERRZEIT = Duration.ofMinutes(15);
 
     private final ConcurrentHashMap<Sperrschluessel, LoginVersuchZaehler> zaehler =
             new ConcurrentHashMap<>();
@@ -54,15 +51,16 @@ public class LoginBruteForceSchutz {
         registriereFehlversuch(email, AnmeldeSchritt.PASSWORT);
     }
 
-    public int fehlversuchZweiterFaktorRegistrieren(String email) {
-        return registriereFehlversuch(email, AnmeldeSchritt.ZWEITER_FAKTOR);
-    }
-
     private int registriereFehlversuch(String email, AnmeldeSchritt schritt) {
         Sperrschluessel schluessel = schluessel(email, schritt);
         Instant jetzt = uhr.instant();
-        LoginVersuchZaehler konto = zaehler.computeIfAbsent(schluessel, k -> new LoginVersuchZaehler());
-        int versuche = konto.fehlversuchRegistrieren(jetzt, MAX_VERSUCHE, SPERRZEIT);
+        int[] resultat = new int[1];
+        zaehler.compute(schluessel, (key, zustand) -> {
+            LoginVersuchZaehler konto = zustand == null ? new LoginVersuchZaehler() : zustand;
+            resultat[0] = konto.fehlversuchRegistrieren(jetzt, MAX_VERSUCHE, SPERRZEIT);
+            return konto;
+        });
+        int versuche = resultat[0];
         if (versuche == MAX_VERSUCHE) {
             log.warn("Brute-Force-Sperre nach {} Fehlversuchen für {} Minuten aktiviert",
                     versuche, SPERRZEIT.toMinutes());
@@ -70,18 +68,116 @@ public class LoginBruteForceSchutz {
         return versuche;
     }
 
+    public Optional<PasswortVersuch> passwortVersuchReservieren(String email) {
+        return versuchReservieren(email, AnmeldeSchritt.PASSWORT)
+                .map(versuch -> new PasswortVersuch(
+                        versuch.schluessel, versuch.konto, versuch.generation));
+    }
+
+    private Optional<ReservierterVersuch> versuchReservieren(String email, AnmeldeSchritt schritt) {
+        Sperrschluessel schluessel = schluessel(email, schritt);
+        Instant jetzt = uhr.instant();
+        ReservierterVersuch[] reservierung = new ReservierterVersuch[1];
+        zaehler.compute(schluessel, (key, zustand) -> {
+            LoginVersuchZaehler konto = zustand == null ? new LoginVersuchZaehler() : zustand;
+            Reservierung versuch = konto.reserviere(jetzt, MAX_VERSUCHE);
+            if (versuch != null) {
+                reservierung[0] = new ReservierterVersuch(
+                        schluessel, konto, versuch.generation(), versuch.versuchNummer());
+            }
+            return konto;
+        });
+        return Optional.ofNullable(reservierung[0]);
+    }
+
+    public void passwortVersuchAbbrechen(PasswortVersuch versuch) {
+        synchronized (versuch) {
+            if (versuch.abgeschlossen) {
+                return;
+            }
+            versuch.abgeschlossen = true;
+            mitAktuellemZaehler(versuch.schluessel, versuch.konto,
+                    konto -> {
+                        konto.versuchAbbrechen(versuch.generation, uhr.instant());
+                        return null;
+                    });
+        }
+    }
+
+    public int passwortFehlversuchAbschliessen(PasswortVersuch versuch) {
+        synchronized (versuch) {
+            if (versuch.abgeschlossen) {
+                return 0;
+            }
+            versuch.abgeschlossen = true;
+            Integer registrierteVersuche = mitAktuellemZaehler(versuch.schluessel, versuch.konto,
+                    konto -> konto.fehlversuchAbschliessen(
+                            versuch.generation, uhr.instant(), MAX_VERSUCHE, SPERRZEIT));
+            int anzahl = registrierteVersuche == null ? 0 : registrierteVersuche;
+            if (anzahl == MAX_VERSUCHE) {
+                log.warn("Brute-Force-Sperre nach {} Fehlversuchen für {} Minuten aktiviert",
+                        anzahl, SPERRZEIT.toMinutes());
+            }
+            return anzahl;
+        }
+    }
+
+    public boolean passwortErfolgAbschliessen(PasswortVersuch versuch) {
+        synchronized (versuch) {
+            if (versuch.abgeschlossen) {
+                return versuch.erfolgreich;
+            }
+            versuch.abgeschlossen = true;
+            versuch.erfolgreich = mitAktuellemZaehler(versuch.schluessel, versuch.konto,
+                    konto -> konto.erfolgAbschliessen(versuch.generation, uhr.instant()));
+            return versuch.erfolgreich;
+        }
+    }
+
+    public static final class PasswortVersuch {
+        private final LoginVersuchZaehler konto;
+        private final Sperrschluessel schluessel;
+        private final long generation;
+        private boolean abgeschlossen;
+        private boolean erfolgreich;
+
+        private PasswortVersuch(Sperrschluessel schluessel, LoginVersuchZaehler konto, long generation) {
+            this.schluessel = schluessel;
+            this.konto = konto;
+            this.generation = generation;
+        }
+    }
+
     public Optional<ZweiterFaktorVersuch> zweitenFaktorVersuchReservieren(String email) {
-        Sperrschluessel schluessel = schluessel(email, AnmeldeSchritt.ZWEITER_FAKTOR);
-        LoginVersuchZaehler konto = zaehler.computeIfAbsent(schluessel, k -> new LoginVersuchZaehler());
-        Reservierung reservierung = konto.reserviere(uhr.instant(), MAX_VERSUCHE);
-        return reservierung == null ? Optional.empty()
-                : Optional.of(new ZweiterFaktorVersuch(
-                        konto, reservierung.generation(), reservierung.versuchNummer()));
+        return versuchReservieren(email, AnmeldeSchritt.ZWEITER_FAKTOR)
+                .map(versuch -> new ZweiterFaktorVersuch(
+                        versuch.schluessel,
+                        versuch.konto, versuch.generation, versuch.versuchNummer));
+    }
+
+    private record ReservierterVersuch(
+            Sperrschluessel schluessel, LoginVersuchZaehler konto, long generation, int versuchNummer) {
+    }
+
+    private <T> T mitAktuellemZaehler(Sperrschluessel schluessel, LoginVersuchZaehler erwartet,
+                                      java.util.function.Function<LoginVersuchZaehler, T> operation) {
+        AtomicReference<T> resultat = new AtomicReference<>();
+        zaehler.computeIfPresent(schluessel, (key, aktuell) -> {
+            if (aktuell == erwartet) {
+                resultat.set(operation.apply(aktuell));
+            }
+            return aktuell;
+        });
+        return resultat.get();
     }
 
     public void zweitenFaktorVersuchAbbrechen(ZweiterFaktorVersuch versuch) {
         if (versuch.abgeschlossen.compareAndSet(false, true)) {
-            versuch.konto.versuchAbbrechen(versuch.generation, uhr.instant());
+            mitAktuellemZaehler(versuch.schluessel, versuch.konto,
+                    konto -> {
+                        konto.versuchAbbrechen(versuch.generation, uhr.instant());
+                        return null;
+                    });
         }
     }
 
@@ -89,8 +185,10 @@ public class LoginBruteForceSchutz {
         if (!versuch.abgeschlossen.compareAndSet(false, true)) {
             return 0;
         }
-        int anzahl = versuch.konto.fehlversuchAbschliessen(
-                versuch.generation, uhr.instant(), MAX_VERSUCHE, SPERRZEIT);
+        Integer registrierteVersuche = mitAktuellemZaehler(versuch.schluessel, versuch.konto,
+                konto -> konto.fehlversuchAbschliessen(
+                        versuch.generation, uhr.instant(), MAX_VERSUCHE, SPERRZEIT));
+        int anzahl = registrierteVersuche == null ? 0 : registrierteVersuche;
         if (anzahl == MAX_VERSUCHE) {
             log.warn("Brute-Force-Sperre nach {} Fehlversuchen für {} Minuten aktiviert",
                     anzahl, SPERRZEIT.toMinutes());
@@ -102,16 +200,20 @@ public class LoginBruteForceSchutz {
         if (!versuch.abgeschlossen.compareAndSet(false, true)) {
             return false;
         }
-        return versuch.konto.erfolgAbschliessen(versuch.generation, uhr.instant());
+        return Boolean.TRUE.equals(mitAktuellemZaehler(versuch.schluessel, versuch.konto,
+                konto -> konto.erfolgAbschliessen(versuch.generation, uhr.instant())));
     }
 
     public static final class ZweiterFaktorVersuch {
+        private final Sperrschluessel schluessel;
         private final LoginVersuchZaehler konto;
         private final long generation;
         private final int versuchNummer;
         private final AtomicBoolean abgeschlossen = new AtomicBoolean();
 
-        private ZweiterFaktorVersuch(LoginVersuchZaehler konto, long generation, int versuchNummer) {
+        private ZweiterFaktorVersuch(Sperrschluessel schluessel, LoginVersuchZaehler konto,
+                                    long generation, int versuchNummer) {
+            this.schluessel = schluessel;
             this.konto = konto;
             this.generation = generation;
             this.versuchNummer = versuchNummer;
@@ -135,23 +237,17 @@ public class LoginBruteForceSchutz {
 
     private long istGesperrt(String email, AnmeldeSchritt schritt) {
         Sperrschluessel schluessel = schluessel(email, schritt);
-        LoginVersuchZaehler konto = zaehler.get(schluessel);
-        if (konto == null) {
-            return 0;
-        }
-
         Instant jetzt = uhr.instant();
-        Instant sperreEnde = konto.getSperreBis();
-        if (sperreEnde == null) {
-            return 0;
-        }
-        if (jetzt.isBefore(sperreEnde)) {
-            return Duration.between(jetzt, sperreEnde).getSeconds();
-        }
-
-        konto.zuruecksetzen();
-        zaehler.remove(schluessel, konto);
-        return 0;
+        long[] verbleibend = new long[1];
+        zaehler.computeIfPresent(schluessel, (key, konto) -> {
+            long sekunden = konto.verbleibendeSperrsekunden(jetzt);
+            if (sekunden < 0) {
+                return null;
+            }
+            verbleibend[0] = sekunden;
+            return konto;
+        });
+        return verbleibend[0];
     }
 
     public void erfolgreichenLoginRegistrieren(String email) {
@@ -163,10 +259,10 @@ public class LoginBruteForceSchutz {
     }
 
     private void zuruecksetzen(Sperrschluessel schluessel) {
-        LoginVersuchZaehler konto = zaehler.get(schluessel);
-        if (konto != null) {
+        zaehler.computeIfPresent(schluessel, (key, konto) -> {
             konto.zuruecksetzen();
-        }
+            return konto;
+        });
     }
 
     public int verbleibendeVersuche(String email) {
@@ -192,18 +288,13 @@ public class LoginBruteForceSchutz {
     int bereinigen(Instant jetzt) {
         Instant idleGrenze = jetzt.minus(SPERRZEIT);
         int vorher = zaehler.size();
-        zaehler.entrySet().removeIf(e -> {
-            LoginVersuchZaehler konto = e.getValue();
-            Instant sperreBis = konto.getSperreBis();
-            if (sperreBis != null && jetzt.isBefore(sperreBis)) {
-                return false;
+        zaehler.forEach((schluessel, konto) -> zaehler.computeIfPresent(schluessel, (key, aktuell) -> {
+            if (aktuell != konto || !aktuell.istIdle(jetzt, idleGrenze)) {
+                return aktuell;
             }
-            if (!konto.getLastUpdate().isBefore(idleGrenze)) {
-                return false;
-            }
-            konto.zuruecksetzen();
-            return true;
-        });
+            aktuell.zuruecksetzen();
+            return null;
+        }));
         return vorher - zaehler.size();
     }
 
@@ -300,8 +391,22 @@ public class LoginBruteForceSchutz {
             return sperreBis;
         }
 
-        synchronized Instant getLastUpdate() {
-            return lastUpdate;
+        synchronized long verbleibendeSperrsekunden(Instant jetzt) {
+            if (sperreBis == null) {
+                return 0;
+            }
+            if (!jetzt.isBefore(sperreBis)) {
+                zuruecksetzen();
+                return -1;
+            }
+            return Duration.between(jetzt, sperreBis).getSeconds();
+        }
+
+        synchronized boolean istIdle(Instant jetzt, Instant idleGrenze) {
+            if (sperreBis != null && jetzt.isBefore(sperreBis)) {
+                return false;
+            }
+            return offeneVersuche == 0 && lastUpdate.isBefore(idleGrenze);
         }
 
         synchronized void zuruecksetzen() {

@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationFailureHandler;
 
 import java.io.IOException;
@@ -26,18 +27,21 @@ public class LoginFailureHandler extends SimpleUrlAuthenticationFailureHandler {
                                          HttpServletResponse response,
                                          AuthenticationException exception) throws IOException, ServletException {
         entferneZweitenFaktorZwischenstand(request);
-        String email = request.getParameter("username");
-        if (email != null && !email.isBlank()) {
-            bruteForceSchutz.fehlversuchRegistrieren(email);
+        Object objekt = request.getAttribute(LoginSperreFilter.PASSWORT_VERSUCH);
+        if (objekt instanceof LoginBruteForceSchutz.PasswortVersuch versuch) {
+            if (exception instanceof BadCredentialsException) {
+                bruteForceSchutz.passwortFehlversuchAbschliessen(versuch);
+            } else {
+                bruteForceSchutz.passwortVersuchAbbrechen(versuch);
+            }
         }
         super.onAuthenticationFailure(request, response, exception);
     }
 
-    private void entferneZweitenFaktorZwischenstand(HttpServletRequest request) {
+    static void entferneZweitenFaktorZwischenstand(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
         if (session != null) {
             session.removeAttribute(LoginZwischenstand.ZWEITER_FAKTOR_AUTHENTIFIZIERUNG);
-            session.removeAttribute(LoginZwischenstand.ZWEITER_FAKTOR_FEHLVERSUCHE);
         }
     }
 }

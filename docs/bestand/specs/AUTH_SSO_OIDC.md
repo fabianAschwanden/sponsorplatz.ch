@@ -356,6 +356,9 @@ Test-IDs werden in `TESTSTRATEGIE.md` ergänzt — siehe Abschnitt SSO unten. In
 | **SSO-37** | `SponsorplatzOidcUserServiceTest`, `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Inaktives Konto wird bei bekannter Verknüpfung oder Adress-Treffer ohne Daten- oder Rollenänderung abgelehnt; der zweite Faktor startet nicht und die Anmeldung funktioniert nach Entsperrung wieder |
 | **SSO-38** | `SponsorplatzOidcUserServiceTest`, `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Gespeicherte, unbestätigte Adresse lehnt Adress-Treffer und bekannte Verknüpfung vor Änderungen ab; nach Bestätigung über den vorhandenen Link ist Anmeldung möglich |
 | **SSO-39** | `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Zweitfaktor-Fehlversuche über mehrere Sitzungen sperren das Konto; Passwortanmeldung setzt den Zähler nicht zurück, ein richtiger Code bleibt gesperrt und andere Konten sind nicht betroffen |
+| **SSO-40** | `AnmeldeDatenbankDevIT`, `AnmeldeDatenbankPostgresIT` | Firmenanmeldung verwendet Schreibsperre |
+| **SSO-41** | `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Admin-Sperre beendet Sitzungen aus der Firmenanmeldung |
+| **SSO-42** | `TwoFaSecurityContextStoreLogTest` | Protokollierung der Anmeldekontexte |
 
 ## 10. Migration / Rollout
 

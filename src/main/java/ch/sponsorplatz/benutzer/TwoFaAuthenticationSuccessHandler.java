@@ -41,7 +41,6 @@ public class TwoFaAuthenticationSuccessHandler extends LoginSuccessHandler {
 
     public static final String SESSION_PENDING_AUTH =
             LoginZwischenstand.ZWEITER_FAKTOR_AUTHENTIFIZIERUNG;
-    public static final String SESSION_FAIL_COUNTER = LoginZwischenstand.ZWEITER_FAKTOR_FEHLVERSUCHE;
 
     private final TwoFaService twoFaService;
 
@@ -70,6 +69,9 @@ public class TwoFaAuthenticationSuccessHandler extends LoginSuccessHandler {
             lehneAnmeldungAb(request, response);
             return;
         }
+        if (!passwortVersuchAbschliessen(request, response)) {
+            return;
+        }
         postLoginBookkeeping(authentication, response);
 
         TwoFaService.TwoFaStatus status = oidcStatus.orElseGet(() -> twoFaService.findStatus(email));
@@ -77,7 +79,6 @@ public class TwoFaAuthenticationSuccessHandler extends LoginSuccessHandler {
             HttpSession session = request.getSession(true);
             sessionRegistry.removeSessionInformation(session.getId());
             session.setAttribute(SESSION_PENDING_AUTH, authentication);
-            session.removeAttribute(SESSION_FAIL_COUNTER);
             SecurityContextHolder.clearContext();
             log.debug("2FA-Challenge erforderlich — Redirect /login/2fa");
             response.sendRedirect(request.getContextPath() + "/login/2fa");

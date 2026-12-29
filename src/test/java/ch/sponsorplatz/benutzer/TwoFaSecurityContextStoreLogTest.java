@@ -5,6 +5,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.core.read.ListAppender;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -33,6 +34,7 @@ import static org.mockito.Mockito.when;
 class TwoFaSecurityContextStoreLogTest {
 
     @Test
+    @DisplayName("SSO-42: Protokollierung der Anmeldekontexte")
     void protokolliertBeiDebugUndTraceKeineAnmeldedaten() {
         String passwortAdresse = "passwort-anmeldung@example.test";
         String firmenAdresse = "firmenanmeldung@example.test";

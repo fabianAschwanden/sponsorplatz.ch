@@ -115,7 +115,6 @@ public class TwoFaLoginController {
             }
 
             session.removeAttribute(TwoFaAuthenticationSuccessHandler.SESSION_PENDING_AUTH);
-            session.removeAttribute(TwoFaAuthenticationSuccessHandler.SESSION_FAIL_COUNTER);
             log.debug("2FA-Login OK (backup={})", ergebnis.backupCodeGenutzt());
             return "redirect:/dashboard";
         } finally {

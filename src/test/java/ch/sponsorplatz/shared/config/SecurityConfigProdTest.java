@@ -14,6 +14,7 @@ import ch.sponsorplatz.benutzer.TwoFaSecurityContextStore;
 import ch.sponsorplatz.benutzer.oidc.SponsorplatzOidcUser;
 import ch.sponsorplatz.benutzer.TwoFaService;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -234,6 +235,22 @@ class SecurityConfigProdTest {
         assertThat(loginBruteForceSchutz.verbleibendeVersuche(email)).isEqualTo(4);
     }
 
+    @Test
+    @DisplayName("AUTH-2FA-S-29: Passwort-Versuche werden reserviert wie Codes")
+    void passwortVersucheBeiTechnischerAntwort() throws Exception {
+        String email = "technischer-fehler@example.test";
+        when(userDetailsService.loadUserByUsername(email)).thenThrow(
+                new org.springframework.security.authentication.InternalAuthenticationServiceException("test"));
+
+        mockMvc.perform(post("/login")
+                        .param("username", email)
+                        .param("password", "password")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection());
+
+        assertThat(loginBruteForceSchutz.verbleibendeVersuche(email)).isEqualTo(5);
+    }
+
     private void aktivesKonto(String email) {
         AppUser user = new AppUser();
         user.setEmail(email);
@@ -242,19 +259,26 @@ class SecurityConfigProdTest {
     }
 
     @Test
+    @DisplayName("AUTH-2FA-S-26: Abgewiesene Anmeldung bereinigt den Zwischenstand")
     void gesperrtesKontoBleibtVorDerAuthentifizierungGesperrt() throws Exception {
         String email = "locked@example.test";
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute(TwoFaAuthenticationSuccessHandler.SESSION_PENDING_AUTH,
+                org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(
+                        email, "n/a", java.util.List.of()));
         for (int i = 0; i < 5; i++) {
             loginBruteForceSchutz.fehlversuchRegistrieren(email);
         }
 
         mockMvc.perform(post("/login")
+                        .session(session)
                         .param("username", email)
                         .param("password", "password")
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("/login?gesperrt=*"));
 
+        assertThat(session.getAttribute(TwoFaAuthenticationSuccessHandler.SESSION_PENDING_AUTH)).isNull();
         verifyNoInteractions(userDetailsService);
     }
 

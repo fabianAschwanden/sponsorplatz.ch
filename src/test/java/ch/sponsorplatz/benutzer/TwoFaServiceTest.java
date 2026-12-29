@@ -232,7 +232,8 @@ class TwoFaServiceTest {
         user.setTotpBackupCodesHashed("[\"$2a$10$dummy\"]");
         when(repository.findById(user.getId())).thenReturn(Optional.of(user));
         for (int i = 0; i < 5; i++) {
-            bruteForceSchutz.fehlversuchZweiterFaktorRegistrieren(EMAIL);
+            var versuch = bruteForceSchutz.zweitenFaktorVersuchReservieren(EMAIL).orElseThrow();
+            bruteForceSchutz.zweitenFaktorFehlversuchAbschliessen(versuch);
         }
 
         Optional<TwoFaService.AdminResetErgebnis> ergebnis = service.adminResetFuerUser(user.getId());

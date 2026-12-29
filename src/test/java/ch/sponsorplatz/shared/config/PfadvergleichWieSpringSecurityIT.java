@@ -1,5 +1,6 @@
 package ch.sponsorplatz.shared.config;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -46,7 +47,7 @@ class PfadvergleichWieSpringSecurityIT {
             .build();
 
     @Test
-    @org.junit.jupiter.api.DisplayName("Pfadvergleich wie Spring Security")
+    @DisplayName("RATE-06: Pfadvergleich wie Spring Security")
     void pfadvergleichWieSpringSecurity() throws IOException, InterruptedException {
         String email = "gesperrt@example.test";
         for (int versuch = 0; versuch < LoginBruteForceSchutz.MAX_VERSUCHE; versuch++) {
@@ -54,7 +55,9 @@ class PfadvergleichWieSpringSecurityIT {
         }
 
         String token = ladeCsrfToken();
-        var antwort = client.send(loginAnfrage(email, token), HttpResponse.BodyHandlers.ofString());
+        var antwort = client.send(
+                loginAnfrage(email, token, gleichwertigerPfad("/kontext/login")),
+                HttpResponse.BodyHandlers.ofString());
 
         assertThat(antwort.statusCode()).isEqualTo(302);
         URI location = URI.create(antwort.headers().firstValue("Location").orElseThrow());
@@ -63,17 +66,37 @@ class PfadvergleichWieSpringSecurityIT {
 
         email = "nicht-gesperrt@example.test";
         String tokenFuerWeitereAnfragen = ladeCsrfToken();
-        var ersteAntwort = client.send(
-                loginAnfrage(email, tokenFuerWeitereAnfragen), HttpResponse.BodyHandlers.ofString());
+        var ersteAntwort = client.send(loginAnfrage(email, tokenFuerWeitereAnfragen, loginUri()),
+                HttpResponse.BodyHandlers.ofString());
         var zweiteAntwort = client.send(
-                loginAnfrage(email, tokenFuerWeitereAnfragen), HttpResponse.BodyHandlers.ofString());
+                loginAnfrage(email, tokenFuerWeitereAnfragen, gleichwertigerPfad("/kontext/login")),
+                HttpResponse.BodyHandlers.ofString());
 
         assertThat(ersteAntwort.statusCode()).isNotEqualTo(429);
         assertThat(zweiteAntwort.statusCode()).isEqualTo(429);
+
+        HttpRequest anfrageZweiterSchritt = HttpRequest.newBuilder(
+                        gleichwertigerPfad("/kontext/login/2fa"))
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString("code=000000&_csrf=ungueltig"))
+                .build();
+        var antwortZweiterSchritt = client.send(
+                anfrageZweiterSchritt, HttpResponse.BodyHandlers.ofString());
+        assertThat(antwortZweiterSchritt.statusCode()).isEqualTo(302);
+        assertThat(URI.create(antwortZweiterSchritt.headers().firstValue("Location").orElseThrow())
+                .getQuery()).isEqualTo("abgelaufen");
     }
 
     private URI loginUri() {
         return URI.create("http://localhost:" + port + "/kontext/login");
+    }
+
+    private URI gleichwertigerPfad(String pfad) {
+        String[] abschnitte = pfad.split("/");
+        int letzter = abschnitte.length - 1;
+        String segment = abschnitte[letzter];
+        abschnitte[letzter] = "%" + Integer.toHexString(segment.charAt(0)) + segment.substring(1);
+        return URI.create("http://localhost:" + port + String.join("/", abschnitte));
     }
 
     private String ladeCsrfToken() throws IOException, InterruptedException {
@@ -85,11 +108,11 @@ class PfadvergleichWieSpringSecurityIT {
         return matcher.group(1);
     }
 
-    private HttpRequest loginAnfrage(String email, String csrfToken) {
+    private HttpRequest loginAnfrage(String email, String csrfToken, URI ziel) {
         String body = "username=" + java.net.URLEncoder.encode(email, StandardCharsets.UTF_8)
                 + "&password=ungueltig&_csrf="
                 + java.net.URLEncoder.encode(csrfToken, StandardCharsets.UTF_8);
-        return HttpRequest.newBuilder(loginUri())
+        return HttpRequest.newBuilder(ziel)
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();

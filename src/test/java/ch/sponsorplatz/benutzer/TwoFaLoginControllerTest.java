@@ -219,7 +219,7 @@ class TwoFaLoginControllerTest {
     }
 
     @Test
-    @DisplayName("Gleichzeitige Anfragen prüfen höchstens fünf Codes")
+    @DisplayName("AUTH-2FA-S-30: Zweitfaktor-Versuche werden reserviert wie Codes")
     void gleichzeitigeAnfragenPruefenHoechstensFuenfCodes() throws Exception {
         LoginBruteForceSchutz schutz = new LoginBruteForceSchutz();
         TwoFaLoginController controller = new TwoFaLoginController(twoFaService, loginSession, schutz);

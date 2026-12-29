@@ -128,12 +128,12 @@ class LoginBruteForceSchutzTest {
         BeweglicheUhr uhr = new BeweglicheUhr(start);
         schutz = new LoginBruteForceSchutz(uhr);
 
-        schutz.fehlversuchZweiterFaktorRegistrieren("test@sp.ch");
+        zweiterFaktorFehlversuch("test@sp.ch");
         schutz.erfolgreichenLoginRegistrieren("test@sp.ch");
         assertThat(schutz.verbleibendeZweiterFaktorVersuche("test@sp.ch")).isEqualTo(4);
 
         for (int i = 1; i < LoginBruteForceSchutz.MAX_VERSUCHE; i++) {
-            schutz.fehlversuchZweiterFaktorRegistrieren("test@sp.ch");
+            zweiterFaktorFehlversuch("test@sp.ch");
         }
         assertThat(schutz.istZweiterFaktorGesperrt("test@sp.ch")).isGreaterThan(0);
 
@@ -147,7 +147,7 @@ class LoginBruteForceSchutzTest {
     @DisplayName("BF-10: Erfolgreicher zweiter Faktor löscht nur dessen Zähler")
     void erfolgreicherZweiterFaktorLoeschtNurSeinenZaehler() {
         schutz.fehlversuchRegistrieren("test@sp.ch");
-        schutz.fehlversuchZweiterFaktorRegistrieren("test@sp.ch");
+        zweiterFaktorFehlversuch("test@sp.ch");
 
         schutz.erfolgreichenZweitenFaktorRegistrieren("test@sp.ch");
 
@@ -162,21 +162,36 @@ class LoginBruteForceSchutzTest {
     void gleichzeitigeZweiterFaktorFehlversucheWerdenAlleGezaehlt() throws Exception {
         int anzahl = 20;
         CountDownLatch start = new CountDownLatch(1);
+        CountDownLatch pruefungenBeendet = new CountDownLatch(anzahl);
+        CountDownLatch freigabe = new CountDownLatch(1);
         try (ExecutorService pool = Executors.newFixedThreadPool(8)) {
             List<Future<Integer>> futures = new ArrayList<>();
             for (int i = 0; i < anzahl; i++) {
                 futures.add(pool.submit(() -> {
                     start.await();
-                    return schutz.fehlversuchZweiterFaktorRegistrieren("test@sp.ch");
+                    var moeglicherVersuch = schutz.zweitenFaktorVersuchReservieren("test@sp.ch");
+                    pruefungenBeendet.countDown();
+                    if (moeglicherVersuch.isEmpty()) {
+                        return 0;
+                    }
+                    var versuch = moeglicherVersuch.orElseThrow();
+                    freigabe.await();
+                    schutz.zweitenFaktorFehlversuchAbschliessen(versuch);
+                    return versuch.versuchNummer();
                 }));
             }
             start.countDown();
+            pruefungenBeendet.await();
+            freigabe.countDown();
             List<Integer> versuche = new ArrayList<>();
             for (Future<Integer> future : futures) {
-                versuche.add(future.get());
+                Integer nummer = future.get();
+                if (nummer > 0) {
+                    versuche.add(nummer);
+                }
             }
             assertThat(versuche).containsExactlyInAnyOrderElementsOf(
-                    IntStream.rangeClosed(1, anzahl).boxed().toList());
+                    IntStream.rangeClosed(1, LoginBruteForceSchutz.MAX_VERSUCHE).boxed().toList());
         }
         assertThat(schutz.istZweiterFaktorGesperrt("test@sp.ch")).isGreaterThan(0);
     }
@@ -185,11 +200,50 @@ class LoginBruteForceSchutzTest {
     @DisplayName("BF-12: Zweitfaktor-Sperren sind pro Konto getrennt")
     void zweitfaktorZaehlerSindProKontoGetrennt() {
         for (int i = 0; i < LoginBruteForceSchutz.MAX_VERSUCHE; i++) {
-            schutz.fehlversuchZweiterFaktorRegistrieren("a@sp.ch");
+            zweiterFaktorFehlversuch("a@sp.ch");
         }
 
         assertThat(schutz.istZweiterFaktorGesperrt("a@sp.ch")).isGreaterThan(0);
         assertThat(schutz.istZweiterFaktorGesperrt("b@sp.ch")).isZero();
+    }
+
+    @Test
+    @DisplayName("BF-13: Passwort-Versuche werden reserviert wie Codes")
+    void ablaufNebenReservierungen() throws Exception {
+        Instant startZeit = Instant.parse("2026-12-28T12:00:00Z");
+        BeweglicheUhr uhr = new BeweglicheUhr(startZeit);
+        schutz = new LoginBruteForceSchutz(uhr);
+        for (int i = 0; i < LoginBruteForceSchutz.MAX_VERSUCHE; i++) {
+            schutz.fehlversuchRegistrieren("ablauf@sp.ch");
+        }
+        uhr.vorruecken(LoginBruteForceSchutz.SPERRZEIT);
+
+        int anzahl = 30;
+        CountDownLatch start = new CountDownLatch(1);
+        try (ExecutorService pool = Executors.newFixedThreadPool(anzahl)) {
+            List<Future<LoginBruteForceSchutz.PasswortVersuch>> reservierungen = new ArrayList<>();
+            for (int i = 0; i < anzahl; i++) {
+                reservierungen.add(pool.submit(() -> {
+                    start.await();
+                    return schutz.passwortVersuchReservieren("ablauf@sp.ch").orElse(null);
+                }));
+            }
+            Future<Boolean> sperrpruefung = pool.submit(() -> {
+                start.await();
+                return schutz.istGesperrt("ablauf@sp.ch") == 0;
+            });
+            start.countDown();
+            List<LoginBruteForceSchutz.PasswortVersuch> zugelasseneVersuche = new ArrayList<>();
+            for (Future<LoginBruteForceSchutz.PasswortVersuch> reservierung : reservierungen) {
+                var versuch = reservierung.get();
+                if (versuch != null) {
+                    zugelasseneVersuche.add(versuch);
+                }
+            }
+            assertThat(sperrpruefung.get()).isTrue();
+            assertThat(zugelasseneVersuche).hasSizeLessThanOrEqualTo(LoginBruteForceSchutz.MAX_VERSUCHE);
+            zugelasseneVersuche.forEach(schutz::passwortVersuchAbbrechen);
+        }
     }
 
     private static final class BeweglicheUhr extends Clock {
@@ -217,6 +271,11 @@ class LoginBruteForceSchutzTest {
         public Instant instant() {
             return jetzt.get();
         }
+    }
+
+    private void zweiterFaktorFehlversuch(String email) {
+        var versuch = schutz.zweitenFaktorVersuchReservieren(email).orElseThrow();
+        schutz.zweitenFaktorFehlversuchAbschliessen(versuch);
     }
 }
 

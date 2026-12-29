@@ -10,12 +10,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 
 /**
- * Filter der gesperrte Accounts beim Login-POST sofort mit 302-Redirect auf
- * {@code /login?gesperrt=<sek>} blockt, BEVOR Spring Security die Credentials
- * prüft (spart BCrypt-Kosten und gibt dem User die Sperr-Meldung statt einer
- * generischen Fehlermeldung).
+ * Filter zur Anwendung des Pfadvergleichs wie Spring Security und zur
+ * Reservierung von Login-Versuchen.
  */
 public class LoginSperreFilter extends OncePerRequestFilter {
+
+    public static final String PASSWORT_VERSUCH = LoginSperreFilter.class.getName() + ".passwortVersuch";
 
     private final LoginBruteForceSchutz bruteForceSchutz;
 
@@ -33,15 +33,27 @@ public class LoginSperreFilter extends OncePerRequestFilter {
         }
 
         String email = request.getParameter("username");
-        if (email != null) {
-            long verbleibend = bruteForceSchutz.istGesperrt(email);
-            if (verbleibend > 0) {
-                response.sendRedirect(request.getContextPath() + "/login?gesperrt=" + verbleibend);
-                return;
-            }
+        if (email == null || email.isBlank()) {
+            chain.doFilter(request, response);
+            return;
         }
 
-        chain.doFilter(request, response);
+        var versuch = bruteForceSchutz.passwortVersuchReservieren(email);
+        if (versuch.isEmpty()) {
+            LoginFailureHandler.entferneZweitenFaktorZwischenstand(request);
+            long verbleibend = bruteForceSchutz.istGesperrt(email);
+            response.sendRedirect(request.getContextPath() + "/login?gesperrt="
+                    + (verbleibend > 0 ? verbleibend : LoginBruteForceSchutz.SPERRZEIT.toSeconds()));
+            return;
+        }
+
+        LoginBruteForceSchutz.PasswortVersuch reservierung = versuch.orElseThrow();
+        request.setAttribute(PASSWORT_VERSUCH, reservierung);
+        try {
+            chain.doFilter(request, response);
+        } finally {
+            bruteForceSchutz.passwortVersuchAbbrechen(reservierung);
+        }
     }
 }
 

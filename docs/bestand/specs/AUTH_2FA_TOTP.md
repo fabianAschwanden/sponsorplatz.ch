@@ -137,6 +137,16 @@ angefangene Anmeldungen gesperrter Konten, bevor ein Code akzeptiert wird.
 | **AUTH-2FA-S-22** | `TwoFaAuthenticationTest` | Fehlversuche sperren sitzungsübergreifend das Konto; ein richtiger Code hebt die Sperre nicht auf |
 | **AUTH-2FA-S-23** | `TwoFaAuthenticationTest` | Kontosperre beendet registrierte Sitzungen und verwirft angefangene Anmeldungen; andere Konten bleiben angemeldet |
 | **AUTH-2FA-S-24** | `TwoFaAuthenticationTest` | Ungültige Backup-Codes zählen mit; erfolgreicher Backup-Code setzt den Zweitfaktor-Zähler zurück |
+| **AUTH-2FA-S-25** | `PasswortVersucheDevIT`, `PasswortVersucheProdIT` | Passwort-Versuche werden reserviert wie Codes |
+| **AUTH-2FA-S-26** | `SecurityConfigProdTest` | Abgewiesene Anmeldung bereinigt einen vorhandenen Zwischenstand |
+| **AUTH-2FA-S-27** | `AnmeldeDatenbankDevIT`, `AnmeldeDatenbankPostgresIT` | Gleichzeitiger Verbrauch eines Wiederherstellungscodes wirkt einmal |
+| **AUTH-2FA-S-28** | `AnmeldeDatenbankDevIT`, `AnmeldeDatenbankPostgresIT` | Codeverbrauch neben Kontosperre verändert den gesperrten Kontostand nicht |
+| **AUTH-2FA-S-29** | `SecurityConfigProdTest` | Passwort-Versuche werden reserviert wie Codes |
+| **AUTH-2FA-S-30** | `TwoFaLoginControllerTest` | Zweitfaktor-Versuche werden reserviert wie Codes |
+| **BF-13** | `LoginBruteForceSchutzTest` | Ablauf wird zusammen mit gleichzeitigen Passwort-Versuchen geprüft |
+| **SSO-40** | `AnmeldeDatenbankDevIT`, `AnmeldeDatenbankPostgresIT` | Firmenanmeldung verwendet Schreibsperre |
+| **SSO-41** | `OidcAnmeldeketteDevIT`, `OidcAnmeldeketteProdIT` | Admin-Sperre beendet Sitzungen aus der Firmenanmeldung |
+| **SSO-42** | `TwoFaSecurityContextStoreLogTest` | Protokollierung der Anmeldekontexte |
 
 ## Sicherheits-Annahmen + Trade-offs
 

@@ -422,7 +422,6 @@ class TwoFaAuthenticationTest {
                 .andExpect(redirectedUrl("/login?error"));
 
         assertThat(sitzung.getAttribute(TwoFaAuthenticationSuccessHandler.SESSION_PENDING_AUTH)).isNull();
-        assertThat(sitzung.getAttribute(TwoFaAuthenticationSuccessHandler.SESSION_FAIL_COUNTER)).isNull();
         mockMvc.perform(get("/login/2fa").session(sitzung))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/login"));

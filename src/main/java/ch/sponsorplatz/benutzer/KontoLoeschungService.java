@@ -7,6 +7,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
 import java.util.UUID;
@@ -57,7 +59,6 @@ public class KontoLoeschungService {
         }
         String email = user.getEmail();
         String anzeigename = user.getAnzeigename();
-        kontoSitzungsService.beendeOffeneSitzungen(email);
         for (KontoLoeschungBeitrag beitrag : beitraege) {
             beitrag.pseudonymisiere(userId, email, anzeigename);
         }
@@ -87,6 +88,12 @@ public class KontoLoeschungService {
         user.setPositionTitel(null);
         user.setPlatformRolle(null);
         benutzer.save(user);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                kontoSitzungsService.beendeOffeneSitzungen(email);
+            }
+        });
     }
 
     public boolean istOidcKonto(UUID userId) {
