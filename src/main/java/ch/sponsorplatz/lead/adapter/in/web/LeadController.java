@@ -22,7 +22,6 @@ import java.util.Locale;
 import java.util.UUID;
 
 @Controller
-@Funktion(FunktionSchalter.Bereich.KONTAKTE)
 public class LeadController {
 
     private final LeadService leads;
@@ -32,6 +31,7 @@ public class LeadController {
     }
 
     @GetMapping("/organisationen/{slug}/kontakte")
+    @Funktion(FunktionSchalter.Bereich.KONTAKTE)
     public String liste(
             @PathVariable String slug,
             @RequestParam(required = false) LeadStatus status,
@@ -49,6 +49,7 @@ public class LeadController {
     }
 
     @PostMapping("/organisationen/{slug}/kontakte/{leadId}/status")
+    @Funktion(FunktionSchalter.Bereich.KONTAKTE)
     public String statusAendern(
             @PathVariable String slug,
             @PathVariable UUID leadId,

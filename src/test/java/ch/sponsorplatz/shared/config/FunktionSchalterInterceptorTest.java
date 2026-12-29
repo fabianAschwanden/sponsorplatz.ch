@@ -10,6 +10,7 @@ import ch.sponsorplatz.anfrage.payment.PaymentWebhookController;
 import ch.sponsorplatz.aufgabe.AdminAufgabenDefinitionController;
 import ch.sponsorplatz.aufgabe.AufgabenController;
 import ch.sponsorplatz.lead.adapter.in.web.LeadController;
+import ch.sponsorplatz.lead.domain.LeadStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -31,8 +32,7 @@ class FunktionSchalterInterceptorTest {
             RechnungController.class,
             VertraegeRechnungenController.class,
             AufgabenController.class,
-            AdminAufgabenDefinitionController.class,
-            LeadController.class);
+            AdminAufgabenDefinitionController.class);
 
     @Test
     void jederControllerDerAbgeschaltetenBereicheIstAnnotiert() {
@@ -100,6 +100,26 @@ class FunktionSchalterInterceptorTest {
                 "/auf%67aben", "//payment/aufgaben", "/aufgaben/", "/AUFGABEN");
         assertAbgeschaltet(interceptor, testHandler, "kontakte",
                 "/widerruf/test-token", "/organisationen/beispiel/kontakte");
+    }
+
+    @Test
+    void widerrufBleibtOffenWaerendKontaktverwaltungDenSchalterBehaelt() throws NoSuchMethodException {
+        assertThat(funktionFuer("liste", String.class, LeadStatus.class,
+                org.springframework.security.core.Authentication.class, org.springframework.ui.Model.class))
+                .isNotNull();
+        assertThat(funktionFuer("statusAendern", String.class, java.util.UUID.class, LeadStatus.class,
+                org.springframework.security.core.Authentication.class))
+                .isNotNull();
+        assertThat(funktionFuer("widerrufsformular", jakarta.servlet.http.HttpServletResponse.class))
+                .isNull();
+        assertThat(funktionFuer("widerrufe", String.class, jakarta.servlet.http.HttpServletRequest.class,
+                jakarta.servlet.http.HttpServletResponse.class))
+                .isNull();
+    }
+
+    private Funktion funktionFuer(String methodName, Class<?>... parameterTypes) throws NoSuchMethodException {
+        return AnnotatedElementUtils.findMergedAnnotation(
+                LeadController.class.getMethod(methodName, parameterTypes), Funktion.class);
     }
 
     private void assertAbgeschaltet(

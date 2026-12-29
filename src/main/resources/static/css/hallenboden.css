@@ -125,7 +125,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root.farbschema-aktiv:not([data-theme="light"]) {
+  :root:not([data-theme="light"]) {
     --shadow-card: 0 14px 34px rgb(5 12 9 / 0.55), 0 0 0 1px var(--line);
     --control-border: var(--field-border);
     --track: color-mix(in srgb, var(--muted) 55%, var(--surface));
@@ -137,7 +137,7 @@
   }
 }
 
-:root.farbschema-aktiv[data-theme="dark"] {
+:root[data-theme="dark"] {
   --shadow-card: 0 14px 34px rgb(5 12 9 / 0.55), 0 0 0 1px var(--line);
   --control-border: var(--field-border);
   --track: color-mix(in srgb, var(--muted) 55%, var(--surface));
@@ -268,11 +268,15 @@ svg.ico { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-wi
 @media (max-width: 480px) {
   .header-inner { flex-wrap: wrap; }
   .site-nav {
-    order: 3; flex: 1 0 100%; max-width: none; min-width: 0; gap: 0 12px;
-    justify-content: space-between; margin-left: 0; overflow: visible; padding: 0;
-    white-space: normal;
+    flex: 0 1 auto; max-width: 42vw; min-width: 0; gap: 8px; overflow-x: auto;
+    overscroll-behavior-inline: contain; padding: 3px 4px; scrollbar-width: thin; white-space: nowrap;
+  }
+  .site-nav:has(a[href="#anmelden"]) {
+    order: 3; flex: 1 0 100%; max-width: none; justify-content: space-between;
+    overflow: visible; padding: 0; white-space: normal;
   }
   .site-nav a { font-size: 0.92rem; }
+  .header-inner > .theme-btn { margin-left: auto; }
 }
 
 .site-footer { border-top: 1px solid var(--line); padding-block: 40px 32px; }

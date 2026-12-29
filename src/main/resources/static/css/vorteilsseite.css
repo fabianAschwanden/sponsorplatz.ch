@@ -521,6 +521,7 @@ html:not([data-kunde]) .schritt > div + div { margin-top: 28px; }
 .knoepfe .btn { font-size: 1.1rem; }
 
 /* Beratung */
+.vorteilsseite-beratung-erfolg a { overflow-wrap: anywhere; }
 .form-card { --rolle-akzent: var(--mitglieder); }
 .check-row input { accent-color: var(--ink); }
 .signup .seg { max-width: 360px; }

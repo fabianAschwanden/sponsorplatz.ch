@@ -14,6 +14,7 @@ import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteView;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteZugriffVerweigertException;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeratungService;
+import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBasisAdressePort;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeitragService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseitePartnerbetriebService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteReichweiteService;
@@ -97,6 +98,9 @@ class SecurityConfigTest {
 
     @MockitoBean
     private VorteilsseiteReichweiteService vorteilsseiteReichweiteService;
+
+    @MockitoBean
+    private VorteilsseiteBasisAdressePort vorteilsseiteBasisAdressePort;
 
     /** SEC-01: GET /login → 200. */
     @Test

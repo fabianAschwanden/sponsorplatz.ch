@@ -126,6 +126,7 @@ class InfoControllerTest {
                 .contains("Anlass-Seiten und Wettbewerb")
                 .contains("Für die Teilnahme an einem Wettbewerb auf einer Anlass-Seite brauchen wir keine Angaben zu deiner Person. Gespeichert werden nur eine zufällige Losnummer und der Zeitpunkt.")
                 .contains("Wenn die Kontaktfunktion verfügbar ist, kannst du auf der Anlass-Seite freiwillig Vorname, Nachname und Telefonnummer und/oder E-Mail-Adresse hinterlassen, unabhängig vom Wettbewerb. Gespeichert werden auch, zu welchem Anlass und welcher Organisation die Anfrage gehört, ihr Status sowie der Wortlaut und Zeitpunkt deiner Einwilligung. Die zuständige Agentur sieht die Angaben in ihrem geschützten Kontaktbereich. Den Link für den Widerruf zeigen wir dir direkt nach dem Absenden. Bewahre ihn auf, wir verschicken ihn hier nicht per E-Mail. Beim Widerruf werden die Kontaktangaben und die Einwilligung gelöscht.")
+                .contains("Dasselbe gilt für Kontaktangaben, die du auf einer Anlass-Seite hinterlässt.")
                 .contains("Für die Vorteilsseiten zählen wir selbst, wie oft eine Seite pro Tag aufgerufen wird, wie viele Aufrufe über einen QR-Code kommen und wie viele Beratungsanfragen eingehen. Gespeichert werden nur diese Tagessummen, keine IP-Adressen, Gerätekennungen oder anderen Angaben zu einzelnen Personen.")
                 .contains("protokollieren im normalen Ablauf keine E-Mail-Adressen, Namen,")
                 .doesNotContain("keine automatische Löschfrist eingerichtet")

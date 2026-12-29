@@ -220,7 +220,9 @@ public class VorteilsseiteBeratungSteps {
     public void widerrufslinkEinmaligAnzeigen() throws Exception {
         assertThat(antwort.getResponse().getStatus()).isEqualTo(302);
         String link = (String) antwort.getFlashMap().get(ModelAttributeNames.WIDERRUFS_LINK);
-        assertThat(link).startsWith("/widerruf/");
+        java.net.URI widerrufsAdresse = java.net.URI.create(link);
+        assertThat(widerrufsAdresse.isAbsolute()).isTrue();
+        assertThat(widerrufsAdresse.getPath()).startsWith("/widerruf/");
         MockHttpSession session = (MockHttpSession) antwort.getRequest().getSession(false);
         String ersteAntwort = mockMvc.perform(get("/v/{kurzlink}", KURZLINK).session(session))
                 .andExpect(status().isOk())

@@ -5,6 +5,7 @@ import ch.sponsorplatz.anlass.application.AnlassDrosselungUeberschrittenExceptio
 import ch.sponsorplatz.anlass.application.AnlassNichtGefundenException;
 import ch.sponsorplatz.anlass.application.AnlassSeiteView;
 import ch.sponsorplatz.anlass.application.AnlassService;
+import ch.sponsorplatz.anlass.application.AnlassBasisAdressePort;
 import ch.sponsorplatz.shared.config.Funktion;
 import ch.sponsorplatz.shared.config.FunktionSchalter;
 import ch.sponsorplatz.shared.config.ModelAttributeNames;
@@ -23,13 +24,17 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 
+import java.net.URI;
+
 @Controller
 public class AnlassSeiteController {
 
     private final AnlassService anlaesse;
+    private final AnlassBasisAdressePort basisAdresse;
 
-    public AnlassSeiteController(AnlassService anlaesse) {
+    public AnlassSeiteController(AnlassService anlaesse, AnlassBasisAdressePort basisAdresse) {
         this.anlaesse = anlaesse;
+        this.basisAdresse = basisAdresse;
     }
 
     @GetMapping("/a/{kurzlink}")
@@ -73,9 +78,9 @@ public class AnlassSeiteController {
         return seite(anlaesse.findeOeffentlicheSeite(kurzlink), response, null, null, null)
                 .addObject(ModelAttributeNames.ANLASS_KONTAKT_ERFOLG, true)
                 .addObject(ModelAttributeNames.ANLASS_WIDERRUFS_LINK,
-                        form.getEmail() == null || form.getEmail().isBlank()
-                                ? "/widerruf/" + ergebnis.widerrufsToken()
-                                : null);
+                        URI.create(basisAdresse.basisAdresse())
+                                .resolve("/widerruf/" + ergebnis.widerrufsToken())
+                                .toASCIIString());
     }
 
     @ExceptionHandler(AnlassNichtGefundenException.class)

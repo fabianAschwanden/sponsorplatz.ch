@@ -16,7 +16,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root.farbschema-aktiv:not([data-theme="light"]) {
+  :root:not([data-theme="light"]) {
     --bg: #1D2B25;
     --surface: #273830;
     --surface-2: #30433A;
@@ -34,7 +34,7 @@
   }
 }
 
-:root.farbschema-aktiv[data-theme="dark"] {
+:root[data-theme="dark"] {
   --bg: #1D2B25;
   --surface: #273830;
   --surface-2: #30433A;

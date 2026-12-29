@@ -1,0 +1,59 @@
+package ch.sponsorplatz.anlass.adapter.in.web;
+
+import ch.sponsorplatz.anlass.application.AnlassBasisAdressePort;
+import ch.sponsorplatz.anlass.application.AnlassKontaktErgebnis;
+import ch.sponsorplatz.anlass.application.AnlassService;
+import ch.sponsorplatz.shared.config.ModelAttributeNames;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.validation.BeanPropertyBindingResult;
+
+import java.util.UUID;
+import java.util.stream.Stream;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
+
+class AnlassSeiteControllerTest {
+
+    private static final String BASIS_ADRESSE = "https://public.example";
+    private static final String TOKEN = "test-widerrufs-token";
+
+    @ParameterizedTest
+    @MethodSource("kontaktwege")
+    void zeigtFuerJedenKontaktwegDenVollstaendigenWiderrufslink(String telefon, String email) {
+        AnlassService anlaesse = mock(AnlassService.class);
+        AnlassBasisAdressePort basisAdresse = () -> BASIS_ADRESSE;
+        AnlassSeiteController controller = new AnlassSeiteController(anlaesse, basisAdresse);
+        when(anlaesse.hinterlasseKontakt(
+                "test-kurzlink", "192.0.2.1", "Beispiel", "Kontakt", telefon, email, true, "csrf"))
+                .thenReturn(new AnlassKontaktErgebnis(UUID.randomUUID(), TOKEN));
+
+        AnlassKontaktForm form = new AnlassKontaktForm();
+        form.setVorname("Beispiel");
+        form.setNachname("Kontakt");
+        form.setTelefon(telefon);
+        form.setEmail(email);
+        form.setEinwilligung(true);
+        var binding = new BeanPropertyBindingResult(form, ModelAttributeNames.ANLASS_KONTAKTFORM);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRemoteAddr("192.0.2.1");
+
+        var antwort = controller.kontakt(
+                "test-kurzlink", form, binding, "csrf", request, new MockHttpServletResponse());
+
+        assertThat(antwort.getModel().get(ModelAttributeNames.ANLASS_WIDERRUFS_LINK))
+                .isEqualTo(BASIS_ADRESSE + "/widerruf/" + TOKEN);
+    }
+
+    private static Stream<org.junit.jupiter.params.provider.Arguments> kontaktwege() {
+        return Stream.of(
+                arguments("079 000 00 00", null),
+                arguments(null, "kontakt@example.test"),
+                arguments("079 000 00 00", "kontakt@example.test"));
+    }
+}

@@ -87,6 +87,9 @@
   border-left: 4px solid var(--verein);
   background: var(--surface-2);
 }
+.anlass-erfolg a {
+  overflow-wrap: anywhere;
+}
 .anlass-erfolg strong {
   display: block;
   margin-block: 8px;

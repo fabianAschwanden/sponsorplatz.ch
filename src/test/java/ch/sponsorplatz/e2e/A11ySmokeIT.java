@@ -2,7 +2,10 @@ package ch.sponsorplatz.e2e;
 
 import ch.sponsorplatz.anlass.application.AnlassService;
 import ch.sponsorplatz.anfrage.SponsoringAnfrageService;
+import ch.sponsorplatz.benutzer.AppUser;
 import ch.sponsorplatz.benutzer.AppUserRepository;
+import ch.sponsorplatz.benutzer.PlatformRolle;
+import ch.sponsorplatz.benutzer.TotpService;
 import ch.sponsorplatz.engagement.application.EngagementAbfragen;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungEingabe;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketAnwendung;
@@ -30,6 +33,8 @@ import ch.sponsorplatz.region.application.RegionView;
 import ch.sponsorplatz.region.domain.Stufe;
 import ch.sponsorplatz.sponsorart.application.SponsorArtAnwendung;
 import ch.sponsorplatz.sponsorart.domain.SponsorArt;
+import ch.sponsorplatz.shared.config.Formular;
+import ch.sponsorplatz.shared.config.FormularDrosselungService;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteAblage;
 import ch.sponsorplatz.vorteilsseite.application.BeitragAblagePort;
 import ch.sponsorplatz.vorteilsseite.application.PartnerbetriebAblagePort;
@@ -61,6 +66,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.io.IOException;
@@ -123,7 +129,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>Test-IDs: A11Y-01..11 (existing pages), A11Y-12..13 (pilot pages) and A11Y-28 (Gegenleistungen).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT,
-        properties = "server.port=18086")
+        properties = {"server.port=18086", "sponsorplatz.basis-url=http://localhost:18086"})
 @ActiveProfiles({"dev", "funktionen-an"})
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.DisplayName.class)
@@ -169,6 +175,7 @@ class A11ySmokeIT {
     private String anfrageFormPfad;
     private String leadListePfad;
     private UUID a11yLeadId;
+    private AppUser a11yZweiFaktorKonto;
     private String cockpitPfad;
     private String organisationsLoeschauftragPfad;
     private static final String PILOT_EINLADUNGEN_PFAD = "/crm/muster-versicherung/einladungen";
@@ -193,6 +200,9 @@ class A11ySmokeIT {
     @Autowired private LeadEingangPort leadEingang;
     @Autowired private AnlassService anlassSeiten;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private PasswordEncoder passwortEncoder;
+    @Autowired private TotpService totpService;
+    @Autowired private FormularDrosselungService formularDrosselung;
 
     @Value("${server.port:18086}")
     private int port;
@@ -223,6 +233,7 @@ class A11ySmokeIT {
         schaltePaketsucheFuerA11yFrei();
         leadListePfad = "/organisationen/muster-versicherung/kontakte";
         cockpitPfad = "/organisationen/muster-versicherung/cockpit";
+        a11yZweiFaktorKonto = erstelleZweiFaktorKonto();
         playwright = Playwright.create();
         browser = playwright.chromium().launch();
         context = browser.newContext();
@@ -276,6 +287,19 @@ class A11ySmokeIT {
         }
     }
 
+    private AppUser erstelleZweiFaktorKonto() {
+        AppUser konto = new AppUser();
+        konto.setEmail("a11y-" + UUID.randomUUID() + "@example.test");
+        konto.setPasswortHash(passwortEncoder.encode("A11y-Test-Passwort-2026!"));
+        konto.setAnzeigename("Beispielkonto");
+        konto.setEmailVerifiziert(true);
+        konto.setPlatformRolle(PlatformRolle.PLATFORM_ADMIN);
+        konto.setTotpSecret(totpService.generateSecret());
+        konto.setTotpAktiviertAm(Instant.now());
+        konto.setTotpBackupCodesHashed("[]");
+        return benutzer.saveAndFlush(konto);
+    }
+
     @AfterAll
     void tearDownBrowser() {
         if (a11yLeadId != null) {
@@ -283,6 +307,9 @@ class A11ySmokeIT {
                     "select einwilligung_id from lead where id = ?", UUID.class, a11yLeadId);
             jdbc.update("delete from lead where id = ?", a11yLeadId);
             jdbc.update("delete from einwilligung where id = ?", einwilligungId);
+        }
+        if (a11yZweiFaktorKonto != null) {
+            benutzer.delete(a11yZweiFaktorKonto);
         }
         if (authContext != null) authContext.close();
         if (leadAuthContext != null) leadAuthContext.close();
@@ -619,7 +646,8 @@ class A11ySmokeIT {
     @Test
     @DisplayName("Bestätigung und Widerruf sind in allen Farbschemata und per Tastatur zugänglich")
     void beratungUndWiderrufSindPerTastaturZugaenglich() {
-        try (BrowserContext kontext = browser.newContext();
+        try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                     .setViewportSize(360, 800));
              Page page = kontext.newPage()) {
             page.navigate("http://localhost:" + port + dynamischeVorteilsseitePfad);
             page.locator("#beratung-vorname").fill("Beispiel");
@@ -631,6 +659,15 @@ class A11ySmokeIT {
             page.keyboard().press("Enter");
             page.locator(".vorteilsseite-beratung-erfolg").waitFor();
             assertThat(page.locator(".vorteilsseite-beratung-erfolg").isVisible()).isTrue();
+            String widerrufsLink = page.locator(".vorteilsseite-beratung-erfolg a").getAttribute("href");
+            assertThat(java.net.URI.create(widerrufsLink).isAbsolute()).isTrue();
+            assertThat(page.locator(".vorteilsseite-beratung-erfolg a")
+                    .evaluate("element => getComputedStyle(element).overflowWrap"))
+                    .isEqualTo("anywhere");
+            assertThat((Boolean) page.evaluate(
+                    "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
+                    .as("Der vollständige Widerrufslink darf bei 360 px nicht überlaufen")
+                    .isTrue();
             pruefeOeffentlichenZustand(page, dynamischeVorteilsseitePfad + "-bestaetigung");
 
             fokussiereMitTab(page, ".vorteilsseite-beratung-erfolg a");
@@ -716,7 +753,7 @@ class A11ySmokeIT {
                             + "}"))
                     .isTrue();
 
-            for (int schritt = 0; schritt < 8; schritt++) {
+            for (int schritt = 0; schritt < 80; schritt++) {
                 if ((Boolean) anmelden.evaluate("element => element === document.activeElement")) {
                     break;
                 }
@@ -879,12 +916,29 @@ class A11ySmokeIT {
                 "/passwort-vergessen",
                 "/passwort-reset?token=ungueltig",
                 "/verifizieren?token=ungueltig",
-                "/login/2fa",
                 "/einladung/annehmen?token=" + UUID.randomUUID(),
                 "/vereine/verein-fuer-a11y-nicht-vorhanden",
                 vereinsprofilPfad)) {
             pruefeSeite(pfad);
             pruefeOeffentlicheSeiteAmHandy(pfad, ColorScheme.LIGHT);
+        }
+    }
+
+    @Test
+    @DisplayName("Die Zugänglichkeitsprüfung erreicht /login/2fa nach einem echten zweiten Anmeldeschritt")
+    void zweiteFaktorAnmeldeseiteIstZugaenglich() {
+        try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                     .setViewportSize(360, 800));
+             Page page = kontext.newPage()) {
+            page.navigate("http://localhost:" + port + "/login");
+            page.locator("#username").fill(a11yZweiFaktorKonto.getEmail());
+            page.locator("#password").fill("A11y-Test-Passwort-2026!");
+            page.locator("form button[type=submit]").first().click();
+            page.waitForURL("**/login/2fa");
+
+            assertThat(page.locator("#code").isVisible()).isTrue();
+            assertThat(page.url()).endsWith("/login/2fa");
+            pruefeAxe(page, "/login/2fa-mit-zweitem-faktor");
         }
     }
 
@@ -995,13 +1049,11 @@ class A11ySmokeIT {
     }
 
     @Test
-    @DisplayName("Kontakt und Pilotbestätigung bleiben bei dunkler Systemeinstellung hell")
-    void andereOeffentlicheSeitenBleibenHell() {
-        for (String pfad : List.of("/kontakt", "/pilot/bestaetigung")) {
-            String helleHintergrundfarbe = bodyHintergrundfarbe(pfad, ColorScheme.LIGHT);
-            String dunkleHintergrundfarbe = bodyHintergrundfarbe(pfad, ColorScheme.DARK);
-            assertThat(dunkleHintergrundfarbe).isEqualTo(helleHintergrundfarbe);
-        }
+    @DisplayName("Kontakt bleibt bei dunkler Systemeinstellung hell")
+    void kontaktBleibtBeiDunklerSystemeinstellungHell() {
+        String helleHintergrundfarbe = bodyHintergrundfarbe("/kontakt", ColorScheme.LIGHT);
+        String dunkleHintergrundfarbe = bodyHintergrundfarbe("/kontakt", ColorScheme.DARK);
+        assertThat(dunkleHintergrundfarbe).isEqualTo(helleHintergrundfarbe);
     }
 
     @Test
@@ -1011,6 +1063,63 @@ class A11ySmokeIT {
             String helleHintergrundfarbe = bodyHintergrundfarbe(pfad, ColorScheme.LIGHT);
             String dunkleHintergrundfarbe = bodyHintergrundfarbe(pfad, ColorScheme.DARK);
             assertThat(dunkleHintergrundfarbe).isNotEqualTo(helleHintergrundfarbe);
+        }
+    }
+
+    @Test
+    @DisplayName("Pilot- und Drosselungsseiten übernehmen Systemfarbschema und Farbschema-Knopf")
+    void pilotUndDrosselungsseitenFolgenDemFarbschema() {
+        for (String pfad : List.of("/pilot", "/pilot/bestaetigung")) {
+            try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                         .setColorScheme(ColorScheme.DARK));
+                 Page page = kontext.newPage()) {
+                page.navigate("http://localhost:" + port + pfad);
+                pruefeSystemUndKnopfWirken(page, pfad);
+            }
+        }
+        pruefeDrosselungsseiteMitFarbschemaKnopf();
+    }
+
+    @Test
+    @DisplayName("Kopfzeile bleibt bei 360 px einzeilig und der Farbschema-Knopf steht mit Abstand")
+    void kopfzeileBleibtBei360PixelnEinzeilig() {
+        for (String pfad : List.of("/pilot", dynamischeVorteilsseitePfad)) {
+            try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                         .setViewportSize(360, 800));
+                 Page page = kontext.newPage()) {
+                page.navigate("http://localhost:" + port + pfad);
+                assertThat((Boolean) page.evaluate("""
+                        () => {
+                          const brand = document.querySelector('.header-inner .brand').getBoundingClientRect();
+                          const nav = document.querySelector('.header-inner .site-nav').getBoundingClientRect();
+                          const button = document.querySelector('.header-inner .theme-btn').getBoundingClientRect();
+                          return brand.bottom > nav.top && brand.top < nav.bottom
+                            && brand.bottom > button.top && brand.top < button.bottom
+                            && button.left - brand.right >= 8
+                            && nav.right <= button.left;
+                        }
+                        """))
+                        .as("Die öffentliche Kopfzeile auf %s bleibt einzeilig und mit Abstand", pfad)
+                        .isTrue();
+            }
+        }
+
+        try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                     .setViewportSize(360, 800));
+             Page page = kontext.newPage()) {
+            page.navigate("http://localhost:" + port + "/login");
+            assertThat((Boolean) page.evaluate("""
+                    () => {
+                      const logo = document.querySelector('.public-logo').getBoundingClientRect();
+                      const nav = document.querySelector('.public-nav').getBoundingClientRect();
+                      return logo.bottom > nav.top && logo.top < nav.bottom
+                        && [...document.querySelectorAll('.public-nav a')].every(link =>
+                          logo.bottom > link.getBoundingClientRect().top
+                            && logo.top < link.getBoundingClientRect().bottom);
+                    }
+                    """))
+                    .as("Die Anmeldekopfzeile bleibt bei 360 px einzeilig")
+                    .isTrue();
         }
     }
 
@@ -1613,6 +1722,60 @@ class A11ySmokeIT {
         }
     }
 
+    private void pruefeSystemUndKnopfWirken(Page page, String pfad) {
+        assertThat((String) page.evaluate("() => getComputedStyle(document.body).backgroundColor"))
+                .as("Dunkle Systemeinstellung auf %s", pfad)
+                .isEqualTo("rgb(29, 43, 37)");
+
+        page.locator("#theme-toggle").click();
+        assertThat((String) page.evaluate("() => getComputedStyle(document.body).backgroundColor"))
+                .as("Der Knopf schaltet %s auf hell", pfad)
+                .isEqualTo("rgb(243, 245, 242)");
+
+        page.locator("#theme-toggle").click();
+        assertThat((String) page.evaluate("() => getComputedStyle(document.body).backgroundColor"))
+                .as("Der Knopf schaltet %s auf dunkel", pfad)
+                .isEqualTo("rgb(29, 43, 37)");
+    }
+
+    private void pruefeDrosselungsseiteMitFarbschemaKnopf() {
+        Set<UUID> bestehendeEintraege = new java.util.HashSet<>(
+                jdbc.queryForList("select id from formular_drosselung", UUID.class));
+        try {
+            boolean gedrosselt = false;
+            for (int versuch = 0; versuch < 11; versuch++) {
+                if (!formularDrosselung.erfasseEingabe(Formular.PILOT, "127.0.0.1")) {
+                    gedrosselt = true;
+                    break;
+                }
+            }
+            assertThat(gedrosselt).isTrue();
+
+            try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                         .setColorScheme(ColorScheme.DARK));
+                 Page page = kontext.newPage()) {
+                page.navigate("http://127.0.0.1:" + port + "/pilot");
+                page.locator("#organisationsName").fill("Beispielverein");
+                page.locator("#bereich").selectOption("BALLSPORT");
+                page.locator("#plz").fill("8000");
+                page.locator("#ort").fill("Beispielort");
+                page.locator("#vorname").fill("Beispiel");
+                page.locator("#nachname").fill("Kontakt");
+                page.locator("#email").fill("pilot-drosselung@example.test");
+                page.locator("#einwilligung").check();
+                page.locator("#homepage").evaluate("element => element.value = 'Beispiel'");
+                page.locator("form button[type=submit]").last().click();
+                page.locator("#drosselung-titel").waitFor();
+
+                pruefeSystemUndKnopfWirken(page, "/pilot/drosselung");
+            }
+        } finally {
+            jdbc.queryForList("select id from formular_drosselung", UUID.class).stream()
+                    .filter(id -> !bestehendeEintraege.contains(id))
+                    .forEach(id -> jdbc.update("delete from formular_drosselung where id = ?", id));
+        }
+    }
+
     private void pruefeHomeFarben(ColorScheme farbschema) {
         pruefeFarbigeKarten("/", farbschema, ".builder-preview", ".signup-form");
         String rubrikfarbe;
@@ -1671,6 +1834,7 @@ class A11ySmokeIT {
             page.locator("#beratungsformular button[type=submit]").click();
             page.locator(".vorteilsseite-beratung-fehler").waitFor();
             page.waitForLoadState(LoadState.LOAD);
+            page.waitForFunction("() => document.activeElement.id === 'beratung-telefon'");
             String telefonAutofokus = page.locator("#beratung-telefon").getAttribute("autofocus");
             String fokussiertesFeld = (String) page.evaluate("() => document.activeElement.id");
             assertThat((Boolean) page.locator("#beratung-telefon")
