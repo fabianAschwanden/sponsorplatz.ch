@@ -11,13 +11,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
+import java.util.Properties;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -27,6 +32,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(controllers = HomeController.class)
@@ -102,6 +108,128 @@ class HomeControllerTest {
             assertThat(naechsteSzene).isGreaterThan(vorherigeSzene);
             vorherigeSzene = naechsteSzene;
         }
+    }
+
+    @Test
+    void hilfeseiteIstOeffentlichUebersetztUndMitMetadatenAusgeliefert() throws Exception {
+        for (String[] spracheUndTitel : List.of(
+                new String[]{"de", "So funktioniert es, Schritt für Schritt", "",
+                        "So funktioniert es — Sponsorplatz"},
+                new String[]{"fr", "Comment ça marche, étape par étape", "La vidéo est parlée en allemand.",
+                        "Comment fonctionne Sponsorplatz"},
+                new String[]{"it", "Come funziona, passo dopo passo", "Il video è parlato in tedesco.",
+                        "Come funziona Sponsorplatz"},
+                new String[]{"en", "How it works, step by step", "The video is spoken in German.",
+                        "How Sponsorplatz works"})) {
+            String html = mockMvc.perform(get("/so-funktioniert-es").param("lang", spracheUndTitel[0]))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("home/so-funktioniert-es"))
+                    .andExpect(model().attribute("aktiveSeite", "so-funktioniert-es"))
+                    .andReturn().getResponse().getContentAsString();
+
+            assertThat(html).contains(spracheUndTitel[1],
+                    "rel=\"canonical\" href=\"http://localhost:8080/so-funktioniert-es\"",
+                    "property=\"og:url\" content=\"http://localhost:8080/so-funktioniert-es\"",
+                    "property=\"og:image\" content=\"http://localhost:8080/video/sponsorplatz-demo-poster.jpg\"",
+                    "property=\"og:title\" content=\"" + spracheUndTitel[3] + "\"",
+                    "aria-labelledby=\"so-funktioniert-es-video-titel\"",
+                    "controls playsinline preload=\"none\"",
+                    "poster=\"/video/sponsorplatz-demo-poster.jpg\"",
+                    "<source src=\"/video/sponsorplatz-demo-16x9.mp4\" type=\"video/mp4\">",
+                    "<track kind=\"captions\" srclang=\"de\" label=\"Deutsch\"",
+                    "src=\"/video/sponsorplatz-demo-de.vtt\" default>",
+                    "href=\"/so-funktioniert-es\"");
+            assertThat(Pattern.compile("<video\\b[^>]*>").matcher(html).results().count()).isEqualTo(1);
+            assertThat(Pattern.compile("<details\\b").matcher(html).results().count()).isZero();
+            if (!"de".equals(spracheUndTitel[0])) {
+                assertThat(html).contains(spracheUndTitel[2]);
+            } else {
+                assertThat(html).contains("<h3>Angebot</h3>", "<h3>Suche</h3>", "<h3>Zusage</h3>",
+                        "<h3>Vorteile</h3>", "<h3>Wirkung</h3>", "href=\"/#anmelden\"");
+            }
+        }
+    }
+
+    @Test
+    void abschrifttexteSindInAllenSprachenEigenstaendigUebersetzt() throws IOException {
+        Properties deutsch = ladeNachrichten("messages_de_CH.properties");
+        List<String> abschriftSchluessel = List.of(
+                "hilfeseite.transkript.einleitung",
+                "hilfeseite.transkript.angebot",
+                "hilfeseite.transkript.suche",
+                "hilfeseite.transkript.zusage",
+                "hilfeseite.transkript.vorteile",
+                "hilfeseite.transkript.wirkung",
+                "hilfeseite.transkript.schluss");
+
+        for (String datei : List.of(
+                "messages_fr_CH.properties", "messages_it_CH.properties", "messages_en.properties")) {
+            Properties uebersetzung = ladeNachrichten(datei);
+            for (String schluessel : abschriftSchluessel) {
+                assertThat(uebersetzung.getProperty(schluessel))
+                        .as("%s in %s", schluessel, datei)
+                        .isNotBlank()
+                        .isNotEqualTo(deutsch.getProperty(schluessel));
+            }
+        }
+    }
+
+    @Test
+    void hilfeseiteErlaubtHeadAberKeineAehnlichenUnterpfade() throws Exception {
+        mockMvc.perform(head("/so-funktioniert-es"))
+                .andExpect(status().isOk());
+
+        for (String pfad : List.of(
+                "/so-funktioniert-es/", "/so-funktioniert-es/x",
+                "/so-funktioniert-es.html", "/hilfe")) {
+            mockMvc.perform(get(pfad))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrlPattern("**/login"));
+        }
+    }
+
+    @Test
+    void startseiteVerlinktDirektUnterDemVideoAufDieHilfeseite() throws Exception {
+        ohneEngagements();
+
+        String html = mockMvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        int videoEnde = html.indexOf("</video>");
+        int hilfeseitenLink = html.indexOf("href=\"/so-funktioniert-es\"", videoEnde);
+
+        assertThat(videoEnde).isGreaterThanOrEqualTo(0);
+        assertThat(hilfeseitenLink).isGreaterThan(videoEnde);
+        assertThat(html.substring(videoEnde, hilfeseitenLink)).doesNotContain("</figure>");
+        assertThat(html).contains("So funktioniert es, Schritt für Schritt");
+        assertThat(html.split("href=\"/so-funktioniert-es\"", -1)).hasSize(3);
+    }
+
+    @Test
+    void deutscheAbschriftEntsprichtDenUntertiteln() throws Exception {
+        String html = mockMvc.perform(get("/so-funktioniert-es"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String vtt = new ClassPathResource("static/video/sponsorplatz-demo-de.vtt")
+                .getContentAsString(StandardCharsets.UTF_8);
+        List<String> untertitel = Pattern.compile("\\R\\R+").splitAsStream(vtt.trim())
+                .filter(block -> !block.startsWith("WEBVTT"))
+                .map(block -> {
+                    String[] zeilen = block.split("\\R");
+                    return String.join(" ", java.util.Arrays.copyOfRange(zeilen, 2, zeilen.length))
+                            .replaceFirst("^Schritt (?:eins|zwei|drei|vier|fünf):\\s*", "");
+                })
+                .toList();
+        var abschnitt = Pattern.compile("(?s)<div class=\"video-transkript\">(.*?)</div>").matcher(html);
+        assertThat(abschnitt.find()).isTrue();
+        var aussagen = Pattern.compile("<p class=\"transkript-aussage\">(.*?)</p>").matcher(abschnitt.group(1));
+        List<String> abschrift = new java.util.ArrayList<>();
+        while (aussagen.find()) {
+            abschrift.add(aussagen.group(1).replaceAll("<[^>]+>", " ").replaceAll("\\s+", " ").trim());
+        }
+
+        assertThat(abschrift).hasSize(7);
+        assertThat(String.join(" ", abschrift)).isEqualTo(String.join(" ", untertitel));
     }
 
     @Test
@@ -251,6 +379,15 @@ class HomeControllerTest {
     private void ohneEngagements() {
         when(engagementService.findeStartseitenEngagements(any(), anyInt()))
                 .thenReturn(new StartseitenTeaser(List.of(), List.of(), null, false));
+    }
+
+    private Properties ladeNachrichten(String datei) throws IOException {
+        Properties properties = new Properties();
+        try (var reader = new InputStreamReader(
+                new ClassPathResource(datei).getInputStream(), StandardCharsets.UTF_8)) {
+            properties.load(reader);
+        }
+        return properties;
     }
 
     private String abschnitt(String html, String start, String ende) {

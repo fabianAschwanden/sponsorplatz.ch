@@ -361,6 +361,53 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("Hilfeseite: 360 und 1280 px in hell und dunkel ohne Überlauf oder axe-Befund")
+    void hilfeseiteIstResponsivUndZugaenglich() {
+        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                    .setViewportSize(360, 800)
+                    .setColorScheme(farbschema));
+                 Page page = kontext.newPage()) {
+                page.navigate("http://localhost:" + port + "/so-funktioniert-es");
+                page.locator(".hero-video video").waitFor();
+
+                for (int breite : List.of(360, 1280)) {
+                    page.setViewportSize(breite, 800);
+                    assertThat((Boolean) page.evaluate(
+                            "() => document.documentElement.scrollWidth <= window.innerWidth"))
+                            .as("Die Hilfeseite darf bei %d px und %s nicht horizontal überlaufen",
+                                    breite, farbschema)
+                            .isTrue();
+                    Map<?, ?> abstaende = (Map<?, ?>) page.evaluate("""
+                            () => {
+                              const bereich = document.querySelector('.video-transkript');
+                              const [titel, einleitung, liste, schluss] = [
+                                bereich.querySelector(':scope > h2'),
+                                bereich.querySelector(':scope > p'),
+                                bereich.querySelector(':scope > ol'),
+                                bereich.querySelector(':scope > p:last-child')
+                              ];
+                              const luecke = (oben, unten) =>
+                                unten.getBoundingClientRect().top - oben.getBoundingClientRect().bottom;
+                              return {
+                                titelEinleitung: luecke(titel, einleitung),
+                                einleitungListe: luecke(einleitung, liste),
+                                listeSchluss: luecke(liste, schluss)
+                              };
+                            }
+                            """);
+                    for (String abstand : List.of("titelEinleitung", "einleitungListe", "listeSchluss")) {
+                        assertThat(((Number) abstaende.get(abstand)).doubleValue())
+                                .as("%s Abstand bei %d px und %s", abstand, breite, farbschema)
+                                .isEqualTo(24.0);
+                    }
+                    pruefeAxe(page, "/so-funktioniert-es-" + breite + "-" + farbschema.name());
+                }
+            }
+        }
+    }
+
+    @Test
     @DisplayName("A11Y-22: /sponsoren hat keine kritischen WCAG-Verstösse")
     void sponsoren() {
         pruefeSeite("/sponsoren");

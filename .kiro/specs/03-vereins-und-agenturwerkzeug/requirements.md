@@ -240,3 +240,24 @@ für Besucher etwas ändert.
 5. Die Startseite SOLL als Reihenfolge der Freischaltung nennen: zuerst Profil, Pakete und Vorteilsseite, dann
    Suche und Anfragen, danach Cockpit und Anlass-Seiten. Nachweis: manuell [Fabian].
 6. Die automatische Prüfung der Zugänglichkeit SOLL für die neue Startseite keinen neuen Befund zeigen.
+
+### Requirement 17: Hilfeseite «So funktioniert es» mit Demo-Video (ohne v5-Kennung)
+**User Story:** Als Besucherin möchte ich den Ablauf auf Sponsorplatz Schritt für Schritt verstehen und das Video
+auch ohne Ton nachvollziehen können.
+
+#### Acceptance Criteria
+1. Die Plattform SOLL unter `/so-funktioniert-es` eine öffentliche Seite ohne Anmeldung in allen auf der
+   Startseite angebotenen Sprachen ausliefern. Die Seite SOLL Titel, Beschreibung, kanonische Adresse,
+   Vorschaubild-Angaben und einen Eintrag in der Sitemap haben. Nachweis: JUnit.
+2. Die Seite SOLL das Demo-Video mit Bedienelementen, Inline-Wiedergabe, `preload="none"`, Poster, deutschen
+   Untertiteln und Beschriftung über `aria-labelledby` ohne Autoplay ausliefern. Das Video SOLL Byte-Bereiche
+   unterstützen und die Untertitel als `text/vtt` ausliefern. Die deutsche Abschrift SOLL mit dem gesprochenen
+   Wortlaut der Untertitel übereinstimmen. Nachweis: JUnit.
+3. Die Seite SOLL Einleitung, Schluss und fünf stets sichtbare Schritte mit den Überschriften «Angebot», «Suche»,
+   «Zusage», «Vorteile» und «Wirkung» zeigen. Die Abschrift SOLL in allen angebotenen Sprachen vorliegen; ausserhalb
+   der deutschen Fassung SOLL sie darauf hinweisen, dass das Video deutsch gesprochen ist. Startseite und
+   Fusszeile aller öffentlichen Seiten ausser `/kunde/` SOLLEN auf die Hilfeseite verlinken; ihr Schluss SOLL zur
+   Pilot-Anmeldung der Startseite führen. Änderung vom 29.12.2026 nach Entscheid Fabian: `/kunde/` bleibt
+   unverändert. Nachweis: JUnit.
+4. Die automatische Prüfung der Zugänglichkeit SOLL auf der Hilfeseite bei 360 und 1280 px in hellem und dunklem
+   Farbschema keinen neuen Befund zeigen und kein waagrechtes Scrollen feststellen. Nachweis: JUnit.

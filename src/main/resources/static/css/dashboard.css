@@ -1776,7 +1776,7 @@ body.public-body {
     flex-wrap: wrap;
 }
 
-.public-footer nav { display: flex; gap: 1.25rem; }
+.public-footer nav { display: flex; flex-wrap: wrap; gap: 1.25rem; }
 .public-footer nav a { color: var(--dash-muted); text-decoration: none; }
 .public-footer nav a:hover { color: var(--dash-text); }
 

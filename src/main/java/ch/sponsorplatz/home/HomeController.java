@@ -5,6 +5,7 @@ import ch.sponsorplatz.engagement.StartseitenTeaser;
 import ch.sponsorplatz.shared.config.ModelAttributeNames;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -27,9 +28,13 @@ public class HomeController {
     private static final int ANZAHL_TEASER = 6;
 
     private final EngagementService engagementService;
+    private final String basisUrl;
 
-    public HomeController(EngagementService engagementService) {
+    public HomeController(
+            EngagementService engagementService,
+            @Value("${sponsorplatz.basis-url:http://localhost:8080}") String basisUrl) {
         this.engagementService = engagementService;
+        this.basisUrl = basisUrl.replaceAll("/+$", "");
     }
 
     @GetMapping("/index.html")
@@ -73,5 +78,13 @@ public class HomeController {
     public String sponsoren(Model model) {
         model.addAttribute(ModelAttributeNames.AKTIVE_SEITE, "sponsoren");
         return "home/sponsoren";
+    }
+
+    @GetMapping("/so-funktioniert-es")
+    public String soFunktioniertEs(Model model) {
+        model.addAttribute(ModelAttributeNames.AKTIVE_SEITE, "so-funktioniert-es");
+        model.addAttribute("kanonischeAdresse", basisUrl + "/so-funktioniert-es");
+        model.addAttribute("vorschauBildAdresse", basisUrl + "/video/sponsorplatz-demo-poster.jpg");
+        return "home/so-funktioniert-es";
     }
 }

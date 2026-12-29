@@ -46,6 +46,7 @@ class SitemapControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("application/xml"))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("<urlset")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("/marktplatz")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("/marktplatz")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("/so-funktioniert-es")));
     }
 }

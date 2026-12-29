@@ -144,6 +144,25 @@ class SecurityConfigProdTest {
     }
 
     @Test
+    void hilfeseiteIstOhneAnmeldungInDerProduktionsketteErreichbar() throws Exception {
+        mockMvc.perform(get("/so-funktioniert-es"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.view()
+                        .name("home/so-funktioniert-es"));
+
+        mockMvc.perform(head("/so-funktioniert-es"))
+                .andExpect(status().isOk());
+
+        for (String pfad : List.of(
+                "/so-funktioniert-es/", "/so-funktioniert-es/x",
+                "/so-funktioniert-es.html", "/hilfe")) {
+            mockMvc.perform(get(pfad))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrlPattern("**/login"));
+        }
+    }
+
+    @Test
     void loginOhneCsrfTokenLeitetZurAnmeldungMitHinweis() throws Exception {
         mockMvc.perform(post("/login")
                         .param("username", "missing-token@example.test")
