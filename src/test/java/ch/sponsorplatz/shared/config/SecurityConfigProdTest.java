@@ -2,6 +2,7 @@ package ch.sponsorplatz.shared.config;
 
 import ch.sponsorplatz.admin.AdminDashboardController;
 import ch.sponsorplatz.admin.AdminService;
+import ch.sponsorplatz.benutzer.AppUser;
 import ch.sponsorplatz.benutzer.AppUserRepository;
 import ch.sponsorplatz.benutzer.BenutzerSecurityConfig;
 import ch.sponsorplatz.benutzer.LoginController;
@@ -173,6 +174,7 @@ class SecurityConfigProdTest {
     @Test
     void frischesCsrfTokenErlaubtDieAnmeldung() throws Exception {
         String email = "success@example.test";
+        aktivesKonto(email);
         when(userDetailsService.loadUserByUsername(email)).thenReturn(User.withUsername(email)
                 .password(passwordEncoder.encode("password"))
                 .authorities("ROLE_USER")
@@ -189,6 +191,7 @@ class SecurityConfigProdTest {
     @Test
     void produktionsketteHinterlegtDenZweitenSchrittNichtAlsSecurityContext() throws Exception {
         String email = "twofactor@example.test";
+        aktivesKonto(email);
         when(userDetailsService.loadUserByUsername(email)).thenReturn(User.withUsername(email)
                 .password(passwordEncoder.encode("password"))
                 .authorities("ROLE_PLATFORM_ADMIN")
@@ -229,6 +232,13 @@ class SecurityConfigProdTest {
                 .andExpect(redirectedUrl("/login?error"));
 
         assertThat(loginBruteForceSchutz.verbleibendeVersuche(email)).isEqualTo(4);
+    }
+
+    private void aktivesKonto(String email) {
+        AppUser user = new AppUser();
+        user.setEmail(email);
+        user.setAktiv(true);
+        when(appUserRepository.findByEmail(email)).thenReturn(Optional.of(user));
     }
 
     @Test

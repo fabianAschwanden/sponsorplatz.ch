@@ -3,6 +3,8 @@ package ch.sponsorplatz.benutzer;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
 import java.util.Map;
@@ -221,7 +223,13 @@ public class AppUserService {
         user.setAktiv(aktiv);
         AppUser gespeichert = repository.save(user);
         if (!aktiv) {
-            kontoSitzungsService.beendeOffeneSitzungen(user.getEmail());
+            String email = gespeichert.getEmail();
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    kontoSitzungsService.beendeOffeneSitzungen(email);
+                }
+            });
         }
         return AdminBenutzerView.von(gespeichert);
     }

@@ -15,6 +15,8 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -162,6 +164,8 @@ class TwoFaServiceTest {
         user.setTotpAktiviertAm(Instant.now());
         user.setTotpBackupCodesHashed(batch.hashedJson());
         String backupCode = batch.codes().get(3);
+        when(repository.verbraucheBackupCode(
+                eq(user.getId()), eq(batch.hashedJson()), anyString())).thenReturn(1, 0);
 
         TwoFaService.LoginVerifyResult result = service.verifyForLogin(EMAIL, backupCode, 1);
 
@@ -170,6 +174,7 @@ class TwoFaServiceTest {
         // Code wurde verbraucht — zweiter Hit darf nicht klappen
         TwoFaService.LoginVerifyResult zweiter = service.verifyForLogin(EMAIL, backupCode, 2);
         assertThat(zweiter.matched()).isFalse();
+        verify(repository, never()).save(any());
     }
 
     @Test

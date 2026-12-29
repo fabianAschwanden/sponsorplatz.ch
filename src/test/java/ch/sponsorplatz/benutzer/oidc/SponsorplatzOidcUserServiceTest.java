@@ -7,6 +7,7 @@ import ch.sponsorplatz.benutzer.FederierteIdentitaetRepository;
 import ch.sponsorplatz.benutzer.IdentityProvider;
 import ch.sponsorplatz.benutzer.PlatformRolle;
 
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -60,6 +61,7 @@ class SponsorplatzOidcUserServiceTest {
 
     @Mock private AppUserRepository appUserRepository;
     @Mock private FederierteIdentitaetRepository identitaetRepository;
+    @Mock private EntityManager entityManager;
 
     private SponsorplatzOidcUserService service;
 
@@ -68,6 +70,7 @@ class SponsorplatzOidcUserServiceTest {
         service = new SponsorplatzOidcUserService(
                 appUserRepository,
                 identitaetRepository,
+                entityManager,
                 Map.of(PlatformRolle.PLATFORM_ADMIN, "sponsorplatz-admins"),
                 Set.of()); // leere Whitelist → alle Domains erlaubt (Backward-Compat)
     }
@@ -341,7 +344,8 @@ class SponsorplatzOidcUserServiceTest {
     @DisplayName("SSO-30: Domain-Liste lehnt fehlende Adresse auch bei bekannter Verknüpfung ab")
     void domainListeLehntFehlendeEmailBeiBekannterVerknuepfungAb() {
         SponsorplatzOidcUserService whitelisted = new SponsorplatzOidcUserService(
-                appUserRepository, identitaetRepository, Map.of(), Set.of("muster.example"));
+                appUserRepository, identitaetRepository, entityManager,
+                Map.of(), Set.of("muster.example"));
 
         assertThatThrownBy(() -> whitelisted.identifizierenOderAnlegen(
                 "subject-ohne-email", null, "Beispiel", List.of(), IdentityProvider.ENTRA_ID))
@@ -461,7 +465,7 @@ class SponsorplatzOidcUserServiceTest {
     @DisplayName("SSO-21: Whitelist gesetzt + Email in Whitelist → JIT erlaubt")
     void whitelistMitMatchErlaubtJit() {
         SponsorplatzOidcUserService whitelisted = new SponsorplatzOidcUserService(
-                appUserRepository, identitaetRepository,
+                appUserRepository, identitaetRepository, entityManager,
                 Map.of(), Set.of("muster.example", "sponsorplatz.ch"));
         when(identitaetRepository.findByProviderAndSubject(IdentityProvider.ENTRA_ID, "subject-1"))
                 .thenReturn(Optional.empty());
@@ -479,7 +483,7 @@ class SponsorplatzOidcUserServiceTest {
     @DisplayName("SSO-22: Whitelist gesetzt + Email NICHT in Whitelist → OAuth2AuthenticationException, kein DB-Side-Effect")
     void whitelistOhneMatchWirftException() {
         SponsorplatzOidcUserService whitelisted = new SponsorplatzOidcUserService(
-                appUserRepository, identitaetRepository,
+                appUserRepository, identitaetRepository, entityManager,
                 Map.of(), Set.of("muster.example"));
 
         assertThatThrownBy(() -> whitelisted.identifizierenOderAnlegen(
@@ -496,7 +500,7 @@ class SponsorplatzOidcUserServiceTest {
     @DisplayName("SSO-23: Whitelist greift auch bei Email-Match auf bestehenden AppUser (Account-Takeover-Schutz)")
     void whitelistGiltAuchBeiEmailMatch() {
         SponsorplatzOidcUserService whitelisted = new SponsorplatzOidcUserService(
-                appUserRepository, identitaetRepository,
+                appUserRepository, identitaetRepository, entityManager,
                 Map.of(), Set.of("muster.example"));
 
         assertThatThrownBy(() -> whitelisted.identifizierenOderAnlegen(
@@ -512,7 +516,7 @@ class SponsorplatzOidcUserServiceTest {
     @DisplayName("SSO-24: Whitelist-Check ist case-insensitive (RFC 5321 — Domain-Teil)")
     void whitelistIstCaseInsensitive() {
         SponsorplatzOidcUserService whitelisted = new SponsorplatzOidcUserService(
-                appUserRepository, identitaetRepository,
+                appUserRepository, identitaetRepository, entityManager,
                 Map.of(), Set.of("muster.example"));
         when(identitaetRepository.findByProviderAndSubject(IdentityProvider.ENTRA_ID, "subject-x"))
                 .thenReturn(Optional.empty());

@@ -17,10 +17,10 @@ import org.springframework.security.config.annotation.web.configuration.WebSecur
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
-import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
 import org.springframework.security.oauth2.client.oidc.web.logout.OidcClientInitiatedLogoutSuccessHandler;
@@ -226,10 +226,10 @@ public class SecurityConfig {
                                 "/h2-console/**", "/benachrichtigungen/**", "/payment/webhook/**", "/api/**", "/a/**"))
                 .exceptionHandling(exceptions -> exceptions.defaultAccessDeniedHandlerFor(
                         loginCsrfFehlerHandler, this::istLoginPost))
-                // LoginSperre läuft vor dem OAuth2-Start und dem Form-Login,
-                // damit alte Zweitfaktor-Zwischenstände bei jeder Neuanmeldung
-                // entfernt werden. RateLimit → ApiKey folgt danach.
-                .addFilterBefore(loginSperreFilter, OAuth2AuthorizationRequestRedirectFilter.class)
+                // Filter-Reihenfolge explizit linear: LoginSperre → RateLimit →
+                // ApiKey → UsernamePassword. So ist Brute-Force gegen den
+                // API-Key über RateLimitFilter abgedeckt.
+                .addFilterBefore(loginSperreFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterAfter(rateLimitFilter, LoginSperreFilter.class)
                 .addFilterAfter(apiKeyFilter, RateLimitFilter.class)
                 .headers(h -> {
@@ -356,10 +356,10 @@ public class SecurityConfig {
                         .ignoringRequestMatchers("/benachrichtigungen/**", "/payment/webhook/**", "/api/**", "/a/**"))
                 .exceptionHandling(exceptions -> exceptions.defaultAccessDeniedHandlerFor(
                         loginCsrfFehlerHandler, this::istLoginPost))
-                // LoginSperre läuft vor dem OAuth2-Start und dem Form-Login,
-                // damit alte Zweitfaktor-Zwischenstände bei jeder Neuanmeldung
-                // entfernt werden. RateLimit → ApiKey folgt danach.
-                .addFilterBefore(loginSperreFilter, OAuth2AuthorizationRequestRedirectFilter.class)
+                // Filter-Reihenfolge explizit linear: LoginSperre → RateLimit →
+                // ApiKey → UsernamePassword. So ist Brute-Force gegen den
+                // API-Key über RateLimitFilter abgedeckt.
+                .addFilterBefore(loginSperreFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterAfter(rateLimitFilter, LoginSperreFilter.class)
                 .addFilterAfter(apiKeyFilter, RateLimitFilter.class)
                 .headers(h -> {
@@ -393,9 +393,8 @@ public class SecurityConfig {
     }
 
     private boolean istLoginPost(HttpServletRequest request) {
-        String pfad = request.getRequestURI().substring(request.getContextPath().length());
-        return "POST".equals(request.getMethod())
-                && ("/login".equals(pfad) || "/login/2fa".equals(pfad));
+        return LoginRequestMatchers.LOGIN_POST.matches(request)
+                || LoginRequestMatchers.ZWEITER_FAKTOR_POST.matches(request);
     }
 
     @Bean

@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -128,9 +130,18 @@ class AppUserServiceTest {
         when(repository.findById(id)).thenReturn(Optional.of(user));
         when(repository.save(any(AppUser.class))).thenReturn(user);
 
-        service.setzeAktiv(id, false);
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            service.setzeAktiv(id, false);
 
-        verify(kontoSitzungsService).beendeOffeneSitzungen(user.getEmail());
+            verify(repository).save(user);
+            verify(kontoSitzungsService, never()).beendeOffeneSitzungen(any());
+            TransactionSynchronizationManager.getSynchronizations()
+                    .forEach(TransactionSynchronization::afterCommit);
+            verify(kontoSitzungsService).beendeOffeneSitzungen(user.getEmail());
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
     }
 
     @Test

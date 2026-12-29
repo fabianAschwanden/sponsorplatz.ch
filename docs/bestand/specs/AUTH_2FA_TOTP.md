@@ -134,7 +134,7 @@ angefangene Anmeldungen gesperrter Konten, bevor ein Code akzeptiert wird.
 | **AUTH-2FA-12** | `AdminBenutzerControllerTest` (Slice C) | PLATFORM_ADMIN-Reset löscht fremdes Secret + Codes, Audit-Eintrag |
 | **AUTH-2FA-13** | `AdminPflichtIT` (Slice C) | PLATFORM_ADMIN ohne 2FA → nach Login Redirect `/einstellungen/2fa/zwang`, keine andere Route erreichbar |
 | **AUTH-2FA-S-21** | `TwoFaAuthenticationTest`, `SecurityConfigProdTest` | OIDC ohne lokales Konto → keine vollständige Sitzung, Ablehnung über Login-Fehlerweg |
-| **AUTH-2FA-S-22** | `TwoFaAuthenticationTest` | Fehlversuche über mehrere Sitzungen sperren das Konto; ein richtiger Code hebt die Sperre nicht auf |
+| **AUTH-2FA-S-22** | `TwoFaAuthenticationTest` | Fehlversuche sperren sitzungsübergreifend das Konto; ein richtiger Code hebt die Sperre nicht auf |
 | **AUTH-2FA-S-23** | `TwoFaAuthenticationTest` | Kontosperre beendet registrierte Sitzungen und verwirft angefangene Anmeldungen; andere Konten bleiben angemeldet |
 | **AUTH-2FA-S-24** | `TwoFaAuthenticationTest` | Ungültige Backup-Codes zählen mit; erfolgreicher Backup-Code setzt den Zweitfaktor-Zähler zurück |
 

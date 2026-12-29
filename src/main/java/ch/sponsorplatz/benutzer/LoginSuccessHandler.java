@@ -8,6 +8,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
 
 import ch.sponsorplatz.shared.config.LoginBruteForceSchutz;
@@ -28,20 +30,43 @@ public class LoginSuccessHandler extends SavedRequestAwareAuthenticationSuccessH
 
     private final LoginBruteForceSchutz bruteForceSchutz;
     private final AppUserRepository appUserRepository;
+    protected final SessionRegistry sessionRegistry;
 
     public LoginSuccessHandler(LoginBruteForceSchutz bruteForceSchutz,
-            AppUserRepository appUserRepository) {
+            AppUserRepository appUserRepository,
+            SessionRegistry sessionRegistry) {
         setDefaultTargetUrl("/dashboard");
         this.bruteForceSchutz = bruteForceSchutz;
         this.appUserRepository = appUserRepository;
+        this.sessionRegistry = sessionRegistry;
     }
 
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request,
             HttpServletResponse response,
             Authentication authentication) throws IOException, ServletException {
+        if (!kontoIstAktiv(authentication.getName())) {
+            lehneAnmeldungAb(request, response);
+            return;
+        }
         postLoginBookkeeping(authentication, response);
         super.onAuthenticationSuccess(request, response, authentication);
+    }
+
+    protected final boolean kontoIstAktiv(String email) {
+        return appUserRepository == null
+                || appUserRepository.findByEmail(email).map(AppUser::isAktiv).orElse(false);
+    }
+
+    protected final void lehneAnmeldungAb(HttpServletRequest request,
+                                          HttpServletResponse response) throws IOException {
+        var session = request.getSession(false);
+        if (session != null) {
+            sessionRegistry.removeSessionInformation(session.getId());
+            session.invalidate();
+        }
+        SecurityContextHolder.clearContext();
+        response.sendRedirect(request.getContextPath() + "/login?error");
     }
 
     /**

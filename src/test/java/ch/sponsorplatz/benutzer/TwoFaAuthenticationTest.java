@@ -14,6 +14,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.session.SessionInformation;
@@ -197,7 +198,7 @@ class TwoFaAuthenticationTest {
     }
 
     @Test
-    @DisplayName("AUTH-2FA-S-22: Falsche Codes sperren kontoübergreifend und ein richtiger Code hebt die Sperre nicht auf")
+    @DisplayName("AUTH-2FA-S-22: Falsche Codes sperren sitzungsübergreifend und ein richtiger Code hebt die Sperre nicht auf")
     void falscheCodesAusMehrerenSitzungenSperrenAuchBeiRichtigemCode() throws Exception {
         testKonto = neuesKonto(true);
         String falscherPruefcode = falscherCode();
@@ -315,6 +316,43 @@ class TwoFaAuthenticationTest {
     }
 
     @Test
+    @DisplayName("Anmeldung prüft den Kontostatus nach der Sitzungsregistrierung erneut")
+    void anmeldungPrueftKontostatusNachRegistrierterSitzung() throws Exception {
+        for (boolean firmenAnmeldung : List.of(false, true)) {
+            for (boolean mitZweitemFaktor : List.of(false, true)) {
+                AppUser konto = neuesKonto(mitZweitemFaktor);
+                weitereKonten.add(konto);
+                Authentication authentication;
+                if (firmenAnmeldung) {
+                    authentication = oidcAuthentication(konto.getEmail(), konto.getEmail());
+                } else {
+                    UserDetails principal = org.springframework.security.core.userdetails.User
+                            .withUsername(konto.getEmail())
+                            .password(PASSWORT)
+                            .roles("USER")
+                            .build();
+                    authentication = new UsernamePasswordAuthenticationToken(
+                            principal, null, principal.getAuthorities());
+                }
+
+                MockHttpSession registrierteSitzung = neueAnmeldeSitzung();
+                sessionRegistry.registerNewSession(registrierteSitzung.getId(), authentication.getPrincipal());
+                konto.setAktiv(false);
+                benutzer.saveAndFlush(konto);
+
+                MockHttpServletRequest request = new MockHttpServletRequest();
+                request.setSession(registrierteSitzung);
+                MockHttpServletResponse response = new MockHttpServletResponse();
+                loginSuccessHandler.onAuthenticationSuccess(request, response, authentication);
+
+                assertThat(response.getRedirectedUrl()).isEqualTo("/login?error");
+                assertThat(registrierteSitzung.isInvalid()).isTrue();
+                assertThat(sessionRegistry.getSessionInformation(registrierteSitzung.getId())).isNull();
+            }
+        }
+    }
+
+    @Test
     @DisplayName("AUTH-2FA-S-18: Backup-Code schliesst den zweiten Schritt ab")
     void backupCodeSchliesstDenZweitenSchrittAb() throws Exception {
         TotpService.BackupCodeBatch codes = totpService.generateBackupCodes();
@@ -368,6 +406,26 @@ class TwoFaAuthenticationTest {
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrlPattern("**/organisationen/beispiel/bearbeiten?continue"));
+    }
+
+    @Test
+    @DisplayName("Abgelehnte Passwort-Anmeldung entfernt den Sitzungszwischenstand")
+    void abgelehntePasswortAnmeldungVerwirftZweitenFaktorZwischenstand() throws Exception {
+        testKonto = neuesKonto(true);
+        sitzung = starteZweiFaktorAnmeldung();
+
+        mockMvc.perform(post("/login").session(sitzung)
+                        .param("username", testKonto.getEmail())
+                        .param("password", "falsches-passwort")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?error"));
+
+        assertThat(sitzung.getAttribute(TwoFaAuthenticationSuccessHandler.SESSION_PENDING_AUTH)).isNull();
+        assertThat(sitzung.getAttribute(TwoFaAuthenticationSuccessHandler.SESSION_FAIL_COUNTER)).isNull();
+        mockMvc.perform(get("/login/2fa").session(sitzung))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
     }
 
     @org.junit.jupiter.params.ParameterizedTest

@@ -44,15 +44,13 @@ public class TwoFaAuthenticationSuccessHandler extends LoginSuccessHandler {
     public static final String SESSION_FAIL_COUNTER = LoginZwischenstand.ZWEITER_FAKTOR_FEHLVERSUCHE;
 
     private final TwoFaService twoFaService;
-    private final SessionRegistry sessionRegistry;
 
     public TwoFaAuthenticationSuccessHandler(LoginBruteForceSchutz bruteForceSchutz,
                                              AppUserRepository appUserRepository,
                                              TwoFaService twoFaService,
                                              SessionRegistry sessionRegistry) {
-        super(bruteForceSchutz, appUserRepository);
+        super(bruteForceSchutz, appUserRepository, sessionRegistry);
         this.twoFaService = twoFaService;
-        this.sessionRegistry = sessionRegistry;
     }
 
     @Override
@@ -66,6 +64,10 @@ public class TwoFaAuthenticationSuccessHandler extends LoginSuccessHandler {
                 : Optional.empty();
         if (authentication.getPrincipal() instanceof OidcUser && oidcStatus.isEmpty()) {
             lehneOidcAnmeldungAb(request, response);
+            return;
+        }
+        if (!kontoIstAktiv(email)) {
+            lehneAnmeldungAb(request, response);
             return;
         }
         postLoginBookkeeping(authentication, response);

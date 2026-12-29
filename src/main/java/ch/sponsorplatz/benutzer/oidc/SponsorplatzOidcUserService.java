@@ -7,6 +7,8 @@ import ch.sponsorplatz.benutzer.FederierteIdentitaetRepository;
 import ch.sponsorplatz.benutzer.IdentityProvider;
 import ch.sponsorplatz.benutzer.PlatformRolle;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -57,6 +59,7 @@ public class SponsorplatzOidcUserService extends OidcUserService {
 
     private final AppUserRepository appUserRepository;
     private final FederierteIdentitaetRepository identitaetRepository;
+    private final EntityManager entityManager;
     /** Map<PlatformRolle, Entra-Group-Name>. Leer → kein Group-Mapping aktiv. */
     private final Map<PlatformRolle, String> rollenMapping;
     /**
@@ -70,10 +73,12 @@ public class SponsorplatzOidcUserService extends OidcUserService {
     public SponsorplatzOidcUserService(
             AppUserRepository appUserRepository,
             FederierteIdentitaetRepository identitaetRepository,
+            EntityManager entityManager,
             @Qualifier("oidcRollenMapping") Map<PlatformRolle, String> rollenMapping,
             @Qualifier("oidcEmailDomainWhitelist") Set<String> emailDomainWhitelist) {
         this.appUserRepository = appUserRepository;
         this.identitaetRepository = identitaetRepository;
+        this.entityManager = entityManager;
         this.rollenMapping = rollenMapping;
         this.emailDomainWhitelist = emailDomainWhitelist;
     }
@@ -132,13 +137,12 @@ public class SponsorplatzOidcUserService extends OidcUserService {
                 identitaetRepository.findByProviderAndSubject(provider, subject);
         if (bestehende.isPresent()) {
             FederierteIdentitaet identitaet = bestehende.get();
-            pruefeKontoAktiv(identitaet.getUser());
+            AppUser user = ladeAktivesKonto(identitaet.getUser());
             identitaet.setLetzterLoginAm(Instant.now());
             if (normalisierteEmail != null) {
                 identitaet.setEmailAtProvider(email.trim());
             }
             identitaetRepository.save(identitaet);
-            AppUser user = identitaet.getUser();
             wendeGroupMappingAn(user, groups);
             return appUserRepository.save(user);
         }
@@ -151,8 +155,7 @@ public class SponsorplatzOidcUserService extends OidcUserService {
         // Stufe 2: Email-Match auf bestehenden AppUser → Verknüpfung
         Optional<AppUser> ueberEmail = appUserRepository.findByEmail(normalisierteEmail);
         if (ueberEmail.isPresent()) {
-            AppUser user = ueberEmail.get();
-            pruefeKontoAktiv(user);
+            AppUser user = ladeAktivesKonto(ueberEmail.get());
             verknuepfeIdentitaet(user, provider, subject, email);
             wendeGroupMappingAn(user, groups);
             return appUserRepository.save(user);
@@ -185,6 +188,12 @@ public class SponsorplatzOidcUserService extends OidcUserService {
         if (!user.isAktiv() || !user.isEmailVerifiziert()) {
             throw new OAuth2AuthenticationException(new OAuth2Error("access_denied"));
         }
+    }
+
+    private AppUser ladeAktivesKonto(AppUser user) {
+        entityManager.refresh(user, LockModeType.PESSIMISTIC_WRITE);
+        pruefeKontoAktiv(user);
+        return user;
     }
 
     private AppUser jitProvisionieren(String email, String name) {

@@ -62,7 +62,7 @@ public class ApiKeyFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getRequestURI().startsWith("/api/");
+        return !LoginRequestMatchers.API_PFADE.matches(request);
     }
 
     @Override

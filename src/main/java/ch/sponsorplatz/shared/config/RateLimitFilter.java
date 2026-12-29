@@ -56,7 +56,6 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private static final Set<String> EXACT_PATHS = Set.of(
             "/registrieren",
             "/sponsor/registrieren",
-            "/login",
             "/passwort-vergessen",
             "/passwort-reset");
 
@@ -106,10 +105,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     private boolean istGeschuetzt(HttpServletRequest request) {
+        if (LoginRequestMatchers.LOGIN_POST.matches(request)) {
+            return true;
+        }
         if (!"POST".equalsIgnoreCase(request.getMethod())) {
             return false;
         }
-        String path = request.getRequestURI();
+        String path = request.getServletPath();
         if (EXACT_PATHS.contains(path)) {
             return true;
         }

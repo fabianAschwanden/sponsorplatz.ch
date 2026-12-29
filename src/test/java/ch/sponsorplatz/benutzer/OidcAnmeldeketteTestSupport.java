@@ -71,6 +71,9 @@ abstract class OidcAnmeldeketteTestSupport {
     private PasswordEncoder passwortEncoder;
 
     @Autowired
+    private AppUserService appUserService;
+
+    @Autowired
     private TotpService totpService;
 
     @Autowired
@@ -558,6 +561,41 @@ abstract class OidcAnmeldeketteTestSupport {
                         .param("code", codeDesAnderenKontos).with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/dashboard"));
+    }
+
+    @Test
+    @DisplayName("SSO-41: Admin-Sperre beendet Sitzungen aus der Firmenanmeldung")
+    void adminSperreBeendetFirmensitzungenUndVerwirftAngefangeneAnmeldung() throws Exception {
+        AppUser angemeldetesKonto = neuesKonto(false, PlatformRolle.PLATFORM_SUPPORT);
+        MockHttpSession angemeldeteSitzung = neueSitzung();
+        assertThat(oidcAnmeldung(angemeldeteSitzung, UUID.randomUUID().toString(),
+                angemeldetesKonto.getEmail()).getResponse().getRedirectedUrl()).isEqualTo("/dashboard");
+        String angemeldeteSitzungsId = angemeldeteSitzung.getId();
+
+        AppUser zweiterFaktorKonto = neuesKonto(true, PlatformRolle.PLATFORM_SUPPORT);
+        MockHttpSession angefangeneSitzung = neueSitzung();
+        assertThat(oidcAnmeldung(angefangeneSitzung, UUID.randomUUID().toString(),
+                zweiterFaktorKonto.getEmail()).getResponse().getRedirectedUrl()).isEqualTo("/login/2fa");
+
+        AppUser anderesKonto = neuesKonto(false, PlatformRolle.PLATFORM_SUPPORT);
+        MockHttpSession andereSitzung = neueSitzung();
+        assertThat(oidcAnmeldung(andereSitzung, UUID.randomUUID().toString(),
+                anderesKonto.getEmail()).getResponse().getRedirectedUrl()).isEqualTo("/dashboard");
+        String andereSitzungsId = andereSitzung.getId();
+
+        appUserService.setzeAktiv(angemeldetesKonto.getId(), false);
+        appUserService.setzeAktiv(zweiterFaktorKonto.getId(), false);
+
+        assertThat(sessionRegistry.getSessionInformation(angemeldeteSitzungsId).isExpired()).isTrue();
+        assertThat(sessionRegistry.getSessionInformation(andereSitzungsId).isExpired()).isFalse();
+        mockMvc.perform(get("/dashboard").secure(true).session(angemeldeteSitzung));
+        assertThat(angemeldeteSitzung.isInvalid()).isTrue();
+        mockMvc.perform(get("/login/2fa").secure(true).session(angefangeneSitzung))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login?error"));
+        assertThat(angefangeneSitzung.isInvalid()).isTrue();
+        assertThat(andereSitzung.isInvalid()).isFalse();
+        assertThat(sessionRegistry.getSessionInformation(andereSitzungsId).isExpired()).isFalse();
     }
 
     @Test
