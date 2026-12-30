@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.util.HtmlUtils;
 
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -96,6 +97,11 @@ public class RechnungsMailService {
     }
 
     private String mailBody(Rechnung rechnung) {
+        String organisationsname = HtmlUtils.htmlEscape(rechnung.getOrg().getName());
+        String iban = HtmlUtils.htmlEscape(rechnung.getIban());
+        String zahlungszweck = HtmlUtils.htmlEscape(rechnung.getZahlungszweck() != null
+                ? rechnung.getZahlungszweck()
+                : rechnung.getRechnungsnummer());
         return """
                 <h2>Rechnung %s</h2>
                 <p>Guten Tag</p>
@@ -114,11 +120,11 @@ public class RechnungsMailService {
                 rechnung.getRechnungsnummer(),
                 rechnung.getRechnungsnummer(),
                 rechnung.getBetragChf().toPlainString(),
-                rechnung.getOrg().getName(),
+                organisationsname,
                 rechnung.getFaelligAm().toString(),
-                rechnung.getIban(),
-                rechnung.getZahlungszweck() != null ? rechnung.getZahlungszweck() : rechnung.getRechnungsnummer(),
-                rechnung.getOrg().getName()
+                iban,
+                zahlungszweck,
+                organisationsname
         );
     }
 }

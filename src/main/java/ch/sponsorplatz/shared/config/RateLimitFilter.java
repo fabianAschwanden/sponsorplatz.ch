@@ -25,11 +25,13 @@ import io.github.bucket4j.Bucket;
  *
  * <p>
  * Strategie: pro Client-IP ein Token-Bucket mit konfigurierbarer Kapazität
- * pro Zeitfenster. Vier konkrete Pfade sind geschützt:
+ * pro Zeitfenster. Die geschützten Pfade umfassen:
  * <ul>
  * <li>{@code POST /registrieren} — Account-Anlage</li>
  * <li>{@code POST /sponsor/registrieren} — Sponsor-Self-Reg</li>
  * <li>{@code POST /login} — Brute-Force-Schutz</li>
+ * <li>{@code POST /passwort-vergessen} und {@code POST /passwort-reset}</li>
+ * <li>{@code POST /verifizieren} — Bestätigungslink erneut anfordern</li>
  * <li>{@code POST /organisationen/.../anfragen} — Sponsoring-Anfrage-Spam</li>
  * </ul>
  *
@@ -57,7 +59,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
             "/registrieren",
             "/sponsor/registrieren",
             "/passwort-vergessen",
-            "/passwort-reset");
+            "/passwort-reset",
+            "/verifizieren");
 
     /** Vorkompiliertes Pattern für dynamische Anfrage-Pfade (Performance). */
     private static final Pattern ANFRAGE_PATH_PATTERN = Pattern.compile("^/organisationen/[^/]+/anfragen$");

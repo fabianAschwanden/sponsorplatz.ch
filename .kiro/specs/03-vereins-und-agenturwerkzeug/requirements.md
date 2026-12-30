@@ -86,6 +86,12 @@ Stand der Plattform: anpassen. Einladungen gibt es nur in eine bestehende Organi
 2. Die Einladung SOLL 7 Tage gelten und sich erneut senden lassen.
 3. WENN die Region der Organisation noch nicht im Pilot ist, DANN SOLL die Plattform das mitteilen und die
    Anfrage für den späteren Start vormerken.
+4. WENN ein Bestätigungslink unbekannt oder abgelaufen ist, DANN SOLL die Person ohne Anmeldung einen neuen
+   anfordern können und auf der Bestätigungsseite das Anforderungsformular sehen. Die Antwort SOLL unabhängig
+   davon gleich sein, ob die normalisierte E-Mail-Adresse einem Konto zugeordnet ist. Nur für ein aktives,
+   unbestätigtes Konto SOLL die Plattform einen neuen Link ausstellen und nach dem Commit versenden; der neue Link
+   ersetzt den alten. Pro Konto SOLL höchstens alle fünf Minuten ein Link ausgestellt werden, auch bei
+   gleichzeitigen Anfragen. Bestätigte, deaktivierte oder nicht vorhandene Konten erhalten keine Mail.
 
 ### Requirement 4: Vereinsprofil mit Reichweite (V4)
 **User Story:** Als Verein möchte ich einmal beschreiben, wer wir sind und wen wir erreichen.

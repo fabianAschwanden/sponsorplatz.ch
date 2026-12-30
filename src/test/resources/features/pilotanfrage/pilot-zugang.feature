@@ -26,3 +26,10 @@ Funktionalität: Zugang nach der Zusage
     Angenommen eine neue Pilot-Anfrage für eine nicht freigeschaltete Region vorliegt
     Wenn die Verwaltung die Anfrage zusagt
     Dann ist die Anfrage vorgemerkt, keine Organisation angelegt und die Kontaktperson informiert
+
+  @req-3.4
+  Szenario: Ein abgelaufener Bestätigungslink wird ersetzt und das Konto kann sich anmelden
+    Angenommen ein aktives Konto mit abgelaufenem Bestätigungslink besteht
+    Wenn die Person einen neuen Bestätigungslink anfordert
+    Dann ist der alte Link ungültig und der neue Link bestätigt das Konto
+    Und die Person kann sich danach anmelden

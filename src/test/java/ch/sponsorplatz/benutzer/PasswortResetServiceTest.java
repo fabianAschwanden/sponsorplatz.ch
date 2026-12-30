@@ -65,6 +65,21 @@ class PasswortResetServiceTest {
     }
 
     @Test
+    void resetMailMaskiertDenAnzeigenamen() {
+        AppUser user = new AppUser();
+        user.setEmail("test@sp.ch");
+        user.setAnzeigename("<&>");
+        when(repository.findByEmail("test@sp.ch")).thenReturn(Optional.of(user));
+        when(repository.save(any(AppUser.class))).thenAnswer(i -> i.getArgument(0));
+
+        service.sendeResetMail("test@sp.ch");
+
+        org.mockito.ArgumentCaptor<String> inhalt = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(mailService).sendeHtml(eq("test@sp.ch"), any(String.class), inhalt.capture());
+        assertThat(inhalt.getValue()).contains("&lt;&amp;&gt;").doesNotContain("<&>");
+    }
+
+    @Test
     @DisplayName("PWRESET-02: sendeResetMail bei unbekannter Mail → still, kein Leak")
     void sendeResetMailUnbekannt() {
         when(repository.findByEmail("nope@sp.ch")).thenReturn(Optional.empty());

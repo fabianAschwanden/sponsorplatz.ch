@@ -43,6 +43,16 @@ Am 30.11.2026 hat Fabian entschieden, die Startseite zu vereinfachen und ihren I
 Doppelte Anfragen: Schlüssel ist (E-Mail, Organisation, Rolle) innert 10 Minuten; die bestehende wird
 aktualisiert.
 
+### E-Mail-Bestätigung
+`GET /verifizieren` zeigt ohne Token und bei ungültigem oder abgelaufenem Token das Formular zum erneuten Anfordern.
+Die Anfrage normalisiert die E-Mail wie die Registrierung und sperrt das gefundene Konto pessimistisch, damit
+parallele Anfragen nur einen Token ausstellen. Der Ausstellungszeitpunkt ergibt sich aus dem vorhandenen Ablaufdatum
+minus der Gültigkeitsdauer des Tokens; ein Ablaufdatum mehr als 23 Stunden und 55 Minuten in der Zukunft bedeutet,
+dass der Token in den letzten fünf Minuten ausgestellt wurde.
+Der neue Token ersetzt den bisherigen. Die Antwort verrät nicht, ob ein Konto gefunden wurde; nur für aktive,
+unbestätigte Konten wird ein Ereignis publiziert. Ein asynchroner `AFTER_COMMIT`-Listener versendet die Mail und
+protokolliert bei einem Fehler nur die Benutzer-ID. Es ist keine Schemaänderung nötig.
+
 ### Prüfung und Sichtbarkeit
 «Nichts Ungeprüftes ist sichtbar» wird an einer Stelle durchgesetzt: Abfragen für öffentliche Seiten und für
 andere Organisationen filtern auf geprüfte Organisationen. Das betrifft Marktplatz, Projekte, Pakete,

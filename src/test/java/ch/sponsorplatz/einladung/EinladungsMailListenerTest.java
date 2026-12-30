@@ -9,6 +9,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mail.MailSendException;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -41,6 +42,24 @@ class EinladungsMailListenerTest {
         listener.aufEinladungErstellt(event);
 
         verify(mailService).sendeHtml(eq("neu@example.ch"), any(String.class), any());
+    }
+
+    @Test
+    void einladungMaskiertNamenUndOrganisationsnamenImHtml() {
+        listener.aufEinladungErstellt(new EinladungErstelltEvent(
+                java.util.UUID.randomUUID(),
+                "fc-token-1234567890abcdef1234567890abcdef1234567890abcdef1234567890",
+                "neu@example.ch",
+                "<Organisation & Partner>",
+                "<Admin>",
+                Rolle.ORG_EDITOR));
+
+        org.mockito.ArgumentCaptor<String> inhalt = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(mailService).sendeHtml(eq("neu@example.ch"), any(String.class), inhalt.capture());
+        assertThat(inhalt.getValue()).contains("&lt;Admin&gt;", "&lt;Organisation &amp; Partner&gt;")
+                .contains("Sie wurden eingeladen", "hat Sie eingeladen")
+                .doesNotContain("dich eingeladen")
+                .doesNotContain("<Admin>", "<Organisation & Partner>");
     }
 
     /** EINL-12b: Mail-Failure führt nicht zur Exception nach oben — DB-Commit ist schon durch. */

@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.web.util.HtmlUtils;
 
 /**
  * Sendet die Einladungs-Mail erst nach dem erfolgreichen DB-Commit (H4-Fix).
@@ -43,8 +44,9 @@ public class EinladungsMailListener {
     private void sendeMail(EinladungErstelltEvent event) {
         String link = basisUrl + "/einladung/annehmen?token=" + event.token();
         String html = "<h2>Sie wurden eingeladen!</h2>" +
-                "<p>" + event.eingeladenVonName() + " hat Sie eingeladen, Mitglied von <strong>"
-                + event.orgName() + "</strong> zu werden.</p>" +
+                "<p>" + HtmlUtils.htmlEscape(event.eingeladenVonName())
+                + " hat Sie eingeladen, Mitglied von <strong>"
+                + HtmlUtils.htmlEscape(event.orgName()) + "</strong> zu werden.</p>" +
                 "<p><a href=\"" + link + "\">Einladung annehmen</a></p>" +
                 "<p>Der Link ist 7 Tage gültig.</p>";
         mailService.sendeHtml(event.empfaengerEmail(),
