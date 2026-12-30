@@ -1,6 +1,7 @@
 package ch.sponsorplatz.shared.storage.lokal;
 
 import ch.sponsorplatz.shared.storage.StorageObjectNotFoundException;
+import ch.sponsorplatz.shared.storage.StorageOperationException;
 import ch.sponsorplatz.shared.storage.StorageService;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -11,11 +12,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.net.MalformedURLException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
@@ -47,7 +48,7 @@ public class LokalerStorageService implements StorageService {
             Files.copy(datei.getInputStream(), ziel, StandardCopyOption.REPLACE_EXISTING);
             return zielpfad;
         } catch (IOException e) {
-            throw new RuntimeException("Datei konnte nicht gespeichert werden: " + zielpfad, e);
+            throw new StorageOperationException("Datei konnte nicht gespeichert werden", e);
         }
     }
 
@@ -60,7 +61,7 @@ public class LokalerStorageService implements StorageService {
             Files.write(ziel, inhalt);
             return zielpfad;
         } catch (IOException e) {
-            throw new RuntimeException("Datei-Bytes konnten nicht gespeichert werden: " + zielpfad, e);
+            throw new StorageOperationException("Datei-Bytes konnten nicht gespeichert werden", e);
         }
     }
 
@@ -70,7 +71,7 @@ public class LokalerStorageService implements StorageService {
         try {
             Files.deleteIfExists(pfad);
         } catch (IOException e) {
-            throw new RuntimeException("Datei konnte nicht gelöscht werden: " + storagePfad, e);
+            throw new StorageOperationException("Datei konnte nicht gelöscht werden", e);
         }
     }
 
@@ -80,16 +81,21 @@ public class LokalerStorageService implements StorageService {
         try {
             pfad = zielpfad(storagePfad);
         } catch (IllegalArgumentException e) {
-            throw new StorageObjectNotFoundException(storagePfad, e);
+            throw new StorageObjectNotFoundException();
+        } catch (StorageOperationException e) {
+            if (e.ursacheKlasse() == NoSuchFileException.class) {
+                throw new StorageObjectNotFoundException();
+            }
+            throw e;
         }
         try {
             Resource resource = new UrlResource(pfad.toUri());
             if (resource.exists() && resource.isReadable()) {
                 return resource;
             }
-            throw new StorageObjectNotFoundException(storagePfad);
+            throw new StorageObjectNotFoundException();
         } catch (MalformedURLException e) {
-            throw new RuntimeException("Ungültiger Pfad: " + storagePfad, e);
+            throw new StorageOperationException("Ungültiger Storage-Pfad", e);
         }
     }
 
@@ -114,7 +120,7 @@ public class LokalerStorageService implements StorageService {
             pruefeRealeLage(ziel);
             return ziel;
         } catch (InvalidPathException e) {
-            throw new IllegalArgumentException("Ungültiger Storage-Pfad", e);
+            throw new IllegalArgumentException("Ungültiger Storage-Pfad");
         }
     }
 
@@ -130,7 +136,7 @@ public class LokalerStorageService implements StorageService {
                 throw new IllegalArgumentException("Storage-Ziel liegt ausserhalb der Ablage");
             }
         } catch (IOException e) {
-            throw new UncheckedIOException("Storage-Ziel kann nicht geprüft werden", e);
+            throw new StorageOperationException("Storage-Ziel kann nicht geprüft werden", e);
         }
     }
 
@@ -138,7 +144,7 @@ public class LokalerStorageService implements StorageService {
         try {
             Files.createDirectories(pfad);
         } catch (IOException e) {
-            throw new RuntimeException("Verzeichnis konnte nicht erstellt werden: " + pfad, e);
+            throw new StorageOperationException("Verzeichnis konnte nicht erstellt werden", e);
         }
     }
 }

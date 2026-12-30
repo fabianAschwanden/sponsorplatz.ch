@@ -1,6 +1,7 @@
 package ch.sponsorplatz.shared.storage.lokal;
 
 import ch.sponsorplatz.shared.storage.StorageObjectNotFoundException;
+import ch.sponsorplatz.shared.storage.StorageOperationException;
 import ch.sponsorplatz.shared.exception.GlobalExceptionHandler;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ThrowableProxyUtil;
@@ -11,7 +12,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -131,10 +131,10 @@ class LokalerStorageServiceTest {
         Files.createSymbolicLink(basis.resolve("verweis"), tempDir.resolve("nicht-vorhanden"));
 
         assertThatThrownBy(() -> service.speichereBytes(new byte[] {1}, "image/png", pfad))
-                .isInstanceOf(UncheckedIOException.class)
+                .isInstanceOf(StorageOperationException.class)
                 .satisfies(fehler -> assertEnthaeltKeinenPfad(fehler, pfad));
         assertThatThrownBy(() -> service.loesche(pfad))
-                .isInstanceOf(UncheckedIOException.class)
+                .isInstanceOf(StorageOperationException.class)
                 .satisfies(fehler -> assertEnthaeltKeinenPfad(fehler, pfad));
     }
 

@@ -96,7 +96,7 @@ public class DateiBackupService {
                     zip.closeEntry();
                     included++;
                 } catch (StorageObjectNotFoundException e) {
-                    log.warn("Datei-Backup-Skip — Asset {} fehlt im Storage", asset.getStoragePfad());
+                    log.warn("Datei-Backup-Skip — Asset {} fehlt im Storage", asset.getId());
                     skipped++;
                 }
             }

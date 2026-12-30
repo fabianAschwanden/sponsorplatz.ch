@@ -87,7 +87,7 @@ class DateiBackupServiceTest {
         when(storageService.ladeAlsResource("user/abc/echte.png"))
                 .thenReturn(new ByteArrayResource(new byte[]{1}));
         when(storageService.ladeAlsResource("user/abc/weg.png"))
-                .thenThrow(new StorageObjectNotFoundException("user/abc/weg.png"));
+                .thenThrow(new StorageObjectNotFoundException());
 
         Path zipPfad = service.erstelleDateiBackup();
 
@@ -149,6 +149,7 @@ class DateiBackupServiceTest {
 
     private MedienAsset asset(String storagePfad, String contentType) {
         MedienAsset a = new MedienAsset();
+        a.setId(java.util.UUID.randomUUID());
         a.setStoragePfad(storagePfad);
         a.setContentType(contentType);
         a.setDateiname(storagePfad.substring(storagePfad.lastIndexOf('/') + 1));
