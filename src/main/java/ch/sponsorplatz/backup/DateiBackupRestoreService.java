@@ -10,6 +10,8 @@ import org.springframework.stereotype.Service;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URLConnection;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -64,7 +66,7 @@ public class DateiBackupRestoreService {
                     continue;
                 }
                 String pfad = entry.getName();
-                if (pfad == null || pfad.isBlank() || pfad.contains("..")) {
+                if (ungueltigerStoragePfad(pfad)) {
                     log.warn("Datei-Restore-Skip — verdächtiger Entry-Name");
                     skipped++;
                     zip.closeEntry();
@@ -89,6 +91,23 @@ public class DateiBackupRestoreService {
     private static String abgeleiteterContentType(String pfad) {
         String guess = URLConnection.guessContentTypeFromName(pfad);
         return guess != null ? guess : DEFAULT_CONTENT_TYPE;
+    }
+
+    private static boolean ungueltigerStoragePfad(String pfad) {
+        if (pfad == null || pfad.isBlank() || pfad.contains("..")) {
+            return true;
+        }
+        String plattformneutral = pfad.replace('\\', '/');
+        if (plattformneutral.matches("^[A-Za-z]:.*")) {
+            return true;
+        }
+        try {
+            Path pfadObjekt = Path.of(plattformneutral);
+            String normalisiert = pfadObjekt.normalize().toString();
+            return pfadObjekt.isAbsolute() || normalisiert.isBlank() || ".".equals(normalisiert);
+        } catch (InvalidPathException e) {
+            return true;
+        }
     }
 
     /** Ergebnis-Report eines Restore-Laufs. */

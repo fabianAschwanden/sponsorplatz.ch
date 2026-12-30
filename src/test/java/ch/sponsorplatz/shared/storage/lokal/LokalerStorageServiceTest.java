@@ -1,0 +1,124 @@
+package ch.sponsorplatz.shared.storage.lokal;
+
+import ch.sponsorplatz.shared.storage.StorageObjectNotFoundException;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.mock.web.MockMultipartFile;
+
+import java.io.IOException;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class LokalerStorageServiceTest {
+
+    @TempDir
+    Path tempDir;
+
+    @Test
+    void alleOperationenVerwerfenZieleImNachbarordner() throws IOException {
+        Path basis = tempDir.resolve("uploads");
+        Path nachbar = tempDir.resolve("uploads-alt");
+        Files.createDirectories(nachbar);
+        Path ausserhalb = nachbar.resolve("marker.txt");
+        Files.writeString(ausserhalb, "bleibt bestehen");
+        LokalerStorageService service = new LokalerStorageService(basis.toString());
+        String pfad = "../uploads-alt/marker.txt";
+
+        assertThatThrownBy(() -> service.speichere(
+                new MockMultipartFile("datei", "bild.png", "image/png", new byte[]{1}), pfad))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.speichereBytes(new byte[]{2}, "image/png", pfad))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.ladeAlsResource(pfad))
+                .isInstanceOf(StorageObjectNotFoundException.class);
+        assertThatThrownBy(() -> service.loesche(pfad))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(Files.readString(ausserhalb)).isEqualTo("bleibt bestehen");
+        assertOrdnerIstLeer(basis);
+    }
+
+    @Test
+    void alleOperationenVerwerfenAbsolutePfade() throws IOException {
+        Path basis = tempDir.resolve("uploads");
+        Path ausserhalb = tempDir.resolve("ausserhalb.txt");
+        Files.writeString(ausserhalb, "bleibt bestehen");
+        LokalerStorageService service = new LokalerStorageService(basis.toString());
+        String pfad = ausserhalb.toString();
+
+        assertThatThrownBy(() -> service.speichere(
+                new MockMultipartFile("datei", "bild.png", "image/png", new byte[]{1}), pfad))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.speichereBytes(new byte[]{2}, "image/png", pfad))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.ladeAlsResource(pfad))
+                .isInstanceOf(StorageObjectNotFoundException.class);
+        assertThatThrownBy(() -> service.loesche(pfad))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(Files.readString(ausserhalb)).isEqualTo("bleibt bestehen");
+        assertOrdnerIstLeer(basis);
+    }
+
+    @Test
+    void laedtUndLoeschtBereitsGespeichertePfade() throws IOException {
+        Path basis = tempDir.resolve("uploads");
+        String alterPfad = "projekt/5b91e885-6c8b-4651-9ae2-9582f508ad82/"
+                + "0c6a93ae-1021-4de6-b0fb-0e9398fb5dc2-altes-bild.png";
+        Path datei = basis.resolve(alterPfad);
+        Files.createDirectories(datei.getParent());
+        Files.write(datei, new byte[]{1, 2, 3});
+        LokalerStorageService service = new LokalerStorageService(basis.toString());
+
+        assertThat(service.ladeAlsResource(alterPfad).getContentAsByteArray())
+                .containsExactly(1, 2, 3);
+
+        service.loesche(alterPfad);
+
+        assertThat(datei).doesNotExist();
+    }
+
+    @Test
+    void verwirftDenBasisordnerSelbstUndPfadeMitRueckwaertssegment() throws IOException {
+        Path basis = tempDir.resolve("uploads");
+        LokalerStorageService service = new LokalerStorageService(basis.toString());
+
+        assertThatThrownBy(() -> service.speichereBytes(new byte[]{1}, "image/png", "."))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.speichereBytes(new byte[]{1}, "image/png", "ordner/../bild.png"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(basis).isDirectory();
+        assertOrdnerIstLeer(basis);
+    }
+
+    @Test
+    void folgtKeinemSymbolischenLinkAusDerAblage() throws IOException {
+        Path basis = tempDir.resolve("uploads");
+        Path ausserhalb = tempDir.resolve("uploads-alt");
+        Files.createDirectories(ausserhalb);
+        Path marker = ausserhalb.resolve("marker.txt");
+        Files.writeString(marker, "bleibt bestehen");
+        LokalerStorageService service = new LokalerStorageService(basis.toString());
+        Files.createSymbolicLink(basis.resolve("verweis"), ausserhalb);
+        String pfad = "verweis/marker.txt";
+
+        assertThatThrownBy(() -> service.speichereBytes(new byte[]{1}, "text/plain", pfad))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.ladeAlsResource(pfad))
+                .isInstanceOf(StorageObjectNotFoundException.class);
+        assertThatThrownBy(() -> service.loesche(pfad))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(Files.readString(marker)).isEqualTo("bleibt bestehen");
+    }
+
+    private void assertOrdnerIstLeer(Path ordner) throws IOException {
+        try (DirectoryStream<Path> dateien = Files.newDirectoryStream(ordner)) {
+            assertThat(dateien.iterator().hasNext()).isFalse();
+        }
+    }
+}

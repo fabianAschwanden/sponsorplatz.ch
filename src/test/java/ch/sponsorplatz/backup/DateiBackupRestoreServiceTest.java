@@ -3,9 +3,11 @@ package ch.sponsorplatz.backup;
 import ch.sponsorplatz.audit.AuditAktion;
 import ch.sponsorplatz.audit.AuditService;
 import ch.sponsorplatz.shared.storage.StorageService;
+import ch.sponsorplatz.shared.storage.lokal.LokalerStorageService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
@@ -14,6 +16,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -35,6 +39,7 @@ class DateiBackupRestoreServiceTest {
 
     @Mock private StorageService storageService;
     @Mock private AuditService auditService;
+    @TempDir Path tempDir;
 
     private DateiBackupRestoreService service;
 
@@ -92,6 +97,45 @@ class DateiBackupRestoreServiceTest {
         assertThat(report.skipped()).isEqualTo(1);
         verify(storageService).speichereBytes(any(byte[].class), any(String.class), eq("user/abc/sauber.png"));
         verify(storageService, never()).speichereBytes(any(byte[].class), any(String.class), eq("../etc/passwd"));
+    }
+
+    @Test
+    @DisplayName("DATEI-RESTORE: absoluter Pfad wird übersprungen")
+    void absoluterPfadWirdGeskippt() throws IOException {
+        String absoluterPfad = tempDir.resolve("ausserhalb.png").toString();
+        byte[] zipBytes = baueZip(
+                eintrag(absoluterPfad, new byte[]{99}),
+                eintrag("user/abc/sauber.png", new byte[]{1}));
+
+        DateiBackupRestoreService.RestoreReport report = service.restore(zipBytes, "admin");
+
+        assertThat(report.restored()).isEqualTo(1);
+        assertThat(report.skipped()).isEqualTo(1);
+        verify(storageService).speichereBytes(any(byte[].class), any(String.class), eq("user/abc/sauber.png"));
+        verify(storageService, never()).speichereBytes(any(byte[].class), any(String.class), eq(absoluterPfad));
+    }
+
+    @Test
+    @DisplayName("DATEI-RESTORE: ungültige Einträge schreiben nicht ausserhalb der Ablage")
+    void restoreSchreibtUngueltigeEintraegeNichtAusserhalb() throws IOException {
+        Path basis = tempDir.resolve("uploads");
+        Path nachbar = tempDir.resolve("uploads-alt");
+        Files.createDirectories(nachbar);
+        Path ausserhalb = nachbar.resolve("marker.txt");
+        Files.writeString(ausserhalb, "bleibt bestehen");
+        DateiBackupRestoreService restore = new DateiBackupRestoreService(
+                new LokalerStorageService(basis.toString()), auditService);
+        byte[] zipBytes = baueZip(
+                eintrag("../uploads-alt/marker.txt", new byte[]{99}),
+                eintrag(ausserhalb.toString(), new byte[]{98}),
+                eintrag("user/abc/sauber.png", new byte[]{1}));
+
+        DateiBackupRestoreService.RestoreReport report = restore.restore(zipBytes, "admin");
+
+        assertThat(report.restored()).isEqualTo(1);
+        assertThat(report.skipped()).isEqualTo(2);
+        assertThat(Files.readString(ausserhalb)).isEqualTo("bleibt bestehen");
+        assertThat(Files.readAllBytes(basis.resolve("user/abc/sauber.png"))).containsExactly(1);
     }
 
     @Test

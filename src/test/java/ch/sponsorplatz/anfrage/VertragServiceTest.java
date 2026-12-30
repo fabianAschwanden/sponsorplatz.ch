@@ -329,6 +329,25 @@ class VertragServiceTest {
     }
 
     @Test
+    @DisplayName("VTR-20b: Dokumentname wird bereinigt, begrenzt und bleibt aus dem Speicherpfad")
+    void speichereDokumentBereinigtDateiname() {
+        Vertrag v = new Vertrag();
+        v.setId(UUID.randomUUID());
+        v.setStatus(VertragsStatus.UNTERZEICHNET);
+        when(repository.findById(v.getId())).thenReturn(Optional.of(v));
+        when(storageService.speichere(any(), any())).thenAnswer(inv -> inv.getArgument(1));
+        String uploadName = "/tmp/" + "x".repeat(500) + "\r\n.pdf";
+        var pdf = new org.springframework.mock.web.MockMultipartFile(
+                "dokument", uploadName, "application/pdf", "PDF-BYTES".getBytes());
+
+        Vertrag result = service.speichereDokument(v.getId(), pdf, "owner");
+
+        assertThat(result.getDokumentDateiname()).matches("x{255}");
+        assertThat(result.getDokumentStoragePfad()).isEqualTo("vertraege/" + v.getId() + "/dokument.pdf");
+        verify(storageService).speichere(any(), eq("vertraege/" + v.getId() + "/dokument.pdf"));
+    }
+
+    @Test
     @DisplayName("VTR-21: speichereDokument lehnt Nicht-PDF ab (IllegalArgumentException → 400)")
     void speichereDokumentNurPdf() {
         Vertrag v = new Vertrag();
