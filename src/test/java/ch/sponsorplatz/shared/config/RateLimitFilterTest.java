@@ -80,6 +80,23 @@ class RateLimitFilterTest {
     }
 
     @Test
+    @DisplayName("POST /verifizieren wird gedrosselt")
+    void verifikationsLinkAnfordernWirdGedrosselt() throws ServletException, IOException {
+        for (int i = 0; i < 3; i++) {
+            MockHttpServletRequest request = postRequest("/verifizieren");
+            request.setRemoteAddr("9.9.9.9");
+            filter.doFilter(request, new MockHttpServletResponse(), chain);
+        }
+
+        MockHttpServletRequest request = postRequest("/verifizieren");
+        request.setRemoteAddr("9.9.9.9");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        filter.doFilter(request, response, chain);
+
+        assertThat(response.getStatus()).isEqualTo(429);
+    }
+
+    @Test
     @DisplayName("RATE-04: Zwei verschiedene IPs haben getrennte Buckets")
     void getrennteBucketsProIp() throws ServletException, IOException {
         // IP A erschöpft Bucket

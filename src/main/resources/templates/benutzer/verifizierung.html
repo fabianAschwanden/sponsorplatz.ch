@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de-CH" xmlns:th="http://www.thymeleaf.org">
+<html lang="de-CH" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -21,18 +21,40 @@
 
 <main class="public-main">
     <section class="public-auth-card">
-        <div th:if="${erfolg}">
+        <div th:if="${erfolg == true}">
             <h1 style="color: var(--dash-success);" th:text="#{verifizierung.erfolgTitel}">✓ E-Mail bestätigt</h1>
-            <p class="app-muted" style="text-align:center;" th:text="#{verifizierung.erfolgText1}">Ihre E-Mail-Adresse wurde erfolgreich verifiziert.</p>
-            <p class="app-muted" style="text-align:center;" th:text="#{verifizierung.erfolgText2}">Sie können sich jetzt anmelden.</p>
+            <p class="app-muted" style="text-align:center;" th:text="#{verifizierung.erfolgText1}">Deine E-Mail-Adresse ist bestätigt.</p>
+            <p class="app-muted" style="text-align:center;" th:text="#{verifizierung.erfolgText2}">Du kannst dich jetzt anmelden.</p>
             <div class="app-form-actions" style="margin-top: 1.5rem;">
                 <a th:href="@{/login}" class="app-btn" style="width: 100%; justify-content: center;"
                    th:text="#{verifizierung.zurAnmeldung}">Zur Anmeldung</a>
             </div>
         </div>
-        <div th:unless="${erfolg}">
+        <div th:if="${anfrageGesendet == true}">
+            <h1 th:text="#{verifizierung.anforderungTitel}">Bestätigungslink erneut anfordern</h1>
+            <p class="app-meldung erfolg" role="status" th:text="#{verifizierung.anforderungGesendet}">
+                Falls zu dieser Adresse ein unbestätigtes Konto besteht, haben wir dir einen neuen Link geschickt.
+            </p>
+        </div>
+        <div th:if="${fehlermeldungKey != null}">
             <h1 style="color: var(--dash-coral-text);" th:text="#{verifizierung.fehlerTitel}">Verifizierung fehlgeschlagen</h1>
-            <p class="app-meldung fehler" th:text="${fehlermeldung}">Fehler</p>
+            <p class="app-meldung fehler" role="alert" th:text="#{${fehlermeldungKey}}">Der Bestätigungslink ist ungültig.</p>
+        </div>
+        <div th:unless="${erfolg == true or anfrageGesendet == true}">
+            <h1 th:text="#{verifizierung.anforderungTitel}">Bestätigungslink erneut anfordern</h1>
+            <p class="app-muted" th:text="#{verifizierung.anforderungEinleitung}">
+                Gib deine E-Mail-Adresse ein, um einen neuen Bestätigungslink anzufordern.
+            </p>
+            <form th:action="@{/verifizieren}" method="post" class="app-form">
+                <div class="app-form-group">
+                    <label for="email" th:text="#{verifizierung.email}">E-Mail</label>
+                    <input type="email" id="email" name="email" required autocomplete="email" autofocus>
+                </div>
+                <div class="app-form-actions">
+                    <button type="submit" class="app-btn" style="width: 100%; justify-content: center;"
+                            th:text="#{verifizierung.anforderungBtn}">Link anfordern</button>
+                </div>
+            </form>
             <div class="app-form-actions" style="margin-top: 1.5rem;">
                 <a th:href="@{/login}" class="app-btn app-btn-secondary" style="width: 100%; justify-content: center;"
                    th:text="#{verifizierung.zurAnmeldung}">Zur Anmeldung</a>

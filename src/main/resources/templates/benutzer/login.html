@@ -79,7 +79,10 @@
         <p class="public-auth-foot">
             <span th:text="#{login.kontoLosFrage}">Noch kein Konto?</span>
             <a th:href="@{/registrieren}" th:text="#{login.jetztRegistrieren}">Jetzt registrieren</a><br>
-            <a th:href="@{/passwort-vergessen}" th:text="#{login.passwortVergessen}">Passwort vergessen?</a>
+            <a th:href="@{/passwort-vergessen}" th:text="#{login.passwortVergessen}">Passwort vergessen?</a><br>
+            <a th:href="@{/verifizieren}" th:text="#{login.bestaetigungslinkErneutAnfordern}">
+                Bestätigungslink erneut anfordern
+            </a>
         </p>
     </section>
 </main>

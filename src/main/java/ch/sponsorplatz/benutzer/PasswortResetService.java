@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.util.HtmlUtils;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -110,11 +111,11 @@ public class PasswortResetService {
 
     private void sendeMailIntern(String empfaenger, String name, String link) {
         String html = "<h2>Passwort zurücksetzen</h2>" +
-                "<p>Hallo " + name + ",</p>" +
-                "<p>Sie haben ein neues Passwort angefordert. Klicken Sie auf den folgenden Link:</p>" +
+                "<p>Hallo " + HtmlUtils.htmlEscape(name) + ",</p>" +
+                "<p>Du hast ein neues Passwort angefordert. Klicke auf den folgenden Link:</p>" +
                 "<p><a href=\"" + link + "\">Neues Passwort setzen</a></p>" +
                 "<p>Der Link ist <strong>1 Stunde</strong> gültig.</p>" +
-                "<p>Falls Sie kein neues Passwort angefordert haben, ignorieren Sie diese Mail.</p>" +
+                "<p>Falls du kein neues Passwort angefordert hast, ignoriere diese Mail.</p>" +
                 "<p>Freundliche Grüsse<br>Sponsorplatz</p>";
         mailService.sendeHtml(empfaenger, "Sponsorplatz — Passwort zurücksetzen", html);
     }

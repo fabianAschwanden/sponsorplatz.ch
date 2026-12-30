@@ -57,7 +57,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
             "/registrieren",
             "/sponsor/registrieren",
             "/passwort-vergessen",
-            "/passwort-reset");
+            "/passwort-reset",
+            "/verifizieren");
 
     /** Vorkompiliertes Pattern für dynamische Anfrage-Pfade (Performance). */
     private static final Pattern ANFRAGE_PATH_PATTERN = Pattern.compile("^/organisationen/[^/]+/anfragen$");

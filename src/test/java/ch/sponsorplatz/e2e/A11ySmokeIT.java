@@ -909,6 +909,44 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("Bestätigungsformular, Fehlerfall und Login sind auf Handy und Desktop zugänglich")
+    void bestaetigungsformularUndLoginSindAufHandyUndDesktopZugaenglich() {
+        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            for (int breite : List.of(360, 1280)) {
+                try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                             .setViewportSize(breite, 800)
+                             .setColorScheme(farbschema));
+                     Page page = kontext.newPage()) {
+                    page.navigate("http://localhost:" + port + "/verifizieren");
+                    assertThat(page.locator("label[for=email]").isVisible()).isTrue();
+                    assertThat(page.locator("form[method=post][action='/verifizieren']").count()).isEqualTo(1);
+                    pruefeAxe(page, "/verifizieren-formular-" + breite + "-" + farbschema.name());
+                    assertKeinHorizontalesScrollen(page, breite, farbschema, "Bestätigungsformular");
+
+                    page.navigate("http://localhost:" + port + "/verifizieren?token=unbekannt");
+                    assertThat(page.locator("[role=alert]").innerText())
+                            .contains("Bestätigungslink ist ungültig");
+                    assertThat(page.locator("label[for=email]").isVisible()).isTrue();
+                    pruefeAxe(page, "/verifizieren-fehler-" + breite + "-" + farbschema.name());
+                    assertKeinHorizontalesScrollen(page, breite, farbschema, "Bestätigungsfehler");
+
+                    page.navigate("http://localhost:" + port + "/login?error");
+                    assertThat(page.locator("a[href='/verifizieren']").isVisible()).isTrue();
+                    pruefeAxe(page, "/login-bestaetigungslink-" + breite + "-" + farbschema.name());
+                    assertKeinHorizontalesScrollen(page, breite, farbschema, "Login");
+                }
+            }
+        }
+    }
+
+    private void assertKeinHorizontalesScrollen(Page page, int breite, ColorScheme farbschema, String seite) {
+        assertThat((Boolean) page.evaluate(
+                "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
+                .as("%s darf bei %d px und %s nicht horizontal scrollen", seite, breite, farbschema)
+                .isTrue();
+    }
+
+    @Test
     @DisplayName("A11Y-03: /kontakt hat keine kritischen WCAG-Verstösse")
     void kontakt() {
         pruefeSeite("/kontakt");

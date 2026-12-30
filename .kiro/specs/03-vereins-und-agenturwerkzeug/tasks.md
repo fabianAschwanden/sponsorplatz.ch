@@ -39,6 +39,11 @@ Nachweis wie in Spec 01, `tasks.md`.
   - _Anforderungen: 17.1, 17.2, 17.3, 17.4_
   - _Abhängig von: 2.3_
 
+- [x] 2.12 Bestätigungslink erneut anfordern [Backend] [Frontend]
+  - Formular bei fehlendem, unbekanntem oder abgelaufenem Link, gedrosselte und neutrale Neuausstellung sowie
+    Mailversand nach dem Commit.
+  - _Anforderungen: 3.4_
+
 ## Welle 4 — Stufe 1: Angebot und Vorteile (Anteil dieser Spec)
 - [x] 4.1 Vereinsprofil [Backend] [Frontend]
   - Sportart, Mitgliederzahl, Region aus PLZ; Formular für Anlässe mit Anlassbildern und Dashboardanzeige.

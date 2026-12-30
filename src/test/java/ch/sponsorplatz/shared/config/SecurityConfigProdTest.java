@@ -11,6 +11,8 @@ import ch.sponsorplatz.benutzer.TwoFaAuthenticationSuccessHandler;
 import ch.sponsorplatz.benutzer.TwoFaLoginController;
 import ch.sponsorplatz.benutzer.TwoFaLoginSession;
 import ch.sponsorplatz.benutzer.TwoFaSecurityContextStore;
+import ch.sponsorplatz.benutzer.VerifikationsController;
+import ch.sponsorplatz.benutzer.VerifikationsService;
 import ch.sponsorplatz.benutzer.oidc.SponsorplatzOidcUser;
 import ch.sponsorplatz.benutzer.TwoFaService;
 import ch.sponsorplatz.engagement.EngagementService;
@@ -85,7 +87,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = {LoginController.class, TwoFaLoginController.class, AdminDashboardController.class,
-        HomeController.class, VorteilsseiteOeffentlichController.class})
+        HomeController.class, VorteilsseiteOeffentlichController.class, VerifikationsController.class})
 @Import({SecurityConfig.class, BenutzerSecurityConfig.class, TwoFaSecurityContextStore.class,
         SecurityConfigProdTest.OidcClientConfig.class})
 @ActiveProfiles("prod")
@@ -112,6 +114,9 @@ class SecurityConfigProdTest {
 
     @MockitoBean
     private SponsorplatzUserDetailsService userDetailsService;
+
+    @MockitoBean
+    private VerifikationsService verifikationsService;
 
     @MockitoBean
     private AppUserRepository appUserRepository;
@@ -175,6 +180,22 @@ class SecurityConfigProdTest {
                     .andExpect(status().isMovedPermanently())
                     .andExpect(header().string("Location", weiterleitung.getValue() + "?quelle=verein"));
         }
+
+    }
+
+    @Test
+    void bestaetigungsseiteIstImProduktionsprofilOhneAnmeldungErreichbar() throws Exception {
+        mockMvc.perform(get("/verifizieren"))
+                .andExpect(status().isOk())
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString())
+                        .contains("name=\"email\""));
+
+        mockMvc.perform(post("/verifizieren")
+                        .param("email", "kontakt@example.test")
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString())
+                        .contains("Falls zu dieser Adresse ein unbestätigtes Konto besteht"));
     }
 
     @Test
