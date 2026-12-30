@@ -215,7 +215,7 @@ Die untenstehenden Tabellen sind ab V5 stabil im Code; Field-Detail-Dokumentatio
 | `einladung` | `Einladung` | `einladung/` | Token-basierte Einladung in eine Org, 7 Tage gültig (V8). |
 | `projekt` | `Projekt` | `projekt/` | Sponsoring-Projekt einer Org. `sichtbarkeit` ENTWURF/OEFFENTLICH/ARCHIVIERT, `slug`, Kategorie, Ort, Datum-Range. |
 | `sponsoring_paket` | `SponsoringPaket` | `projekt/` | Paket innerhalb eines Projekts (Name, Preis, Sortierung, aktiv). |
-| `medien_asset` | `MedienAsset` | `projekt/` | Bild-/Datei-Upload, polymorph via `entity_typ` (PROJEKT/ORGANISATION/USER) + `asset_typ` (COVER/GALERIE/PITCH_DECK/LOGO/PROFILBILD/ANHANG). |
+| `medien_asset` | `MedienAsset` | `projekt/` | Bild-/Datei-Upload, polymorph via `entity_typ` (PROJEKT/ORGANISATION/USER/EVENT) + `asset_typ` (COVER/GALERIE/PITCH_DECK/LOGO/PROFILBILD/ANHANG); EVENT nutzt COVER (V80). |
 | `watchlist` | `WatchlistEintrag` | `projekt/` | User merkt Projekt vor (UNIQUE user+projekt). |
 | `event` | `Event` | `projekt/` | Vereins-Event mit Datum, Ort, Kapazität (V26). |
 | `sponsoring_anfrage` | `SponsoringAnfrage` | `anfrage/` | Anfrage mit `status` (NEU/ANGENOMMEN/ABGELEHNT — V29-Cleanup), `paket_id` jetzt nullable (V30) für Kontakt-Anfragen, dann statt Paket-Bezug ein `betreff`. |

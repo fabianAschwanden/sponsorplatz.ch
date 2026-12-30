@@ -6,6 +6,7 @@ import ch.sponsorplatz.shared.exception.NotFoundException;
 import ch.sponsorplatz.shared.util.SlugGenerator;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
 import java.util.Collection;
@@ -23,12 +24,14 @@ public class EventService {
     private final EventRepository repository;
     private final OrganisationRepository orgRepository;
     private final SlugGenerator slugGenerator;
+    private final MedienAssetService medienAssetService;
 
     public EventService(EventRepository repository, OrganisationRepository orgRepository,
-                        SlugGenerator slugGenerator) {
+                        SlugGenerator slugGenerator, MedienAssetService medienAssetService) {
         this.repository = repository;
         this.orgRepository = orgRepository;
         this.slugGenerator = slugGenerator;
+        this.medienAssetService = medienAssetService;
     }
 
     public Event erstelle(UUID orgId, String name, String beschreibung, String ort,
@@ -95,17 +98,51 @@ public class EventService {
 
     public void loesche(UUID eventId) {
         Event event = findeNachId(eventId);
-        repository.delete(event);
+        loesche(repository.findeUndSperreNachOrg(eventId, event.getOrg().getId())
+                .orElseThrow(() -> new NotFoundException("Anlass nicht gefunden.")));
     }
 
     public void loesche(UUID orgId, UUID eventId) {
-        repository.delete(findeNachOrgUndId(orgId, eventId));
+        loesche(repository.findeUndSperreNachOrg(eventId, orgId)
+                .orElseThrow(() -> new NotFoundException("Anlass nicht gefunden.")));
+    }
+
+    public void speichereBild(UUID orgId, UUID eventId, MultipartFile datei) {
+        repository.findeUndSperreNachOrg(eventId, orgId)
+                .orElseThrow(() -> new NotFoundException("Anlass nicht gefunden."));
+        MedienAsset neuesBild = medienAssetService.speichere(datei, EntityTyp.EVENT, eventId, AssetTyp.COVER);
+        medienAssetService.findeNachEntity(EntityTyp.EVENT, eventId).stream()
+                .filter(asset -> asset.getAssetTyp() == AssetTyp.COVER)
+                .filter(asset -> !asset.getId().equals(neuesBild.getId()))
+                .map(MedienAsset::getId)
+                .forEach(medienAssetService::loesche);
+    }
+
+    public void loescheBild(UUID orgId, UUID eventId) {
+        repository.findeUndSperreNachOrg(eventId, orgId)
+                .orElseThrow(() -> new NotFoundException("Anlass nicht gefunden."));
+        medienAssetService.loescheNachEntity(EntityTyp.EVENT, eventId);
+    }
+
+    public void loescheBilderNachOrg(UUID orgId) {
+        repository.findByOrgIdOrderByDatumAsc(orgId).forEach(event ->
+                medienAssetService.loescheNachEntity(EntityTyp.EVENT, event.getId()));
+    }
+
+    private void loesche(Event event) {
+        medienAssetService.loescheNachEntity(EntityTyp.EVENT, event.getId());
+        repository.delete(event);
     }
 
     @Transactional(readOnly = true)
     public Event findeNachId(UUID id) {
         return repository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Event nicht gefunden: " + id));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<UUID> findeOrgIdNachEventId(UUID eventId) {
+        return repository.findById(eventId).map(event -> event.getOrg().getId());
     }
 
     @Transactional(readOnly = true)

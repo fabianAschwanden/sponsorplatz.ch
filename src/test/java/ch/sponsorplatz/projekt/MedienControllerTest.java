@@ -2,6 +2,9 @@ package ch.sponsorplatz.projekt;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -37,6 +40,8 @@ class MedienControllerTest {
     private StorageService storageService;
     @MockitoBean
     private ProjektService projektService;
+    @MockitoBean
+    private EventService eventService;
     @MockitoBean
     private OrganisationService organisationService;
     @MockitoBean
@@ -130,5 +135,102 @@ class MedienControllerTest {
 
         mockMvc.perform(get("/medien/{id}", id))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void eventbildIstFuerOeffentlichSichtbareOrganisationSichtbar() throws Exception {
+        UUID id = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        UUID orgId = UUID.randomUUID();
+        when(medienAssetService.findeAuslieferungsSnapshot(id))
+                .thenReturn(new MedienAssetService.AuslieferungsSnapshot(
+                        "event/" + eventId + "/bild.jpg", "image/jpeg", "bild.jpg", EntityTyp.EVENT, eventId));
+        when(eventService.findeOrgIdNachEventId(eventId)).thenReturn(java.util.Optional.of(orgId));
+        when(organisationService.findeSlugNachId(orgId))
+                .thenReturn(java.util.Optional.of("verein"));
+        when(accessControl.kannOrgSehenNachSlug(
+                org.mockito.ArgumentMatchers.eq("verein"),
+                org.mockito.ArgumentMatchers.nullable(org.springframework.security.core.Authentication.class)))
+                .thenReturn(true);
+        when(storageService.ladeAlsResource(org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(new ByteArrayResource(new byte[] {1, 2, 3}));
+
+        mockMvc.perform(get("/medien/{id}", id))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void eventbildIstFuerMitgliedDerOrganisationSichtbar() throws Exception {
+        UUID id = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        UUID orgId = UUID.randomUUID();
+        when(medienAssetService.findeAuslieferungsSnapshot(id))
+                .thenReturn(new MedienAssetService.AuslieferungsSnapshot(
+                        "event/" + eventId + "/bild.jpg", "image/jpeg", "bild.jpg", EntityTyp.EVENT, eventId));
+        when(eventService.findeOrgIdNachEventId(eventId)).thenReturn(java.util.Optional.of(orgId));
+        when(organisationService.findeSlugNachId(orgId)).thenReturn(java.util.Optional.of("verein"));
+        when(accessControl.kannOrgSehenNachSlug(
+                org.mockito.ArgumentMatchers.eq("verein"),
+                org.mockito.ArgumentMatchers.argThat(auth -> auth != null
+                        && "mitglied@example.test".equals(auth.getName()))))
+                .thenReturn(true);
+        when(storageService.ladeAlsResource("event/" + eventId + "/bild.jpg"))
+                .thenReturn(new ByteArrayResource(new byte[] {1, 2, 3}));
+
+        mockMvc.perform(get("/medien/{id}", id).with(user("mitglied@example.test")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void eventbildIstFuerNichtSichtbareOrganisationNichtSichtbar() throws Exception {
+        UUID id = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        UUID orgId = UUID.randomUUID();
+        when(medienAssetService.findeAuslieferungsSnapshot(id))
+                .thenReturn(new MedienAssetService.AuslieferungsSnapshot(
+                        "event/" + eventId + "/bild.jpg", "image/jpeg", "bild.jpg", EntityTyp.EVENT, eventId));
+        when(eventService.findeOrgIdNachEventId(eventId)).thenReturn(java.util.Optional.of(orgId));
+        when(organisationService.findeSlugNachId(orgId)).thenReturn(java.util.Optional.of("verein"));
+        when(accessControl.kannOrgSehenNachSlug("verein", null)).thenReturn(false);
+
+        mockMvc.perform(get("/medien/{id}", id))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @org.springframework.security.test.context.support.WithMockUser
+    void eventbildLoeschenVerlangtBearbeitungsrechtDerOrganisation() throws Exception {
+        UUID id = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        UUID orgId = UUID.randomUUID();
+        when(medienAssetService.findeBerechtigungsSnapshot(id))
+                .thenReturn(new MedienAssetService.BerechtigungsSnapshot(EntityTyp.EVENT, eventId));
+        when(eventService.findeOrgIdNachEventId(eventId)).thenReturn(java.util.Optional.of(orgId));
+        when(organisationService.findeSlugNachId(orgId)).thenReturn(java.util.Optional.of("verein"));
+        when(accessControl.kannOrgEditierenNachSlug(
+                org.mockito.ArgumentMatchers.eq("verein"), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(false);
+
+        mockMvc.perform(post("/medien/{id}/loeschen", id).with(csrf()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @org.springframework.security.test.context.support.WithMockUser
+    void eventbildLoeschenMitBearbeitungsrechtIstErlaubt() throws Exception {
+        UUID id = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        UUID orgId = UUID.randomUUID();
+        when(medienAssetService.findeBerechtigungsSnapshot(id))
+                .thenReturn(new MedienAssetService.BerechtigungsSnapshot(EntityTyp.EVENT, eventId));
+        when(eventService.findeOrgIdNachEventId(eventId)).thenReturn(java.util.Optional.of(orgId));
+        when(organisationService.findeSlugNachId(orgId)).thenReturn(java.util.Optional.of("verein"));
+        when(accessControl.kannOrgEditierenNachSlug(
+                org.mockito.ArgumentMatchers.eq("verein"), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(true);
+
+        mockMvc.perform(post("/medien/{id}/loeschen", id).with(csrf()))
+                .andExpect(status().is3xxRedirection());
+        org.mockito.Mockito.verify(medienAssetService).loesche(id);
     }
 }

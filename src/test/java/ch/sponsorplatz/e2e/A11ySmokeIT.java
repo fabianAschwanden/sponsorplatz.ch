@@ -21,8 +21,11 @@ import ch.sponsorplatz.organisation.MitgliedschaftService;
 import ch.sponsorplatz.organisation.Rolle;
 import ch.sponsorplatz.organisation.SponsorBranche;
 import ch.sponsorplatz.organisation.VereinsSportart;
+import ch.sponsorplatz.projekt.AssetTyp;
+import ch.sponsorplatz.projekt.EntityTyp;
 import ch.sponsorplatz.projekt.Event;
 import ch.sponsorplatz.projekt.EventRepository;
+import ch.sponsorplatz.projekt.MedienAssetService;
 import ch.sponsorplatz.projekt.Projekt;
 import ch.sponsorplatz.projekt.ProjektRepository;
 import ch.sponsorplatz.projekt.Sichtbarkeit;
@@ -168,6 +171,7 @@ class A11ySmokeIT {
     private String vereinsprofilPfad;
     private String vereinsprofilBearbeitenPfad;
     private String anlassPfad;
+    private String anlassBearbeitenPfad;
     private String anlassSeitePfad;
     private String anlassKontaktPfad;
     private String anlassSeiteVerwaltungPfad;
@@ -188,6 +192,7 @@ class A11ySmokeIT {
     @Autowired private MitgliedschaftService mitgliedschaften;
     @Autowired private ProjektRepository projekte;
     @Autowired private EventRepository anlaesse;
+    @Autowired private MedienAssetService medienAssetService;
     @Autowired private SponsoringPaketRepository pakete;
     @Autowired private SponsoringAnfrageService anfragen;
     @Autowired private EngagementAbfragen engagements;
@@ -1368,6 +1373,36 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("Dashboard und Anlassbildformular sind bei 360 und 1280 px barrierefrei")
+    void dashboardUndAnlassbildformularDesktopHandyHellUndDunkel() {
+        try (Page page = authContext.newPage()) {
+            page.navigate("http://localhost:" + port + "/dashboard");
+            assertThat(page.locator(".dash-event-image").count()).isGreaterThan(0);
+            page.navigate("http://localhost:" + port + anlassBearbeitenPfad);
+            assertThat(page.locator(".app-card img[src^='/medien/']").count()).isEqualTo(1);
+            assertThat(page.locator(".app-card form button.app-btn-danger").count()).isEqualTo(1);
+            page.setViewportSize(1280, 900);
+            var ersetzenGross = page.locator(".event-bild-upload-form button").boundingBox();
+            var entfernenGross = page.locator(".event-bild-entfernen-form button").boundingBox();
+            assertThat(ersetzenGross.width).isLessThan(200);
+            assertThat(entfernenGross.width).isLessThan(200);
+            assertThat(ersetzenGross.x).isLessThan(entfernenGross.x);
+            assertThat(Math.abs(ersetzenGross.y - entfernenGross.y)).isLessThan(2);
+            page.setViewportSize(360, 900);
+            var ersetzenSchmal = page.locator(".event-bild-upload-form button").boundingBox();
+            var entfernenSchmal = page.locator(".event-bild-entfernen-form button").boundingBox();
+            assertThat(entfernenSchmal.y).isGreaterThan(ersetzenSchmal.y);
+            assertThat(entfernenSchmal.x + entfernenSchmal.width).isLessThanOrEqualTo(360);
+        }
+        for (String pfad : List.of("/dashboard", anlassBearbeitenPfad)) {
+            for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+                pruefeAuthDesktopOhneHorizontalScrollen(pfad, farbschema);
+                pruefeAuthSeiteAmHandyOhneHorizontalScrollen(pfad, farbschema);
+            }
+        }
+    }
+
+    @Test
     @DisplayName("Anlass-Seite und Verwaltung sind auf Handy und Desktop hell und dunkel zugänglich")
     void anlassSeiteUndVerwaltungDesktopHandyHellUndDunkel() {
         for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
@@ -1378,7 +1413,7 @@ class A11ySmokeIT {
         }
     }
 
-    private void erstelleVereinsprofilPfade() {
+    private void erstelleVereinsprofilPfade() throws IOException {
         String eindeutigkeit = UUID.randomUUID().toString();
         Organisation verein = new Organisation();
         verein.setName("Beispielverein Barrierefreiheit Profil");
@@ -1400,6 +1435,14 @@ class A11ySmokeIT {
         anlass.setDatum(LocalDate.now().plusDays(20));
         anlass.setOrt("Zürich");
         anlaesse.saveAndFlush(anlass);
+        try (var bild = getClass().getResourceAsStream("/seed/demo-bilder/projekte/turnfest-musterdorf.jpg")) {
+            if (bild == null) {
+                throw new IllegalStateException("Demo-Anlassbild fehlt im Test-Classpath.");
+            }
+            medienAssetService.speichereBytes(
+                    bild.readAllBytes(), "beispielanlass.jpg", "image/jpeg",
+                    EntityTyp.EVENT, anlass.getId(), AssetTyp.COVER);
+        }
         var dev = benutzer.findByEmail("dev@sponsorplatz.ch").orElseThrow();
         mitgliedschaften.fuegeHinzu(gespeichert.getId(), dev.getId(), Rolle.ORG_OWNER, null);
         var seite = anlassSeiten.konfiguriere(
@@ -1409,6 +1452,7 @@ class A11ySmokeIT {
         vereinsprofilPfad = "/vereine/" + gespeichert.getSlug();
         vereinsprofilBearbeitenPfad = "/organisationen/" + gespeichert.getSlug() + "/bearbeiten";
         anlassPfad = "/organisationen/" + gespeichert.getSlug() + "/events";
+        anlassBearbeitenPfad = anlassPfad + "/" + anlass.getId() + "/bearbeiten";
         anlassSeitePfad = "/a/" + seite.kurzlink();
         anlassSeiteVerwaltungPfad = "/organisationen/" + gespeichert.getSlug()
                 + "/events/" + anlass.getId() + "/anlass-seite";
@@ -1699,6 +1743,23 @@ class A11ySmokeIT {
                         .isTrue();
             }
             pruefeMitContext(pfad, handy);
+        }
+    }
+
+    private void pruefeAuthDesktopOhneHorizontalScrollen(String pfad, ColorScheme farbschema) {
+        try (BrowserContext desktop = browser.newContext(new Browser.NewContextOptions()
+                .setViewportSize(1280, 800)
+                .setColorScheme(farbschema))) {
+            desktop.addCookies(authContext.cookies());
+            try (Page page = desktop.newPage()) {
+                page.navigate("http://localhost:" + port + pfad);
+                assertThat((Boolean) page.evaluate(
+                        "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
+                        .as("Die Seite %s darf bei 1280 px im Farbschema %s nicht horizontal scrollen",
+                                pfad, farbschema)
+                        .isTrue();
+            }
+            pruefeMitContext(pfad, desktop);
         }
     }
 

@@ -3,8 +3,12 @@ import ch.sponsorplatz.organisation.OrgStatus;
 import ch.sponsorplatz.shared.storage.DateinameBereinigung;
 import ch.sponsorplatz.shared.storage.StorageService;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Collection;
@@ -22,11 +26,15 @@ import java.util.UUID;
 @Transactional
 public class MedienAssetService {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(MedienAssetService.class);
     private static final long MAX_GROESSE_BYTES = 5 * 1024 * 1024; // 5 MB
     private static final long MAX_DOKUMENT_BYTES = 20 * 1024 * 1024; // 20 MB
     private static final int MAX_ASSETS_PRO_ENTITY = 10;
     private static final Set<String> ERLAUBTE_BILD_TYPES = Set.of(
             "image/jpeg", "image/png", "image/webp", "image/svg+xml"
+    );
+    private static final Set<String> ERLAUBTE_EVENT_BILD_TYPES = Set.of(
+            "image/jpeg", "image/png", "image/webp"
     );
     private static final Set<String> ERLAUBTE_DOKUMENT_TYPES = Set.of(
             "application/pdf",
@@ -70,29 +78,31 @@ public class MedienAssetService {
     }
 
     public MedienAsset speichere(MultipartFile datei, EntityTyp entityTyp, UUID entityId, AssetTyp assetTyp) {
-        validiereUpload(datei, entityTyp, entityId);
+        validiereUpload(datei, entityTyp, entityId, assetTyp);
 
         String dateiname = DateinameBereinigung.bereinige(
                 datei.getOriginalFilename(), MAX_DATEINAME_LAENGE, "datei");
 
         String pfad = erstelleStoragePfad(entityTyp, entityId, datei.getContentType());
         String gespeicherterPfad = storageService.speichere(datei, pfad);
+        registriereBereinigungBeiRollback(gespeicherterPfad, entityTyp, entityId);
 
-        return repository.save(erstelleAsset(dateiname, datei.getContentType(), datei.getSize(),
-                gespeicherterPfad, entityTyp, entityId, assetTyp));
+        return speichereAsset(erstelleAsset(dateiname, datei.getContentType(), datei.getSize(),
+                gespeicherterPfad, entityTyp, entityId, assetTyp), gespeicherterPfad);
     }
 
     public MedienAsset speichereBytes(byte[] inhalt, String dateiname, String contentType,
                                       EntityTyp entityTyp, UUID entityId, AssetTyp assetTyp) {
-        validiereBytes(inhalt, contentType, entityTyp, entityId);
+        validiereBytes(inhalt, contentType, entityTyp, entityId, assetTyp);
         String bereinigterDateiname = DateinameBereinigung.bereinige(
                 dateiname, MAX_DATEINAME_LAENGE, "datei");
 
         String gespeicherterPfad = storageService.speichereBytes(
                 inhalt, contentType, erstelleStoragePfad(entityTyp, entityId, contentType));
+        registriereBereinigungBeiRollback(gespeicherterPfad, entityTyp, entityId);
 
-        return repository.save(erstelleAsset(bereinigterDateiname, contentType, inhalt.length,
-                gespeicherterPfad, entityTyp, entityId, assetTyp));
+        return speichereAsset(erstelleAsset(bereinigterDateiname, contentType, inhalt.length,
+                gespeicherterPfad, entityTyp, entityId, assetTyp), gespeicherterPfad);
     }
 
     /**
@@ -101,8 +111,15 @@ public class MedienAssetService {
     public void loesche(UUID assetId) {
         MedienAsset asset = repository.findById(assetId)
                 .orElseThrow(() -> new IllegalArgumentException("Asset nicht gefunden: " + assetId));
-        storageService.loesche(asset.getStoragePfad());
         repository.delete(asset);
+        registriereLoeschungNachCommit(
+                asset.getEntityTyp(), asset.getEntityId(), asset.getId(), asset.getStoragePfad());
+    }
+
+    public void loescheNachEntity(EntityTyp entityTyp, UUID entityId) {
+        findeNachEntity(entityTyp, entityId).stream()
+                .map(MedienAsset::getId)
+                .forEach(this::loesche);
     }
 
     @Transactional(readOnly = true)
@@ -167,6 +184,14 @@ public class MedienAssetService {
                 projektIds, EntityTyp.PROJEKT, AssetTyp.COVER, Sichtbarkeit.OEFFENTLICH, OrgStatus.SICHTBAR);
     }
 
+    @Transactional(readOnly = true)
+    public List<MedienAsset> findeEventBilder(Collection<UUID> eventIds) {
+        if (eventIds == null || eventIds.isEmpty()) {
+            return List.of();
+        }
+        return repository.findeEventBilder(eventIds, EntityTyp.EVENT, AssetTyp.COVER);
+    }
+
     /**
      * Liefert den Auslieferungs-Pfad des Cover-Assets — Controller braucht
      * keinen Entity-Zugriff (ARCH-02). Returns {@code Optional.empty()} wenn
@@ -220,28 +245,97 @@ public class MedienAssetService {
                 entityTyp, entityId, AssetTyp.GALERIE);
     }
 
-    private void validiereUpload(MultipartFile datei, EntityTyp entityTyp, UUID entityId) {
+    private void validiereUpload(MultipartFile datei, EntityTyp entityTyp, UUID entityId, AssetTyp assetTyp) {
         if (datei == null || datei.isEmpty()) {
             throw new IllegalArgumentException("Keine Datei hochgeladen");
         }
-        validiereContentTypeUndGroesse(datei.getContentType(), datei.getSize(), entityTyp, entityId);
+        validiereContentTypeUndGroesse(datei.getContentType(), datei.getSize(), entityTyp, entityId, assetTyp);
     }
 
-    private void validiereBytes(byte[] inhalt, String contentType, EntityTyp entityTyp, UUID entityId) {
+    private MedienAsset speichereAsset(MedienAsset asset, String storagePfad) {
+        try {
+            return repository.save(asset);
+        } catch (RuntimeException | Error fehler) {
+            if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+                try {
+                    storageService.loesche(storagePfad);
+                } catch (RuntimeException bereinigungsFehler) {
+                    fehler.addSuppressed(bereinigungsFehler);
+                }
+            }
+            throw fehler;
+        }
+    }
+
+    private void registriereBereinigungBeiRollback(String storagePfad, EntityTyp entityTyp, UUID entityId) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status == STATUS_UNKNOWN) {
+                    LOGGER.warn("Neue Medien-Datei für Entity-Typ {} mit Entity-ID {} bleibt bei unbekanntem "
+                            + "Transaktionsstatus bestehen.", entityTyp, entityId);
+                    return;
+                }
+                if (status != STATUS_ROLLED_BACK) {
+                    return;
+                }
+                try {
+                    storageService.loesche(storagePfad);
+                } catch (RuntimeException fehler) {
+                    LOGGER.error("Neue Medien-Datei für Entity-Typ {} mit Entity-ID {} konnte nach Rollback "
+                            + "nicht bereinigt werden ({}).",
+                            entityTyp, entityId, fehler.getClass().getSimpleName());
+                }
+            }
+        });
+    }
+
+    private void registriereLoeschungNachCommit(
+            EntityTyp entityTyp, UUID entityId, UUID assetId, String storagePfad) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            storageService.loesche(storagePfad);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                try {
+                    storageService.loesche(storagePfad);
+                } catch (RuntimeException fehler) {
+                    LOGGER.error("Medien-Datei für Entity-Typ {} mit Entity-ID {} und Asset-ID {} konnte nach "
+                                    + "Commit nicht entfernt werden ({}).",
+                            entityTyp, entityId, assetId, fehler.getClass().getSimpleName());
+                }
+            }
+        });
+    }
+
+    private void validiereBytes(byte[] inhalt, String contentType, EntityTyp entityTyp, UUID entityId,
+                                AssetTyp assetTyp) {
         if (inhalt == null || inhalt.length == 0) {
             throw new IllegalArgumentException("Keine Datei hochgeladen");
         }
-        validiereContentTypeUndGroesse(contentType, inhalt.length, entityTyp, entityId);
+        validiereContentTypeUndGroesse(contentType, inhalt.length, entityTyp, entityId, assetTyp);
     }
 
     private void validiereContentTypeUndGroesse(String contentType, long groesse,
-                                                 EntityTyp entityTyp, UUID entityId) {
-        boolean istBild = ERLAUBTE_BILD_TYPES.contains(contentType);
-        boolean istDokument = ERLAUBTE_DOKUMENT_TYPES.contains(contentType);
+                                                 EntityTyp entityTyp, UUID entityId, AssetTyp assetTyp) {
+        boolean istEventbild = entityTyp == EntityTyp.EVENT;
+        if (istEventbild && assetTyp != AssetTyp.COVER) {
+            throw new IllegalArgumentException("Ein Anlass kann nur ein Titelbild erhalten.");
+        }
+        boolean istBild = (istEventbild ? ERLAUBTE_EVENT_BILD_TYPES : ERLAUBTE_BILD_TYPES)
+                .contains(contentType);
+        boolean istDokument = !istEventbild && ERLAUBTE_DOKUMENT_TYPES.contains(contentType);
         if (!istBild && !istDokument) {
             throw new IllegalArgumentException(
-                    "Ungültiger Dateityp: " + contentType
-                    + ". Erlaubt: Bilder (JPEG, PNG, WebP) oder Dokumente (PDF, PPTX, DOCX, XLSX)");
+                    istEventbild
+                            ? "Erlaubt sind nur JPG-, PNG- oder WebP-Bilder."
+                            : "Ungültiger Dateityp: " + contentType
+                                    + ". Erlaubt: Bilder (JPEG, PNG, WebP) oder Dokumente (PDF, PPTX, DOCX, XLSX)");
         }
         long maxBytes = istDokument ? MAX_DOKUMENT_BYTES : MAX_GROESSE_BYTES;
         if (groesse > maxBytes) {

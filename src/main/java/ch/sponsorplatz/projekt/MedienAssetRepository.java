@@ -39,6 +39,18 @@ public interface MedienAssetRepository extends JpaRepository<MedienAsset, UUID> 
             @Param("sichtbarkeit") Sichtbarkeit sichtbarkeit,
             @Param("orgStati") Collection<OrgStatus> orgStati);
 
+    @Query("""
+            SELECT asset FROM MedienAsset asset
+            WHERE asset.entityTyp = :entityTyp
+              AND asset.entityId IN :eventIds
+              AND asset.assetTyp = :assetTyp
+            ORDER BY asset.sortierung ASC
+            """)
+    List<MedienAsset> findeEventBilder(
+            @Param("eventIds") Collection<UUID> eventIds,
+            @Param("entityTyp") EntityTyp entityTyp,
+            @Param("assetTyp") AssetTyp assetTyp);
+
     long countByEntityTypAndEntityId(EntityTyp entityTyp, UUID entityId);
 
     List<MedienAsset> findByEntityTypAndEntityIdAndAssetTypOrderBySortierungAsc(

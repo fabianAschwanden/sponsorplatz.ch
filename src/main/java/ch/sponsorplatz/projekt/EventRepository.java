@@ -1,6 +1,7 @@
 package ch.sponsorplatz.projekt;
 
 import ch.sponsorplatz.organisation.OrgStatus;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -17,6 +18,7 @@ import java.util.UUID;
 @Repository
 public interface EventRepository extends JpaRepository<Event, UUID> {
 
+    @EntityGraph(attributePaths = "org")
     Optional<Event> findBySlug(String slug);
 
     boolean existsByKurzlink(String kurzlink);

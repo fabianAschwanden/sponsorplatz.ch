@@ -699,6 +699,14 @@ public class DemoSeedRunner implements CommandLineRunner {
                     },
                     () -> log.warn("DEMO-Bild übersprungen: Organisations-Slug {} fehlt.", slug));
         }
+        eventRepository.findBySlug(MUSTERDORF_EVENT_SLUG).ifPresentOrElse(
+                event -> {
+                    if (event.getOrg().isBeispiel()) {
+                        erstelleBildWennFehlt("projekte", MUSTERDORF_PROJEKT_SLUG, ".jpg",
+                                EntityTyp.EVENT, event.getId(), AssetTyp.COVER);
+                    }
+                },
+                () -> log.warn("DEMO-Bild übersprungen: Anlass-Slug {} fehlt.", MUSTERDORF_EVENT_SLUG));
     }
 
     private void erstelleBildWennFehlt(String ordner, String slug, String dateiendung, EntityTyp entityTyp,

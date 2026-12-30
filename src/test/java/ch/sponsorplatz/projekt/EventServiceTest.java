@@ -26,6 +26,7 @@ class EventServiceTest {
     @Mock private EventRepository repository;
     @Mock private OrganisationRepository orgRepository;
     @Mock private SlugGenerator slugGenerator;
+    @Mock private MedienAssetService medienAssetService;
     @InjectMocks private EventService service;
 
     @Test
@@ -57,8 +58,10 @@ class EventServiceTest {
         assertThat(created.getName()).isEqualTo("Winterfest");
 
         // Loesche
-        service.loesche(created.getId());
+        when(repository.findeUndSperreNachOrg(created.getId(), orgId)).thenReturn(Optional.of(created));
+        service.loesche(orgId, created.getId());
         verify(repository).delete(created);
+        verify(medienAssetService).loescheNachEntity(EntityTyp.EVENT, created.getId());
     }
 
     @Test
@@ -109,6 +112,60 @@ class EventServiceTest {
         assertThatThrownBy(() -> service.loesche(fremdeOrganisationId, anlassId))
                 .isInstanceOf(ch.sponsorplatz.shared.exception.NotFoundException.class);
         verify(repository, never()).delete(any(Event.class));
+    }
+
+    @Test
+    void ersetzenLoeschtAltesBildErstNachErfolgreichemSpeichern() {
+        UUID orgId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        Event event = new Event();
+        MedienAsset alt = new MedienAsset();
+        alt.setId(UUID.randomUUID());
+        alt.setAssetTyp(AssetTyp.COVER);
+        MedienAsset neu = new MedienAsset();
+        neu.setId(UUID.randomUUID());
+        when(repository.findeUndSperreNachOrg(eventId, orgId)).thenReturn(Optional.of(event));
+        when(medienAssetService.speichere(any(), eq(EntityTyp.EVENT), eq(eventId), eq(AssetTyp.COVER)))
+                .thenReturn(neu);
+        when(medienAssetService.findeNachEntity(EntityTyp.EVENT, eventId)).thenReturn(List.of(alt, neu));
+
+        service.speichereBild(orgId, eventId,
+                new org.springframework.mock.web.MockMultipartFile("datei", "neu.jpg", "image/jpeg", new byte[] {1}));
+
+        org.mockito.InOrder aufrufReihenfolge = inOrder(medienAssetService);
+        aufrufReihenfolge.verify(medienAssetService)
+                .speichere(any(), eq(EntityTyp.EVENT), eq(eventId), eq(AssetTyp.COVER));
+        aufrufReihenfolge.verify(medienAssetService).loesche(alt.getId());
+    }
+
+    @Test
+    void ersetzenLaesstAltesBildBeiSpeicherfehlerBestehen() {
+        UUID orgId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        when(repository.findeUndSperreNachOrg(eventId, orgId)).thenReturn(Optional.of(new Event()));
+        when(medienAssetService.speichere(any(), eq(EntityTyp.EVENT), eq(eventId), eq(AssetTyp.COVER)))
+                .thenThrow(new IllegalArgumentException("ungültig"));
+
+        assertThatThrownBy(() -> service.speichereBild(orgId, eventId,
+                new org.springframework.mock.web.MockMultipartFile("datei", "falsch.svg",
+                        "image/svg+xml", new byte[] {1})))
+                .isInstanceOf(IllegalArgumentException.class);
+        verify(medienAssetService, never()).loescheNachEntity(EntityTyp.EVENT, eventId);
+    }
+
+    @Test
+    void loeschenEinesAnlassesEntferntSeineBilderVorDemDatensatz() {
+        UUID orgId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        Event event = new Event();
+        event.setId(eventId);
+        when(repository.findeUndSperreNachOrg(eventId, orgId)).thenReturn(Optional.of(event));
+
+        service.loesche(orgId, eventId);
+
+        org.mockito.InOrder aufrufReihenfolge = inOrder(medienAssetService, repository);
+        aufrufReihenfolge.verify(medienAssetService).loescheNachEntity(EntityTyp.EVENT, eventId);
+        aufrufReihenfolge.verify(repository).delete(event);
     }
 }
 

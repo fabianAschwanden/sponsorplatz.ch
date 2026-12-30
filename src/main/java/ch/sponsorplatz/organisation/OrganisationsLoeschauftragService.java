@@ -22,6 +22,7 @@ public class OrganisationsLoeschauftragService {
     private final OrganisationRepository organisationen;
     private final MitgliedschaftRepository mitgliedschaften;
     private final OrganisationEngagementPort engagements;
+    private final OrganisationAnlassbilderLoeschungPort anlassbilder;
     private final OrganisationLoeschungProtokollPort protokollPort;
     private final JdbcTemplate jdbc;
     private final Clock clock;
@@ -31,6 +32,7 @@ public class OrganisationsLoeschauftragService {
             OrganisationRepository organisationen,
             MitgliedschaftRepository mitgliedschaften,
             OrganisationEngagementPort engagements,
+            OrganisationAnlassbilderLoeschungPort anlassbilder,
             OrganisationLoeschungProtokollPort protokollPort,
             JdbcTemplate jdbc,
             Clock clock) {
@@ -38,6 +40,7 @@ public class OrganisationsLoeschauftragService {
         this.organisationen = organisationen;
         this.mitgliedschaften = mitgliedschaften;
         this.engagements = engagements;
+        this.anlassbilder = anlassbilder;
         this.protokollPort = protokollPort;
         this.jdbc = jdbc;
         this.clock = clock;
@@ -86,6 +89,7 @@ public class OrganisationsLoeschauftragService {
         loescheKontakte(organisation.getId());
         loescheMitgliedschaften(organisation.getId());
         anonymisiereAnfragen(organisation.getId());
+        anlassbilder.loescheAnlassbilder(organisation.getId());
         anonymisiereProjekte(organisation.getId());
         protokollPort.pseudonymisiere(organisation.getId(), organisation.getName());
         anonymisiereOrganisation(organisation);

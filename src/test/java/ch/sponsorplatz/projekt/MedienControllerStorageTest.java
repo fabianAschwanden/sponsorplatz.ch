@@ -62,7 +62,8 @@ class MedienControllerStorageTest {
         when(zugriff.kannOrgEditierenNachSlug("beispiel", auth)).thenReturn(true);
         when(zugriff.kannOrgSehenNachSlug("beispiel", auth)).thenReturn(true);
         MedienController controller = new MedienController(
-                medien, storage, mock(ProjektService.class), organisationen, zugriff, mock(AppUserService.class));
+                medien, storage, mock(ProjektService.class), mock(EventService.class),
+                organisationen, zugriff, mock(AppUserService.class));
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
         MockMultipartFile datei = new MockMultipartFile("datei", uploadName, "image/png", inhalt);
 

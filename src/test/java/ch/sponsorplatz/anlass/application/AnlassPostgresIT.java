@@ -9,9 +9,14 @@ import ch.sponsorplatz.organisation.OrgStatus;
 import ch.sponsorplatz.organisation.OrgTyp;
 import ch.sponsorplatz.organisation.Organisation;
 import ch.sponsorplatz.organisation.OrganisationRepository;
+import ch.sponsorplatz.organisation.OrganisationsLoeschauftragService;
 import ch.sponsorplatz.organisation.SponsorBranche;
 import ch.sponsorplatz.projekt.Event;
 import ch.sponsorplatz.projekt.EventService;
+import ch.sponsorplatz.projekt.EntityTyp;
+import ch.sponsorplatz.projekt.AssetTyp;
+import ch.sponsorplatz.projekt.MedienAsset;
+import ch.sponsorplatz.projekt.MedienAssetService;
 import ch.sponsorplatz.projekt.Projekt;
 import ch.sponsorplatz.projekt.ProjektRepository;
 import ch.sponsorplatz.projekt.Sichtbarkeit;
@@ -19,10 +24,13 @@ import ch.sponsorplatz.projekt.SponsoringPaket;
 import ch.sponsorplatz.projekt.SponsoringPaketRepository;
 import ch.sponsorplatz.shared.config.BetriebsUmgebung;
 import ch.sponsorplatz.shared.config.ModelAttributeNames;
+import ch.sponsorplatz.shared.storage.StorageObjectNotFoundException;
+import ch.sponsorplatz.shared.storage.StorageService;
 import ch.sponsorplatz.sponsorart.application.SponsorArtSpeicherPort;
 import ch.sponsorplatz.sponsorart.domain.SponsorArt;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -30,16 +38,23 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.math.BigDecimal;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -64,6 +79,9 @@ class AnlassPostgresIT {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private OrganisationRepository organisationen;
     @Autowired private EventService events;
+    @Autowired private MedienAssetService medienAssetService;
+    @Autowired private StorageService storageService;
+    @Autowired private OrganisationsLoeschauftragService organisationsLoeschung;
     @Autowired private AnlassService anlaesse;
     @Autowired private ProjektRepository projekte;
     @Autowired private SponsoringPaketRepository pakete;
@@ -71,6 +89,8 @@ class AnlassPostgresIT {
     @Autowired private EngagementAbfragen engagemente;
     @Autowired private GegenleistungPaketAnwendung gegenleistungen;
     @Autowired private SponsorArtSpeicherPort sponsorArten;
+    @Value("${sponsorplatz.storage.lokal.basis-pfad}")
+    private String storageBasisPfad;
 
     @Test
     void oeffentlicheSeiteUndTeilnahmeSpeichernKeinePersonendatenOderCookies() throws Exception {
@@ -113,6 +133,275 @@ class AnlassPostgresIT {
                 verein.getId(), verein.getSlug(), event.getId(), false, "Beispielangebot", null, true);
         mockMvc.perform(get("/a/{kurzlink}", verwaltung.kurzlink())).andExpect(status().isNotFound());
         mockMvc.perform(get("/a/{kurzlink}", "unbekannter-kurzlink")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void postgresErlaubtEventAlsMedienEntityUndLehntUnbekanntenWertAb() {
+        UUID eventId = UUID.randomUUID();
+        jdbc.update("""
+                insert into medien_asset
+                    (dateiname, content_type, groesse_bytes, storage_pfad, entity_typ, entity_id, asset_typ)
+                values (?, ?, ?, ?, ?, ?, ?)
+                """, "bild.jpg", "image/jpeg", 12L, "event/" + eventId + "/bild.jpg",
+                EntityTyp.EVENT.name(), eventId, AssetTyp.COVER.name());
+
+        assertThat(jdbc.queryForObject(
+                "select count(*) from medien_asset where entity_typ = 'EVENT' and entity_id = ?",
+                Integer.class, eventId)).isEqualTo(1);
+        assertThatThrownBy(() -> jdbc.update("""
+                insert into medien_asset
+                    (dateiname, content_type, groesse_bytes, storage_pfad, entity_typ, entity_id, asset_typ)
+                values (?, ?, ?, ?, ?, ?, ?)
+                """, "bild.jpg", "image/jpeg", 12L, "event/" + eventId + "/ungültig.jpg",
+                "UNBEKANNT", UUID.randomUUID(), AssetTyp.COVER.name()))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void anlassloeschungEntferntMedienDatensatzUndDatei() {
+        Organisation verein = neueOrganisation(OrgTyp.VEREIN, OrgStatus.VERIFIED);
+        Event event = neuerAnlass(verein);
+        MedienAsset bild = medienAssetService.speichereBytes(
+                new byte[] {1, 2, 3}, "anlass.jpg", "image/jpeg",
+                EntityTyp.EVENT, event.getId(), AssetTyp.COVER);
+
+        events.loesche(verein.getId(), event.getId());
+
+        assertThatThrownBy(() -> events.findeNachId(event.getId()))
+                .isInstanceOf(ch.sponsorplatz.shared.exception.NotFoundException.class);
+        assertThat(medienAssetService.findeNachId(bild.getId())).isEmpty();
+        assertThatThrownBy(() -> storageService.ladeAlsResource(bild.getStoragePfad()))
+                .isInstanceOf(StorageObjectNotFoundException.class);
+    }
+
+    @Test
+    void organisationsloeschungEntferntAlleAnlassbilderAuchWennEinDateifehlerAuftritt() throws IOException {
+        Organisation verein = neueOrganisation(OrgTyp.VEREIN, OrgStatus.VERIFIED);
+        List<Event> anlaesseDerOrganisation = List.of(neuerAnlass(verein), neuerAnlass(verein), neuerAnlass(verein));
+        List<MedienAsset> bilder = new ArrayList<>();
+        for (Event event : anlaesseDerOrganisation) {
+            bilder.add(medienAssetService.speichereBytes(
+                    new byte[] {1, 2, 3}, "anlass.jpg", "image/jpeg",
+                    EntityTyp.EVENT, event.getId(), AssetTyp.COVER));
+        }
+        List<Event> sortierteAnlaesse = events.findeNachOrg(verein.getId());
+        MedienAsset erstesBild = bilder.stream()
+                .filter(bild -> bild.getEntityId().equals(sortierteAnlaesse.getFirst().getId()))
+                .findFirst()
+                .orElseThrow();
+        Path marker = macheStoragePfadNichtLoeschbar(erstesBild.getStoragePfad());
+        UUID auftragId = UUID.randomUUID();
+        jdbc.update("""
+                insert into organisations_loeschauftrag (id, organisation_id, status, angefordert_am)
+                values (?, ?, 'OFFEN', current_timestamp)
+                """, auftragId, verein.getId());
+
+        try {
+            organisationsLoeschung.fuehreAus(auftragId);
+
+            for (MedienAsset bild : bilder) {
+                assertThat(medienAssetService.findeNachId(bild.getId())).isEmpty();
+            }
+            assertThat(Files.exists(marker)).isTrue();
+            for (MedienAsset bild : bilder) {
+                if (!bild.getId().equals(erstesBild.getId())) {
+                    assertThatThrownBy(() -> storageService.ladeAlsResource(bild.getStoragePfad()))
+                            .isInstanceOf(StorageObjectNotFoundException.class);
+                }
+            }
+            assertThat(jdbc.queryForObject(
+                    "select status from organisations_loeschauftrag where id = ?", String.class, auftragId))
+                    .isEqualTo("AUSGEFUEHRT");
+        } finally {
+            Files.deleteIfExists(marker);
+            Files.deleteIfExists(marker.getParent());
+        }
+    }
+
+    @Test
+    void ersetzenSpeichertNeuesBildBevorEsDasAlteEntfernt() {
+        Organisation verein = neueOrganisation(OrgTyp.VEREIN, OrgStatus.VERIFIED);
+        Event event = neuerAnlass(verein);
+        MedienAsset alt = medienAssetService.speichereBytes(
+                new byte[] {1, 2, 3}, "alt.jpg", "image/jpeg",
+                EntityTyp.EVENT, event.getId(), AssetTyp.COVER);
+
+        events.speichereBild(verein.getId(), event.getId(),
+                new MockMultipartFile("datei", "neu.png", "image/png", new byte[] {4, 5, 6}));
+
+        List<MedienAsset> bilder = medienAssetService.findeNachEntity(EntityTyp.EVENT, event.getId());
+        assertThat(bilder).hasSize(1);
+        assertThat(bilder.getFirst().getDateiname()).isEqualTo("neu.png");
+        assertThat(medienAssetService.findeNachId(alt.getId())).isEmpty();
+        assertThatThrownBy(() -> storageService.ladeAlsResource(alt.getStoragePfad()))
+                .isInstanceOf(StorageObjectNotFoundException.class);
+    }
+
+    @Test
+    @org.springframework.security.test.context.support.WithMockUser(
+            username = BetriebsUmgebung.ADMIN_EMAIL, roles = "PLATFORM_ADMIN")
+    void ersetzenMeldetErfolgWennAltesBildNichtEntferntWerdenKann() throws Exception {
+        Organisation verein = neueOrganisation(OrgTyp.VEREIN, OrgStatus.VERIFIED);
+        Event event = neuerAnlass(verein);
+        MedienAsset alt = medienAssetService.speichereBytes(
+                new byte[] {1, 2, 3}, "alt.jpg", "image/jpeg",
+                EntityTyp.EVENT, event.getId(), AssetTyp.COVER);
+        Path marker = macheStoragePfadNichtLoeschbar(alt.getStoragePfad());
+
+        try {
+            MvcResult antwort = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .multipart("/organisationen/{slug}/events/{eventId}/bild", verein.getSlug(), event.getId())
+                            .file(new MockMultipartFile("datei", "neu.png", "image/png", new byte[] {4, 5, 6}))
+                            .with(csrf()))
+                    .andExpect(status().is3xxRedirection())
+                    .andReturn();
+
+            assertThat(antwort.getFlashMap().get(ModelAttributeNames.ERFOLGS_MELDUNG))
+                    .isEqualTo("eventBild.erfolg.gespeichert");
+            List<MedienAsset> bilder = medienAssetService.findeNachEntity(EntityTyp.EVENT, event.getId());
+            assertThat(bilder).hasSize(1);
+            assertThat(bilder.getFirst().getDateiname()).isEqualTo("neu.png");
+            assertThat(storageService.ladeAlsResource(bilder.getFirst().getStoragePfad()).exists()).isTrue();
+            assertThat(medienAssetService.findeNachId(alt.getId())).isEmpty();
+            assertThat(Files.exists(marker)).isTrue();
+        } finally {
+            Files.deleteIfExists(marker);
+            Files.deleteIfExists(marker.getParent());
+        }
+    }
+
+    @Test
+    @org.springframework.security.test.context.support.WithMockUser(
+            username = BetriebsUmgebung.ADMIN_EMAIL, roles = "PLATFORM_ADMIN")
+    void uploadMitPfadteilenImDateinamenBleibtInDerMedienablage() throws Exception {
+        Organisation verein = neueOrganisation(OrgTyp.VEREIN, OrgStatus.VERIFIED);
+        Event event = neuerAnlass(verein);
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .multipart("/organisationen/{slug}/events/{eventId}/bild", verein.getSlug(), event.getId())
+                        .file(new MockMultipartFile(
+                                "datei", "../../../../../../aussenseite.png", "image/png", new byte[] {1, 2, 3}))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection());
+
+        MedienAsset bild = medienAssetService.findeNachEntity(EntityTyp.EVENT, event.getId()).getFirst();
+        assertThat(bild.getStoragePfad())
+                .matches("event/" + event.getId() + "/[0-9a-f-]{36}\\.png")
+                .doesNotContain("..", "aussenseite");
+        assertThat(storageService.ladeAlsResource(bild.getStoragePfad()).exists()).isTrue();
+    }
+
+    @Test
+    void fehlgeschlagenerCommitLaesstAltesBildUndEntferntNeues() throws Exception {
+        Organisation verein = neueOrganisation(OrgTyp.VEREIN, OrgStatus.VERIFIED);
+        Event event = neuerAnlass(verein);
+        MedienAsset alt = medienAssetService.speichereBytes(
+                new byte[] {1, 2, 3}, "alt.jpg", "image/jpeg",
+                EntityTyp.EVENT, event.getId(), AssetTyp.COVER);
+        jdbc.execute("""
+                create or replace function eventbild_commit_fehler() returns trigger
+                language plpgsql as $$
+                begin
+                    raise exception 'commit test failure';
+                end;
+                $$;
+                """);
+        jdbc.execute("""
+                create constraint trigger eventbild_commit_fehler
+                after insert on medien_asset
+                deferrable initially deferred
+                for each row execute function eventbild_commit_fehler()
+                """);
+
+        try {
+            assertThatThrownBy(() -> events.speichereBild(verein.getId(), event.getId(),
+                    new MockMultipartFile("datei", "neu.png", "image/png", new byte[] {4, 5, 6})))
+                    .isInstanceOf(RuntimeException.class);
+        } finally {
+            jdbc.execute("drop trigger if exists eventbild_commit_fehler on medien_asset");
+            jdbc.execute("drop function if exists eventbild_commit_fehler()");
+        }
+
+        assertThat(medienAssetService.findeNachEntity(EntityTyp.EVENT, event.getId()))
+                .extracting(MedienAsset::getId)
+                .containsExactly(alt.getId());
+        assertThat(storageService.ladeAlsResource(alt.getStoragePfad()).getContentAsByteArray())
+                .containsExactly(1, 2, 3);
+        try (var dateien = Files.list(Path.of(storageBasisPfad, "event", event.getId().toString()))) {
+            assertThat(dateien.count()).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void fehlgeschlagenerCommitBeimEntfernenLaesstBildUndDateiBestehen() throws Exception {
+        Organisation verein = neueOrganisation(OrgTyp.VEREIN, OrgStatus.VERIFIED);
+        Event event = neuerAnlass(verein);
+        MedienAsset bild = medienAssetService.speichereBytes(
+                new byte[] {1, 2, 3}, "anlass.jpg", "image/jpeg",
+                EntityTyp.EVENT, event.getId(), AssetTyp.COVER);
+        installiereCommitFehlerBeimLoeschen();
+
+        try {
+            assertThatThrownBy(() -> events.loescheBild(verein.getId(), event.getId()))
+                    .isInstanceOf(RuntimeException.class);
+        } finally {
+            entferneCommitFehlerBeimLoeschen();
+        }
+
+        assertThat(medienAssetService.findeNachId(bild.getId())).isPresent();
+        assertThat(storageService.ladeAlsResource(bild.getStoragePfad()).getContentAsByteArray())
+                .containsExactly(1, 2, 3);
+    }
+
+    @Test
+    void fehlgeschlagenerCommitBeimAnlassLoeschenLaesstBildUndAnlassBestehen() throws Exception {
+        Organisation verein = neueOrganisation(OrgTyp.VEREIN, OrgStatus.VERIFIED);
+        Event event = neuerAnlass(verein);
+        MedienAsset bild = medienAssetService.speichereBytes(
+                new byte[] {1, 2, 3}, "anlass.jpg", "image/jpeg",
+                EntityTyp.EVENT, event.getId(), AssetTyp.COVER);
+        installiereCommitFehlerBeimLoeschen();
+
+        try {
+            assertThatThrownBy(() -> events.loesche(verein.getId(), event.getId()))
+                    .isInstanceOf(RuntimeException.class);
+        } finally {
+            entferneCommitFehlerBeimLoeschen();
+        }
+
+        assertThat(events.findeNachId(event.getId()).getId()).isEqualTo(event.getId());
+        assertThat(medienAssetService.findeNachId(bild.getId())).isPresent();
+        assertThat(storageService.ladeAlsResource(bild.getStoragePfad()).getContentAsByteArray())
+                .containsExactly(1, 2, 3);
+    }
+
+    @Test
+    void fehlgeschlagenerCommitBeimLoeschauftragLaesstAnlassbildUndAuftragOffen() throws Exception {
+        Organisation verein = neueOrganisation(OrgTyp.VEREIN, OrgStatus.VERIFIED);
+        Event event = neuerAnlass(verein);
+        MedienAsset bild = medienAssetService.speichereBytes(
+                new byte[] {1, 2, 3}, "anlass.jpg", "image/jpeg",
+                EntityTyp.EVENT, event.getId(), AssetTyp.COVER);
+        UUID auftragId = UUID.randomUUID();
+        jdbc.update("""
+                insert into organisations_loeschauftrag (id, organisation_id, status, angefordert_am)
+                values (?, ?, 'OFFEN', current_timestamp)
+                """, auftragId, verein.getId());
+        installiereCommitFehlerBeimLoeschen();
+
+        try {
+            assertThatThrownBy(() -> organisationsLoeschung.fuehreAus(auftragId))
+                    .isInstanceOf(RuntimeException.class);
+        } finally {
+            entferneCommitFehlerBeimLoeschen();
+        }
+
+        assertThat(medienAssetService.findeNachId(bild.getId())).isPresent();
+        assertThat(storageService.ladeAlsResource(bild.getStoragePfad()).getContentAsByteArray())
+                .containsExactly(1, 2, 3);
+        assertThat(jdbc.queryForObject(
+                "select status from organisations_loeschauftrag where id = ?", String.class, auftragId))
+                .isEqualTo("OFFEN");
     }
 
     @Test
@@ -376,6 +665,37 @@ class AnlassPostgresIT {
         return events.erstelle(
                 verein.getId(), "Beispielanlass", null, "Beispielort",
                 LocalDate.now().plusDays(5), null, null);
+    }
+
+    private Path macheStoragePfadNichtLoeschbar(String storagePfad) throws IOException {
+        Path datei = Path.of(storageBasisPfad, storagePfad);
+        Files.delete(datei);
+        Files.createDirectory(datei);
+        Path marker = datei.resolve("wird-nicht-geloescht");
+        Files.writeString(marker, "Testdatei");
+        return marker;
+    }
+
+    private void installiereCommitFehlerBeimLoeschen() {
+        jdbc.execute("""
+                create or replace function eventbild_delete_commit_fehler() returns trigger
+                language plpgsql as $$
+                begin
+                    raise exception 'commit test failure';
+                end;
+                $$;
+                """);
+        jdbc.execute("""
+                create constraint trigger eventbild_delete_commit_fehler
+                after delete on medien_asset
+                deferrable initially deferred
+                for each row execute function eventbild_delete_commit_fehler()
+                """);
+    }
+
+    private void entferneCommitFehlerBeimLoeschen() {
+        jdbc.execute("drop trigger if exists eventbild_delete_commit_fehler on medien_asset");
+        jdbc.execute("drop function if exists eventbild_delete_commit_fehler()");
     }
 
     private AnlassSeiteView seitenView(String kurzlink) throws Exception {

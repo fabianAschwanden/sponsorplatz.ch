@@ -14,6 +14,10 @@
         <div class="app-page-head">
             <h1><span th:text="#{eventListe.titel}">Anlässe</span> — <span th:text="${orgName}">Verein</span></h1>
         </div>
+        <p th:if="${erfolgsMeldung != null}" class="app-meldung erfolg" role="status"
+           th:text="#{${erfolgsMeldung}}">Bild gespeichert.</p>
+        <p th:if="${fehlermeldung != null}" class="app-meldung fehler" role="alert"
+           th:text="#{${fehlermeldung}}">Das Bild konnte nicht gespeichert werden.</p>
 
         <section class="app-card" th:if="${kannBearbeiten}">
             <h2 class="app-section-title"
@@ -49,6 +53,38 @@
                        class="app-btn app-btn-secondary" th:text="#{eventListe.abbrechen}">Abbrechen</a>
                 </div>
             </form>
+        </section>
+
+        <section class="app-card" th:if="${kannBearbeiten and bearbeitenEventId != null}">
+            <h2 class="app-section-title" th:text="#{eventBild.titel}">Bild</h2>
+            <img th:if="${eventBildUrl != null}" th:src="${eventBildUrl}"
+                 th:alt="#{eventBild.vorschau}" width="160" height="120"
+                 style="object-fit:cover; border-radius:0.75rem;">
+            <p class="app-muted" th:text="#{eventBild.rechteHinweis}">
+                Verwendet nur Bilder, für die ihr die Rechte habt und abgebildete Personen ihr Einverständnis gegeben haben.
+            </p>
+            <div class="event-bild-aktionen">
+                <form th:action="@{/organisationen/{slug}/events/{eventId}/bild(slug=${orgSlug}, eventId=${bearbeitenEventId})}"
+                      method="post" enctype="multipart/form-data" class="event-bild-upload-form">
+                    <div class="app-form-group">
+                        <label for="event-bild" th:text="#{eventBild.datei}">Bilddatei</label>
+                        <input id="event-bild" type="file" name="datei"
+                               accept="image/jpeg,image/png,image/webp" required>
+                    </div>
+                    <button type="submit" class="app-btn"
+                            th:text="${eventBildUrl != null} ? #{eventBild.ersetzen} : #{eventBild.hochladen}">
+                        Bild hochladen
+                    </button>
+                </form>
+                <form th:if="${eventBildUrl != null}"
+                      th:action="@{/organisationen/{slug}/events/{eventId}/bild(slug=${orgSlug}, eventId=${bearbeitenEventId})}"
+                      method="post" class="event-bild-entfernen-form">
+                    <input type="hidden" name="entfernen" value="true">
+                    <button type="submit" class="app-btn app-btn-danger" th:text="#{eventBild.entfernen}">
+                        Bild entfernen
+                    </button>
+                </form>
+            </div>
         </section>
 
         <p th:if="${#lists.isEmpty(events)}" class="app-muted" th:text="#{eventListe.empty}">

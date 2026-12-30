@@ -5,6 +5,8 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.WeekFields;
 import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * Aggregierte Dashboard-Kennzahlen + View-Strings für einen Benutzer.
@@ -20,7 +22,8 @@ public record DashboardDaten(
         long anzahlOffeneAnfragen,
         String aktuellerMonat,
         String aktuelleKw,
-        java.util.List<EventView> naechsteEvents
+        java.util.List<EventView> naechsteEvents,
+        Map<UUID, String> eventBildUrls
 ) {
 
     private static final DateTimeFormatter MONAT_JAHR =
@@ -35,16 +38,23 @@ public record DashboardDaten(
         return new DashboardDaten(0, 0, 0, 0,
                 heute.format(MONAT_JAHR),
                 "KW " + heute.get(WeekFields.ISO.weekOfWeekBasedYear()),
-                java.util.List.of());
+                java.util.List.of(),
+                Map.of());
     }
 
     /** Konstruiert ein vollstaendiges DTO mit Zaehlern + heutiger Monats-/KW-Anzeige. */
     public static DashboardDaten von(long orgs, long projekte, long anfragen, long offen,
                                      java.util.List<EventView> events) {
+        return von(orgs, projekte, anfragen, offen, events, Map.of());
+    }
+
+    public static DashboardDaten von(long orgs, long projekte, long anfragen, long offen,
+                                     java.util.List<EventView> events, Map<UUID, String> eventBildUrls) {
         LocalDate heute = LocalDate.now();
         return new DashboardDaten(orgs, projekte, anfragen, offen,
                 heute.format(MONAT_JAHR),
                 "KW " + heute.get(WeekFields.ISO.weekOfWeekBasedYear()),
-                events);
+                events,
+                Map.copyOf(eventBildUrls));
     }
 }
