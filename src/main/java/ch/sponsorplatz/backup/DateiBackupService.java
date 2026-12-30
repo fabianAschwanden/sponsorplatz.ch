@@ -15,9 +15,11 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -69,43 +71,76 @@ public class DateiBackupService {
      *
      * @return Pfad der erstellten ZIP-Datei
      */
-    public Path erstelleDateiBackup() throws IOException {
+    public DateiBackupErgebnis erstelleDateiBackup() throws IOException {
         Path verzeichnis = Paths.get(backupVerzeichnis);
         Files.createDirectories(verzeichnis);
 
-        String timestamp = LocalDateTime.now().format(TIMESTAMP_FORMAT);
-        Path zipPfad = verzeichnis.resolve(DATEI_PRAEFIX + timestamp + SUFFIX);
-
         List<MedienAsset> assets = medienAssetRepository.findAll();
+        String timestamp = LocalDateTime.now().format(TIMESTAMP_FORMAT);
+        Path zipPfad = reserviereBackupPfad(verzeichnis, timestamp);
+
         int included = 0;
         int skipped = 0;
 
-        try (OutputStream fileOut = Files.newOutputStream(zipPfad);
-             ZipOutputStream zip = new ZipOutputStream(fileOut)) {
-            for (MedienAsset asset : assets) {
-                try {
-                    Resource resource = storageService.ladeAlsResource(asset.getStoragePfad());
-                    ZipEntry entry = new ZipEntry(asset.getStoragePfad());
-                    if (asset.getContentType() != null) {
-                        entry.setComment(asset.getContentType());
+        try {
+            try (OutputStream fileOut = Files.newOutputStream(
+                    zipPfad, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
+                 ZipOutputStream zip = new ZipOutputStream(fileOut)) {
+                for (MedienAsset asset : assets) {
+                    try {
+                        Resource resource = storageService.ladeAlsResource(asset.getStoragePfad());
+                        ZipEntry entry = new ZipEntry(asset.getStoragePfad());
+                        if (asset.getContentType() != null) {
+                            entry.setComment(asset.getContentType());
+                        }
+                        zip.putNextEntry(entry);
+                        try (InputStream in = resource.getInputStream()) {
+                            in.transferTo(zip);
+                        }
+                        zip.closeEntry();
+                        included++;
+                    } catch (StorageObjectNotFoundException e) {
+                        log.warn("Datei-Backup-Skip — Asset {} fehlt im Storage", asset.getId());
+                        skipped++;
                     }
-                    zip.putNextEntry(entry);
-                    try (InputStream in = resource.getInputStream()) {
-                        in.transferTo(zip);
-                    }
-                    zip.closeEntry();
-                    included++;
-                } catch (StorageObjectNotFoundException e) {
-                    log.warn("Datei-Backup-Skip — Asset {} fehlt im Storage", asset.getId());
-                    skipped++;
                 }
             }
+        } catch (IOException | RuntimeException | Error e) {
+            try {
+                Files.deleteIfExists(zipPfad);
+            } catch (IOException aufraeumFehler) {
+                e.addSuppressed(aufraeumFehler);
+            }
+            throw e;
+        }
+
+        DateiBackupErgebnis ergebnis = new DateiBackupErgebnis(zipPfad, included, skipped);
+        if (included == 0 && skipped > 0) {
+            Files.deleteIfExists(zipPfad);
+            log.warn("Datei-Backup nicht erstellt: alle {} Einträge wurden übersprungen", skipped);
+            return ergebnis;
         }
 
         String detail = zipPfad + " (" + included + " inkl., " + skipped + " skipped)";
         auditService.protokolliere(AuditAktion.DATEI_BACKUP_ERSTELLT, "SYSTEM", null, "DATEI_BACKUP", detail);
         log.info("Datei-Backup erstellt: {} ({} Dateien, {} skipped)", zipPfad, included, skipped);
-        return zipPfad;
+        return ergebnis;
+    }
+
+    public record DateiBackupErgebnis(Path pfad, int enthalten, int uebersprungen) {
+    }
+
+    private Path reserviereBackupPfad(Path verzeichnis, String timestamp) throws IOException {
+        int laufnummer = 0;
+        while (true) {
+            String suffix = laufnummer == 0 ? "" : "_" + laufnummer;
+            Path zipPfad = verzeichnis.resolve(DATEI_PRAEFIX + timestamp + suffix + SUFFIX);
+            try {
+                return Files.createFile(zipPfad);
+            } catch (FileAlreadyExistsException e) {
+                laufnummer++;
+            }
+        }
     }
 
     /**

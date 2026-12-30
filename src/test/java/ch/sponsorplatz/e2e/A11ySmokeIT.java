@@ -331,6 +331,46 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("Bestätigungsseite: Formular, Fehler und Absenden bleiben hell und dunkel barrierefrei")
+    void verifizierungsseiteIstZugaenglich() {
+        for (String pfad : List.of("/verifizieren", "/verifizieren?token=ungueltig")) {
+            for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+                for (int breite : List.of(360, 1280)) {
+                    try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                            .setViewportSize(breite, 800)
+                            .setColorScheme(farbschema));
+                         Page page = kontext.newPage()) {
+                        page.navigate("http://localhost:" + port + pfad);
+                        assertThat(page.locator("h1").count())
+                                .as("%s hat genau eine Hauptüberschrift", pfad)
+                                .isEqualTo(1);
+                        assertThat((Boolean) page.evaluate(
+                                "() => document.documentElement.scrollWidth <= window.innerWidth"))
+                                .as("%s darf bei %d px und %s nicht horizontal überlaufen",
+                                        pfad, breite, farbschema)
+                                .isTrue();
+                        pruefeAxe(page, "verifizieren-" + breite + "-" + farbschema.name());
+                    }
+                }
+            }
+        }
+
+        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                    .setViewportSize(360, 800)
+                    .setColorScheme(farbschema));
+                 Page page = kontext.newPage()) {
+                page.navigate("http://localhost:" + port + "/verifizieren");
+                page.locator("#email").fill("a11y-kontakt@example.test");
+                page.locator("form button[type='submit']").click();
+                page.locator("[role='status']").waitFor();
+                assertThat(page.locator("h1").count()).isEqualTo(1);
+                pruefeAxe(page, "verifizieren-gesendet-" + farbschema.name());
+            }
+        }
+    }
+
+    @Test
     @DisplayName("Startseitenvideo: 360 und 1280 px in hell und dunkel ohne Überlauf oder axe-Befund")
     void startseitenvideoIstResponsivUndZugaenglich() {
         for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {

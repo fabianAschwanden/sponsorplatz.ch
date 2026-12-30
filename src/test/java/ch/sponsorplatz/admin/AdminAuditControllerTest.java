@@ -5,6 +5,7 @@ import ch.sponsorplatz.backup.BackupRestoreService;
 import ch.sponsorplatz.backup.BackupService;
 import ch.sponsorplatz.backup.DateiBackupRestoreService;
 import ch.sponsorplatz.backup.DateiBackupService;
+import ch.sponsorplatz.backup.DateiBackupService.DateiBackupErgebnis;
 import ch.sponsorplatz.benutzer.SponsorplatzUserDetailsService;
 import ch.sponsorplatz.shared.config.SecurityConfig;
 import ch.sponsorplatz.shared.exception.GlobalExceptionHandler;
@@ -22,6 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.nio.file.Path;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -158,6 +160,51 @@ class AdminAuditControllerTest {
     void nichtAdminVerboten() throws Exception {
         mockMvc.perform(get("/admin/audit"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "PLATFORM_ADMIN")
+    void dateiBackupMeldetEnthalteneUndUebersprungeneEintraegeInAllenSprachen() throws Exception {
+        when(dateiBackupService.erstelleDateiBackup())
+                .thenReturn(new DateiBackupErgebnis(Path.of("backup.zip"), 2, 1));
+
+        for (String[] spracheUndText : new String[][]{
+                {"de", "2 enthalten, 1 übersprungen"},
+                {"en", "2 included, 1 skipped"},
+                {"fr", "2 inclus, 1 ignoré"},
+                {"it", "2 inclusi, 1 ignorato"}}) {
+            mockMvc.perform(post("/admin/datei-backups/erstellen")
+                            .param("lang", spracheUndText[0])
+                            .with(csrf()))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(flash().attributeExists("erfolgsMeldung"))
+                    .andExpect(result -> assertThat(result.getFlashMap().get("erfolgsMeldung").toString())
+                            .contains(spracheUndText[1]));
+        }
+    }
+
+    @Test
+    @WithMockUser(roles = "PLATFORM_ADMIN")
+    void dateiBackupMitNurUebersprungenenEintraegenMeldetFehlerInAllenSprachen() throws Exception {
+        when(dateiBackupService.erstelleDateiBackup())
+                .thenReturn(new DateiBackupErgebnis(Path.of("backup.zip"), 0, 2));
+
+        for (String[] spracheUndText : new String[][]{
+                {"de", "Alle 2 Einträge wurden übersprungen"},
+                {"en", "All 2 entries were skipped"},
+                {"fr", "les 2 entrées ont toutes été ignorées"},
+                {"it", "tutte e 2 le voci sono state ignorate"}}) {
+            mockMvc.perform(post("/admin/datei-backups/erstellen")
+                            .param("lang", spracheUndText[0])
+                            .with(csrf()))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(flash().attributeExists("fehlermeldung"))
+                    .andExpect(result -> {
+                        assertThat(result.getFlashMap().containsKey("erfolgsMeldung")).isFalse();
+                        assertThat(result.getFlashMap().get("fehlermeldung").toString())
+                                .contains(spracheUndText[1]);
+                    });
+        }
     }
 }
 

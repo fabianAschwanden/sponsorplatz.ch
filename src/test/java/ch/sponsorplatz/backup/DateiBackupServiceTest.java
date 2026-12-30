@@ -12,6 +12,7 @@ import ch.sponsorplatz.shared.storage.lokal.LokalerStorageService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
@@ -22,9 +23,11 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -70,7 +73,7 @@ class DateiBackupServiceTest {
         when(storageService.ladeAlsResource("organisation/xyz/cover.jpg"))
                 .thenReturn(new ByteArrayResource(new byte[]{4, 5, 6, 7}));
 
-        Path zipPfad = service.erstelleDateiBackup();
+        Path zipPfad = service.erstelleDateiBackup().pfad();
 
         assertThat(zipPfad.getFileName().toString())
                 .startsWith("sponsorplatz_uploads_").endsWith(".zip");
@@ -91,7 +94,7 @@ class DateiBackupServiceTest {
         when(storageService.ladeAlsResource("user/abc/weg.png"))
                 .thenThrow(new StorageObjectNotFoundException());
 
-        Path zipPfad = service.erstelleDateiBackup();
+        Path zipPfad = service.erstelleDateiBackup().pfad();
 
         Map<String, byte[]> entries = leseZipEintraege(zipPfad);
         assertThat(entries).hasSize(1);
@@ -118,7 +121,7 @@ class DateiBackupServiceTest {
         when(medienAssetRepository.findAll())
                 .thenReturn(List.of(asset("gut.png", "image/png"), asset("privater-name.png", "image/png")));
 
-        Path zipPfad = echtesBackup.erstelleDateiBackup();
+        Path zipPfad = echtesBackup.erstelleDateiBackup().pfad();
 
         Map<String, byte[]> eintraege = leseZipEintraege(zipPfad);
         assertThat(eintraege).hasSize(1);
@@ -149,11 +152,76 @@ class DateiBackupServiceTest {
     }
 
     @Test
+    @DisplayName("Datei-Backup scheitert, wenn der Basisordner der Ablage nicht lesbar ist")
+    void backupMitNichtLesbaremBasisordnerScheitert() throws IOException {
+        Path basis = tempDir.resolve("uploads");
+        LokalerStorageService echteAblage = new LokalerStorageService(basis.toString());
+        DateiBackupService echtesBackup =
+                new DateiBackupService(medienAssetRepository, echteAblage, auditService);
+        ReflectionTestUtils.setField(
+                echtesBackup, "backupVerzeichnis", tempDir.resolve("backups").toString());
+        MedienAsset asset = new MedienAsset();
+        asset.setStoragePfad("privater-name.png");
+        when(medienAssetRepository.findAll()).thenReturn(List.of(asset));
+        Set<PosixFilePermission> rechte = entzieheZugriff(basis);
+
+        try {
+            assertThatThrownBy(echtesBackup::erstelleDateiBackup)
+                    .isInstanceOf(StorageOperationException.class)
+                    .hasMessageContaining("Basisordner");
+        } finally {
+            Files.setPosixFilePermissions(basis, rechte);
+        }
+    }
+
+    @Test
+    @DisplayName("Abgebrochenes Datei-Backup wird entfernt, frühere Sicherungen bleiben erhalten")
+    void abgebrochenesBackupWirdEntfernt() throws IOException {
+        Path fruehereSicherung = tempDir.resolve("sponsorplatz_uploads_20260101_120000.zip");
+        Files.writeString(fruehereSicherung, "bleibt bestehen");
+        when(medienAssetRepository.findAll()).thenReturn(
+                List.of(asset("gut.png", "image/png"), asset("abbruch.png", "image/png")));
+        when(storageService.ladeAlsResource("gut.png"))
+                .thenReturn(new ByteArrayResource(new byte[]{1, 2, 3}));
+        when(storageService.ladeAlsResource("abbruch.png"))
+                .thenReturn(new ByteArrayResource(new byte[0]) {
+                    @Override
+                    public java.io.InputStream getInputStream() throws IOException {
+                        throw new IOException("Lesen abgebrochen");
+                    }
+                });
+
+        assertThatThrownBy(service::erstelleDateiBackup)
+                .isInstanceOf(IOException.class)
+                .hasMessage("Lesen abgebrochen");
+
+        assertThat(service.listeDateiBackups()).containsExactly(fruehereSicherung);
+        assertThat(Files.readString(fruehereSicherung)).isEqualTo("bleibt bestehen");
+        org.mockito.Mockito.verifyNoInteractions(auditService);
+    }
+
+    @Test
+    @DisplayName("Datei-Backup mit ausschliesslich fehlenden Objekten wird nicht gespeichert")
+    void backupMitNurUebersprungenenObjektenWirdNichtGespeichert() throws IOException {
+        when(medienAssetRepository.findAll()).thenReturn(List.of(asset("fehlt.png", "image/png")));
+        when(storageService.ladeAlsResource("fehlt.png"))
+                .thenThrow(new StorageObjectNotFoundException());
+
+        DateiBackupService.DateiBackupErgebnis ergebnis = service.erstelleDateiBackup();
+
+        assertThat(ergebnis.enthalten()).isZero();
+        assertThat(ergebnis.uebersprungen()).isEqualTo(1);
+        assertThat(ergebnis.pfad()).doesNotExist();
+        assertThat(service.listeDateiBackups()).isEmpty();
+        org.mockito.Mockito.verifyNoInteractions(auditService);
+    }
+
+    @Test
     @DisplayName("DATEI-BACKUP-03: Audit-Log enthält 'DATEI_BACKUP_ERSTELLT' mit Skip-Count")
     void protokolliertAudit() throws IOException {
         when(medienAssetRepository.findAll()).thenReturn(List.of());
 
-        Path zipPfad = service.erstelleDateiBackup();
+        Path zipPfad = service.erstelleDateiBackup().pfad();
 
         verify(auditService).protokolliere(
                 eq(AuditAktion.DATEI_BACKUP_ERSTELLT),
@@ -213,5 +281,18 @@ class DateiBackupServiceTest {
             }
         }
         return map;
+    }
+
+    private Set<PosixFilePermission> entzieheZugriff(Path ordner) throws IOException {
+        Assumptions.assumeTrue(
+                Files.getFileStore(ordner).supportsFileAttributeView("posix"),
+                "Dateisystem unterstützt keine POSIX-Rechte");
+        Set<PosixFilePermission> rechte = Files.getPosixFilePermissions(ordner);
+        Files.setPosixFilePermissions(ordner, Set.of());
+        if (Files.isReadable(ordner)) {
+            Files.setPosixFilePermissions(ordner, rechte);
+            Assumptions.abort("Rechteprüfung wird vom Dateisystem ignoriert oder Test läuft als root");
+        }
+        return rechte;
     }
 }

@@ -7,6 +7,8 @@ import ch.sponsorplatz.backup.BackupService;
 import ch.sponsorplatz.backup.DateiBackupRestoreService;
 import ch.sponsorplatz.backup.DateiBackupService;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.context.MessageSource;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -39,17 +41,20 @@ public class AdminAuditController {
     private final BackupRestoreService restoreService;
     private final DateiBackupService dateiBackupService;
     private final DateiBackupRestoreService dateiBackupRestoreService;
+    private final MessageSource messageSource;
 
     public AdminAuditController(AuditService auditService,
                                 BackupService backupService,
                                 BackupRestoreService restoreService,
                                 DateiBackupService dateiBackupService,
-                                DateiBackupRestoreService dateiBackupRestoreService) {
+                                DateiBackupRestoreService dateiBackupRestoreService,
+                                MessageSource messageSource) {
         this.auditService = auditService;
         this.backupService = backupService;
         this.restoreService = restoreService;
         this.dateiBackupService = dateiBackupService;
         this.dateiBackupRestoreService = dateiBackupRestoreService;
+        this.messageSource = messageSource;
     }
 
     // --- Audit-Log ---
@@ -174,14 +179,23 @@ public class AdminAuditController {
     @PostMapping("/datei-backups/erstellen")
     public String dateiBackupErstellen(RedirectAttributes redirect) {
         try {
-            Path pfad = dateiBackupService.erstelleDateiBackup();
-            redirect.addFlashAttribute(ModelAttributeNames.ERFOLGS_MELDUNG,
-                    "Datei-Backup erstellt: " + pfad.getFileName());
+            DateiBackupService.DateiBackupErgebnis ergebnis = dateiBackupService.erstelleDateiBackup();
+            if (ergebnis.enthalten() == 0 && ergebnis.uebersprungen() > 0) {
+                redirect.addFlashAttribute(ModelAttributeNames.FEHLERMELDUNG,
+                        meldung("admin.dateiBackup.alleUebersprungen", ergebnis.uebersprungen()));
+            } else {
+                redirect.addFlashAttribute(ModelAttributeNames.ERFOLGS_MELDUNG,
+                        meldung("admin.dateiBackup.erstellt", ergebnis.enthalten(), ergebnis.uebersprungen()));
+            }
         } catch (IOException | RuntimeException e) {
             redirect.addFlashAttribute(ModelAttributeNames.FEHLERMELDUNG,
                     "Datei-Backup fehlgeschlagen: " + e.getMessage());
         }
         return "redirect:/admin/datei-backups";
+    }
+
+    private String meldung(String schluessel, Object... argumente) {
+        return messageSource.getMessage(schluessel, argumente, LocaleContextHolder.getLocale());
     }
 
     @GetMapping("/datei-backups/{dateiname}/download")
