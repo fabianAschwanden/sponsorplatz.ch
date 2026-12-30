@@ -40,7 +40,8 @@ class VerifikationsControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("benutzer/verifizierung"))
                 .andExpect(result -> assertThat(result.getResponse().getContentAsString())
-                        .contains("name=\"email\"", "Bestätigungslink"));
+                        .contains("name=\"email\"", "Bestätigungslink")
+                        .satisfies(body -> assertThat(body.split("<h1", -1)).hasSize(2)));
     }
 
     @Test
@@ -53,7 +54,10 @@ class VerifikationsControllerTest {
                 .andExpect(view().name("benutzer/verifizierung"))
                 .andExpect(result -> assertThat(result.getResponse().getContentAsString())
                         .contains("Bestätigungslink ist abgelaufen", "name=\"email\"")
-                        .satisfies(body -> assertThat(body.split("<h1", -1)).hasSize(2)));
+                        .satisfies(body -> {
+                            assertThat(body.split("<h1", -1)).hasSize(2);
+                            assertThat(body.split("<h2", -1)).hasSize(2);
+                        }));
     }
 
     @Test
@@ -63,7 +67,8 @@ class VerifikationsControllerTest {
         mockMvc.perform(get("/verifizieren").param("token", "unbekannt"))
                 .andExpect(status().isOk())
                 .andExpect(result -> assertThat(result.getResponse().getContentAsString())
-                        .contains("Bestätigungslink ist ungültig", "name=\"email\""));
+                        .contains("Bestätigungslink ist ungültig", "name=\"email\"")
+                        .satisfies(body -> assertThat(body.split("<h1", -1)).hasSize(2)));
     }
 
     @Test
@@ -102,6 +107,7 @@ class VerifikationsControllerTest {
         assertThat(inhalt).contains(MELDUNG);
         assertThat(inhalt).contains("href=\"/login\"");
         assertThat(inhalt).doesNotContain("kontakt@example.test");
+        assertThat(inhalt.split("<h1", -1)).hasSize(2);
         verify(verifikationsService).fordereVerifikationslinkErneutAn("kontakt@example.test");
     }
 
@@ -117,7 +123,8 @@ class VerifikationsControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("erfolg", true))
                 .andExpect(result -> assertThat(result.getResponse().getContentAsString())
-                        .contains("Du kannst dich jetzt anmelden."));
+                        .contains("Du kannst dich jetzt anmelden.")
+                        .satisfies(body -> assertThat(body.split("<h1", -1)).hasSize(2)));
 
         verify(verifikationsService).verifiziere("gueltig");
     }

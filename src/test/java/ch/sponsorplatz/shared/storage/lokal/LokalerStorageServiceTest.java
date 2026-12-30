@@ -8,6 +8,7 @@ import ch.qos.logback.classic.spi.ThrowableProxyUtil;
 import ch.qos.logback.core.read.ListAppender;
 import org.slf4j.LoggerFactory;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
 
@@ -16,6 +17,8 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -193,6 +196,21 @@ class LokalerStorageServiceTest {
     }
 
     @Test
+    void ladenVerweigertNichtLesbarenBasisordner() throws IOException {
+        Path basis = tempDir.resolve("uploads");
+        LokalerStorageService service = new LokalerStorageService(basis.toString());
+        Set<PosixFilePermission> rechte = entzieheZugriff(basis);
+
+        try {
+            assertThatThrownBy(() -> service.ladeAlsResource("privater-name.png"))
+                    .isInstanceOf(StorageOperationException.class)
+                    .hasMessageContaining("Basisordner");
+        } finally {
+            Files.setPosixFilePermissions(basis, rechte);
+        }
+    }
+
+    @Test
     void startfehlerNenntEinstellungDesBasisordners() throws IOException {
         Path basisAlsDatei = tempDir.resolve("kein-ordner");
         Files.writeString(basisAlsDatei, "nicht leer");
@@ -206,10 +224,10 @@ class LokalerStorageServiceTest {
     void fileSystemGrundWirdOhnePfadUebernommen() {
         StorageOperationException fehler =
                 new StorageOperationException("Speichern fehlgeschlagen",
-                        new FileSystemException("/privat/ablage/privater-name.png", null, "Speicher voll"));
+                        new FileSystemException("/privat/ablage/privater-name.png", null, "Input/output error"));
 
         assertThat(fehler).satisfies(ausnahme -> {
-            assertThat(ausnahme.getMessage()).contains("Speicher voll");
+            assertThat(ausnahme.getMessage()).contains("Input/output error");
             assertThat(ausnahme.getMessage()).doesNotContain("/privat/ablage", "privater-name.png");
         });
     }
@@ -259,6 +277,19 @@ class LokalerStorageServiceTest {
         try (DirectoryStream<Path> dateien = Files.newDirectoryStream(ordner)) {
             assertThat(dateien.iterator().hasNext()).isFalse();
         }
+    }
+
+    private Set<PosixFilePermission> entzieheZugriff(Path ordner) throws IOException {
+        Assumptions.assumeTrue(
+                Files.getFileStore(ordner).supportsFileAttributeView("posix"),
+                "Dateisystem unterstützt keine POSIX-Rechte");
+        Set<PosixFilePermission> rechte = Files.getPosixFilePermissions(ordner);
+        Files.setPosixFilePermissions(ordner, Set.of());
+        if (Files.isReadable(ordner)) {
+            Files.setPosixFilePermissions(ordner, rechte);
+            Assumptions.abort("Rechteprüfung wird vom Dateisystem ignoriert oder Test läuft als root");
+        }
+        return rechte;
     }
 
     private void assertEnthaeltKeinenPfad(Throwable fehler, String... pfade) {

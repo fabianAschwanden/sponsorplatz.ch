@@ -45,7 +45,12 @@
             <p class="app-meldung fehler" role="alert" th:text="#{${fehlermeldungKey}}">Der Bestätigungslink ist ungültig.</p>
         </div>
         <div th:unless="${erfolg == true or anfrageGesendet == true}">
-            <h2 th:text="#{verifizierung.anforderungTitel}">Bestätigungslink erneut anfordern</h2>
+            <h1 th:if="${fehlermeldungKey == null}" th:text="#{verifizierung.anforderungTitel}">
+                Bestätigungslink erneut anfordern
+            </h1>
+            <h2 th:if="${fehlermeldungKey != null}" th:text="#{verifizierung.anforderungTitel}">
+                Bestätigungslink erneut anfordern
+            </h2>
             <p class="app-muted" th:text="#{verifizierung.anforderungEinleitung}">
                 Gib deine E-Mail-Adresse ein, um einen neuen Bestätigungslink anzufordern.
             </p>

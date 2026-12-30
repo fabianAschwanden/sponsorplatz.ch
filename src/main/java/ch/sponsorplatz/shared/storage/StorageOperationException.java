@@ -1,11 +1,21 @@
 package ch.sponsorplatz.shared.storage;
 
 import java.nio.file.FileSystemException;
+import java.util.Set;
 
 /**
  * Speicherfehler ohne Dateipfad in Meldung oder Ursachen-Kette.
  */
 public class StorageOperationException extends RuntimeException {
+
+    private static final Set<String> ERLAUBTE_DATEISYSTEMGRUENDE = Set.of(
+            "File name too long",
+            "Input/output error",
+            "No space left on device",
+            "Operation not permitted",
+            "Permission denied",
+            "Read-only file system",
+            "Too many levels of symbolic links");
 
     private final Class<? extends Throwable> ursacheKlasse;
 
@@ -24,16 +34,14 @@ public class StorageOperationException extends RuntimeException {
             return klasse;
         }
         String grund = dateifehler.getReason();
-        if (grund == null || grund.isBlank() || enthaeltPfad(grund, dateifehler)) {
+        if (grund == null || !ERLAUBTE_DATEISYSTEMGRUENDE.contains(grund)
+                || enthaeltPfad(grund, dateifehler)) {
             return klasse;
         }
         return klasse + ": " + grund;
     }
 
     private static boolean enthaeltPfad(String grund, FileSystemException dateifehler) {
-        if (grund.contains("/") || grund.contains("\\")) {
-            return true;
-        }
         return enthaeltPfadteil(grund, dateifehler.getFile())
                 || enthaeltPfadteil(grund, dateifehler.getOtherFile());
     }
