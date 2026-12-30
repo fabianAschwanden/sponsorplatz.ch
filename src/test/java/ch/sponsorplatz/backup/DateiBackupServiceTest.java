@@ -95,6 +95,10 @@ class DateiBackupServiceTest {
         assertThat(entries).hasSize(1);
         assertThat(entries).containsKey("user/abc/echte.png");
         assertThat(entries).doesNotContainKey("user/abc/weg.png");
+        org.mockito.ArgumentCaptor<String> detail = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(auditService).protokolliere(
+                eq(AuditAktion.DATEI_BACKUP_ERSTELLT), eq("SYSTEM"), isNull(), eq("DATEI_BACKUP"), detail.capture());
+        assertThat(detail.getValue()).contains("1 skipped");
     }
 
     @Test

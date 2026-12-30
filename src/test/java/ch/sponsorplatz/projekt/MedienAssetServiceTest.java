@@ -15,6 +15,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import java.util.Optional;
 import java.util.List;
 import java.util.UUID;
+import java.io.IOException;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -281,7 +282,7 @@ class MedienAssetServiceTest {
         bild.setEntityId(entityId);
         bild.setStoragePfad(storagePfad);
         when(repository.findById(assetId)).thenReturn(Optional.of(bild));
-        org.mockito.Mockito.doThrow(new RuntimeException("Nicht löschbar: " + storagePfad))
+        org.mockito.Mockito.doThrow(new RuntimeException("Nicht löschbar", new IOException("Dateisystemfehler")))
                 .when(storageService).loesche(storagePfad);
         Logger logger = (Logger) LoggerFactory.getLogger(MedienAssetService.class);
         ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender = new ListAppender<>();
@@ -303,9 +304,10 @@ class MedienAssetServiceTest {
         verify(repository).delete(bild);
         assertThat(appender.list)
                 .anySatisfy(eintrag -> {
-                    assertThat(eintrag.getLevel()).isEqualTo(Level.WARN);
+                    assertThat(eintrag.getLevel()).isEqualTo(Level.ERROR);
                     assertThat(eintrag.getFormattedMessage())
                             .contains(EntityTyp.EVENT.name(), entityId.toString(), assetId.toString())
+                            .contains(IOException.class.getSimpleName())
                             .doesNotContain("privater-name.png", storagePfad);
                 });
     }
