@@ -13,10 +13,10 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.net.MalformedURLException;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
-import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
@@ -36,12 +36,19 @@ public class LokalerStorageService implements StorageService {
     public LokalerStorageService(
             @Value("${sponsorplatz.storage.lokal.basis-pfad:./uploads}") String basisPfad) {
         this.basisPfad = Paths.get(basisPfad).toAbsolutePath().normalize();
-        erstelleVerzeichnis(this.basisPfad);
+        try {
+            Files.createDirectories(this.basisPfad);
+        } catch (IOException e) {
+            throw new StorageOperationException(
+                    "Lokaler Storage-Basisordner kann über die Einstellung "
+                            + "sponsorplatz.storage.lokal.basis-pfad nicht erstellt werden",
+                    e);
+        }
     }
 
     @Override
     public String speichere(MultipartFile datei, String zielpfad) {
-        Path ziel = zielpfad(zielpfad);
+        Path ziel = zielpfad(zielpfad, pruefeBasisPfad());
         try {
             erstelleVerzeichnis(ziel.getParent());
             pruefeRealeLage(ziel);
@@ -54,7 +61,7 @@ public class LokalerStorageService implements StorageService {
 
     @Override
     public String speichereBytes(byte[] inhalt, String contentType, String zielpfad) {
-        Path ziel = zielpfad(zielpfad);
+        Path ziel = zielpfad(zielpfad, pruefeBasisPfad());
         try {
             erstelleVerzeichnis(ziel.getParent());
             pruefeRealeLage(ziel);
@@ -67,7 +74,7 @@ public class LokalerStorageService implements StorageService {
 
     @Override
     public void loesche(String storagePfad) {
-        Path pfad = zielpfad(storagePfad);
+        Path pfad = zielpfad(storagePfad, pruefeBasisPfad());
         try {
             Files.deleteIfExists(pfad);
         } catch (IOException e) {
@@ -77,16 +84,14 @@ public class LokalerStorageService implements StorageService {
 
     @Override
     public Resource ladeAlsResource(String storagePfad) {
+        Path realeBasis = pruefeBasisPfad();
         Path pfad;
         try {
-            pfad = zielpfad(storagePfad);
+            pfad = zielpfad(storagePfad, realeBasis);
+        } catch (StorageOperationException e) {
+            throw new StorageObjectNotFoundException();
         } catch (IllegalArgumentException e) {
             throw new StorageObjectNotFoundException();
-        } catch (StorageOperationException e) {
-            if (e.ursacheKlasse() == NoSuchFileException.class) {
-                throw new StorageObjectNotFoundException();
-            }
-            throw e;
         }
         try {
             Resource resource = new UrlResource(pfad.toUri());
@@ -99,7 +104,7 @@ public class LokalerStorageService implements StorageService {
         }
     }
 
-    private Path zielpfad(String storagePfad) {
+    private Path zielpfad(String storagePfad, Path realeBasis) {
         if (storagePfad == null || storagePfad.isBlank()) {
             throw new IllegalArgumentException("Storage-Pfad darf nicht leer sein");
         }
@@ -117,20 +122,43 @@ public class LokalerStorageService implements StorageService {
             if (ziel.equals(basisPfad) || !ziel.startsWith(basisPfad)) {
                 throw new IllegalArgumentException("Storage-Ziel liegt ausserhalb der Ablage");
             }
-            pruefeRealeLage(ziel);
+            pruefeRealeLage(ziel, realeBasis);
             return ziel;
         } catch (InvalidPathException e) {
             throw new IllegalArgumentException("Ungültiger Storage-Pfad");
         }
     }
 
+    private Path pruefeBasisPfad() {
+        try {
+            Path realeBasis = basisPfad.toRealPath();
+            if (!Files.isDirectory(realeBasis)
+                    || !Files.isReadable(realeBasis)
+                    || !Files.isExecutable(realeBasis)) {
+                throw new StorageOperationException(
+                        "Lokaler Storage-Basisordner aus der Einstellung "
+                                + "sponsorplatz.storage.lokal.basis-pfad ist nicht lesbar",
+                        new AccessDeniedException("Basisordner nicht lesbar"));
+            }
+            return realeBasis;
+        } catch (IOException e) {
+            throw new StorageOperationException(
+                    "Lokaler Storage-Basisordner aus der Einstellung "
+                            + "sponsorplatz.storage.lokal.basis-pfad kann nicht gelesen werden",
+                    e);
+        }
+    }
+
     private void pruefeRealeLage(Path ziel) {
+        pruefeRealeLage(ziel, pruefeBasisPfad());
+    }
+
+    private void pruefeRealeLage(Path ziel, Path realeBasis) {
         try {
             Path vorhanden = ziel;
             while (vorhanden != null && !Files.exists(vorhanden, LinkOption.NOFOLLOW_LINKS)) {
                 vorhanden = vorhanden.getParent();
             }
-            Path realeBasis = basisPfad.toRealPath();
             Path realerVorfahr = vorhanden == null ? realeBasis : vorhanden.toRealPath();
             if (!realerVorfahr.startsWith(realeBasis)) {
                 throw new IllegalArgumentException("Storage-Ziel liegt ausserhalb der Ablage");

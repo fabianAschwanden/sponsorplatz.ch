@@ -13,6 +13,7 @@ import org.springframework.mock.web.MockMultipartFile;
 
 import java.io.IOException;
 import java.nio.file.DirectoryStream;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -160,21 +161,78 @@ class LokalerStorageServiceTest {
         Path basis = tempDir.resolve("uploads");
         LokalerStorageService service = new LokalerStorageService(basis.toString());
         String pfad = "privater-name.png";
-        Path ziel = basis.resolve(pfad);
-        Files.createDirectory(ziel);
-        Files.writeString(ziel.resolve("unterordner-datei"), "Inhalt");
+        Files.createSymbolicLink(basis.resolve(pfad), tempDir.resolve("nicht-vorhanden"));
 
         assertThatThrownBy(() -> service.ladeAlsResource(pfad))
                 .isInstanceOf(StorageObjectNotFoundException.class)
-                .satisfies(fehler -> assertEnthaeltKeinenPfad(fehler, pfad));
+                .satisfies(fehler -> assertEnthaeltKeinenPfad(fehler, basis.toString(), pfad));
+    }
+
+    @Test
+    void ladenBeiSymbolischerLinkSchleifeIstNichtGefunden() throws IOException {
+        Path basis = tempDir.resolve("uploads");
+        LokalerStorageService service = new LokalerStorageService(basis.toString());
+        Path ersterLink = basis.resolve("erster-link.png");
+        Path zweiterLink = basis.resolve("zweiter-link.png");
+        Files.createSymbolicLink(ersterLink, zweiterLink);
+        Files.createSymbolicLink(zweiterLink, ersterLink);
+
+        assertThatThrownBy(() -> service.ladeAlsResource(ersterLink.getFileName().toString()))
+                .isInstanceOf(StorageObjectNotFoundException.class);
+    }
+
+    @Test
+    void fehlenderBasisordnerIstEinServerfehler() throws IOException {
+        Path basis = tempDir.resolve("uploads");
+        LokalerStorageService service = new LokalerStorageService(basis.toString());
+        Files.delete(basis);
+
+        assertThatThrownBy(() -> service.ladeAlsResource("privater-name.png"))
+                .isInstanceOf(StorageOperationException.class)
+                .hasMessageContaining("sponsorplatz.storage.lokal.basis-pfad");
+    }
+
+    @Test
+    void startfehlerNenntEinstellungDesBasisordners() throws IOException {
+        Path basisAlsDatei = tempDir.resolve("kein-ordner");
+        Files.writeString(basisAlsDatei, "nicht leer");
+
+        assertThatThrownBy(() -> new LokalerStorageService(basisAlsDatei.resolve("uploads").toString()))
+                .isInstanceOf(StorageOperationException.class)
+                .hasMessageContaining("sponsorplatz.storage.lokal.basis-pfad");
+    }
+
+    @Test
+    void fileSystemGrundWirdOhnePfadUebernommen() {
+        StorageOperationException fehler =
+                new StorageOperationException("Speichern fehlgeschlagen",
+                        new FileSystemException("/privat/ablage/privater-name.png", null, "Speicher voll"));
+
+        assertThat(fehler).satisfies(ausnahme -> {
+            assertThat(ausnahme.getMessage()).contains("Speicher voll");
+            assertThat(ausnahme.getMessage()).doesNotContain("/privat/ablage", "privater-name.png");
+        });
+    }
+
+    @Test
+    void fileSystemGrundMitPfadWirdWeggelassen() {
+        StorageOperationException fehler =
+                new StorageOperationException("Speichern fehlgeschlagen",
+                        new FileSystemException("/privat/ablage/privater-name.png", null,
+                                "Fehler bei /privat/ablage/privater-name.png"));
+
+        assertThat(fehler).satisfies(ausnahme -> {
+            assertThat(ausnahme.getMessage()).doesNotContain("/privat/ablage", "privater-name.png");
+            assertThat(ausnahme.getMessage()).contains("FileSystemException");
+        });
     }
 
     @Test
     void handlerProtokolliertKeinenAblagepfadAusDerUrsache() throws Throwable {
         Path basis = tempDir.resolve("uploads");
         LokalerStorageService service = new LokalerStorageService(basis.toString());
-        String pfad = "verweis/privater-name.png";
-        Files.createSymbolicLink(basis.resolve("verweis"), tempDir.resolve("nicht-vorhanden"));
+        String pfad = "privater-name.png";
+        Files.createSymbolicLink(basis.resolve(pfad), tempDir.resolve("nicht-vorhanden"));
         Throwable fehler = org.assertj.core.api.Assertions.catchThrowable(
                 () -> service.speichereBytes(new byte[] {1}, "image/png", pfad));
         Logger logger = (Logger) LoggerFactory.getLogger(GlobalExceptionHandler.class);
@@ -190,8 +248,11 @@ class LokalerStorageServiceTest {
 
         assertThat(appender.list)
                 .singleElement()
-                .satisfies(eintrag -> assertThat(ThrowableProxyUtil.asString(eintrag.getThrowableProxy()))
-                        .doesNotContain(pfad, "privater-name.png"));
+                .satisfies(eintrag -> {
+                    assertThat(eintrag.getFormattedMessage()).doesNotContain(basis.toString(), pfad);
+                    assertThat(ThrowableProxyUtil.asString(eintrag.getThrowableProxy()))
+                            .doesNotContain(basis.toString(), pfad);
+                });
     }
 
     private void assertOrdnerIstLeer(Path ordner) throws IOException {
@@ -200,9 +261,9 @@ class LokalerStorageServiceTest {
         }
     }
 
-    private void assertEnthaeltKeinenPfad(Throwable fehler, String pfad) {
+    private void assertEnthaeltKeinenPfad(Throwable fehler, String... pfade) {
         for (Throwable ursache = fehler; ursache != null; ursache = ursache.getCause()) {
-            assertThat(ursache.toString()).doesNotContain(pfad, "privater-name.png");
+            assertThat(ursache.toString()).doesNotContain(pfade);
         }
     }
 }
