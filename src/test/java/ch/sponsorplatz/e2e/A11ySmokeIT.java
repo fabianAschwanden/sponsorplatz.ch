@@ -1381,6 +1381,18 @@ class A11ySmokeIT {
             page.navigate("http://localhost:" + port + anlassBearbeitenPfad);
             assertThat(page.locator(".app-card img[src^='/medien/']").count()).isEqualTo(1);
             assertThat(page.locator(".app-card form button.app-btn-danger").count()).isEqualTo(1);
+            page.setViewportSize(1280, 900);
+            var ersetzenGross = page.locator(".event-bild-upload-form button").boundingBox();
+            var entfernenGross = page.locator(".event-bild-entfernen-form button").boundingBox();
+            assertThat(ersetzenGross.width).isLessThan(200);
+            assertThat(entfernenGross.width).isLessThan(200);
+            assertThat(ersetzenGross.x).isLessThan(entfernenGross.x);
+            assertThat(Math.abs(ersetzenGross.y - entfernenGross.y)).isLessThan(2);
+            page.setViewportSize(360, 900);
+            var ersetzenSchmal = page.locator(".event-bild-upload-form button").boundingBox();
+            var entfernenSchmal = page.locator(".event-bild-entfernen-form button").boundingBox();
+            assertThat(entfernenSchmal.y).isGreaterThan(ersetzenSchmal.y);
+            assertThat(entfernenSchmal.x + entfernenSchmal.width).isLessThanOrEqualTo(360);
         }
         for (String pfad : List.of("/dashboard", anlassBearbeitenPfad)) {
             for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {

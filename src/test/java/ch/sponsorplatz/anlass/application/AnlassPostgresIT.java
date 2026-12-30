@@ -43,9 +43,11 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.math.BigDecimal;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -173,26 +175,47 @@ class AnlassPostgresIT {
     }
 
     @Test
-    void organisationsloeschungEntferntAnlassbilderAusDerMedienablage() {
+    void organisationsloeschungEntferntAlleAnlassbilderAuchWennEinDateifehlerAuftritt() throws IOException {
         Organisation verein = neueOrganisation(OrgTyp.VEREIN, OrgStatus.VERIFIED);
-        Event event = neuerAnlass(verein);
-        MedienAsset bild = medienAssetService.speichereBytes(
-                new byte[] {1, 2, 3}, "anlass.jpg", "image/jpeg",
-                EntityTyp.EVENT, event.getId(), AssetTyp.COVER);
+        List<Event> anlaesseDerOrganisation = List.of(neuerAnlass(verein), neuerAnlass(verein), neuerAnlass(verein));
+        List<MedienAsset> bilder = new ArrayList<>();
+        for (Event event : anlaesseDerOrganisation) {
+            bilder.add(medienAssetService.speichereBytes(
+                    new byte[] {1, 2, 3}, "anlass.jpg", "image/jpeg",
+                    EntityTyp.EVENT, event.getId(), AssetTyp.COVER));
+        }
+        List<Event> sortierteAnlaesse = events.findeNachOrg(verein.getId());
+        MedienAsset erstesBild = bilder.stream()
+                .filter(bild -> bild.getEntityId().equals(sortierteAnlaesse.getFirst().getId()))
+                .findFirst()
+                .orElseThrow();
+        Path marker = macheStoragePfadNichtLoeschbar(erstesBild.getStoragePfad());
         UUID auftragId = UUID.randomUUID();
         jdbc.update("""
                 insert into organisations_loeschauftrag (id, organisation_id, status, angefordert_am)
                 values (?, ?, 'OFFEN', current_timestamp)
                 """, auftragId, verein.getId());
 
-        organisationsLoeschung.fuehreAus(auftragId);
+        try {
+            organisationsLoeschung.fuehreAus(auftragId);
 
-        assertThat(medienAssetService.findeNachId(bild.getId())).isEmpty();
-        assertThatThrownBy(() -> storageService.ladeAlsResource(bild.getStoragePfad()))
-                .isInstanceOf(StorageObjectNotFoundException.class);
-        assertThat(jdbc.queryForObject(
-                "select status from organisations_loeschauftrag where id = ?", String.class, auftragId))
-                .isEqualTo("AUSGEFUEHRT");
+            for (MedienAsset bild : bilder) {
+                assertThat(medienAssetService.findeNachId(bild.getId())).isEmpty();
+            }
+            assertThat(Files.exists(marker)).isTrue();
+            for (MedienAsset bild : bilder) {
+                if (!bild.getId().equals(erstesBild.getId())) {
+                    assertThatThrownBy(() -> storageService.ladeAlsResource(bild.getStoragePfad()))
+                            .isInstanceOf(StorageObjectNotFoundException.class);
+                }
+            }
+            assertThat(jdbc.queryForObject(
+                    "select status from organisations_loeschauftrag where id = ?", String.class, auftragId))
+                    .isEqualTo("AUSGEFUEHRT");
+        } finally {
+            Files.deleteIfExists(marker);
+            Files.deleteIfExists(marker.getParent());
+        }
     }
 
     @Test
@@ -212,6 +235,39 @@ class AnlassPostgresIT {
         assertThat(medienAssetService.findeNachId(alt.getId())).isEmpty();
         assertThatThrownBy(() -> storageService.ladeAlsResource(alt.getStoragePfad()))
                 .isInstanceOf(StorageObjectNotFoundException.class);
+    }
+
+    @Test
+    @org.springframework.security.test.context.support.WithMockUser(
+            username = BetriebsUmgebung.ADMIN_EMAIL, roles = "PLATFORM_ADMIN")
+    void ersetzenMeldetErfolgWennAltesBildNichtEntferntWerdenKann() throws Exception {
+        Organisation verein = neueOrganisation(OrgTyp.VEREIN, OrgStatus.VERIFIED);
+        Event event = neuerAnlass(verein);
+        MedienAsset alt = medienAssetService.speichereBytes(
+                new byte[] {1, 2, 3}, "alt.jpg", "image/jpeg",
+                EntityTyp.EVENT, event.getId(), AssetTyp.COVER);
+        Path marker = macheStoragePfadNichtLoeschbar(alt.getStoragePfad());
+
+        try {
+            MvcResult antwort = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .multipart("/organisationen/{slug}/events/{eventId}/bild", verein.getSlug(), event.getId())
+                            .file(new MockMultipartFile("datei", "neu.png", "image/png", new byte[] {4, 5, 6}))
+                            .with(csrf()))
+                    .andExpect(status().is3xxRedirection())
+                    .andReturn();
+
+            assertThat(antwort.getFlashMap().get(ModelAttributeNames.ERFOLGS_MELDUNG))
+                    .isEqualTo("eventBild.erfolg.gespeichert");
+            List<MedienAsset> bilder = medienAssetService.findeNachEntity(EntityTyp.EVENT, event.getId());
+            assertThat(bilder).hasSize(1);
+            assertThat(bilder.getFirst().getDateiname()).isEqualTo("neu.png");
+            assertThat(storageService.ladeAlsResource(bilder.getFirst().getStoragePfad()).exists()).isTrue();
+            assertThat(medienAssetService.findeNachId(alt.getId())).isEmpty();
+            assertThat(Files.exists(marker)).isTrue();
+        } finally {
+            Files.deleteIfExists(marker);
+            Files.deleteIfExists(marker.getParent());
+        }
     }
 
     @Test
@@ -274,6 +330,78 @@ class AnlassPostgresIT {
         try (var dateien = Files.list(Path.of(storageBasisPfad, "event", event.getId().toString()))) {
             assertThat(dateien.count()).isEqualTo(1);
         }
+    }
+
+    @Test
+    void fehlgeschlagenerCommitBeimEntfernenLaesstBildUndDateiBestehen() throws Exception {
+        Organisation verein = neueOrganisation(OrgTyp.VEREIN, OrgStatus.VERIFIED);
+        Event event = neuerAnlass(verein);
+        MedienAsset bild = medienAssetService.speichereBytes(
+                new byte[] {1, 2, 3}, "anlass.jpg", "image/jpeg",
+                EntityTyp.EVENT, event.getId(), AssetTyp.COVER);
+        installiereCommitFehlerBeimLoeschen();
+
+        try {
+            assertThatThrownBy(() -> events.loescheBild(verein.getId(), event.getId()))
+                    .isInstanceOf(RuntimeException.class);
+        } finally {
+            entferneCommitFehlerBeimLoeschen();
+        }
+
+        assertThat(medienAssetService.findeNachId(bild.getId())).isPresent();
+        assertThat(storageService.ladeAlsResource(bild.getStoragePfad()).getContentAsByteArray())
+                .containsExactly(1, 2, 3);
+    }
+
+    @Test
+    void fehlgeschlagenerCommitBeimAnlassLoeschenLaesstBildUndAnlassBestehen() throws Exception {
+        Organisation verein = neueOrganisation(OrgTyp.VEREIN, OrgStatus.VERIFIED);
+        Event event = neuerAnlass(verein);
+        MedienAsset bild = medienAssetService.speichereBytes(
+                new byte[] {1, 2, 3}, "anlass.jpg", "image/jpeg",
+                EntityTyp.EVENT, event.getId(), AssetTyp.COVER);
+        installiereCommitFehlerBeimLoeschen();
+
+        try {
+            assertThatThrownBy(() -> events.loesche(verein.getId(), event.getId()))
+                    .isInstanceOf(RuntimeException.class);
+        } finally {
+            entferneCommitFehlerBeimLoeschen();
+        }
+
+        assertThat(events.findeNachId(event.getId()).getId()).isEqualTo(event.getId());
+        assertThat(medienAssetService.findeNachId(bild.getId())).isPresent();
+        assertThat(storageService.ladeAlsResource(bild.getStoragePfad()).getContentAsByteArray())
+                .containsExactly(1, 2, 3);
+    }
+
+    @Test
+    void fehlgeschlagenerCommitBeimLoeschauftragLaesstAnlassbildUndAuftragOffen() throws Exception {
+        Organisation verein = neueOrganisation(OrgTyp.VEREIN, OrgStatus.VERIFIED);
+        Event event = neuerAnlass(verein);
+        MedienAsset bild = medienAssetService.speichereBytes(
+                new byte[] {1, 2, 3}, "anlass.jpg", "image/jpeg",
+                EntityTyp.EVENT, event.getId(), AssetTyp.COVER);
+        UUID auftragId = UUID.randomUUID();
+        jdbc.update("""
+                insert into organisations_loeschauftrag (id, organisation_id, status, angefordert_am)
+                values (?, ?, 'OFFEN', current_timestamp)
+                """, auftragId, verein.getId());
+        installiereCommitFehlerBeimLoeschen();
+
+        try {
+            assertThatThrownBy(() -> organisationsLoeschung.fuehreAus(auftragId))
+                    .isInstanceOf(RuntimeException.class);
+        } finally {
+            entferneCommitFehlerBeimLoeschen();
+        }
+
+        assertThat(medienAssetService.findeNachId(bild.getId())).isPresent();
+        assertThat(storageService.ladeAlsResource(bild.getStoragePfad()).getContentAsByteArray())
+                .containsExactly(1, 2, 3);
+        assertThat(jdbc.queryForObject(
+                "select status from organisations_loeschauftrag where id = ?", String.class, auftragId))
+                .isEqualTo("OFFEN");
     }
 
     @Test
@@ -537,6 +665,37 @@ class AnlassPostgresIT {
         return events.erstelle(
                 verein.getId(), "Beispielanlass", null, "Beispielort",
                 LocalDate.now().plusDays(5), null, null);
+    }
+
+    private Path macheStoragePfadNichtLoeschbar(String storagePfad) throws IOException {
+        Path datei = Path.of(storageBasisPfad, storagePfad);
+        Files.delete(datei);
+        Files.createDirectory(datei);
+        Path marker = datei.resolve("wird-nicht-geloescht");
+        Files.writeString(marker, "Testdatei");
+        return marker;
+    }
+
+    private void installiereCommitFehlerBeimLoeschen() {
+        jdbc.execute("""
+                create or replace function eventbild_delete_commit_fehler() returns trigger
+                language plpgsql as $$
+                begin
+                    raise exception 'commit test failure';
+                end;
+                $$;
+                """);
+        jdbc.execute("""
+                create constraint trigger eventbild_delete_commit_fehler
+                after delete on medien_asset
+                deferrable initially deferred
+                for each row execute function eventbild_delete_commit_fehler()
+                """);
+    }
+
+    private void entferneCommitFehlerBeimLoeschen() {
+        jdbc.execute("drop trigger if exists eventbild_delete_commit_fehler on medien_asset");
+        jdbc.execute("drop function if exists eventbild_delete_commit_fehler()");
     }
 
     private AnlassSeiteView seitenView(String kurzlink) throws Exception {

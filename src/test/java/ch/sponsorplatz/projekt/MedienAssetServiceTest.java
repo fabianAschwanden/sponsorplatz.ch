@@ -1,6 +1,10 @@
 package ch.sponsorplatz.projekt;
 import ch.sponsorplatz.shared.storage.StorageService;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.core.read.ListAppender;
+import org.slf4j.LoggerFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -11,14 +15,18 @@ import org.springframework.mock.web.MockMultipartFile;
 import java.util.Optional;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.never;
 
 @ExtendWith(MockitoExtension.class)
 class MedienAssetServiceTest {
@@ -249,6 +257,80 @@ class MedienAssetServiceTest {
 
         verify(storageService).loesche(bild.getStoragePfad());
         verify(repository).delete(bild);
+    }
+
+    @Test
+    void fehlgeschlageneLoeschungNachCommitWirftNichtUndProtokolliertNurKennungen() {
+        UUID entityId = UUID.randomUUID();
+        UUID assetId = UUID.randomUUID();
+        String storagePfad = "event/" + entityId + "/privater-name.png";
+        MedienAsset bild = new MedienAsset();
+        bild.setId(assetId);
+        bild.setEntityTyp(EntityTyp.EVENT);
+        bild.setEntityId(entityId);
+        bild.setStoragePfad(storagePfad);
+        when(repository.findById(assetId)).thenReturn(Optional.of(bild));
+        org.mockito.Mockito.doThrow(new RuntimeException("Nicht löschbar: " + storagePfad))
+                .when(storageService).loesche(storagePfad);
+        Logger logger = (Logger) LoggerFactory.getLogger(MedienAssetService.class);
+        ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+
+        try {
+            TransactionSynchronizationManager.initSynchronization();
+            service.loesche(assetId);
+            List<TransactionSynchronization> synchronizations =
+                    TransactionSynchronizationManager.getSynchronizations();
+            assertThatCode(() -> synchronizations.forEach(TransactionSynchronization::afterCommit))
+                    .doesNotThrowAnyException();
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+            logger.detachAppender(appender);
+        }
+
+        verify(repository).delete(bild);
+        assertThat(appender.list)
+                .anySatisfy(eintrag -> {
+                    assertThat(eintrag.getLevel()).isEqualTo(Level.ERROR);
+                    assertThat(eintrag.getFormattedMessage())
+                            .contains(EntityTyp.EVENT.name(), entityId.toString(), assetId.toString())
+                            .doesNotContain("privater-name.png", storagePfad);
+                });
+    }
+
+    @Test
+    void unklarerTransaktionsstatusLoeschtNeueDateiNichtUndProtokolliertWarnung() {
+        UUID entityId = UUID.randomUUID();
+        String storagePfad = "event/" + entityId + "/bild.png";
+        when(repository.countByEntityTypAndEntityId(EntityTyp.EVENT, entityId)).thenReturn(0L);
+        when(storageService.speichere(any(), anyString())).thenReturn(storagePfad);
+        when(repository.save(any(MedienAsset.class))).thenAnswer(inv -> inv.getArgument(0));
+        Logger logger = (Logger) LoggerFactory.getLogger(MedienAssetService.class);
+        ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+
+        try {
+            TransactionSynchronizationManager.initSynchronization();
+            service.speichere(new MockMultipartFile("datei", "bild.png", "image/png", new byte[] {1}),
+                    EntityTyp.EVENT, entityId, AssetTyp.COVER);
+
+            TransactionSynchronizationManager.getSynchronizations().forEach(
+                    synchronization -> synchronization.afterCompletion(TransactionSynchronization.STATUS_UNKNOWN));
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+            logger.detachAppender(appender);
+        }
+
+        verify(storageService, never()).loesche(storagePfad);
+        assertThat(appender.list)
+                .anySatisfy(eintrag -> {
+                    assertThat(eintrag.getLevel()).isEqualTo(Level.WARN);
+                    assertThat(eintrag.getFormattedMessage())
+                            .contains(entityId.toString())
+                            .doesNotContain(storagePfad, "bild.png");
+                });
     }
 
     @Test

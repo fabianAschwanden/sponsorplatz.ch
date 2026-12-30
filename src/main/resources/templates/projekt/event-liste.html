@@ -63,9 +63,9 @@
             <p class="app-muted" th:text="#{eventBild.rechteHinweis}">
                 Verwendet nur Bilder, für die ihr die Rechte habt und abgebildete Personen ihr Einverständnis gegeben haben.
             </p>
-            <div class="app-form-actions">
+            <div class="event-bild-aktionen">
                 <form th:action="@{/organisationen/{slug}/events/{eventId}/bild(slug=${orgSlug}, eventId=${bearbeitenEventId})}"
-                      method="post" enctype="multipart/form-data" class="app-form">
+                      method="post" enctype="multipart/form-data" class="event-bild-upload-form">
                     <div class="app-form-group">
                         <label for="event-bild" th:text="#{eventBild.datei}">Bilddatei</label>
                         <input id="event-bild" type="file" name="datei"
@@ -78,7 +78,7 @@
                 </form>
                 <form th:if="${eventBildUrl != null}"
                       th:action="@{/organisationen/{slug}/events/{eventId}/bild(slug=${orgSlug}, eventId=${bearbeitenEventId})}"
-                      method="post">
+                      method="post" class="event-bild-entfernen-form">
                     <input type="hidden" name="entfernen" value="true">
                     <button type="submit" class="app-btn app-btn-danger" th:text="#{eventBild.entfernen}">
                         Bild entfernen

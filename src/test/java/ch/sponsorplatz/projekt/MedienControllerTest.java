@@ -171,7 +171,8 @@ class MedienControllerTest {
         when(organisationService.findeSlugNachId(orgId)).thenReturn(java.util.Optional.of("verein"));
         when(accessControl.kannOrgSehenNachSlug(
                 org.mockito.ArgumentMatchers.eq("verein"),
-                org.mockito.ArgumentMatchers.nullable(org.springframework.security.core.Authentication.class)))
+                org.mockito.ArgumentMatchers.argThat(auth -> auth != null
+                        && "mitglied@example.test".equals(auth.getName()))))
                 .thenReturn(true);
         when(storageService.ladeAlsResource("event/" + eventId + "/bild.jpg"))
                 .thenReturn(new ByteArrayResource(new byte[] {1, 2, 3}));

@@ -85,7 +85,7 @@ public class MedienAssetService {
 
         String pfad = erstelleStoragePfad(entityTyp, entityId, datei.getContentType());
         String gespeicherterPfad = storageService.speichere(datei, pfad);
-        registriereBereinigungBeiRollback(gespeicherterPfad, entityId);
+        registriereBereinigungBeiRollback(gespeicherterPfad, entityTyp, entityId);
 
         return speichereAsset(erstelleAsset(dateiname, datei.getContentType(), datei.getSize(),
                 gespeicherterPfad, entityTyp, entityId, assetTyp), gespeicherterPfad);
@@ -99,7 +99,7 @@ public class MedienAssetService {
 
         String gespeicherterPfad = storageService.speichereBytes(
                 inhalt, contentType, erstelleStoragePfad(entityTyp, entityId, contentType));
-        registriereBereinigungBeiRollback(gespeicherterPfad, entityId);
+        registriereBereinigungBeiRollback(gespeicherterPfad, entityTyp, entityId);
 
         return speichereAsset(erstelleAsset(bereinigterDateiname, contentType, inhalt.length,
                 gespeicherterPfad, entityTyp, entityId, assetTyp), gespeicherterPfad);
@@ -112,7 +112,8 @@ public class MedienAssetService {
         MedienAsset asset = repository.findById(assetId)
                 .orElseThrow(() -> new IllegalArgumentException("Asset nicht gefunden: " + assetId));
         repository.delete(asset);
-        registriereLoeschungNachCommit(asset.getId(), asset.getStoragePfad());
+        registriereLoeschungNachCommit(
+                asset.getEntityTyp(), asset.getEntityId(), asset.getId(), asset.getStoragePfad());
     }
 
     public void loescheNachEntity(EntityTyp entityTyp, UUID entityId) {
@@ -266,27 +267,34 @@ public class MedienAssetService {
         }
     }
 
-    private void registriereBereinigungBeiRollback(String storagePfad, UUID entityId) {
+    private void registriereBereinigungBeiRollback(String storagePfad, EntityTyp entityTyp, UUID entityId) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
             return;
         }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCompletion(int status) {
+                if (status == STATUS_UNKNOWN) {
+                    LOGGER.warn("Neue Medien-Datei für Entity-Typ {} mit Entity-ID {} bleibt bei unbekanntem "
+                            + "Transaktionsstatus bestehen.", entityTyp, entityId);
+                    return;
+                }
                 if (status != STATUS_ROLLED_BACK) {
                     return;
                 }
                 try {
                     storageService.loesche(storagePfad);
                 } catch (RuntimeException fehler) {
-                    LOGGER.error("Neue Medien-Datei für Entity {} konnte nach Rollback nicht bereinigt werden.",
-                            entityId, fehler);
+                    LOGGER.error("Neue Medien-Datei für Entity-Typ {} mit Entity-ID {} konnte nach Rollback "
+                            + "nicht bereinigt werden ({}).",
+                            entityTyp, entityId, fehler.getClass().getSimpleName());
                 }
             }
         });
     }
 
-    private void registriereLoeschungNachCommit(UUID assetId, String storagePfad) {
+    private void registriereLoeschungNachCommit(
+            EntityTyp entityTyp, UUID entityId, UUID assetId, String storagePfad) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
             storageService.loesche(storagePfad);
             return;
@@ -297,9 +305,9 @@ public class MedienAssetService {
                 try {
                     storageService.loesche(storagePfad);
                 } catch (RuntimeException fehler) {
-                    LOGGER.error("Medien-Datei für Asset {} konnte nach Commit nicht entfernt werden.",
-                            assetId, fehler);
-                    throw fehler;
+                    LOGGER.error("Medien-Datei für Entity-Typ {} mit Entity-ID {} und Asset-ID {} konnte nach "
+                                    + "Commit nicht entfernt werden ({}).",
+                            entityTyp, entityId, assetId, fehler.getClass().getSimpleName());
                 }
             }
         });

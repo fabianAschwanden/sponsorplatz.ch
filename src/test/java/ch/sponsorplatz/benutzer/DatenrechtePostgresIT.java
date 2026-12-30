@@ -9,14 +9,19 @@ import ch.sponsorplatz.organisation.Organisation;
 import ch.sponsorplatz.organisation.OrganisationRepository;
 import ch.sponsorplatz.organisation.OrganisationsLoeschauftragService;
 import ch.sponsorplatz.organisation.Rolle;
-import ch.sponsorplatz.shared.config.BetriebsUmgebung;
+import ch.sponsorplatz.projekt.AssetTyp;
+import ch.sponsorplatz.projekt.EntityTyp;
+import ch.sponsorplatz.projekt.MedienAsset;
+import ch.sponsorplatz.projekt.MedienAssetService;
 import ch.sponsorplatz.benutzer.application.KontoLoeschungBestaetigungException;
 import ch.sponsorplatz.benutzer.application.KontoLoeschungLetzteEigentuemerschaftException;
 import ch.sponsorplatz.benutzer.oidc.SponsorplatzOidcUser;
 import ch.sponsorplatz.benutzer.oidc.SponsorplatzOidcUserService;
+import ch.sponsorplatz.shared.config.BetriebsUmgebung;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -30,6 +35,9 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 
 import java.time.Instant;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -67,6 +75,9 @@ class DatenrechtePostgresIT {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private SessionRegistry sessionRegistry;
+    @Autowired private MedienAssetService medienAssetService;
+    @Value("${sponsorplatz.storage.lokal.basis-pfad}")
+    private String storageBasisPfad;
 
     @Test
     void exportiertEinKontoOhneWeitereDatenAlsGueltigesJson() throws Exception {
@@ -127,6 +138,45 @@ class DatenrechtePostgresIT {
 
         assertThat(sessionRegistry.getSessionInformation(sitzungsId).isExpired()).isTrue();
         sessionRegistry.removeSessionInformation(sitzungsId);
+    }
+
+    @Test
+    void profilbildLoeschfehlerVerhindertPseudonymisierungUndSitzungsendeNicht() throws IOException {
+        AppUser user = neuerBenutzer();
+        user.setPasswortHash(passwortEncoder.encode("passwort-fuer-tests"));
+        benutzer.saveAndFlush(user);
+        MedienAsset profilbild = medienAssetService.speichereBytes(
+                new byte[] {1, 2, 3}, "profil.png", "image/png",
+                EntityTyp.USER, user.getId(), AssetTyp.PROFILBILD);
+        user.setProfilbildId(profilbild.getId());
+        benutzer.saveAndFlush(user);
+        String sitzungsId = "profilbild-" + UUID.randomUUID();
+        sessionRegistry.registerNewSession(sitzungsId,
+                org.springframework.security.core.userdetails.User.withUsername(user.getEmail())
+                        .password("nicht-verwendet")
+                        .roles("USER")
+                        .build());
+        Path datei = Path.of(storageBasisPfad, profilbild.getStoragePfad());
+        Files.delete(datei);
+        Files.createDirectory(datei);
+        Path marker = datei.resolve("wird-nicht-geloescht");
+        Files.writeString(marker, "Testdatei");
+
+        try {
+            kontoLoeschung.loescheKonto(user.getId(), "passwort-fuer-tests", null);
+
+            AppUser geloescht = benutzer.findById(user.getId()).orElseThrow();
+            assertThat(geloescht.isAktiv()).isFalse();
+            assertThat(geloescht.getAnzeigename()).isEqualTo("Gelöschte Person");
+            assertThat(geloescht.getProfilbildId()).isNull();
+            assertThat(medienAssetService.findeNachId(profilbild.getId())).isEmpty();
+            assertThat(sessionRegistry.getSessionInformation(sitzungsId).isExpired()).isTrue();
+            assertThat(Files.exists(marker)).isTrue();
+        } finally {
+            Files.deleteIfExists(marker);
+            Files.deleteIfExists(datei);
+            sessionRegistry.removeSessionInformation(sitzungsId);
+        }
     }
 
     @Test
