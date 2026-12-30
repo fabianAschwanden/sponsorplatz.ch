@@ -127,14 +127,21 @@
                th:errors="*{kontaktwegVorhanden}">Ein Kontaktweg fehlt.</p>
             <div class="anlass-einwilligung">
                 <input id="anlass-einwilligung" type="checkbox" th:field="*{einwilligung}"
-                       th:attr="aria-describedby=${#fields.hasErrors('einwilligungsKennung')
-                           ? 'anlass-einwilligung-kennung-fehler' : null},
-                                aria-invalid=${#fields.hasErrors('einwilligungsKennung')}">
+                th:attr="aria-describedby=${(#fields.hasErrors('einwilligungErteilt') or
+                    #fields.hasErrors('einwilligungsKennung'))
+                    ? ((#fields.hasErrors('einwilligungErteilt')
+                        ? 'anlass-einwilligung-fehler ' : '') +
+                       (#fields.hasErrors('einwilligungsKennung')
+                        ? 'anlass-einwilligung-kennung-fehler' : ''))
+                    : null},
+                         aria-invalid=${#fields.hasErrors('einwilligungErteilt') or
+                             #fields.hasErrors('einwilligungsKennung')}">
                 <label for="anlass-einwilligung" th:text="${anlassSeiteView.einwilligungsWortlaut()}">
                     Einwilligungstext
                 </label>
             </div>
             <p class="anlass-form-fehler" th:if="${#fields.hasErrors('einwilligungErteilt')}"
+               id="anlass-einwilligung-fehler"
                th:errors="*{einwilligungErteilt}">Die Einwilligung fehlt.</p>
             <p id="anlass-einwilligung-kennung-fehler" class="anlass-form-fehler"
                th:if="${#fields.hasErrors('einwilligungsKennung')}"

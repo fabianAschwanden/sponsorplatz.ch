@@ -181,7 +181,7 @@ class EngagementBeteiligungPostgresIT {
     private void erstelleKontakt(Organisation sponsor, UUID seiteId) {
         leadEingang.legeKontaktAn(new LeadEingabe(
                 sponsor.getId(), LeadQuelle.VORTEILSSEITE, "VORTEILSSEITE", seiteId,
-                "Beispielvorname", "Beispielnachname", null, "kontakt@example.test"), true);
+                "Beispielvorname", "Beispielnachname", null, "kontakt@example.test"), true, "Testwortlaut");
     }
 
     private String neuesMitglied(Organisation organisation, Rolle rolle) {

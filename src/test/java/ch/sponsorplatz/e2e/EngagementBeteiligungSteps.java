@@ -204,7 +204,7 @@ public class EngagementBeteiligungSteps {
         for (int i = 0; i < anzahl; i++) {
             leads.legeKontaktAn(new LeadEingabe(
                     sponsor.getId(), LeadQuelle.VORTEILSSEITE, "VORTEILSSEITE", seiteId,
-                    "Beispielvorname", "Beispielnachname", null, "kontakt@example.test"), true);
+                    "Beispielvorname", "Beispielnachname", null, "kontakt@example.test"), true, "Testwortlaut");
         }
     }
 

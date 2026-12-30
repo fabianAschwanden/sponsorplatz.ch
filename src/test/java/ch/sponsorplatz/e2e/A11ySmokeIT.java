@@ -169,6 +169,7 @@ class A11ySmokeIT {
     private String vereinsprofilBearbeitenPfad;
     private String anlassPfad;
     private String anlassSeitePfad;
+    private String anlassKontaktPfad;
     private String anlassSeiteVerwaltungPfad;
     private String regionSchaufensterPfad;
     private String engagementSchaufensterPflegePfad;
@@ -225,7 +226,7 @@ class A11ySmokeIT {
                 "Beispielvorname",
                 "Beispielnachname",
                 null,
-                "a11y-kontakt@example.test"), true).leadId();
+                "a11y-kontakt@example.test"), true, "Testwortlaut").leadId();
         engagementPfade = erstelleEngagementPfade();
         engagementSchaufensterPflegePfad = engagementPfade.get(1);
         regionSchaufensterPfad = konfiguriereSchaufensterFuerA11y();
@@ -519,6 +520,12 @@ class A11ySmokeIT {
         for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
             pruefeBeratungsfehler(360, farbschema);
             pruefeBeratungsfehler(1280, farbschema);
+            pruefeAnlassEinwilligungsfehler(360, farbschema, true);
+            pruefeAnlassEinwilligungsfehler(1280, farbschema, true);
+            pruefeAnlassEinwilligungsfehler(360, farbschema, false);
+            pruefeAnlassEinwilligungsfehler(1280, farbschema, false);
+            pruefeKontaktwegFehlt(360, farbschema);
+            pruefeKontaktwegFehlt(1280, farbschema);
         }
     }
 
@@ -1586,6 +1593,17 @@ class A11ySmokeIT {
         anfragen.annehme(anfrage.getId(), "Beispielzusage");
         UUID engagementId = engagements.findeIdsNachAnfragen(List.of(anfrage.getId()))
                 .get(anfrage.getId());
+        jdbc.update("update engagement set veroeffentlicht = true where id = ?", engagementId);
+        Event anlass = new Event();
+        anlass.setOrg(verein);
+        anlass.setName("Beispielanlass mit Beratungsformular");
+        anlass.setSlug("beispielanlass-a11y-kontakt-" + UUID.randomUUID());
+        anlass.setDatum(LocalDate.now().plusDays(20));
+        anlass.setOrt("Beispielort");
+        anlass = anlaesse.saveAndFlush(anlass);
+        anlassKontaktPfad = "/a/" + anlassSeiten.konfiguriere(
+                verein.getId(), verein.getSlug(), anlass.getId(), true,
+                "Beispielangebote am Stand", engagementId, false).kurzlink();
         return List.of(
                 "/organisationen/" + verein.getSlug() + "/engagements",
                 "/organisationen/" + verein.getSlug() + "/engagements/" + engagementId);
@@ -1871,6 +1889,7 @@ class A11ySmokeIT {
     }
 
     private void pruefeBeratungsfehler(int breite, ColorScheme farbschema) {
+        leereBeratungsdrosselung();
         try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
                 .setViewportSize(breite, 800)
                 .setColorScheme(farbschema));
@@ -1907,6 +1926,61 @@ class A11ySmokeIT {
                     .isTrue();
             pruefeAxe(page, dynamischeVorteilsseitePfad + "-beratung-fehler");
         }
+    }
+
+    private void pruefeAnlassEinwilligungsfehler(int breite, ColorScheme farbschema, boolean geaenderteEinwilligung) {
+        leereBeratungsdrosselung();
+        try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                .setViewportSize(breite, 800)
+                .setColorScheme(farbschema));
+             Page page = kontext.newPage()) {
+            page.navigate("http://localhost:" + port + anlassKontaktPfad);
+            page.locator("#anlass-vorname").fill("Beispiel");
+            page.locator("#anlass-nachname").fill("Kontakt");
+            page.locator("#anlass-email").fill("kontakt@example.test");
+            if (geaenderteEinwilligung) {
+                page.locator("#anlass-einwilligung").check();
+                page.locator("input[name='einwilligungsKennung']")
+                        .evaluate("element => element.value = 'veraltete-kennung'");
+            }
+            page.locator(".anlass-kontakt form button[type=submit]").click();
+
+            String fehlerId = geaenderteEinwilligung
+                    ? "anlass-einwilligung-kennung-fehler"
+                    : "anlass-einwilligung-fehler";
+            page.locator("#" + fehlerId).waitFor();
+            assertThat(page.locator("#anlass-einwilligung").getAttribute("aria-invalid")).isEqualTo("true");
+            assertThat(page.locator("#anlass-einwilligung").getAttribute("aria-describedby")).contains(fehlerId);
+            pruefeAxe(page, anlassKontaktPfad + "-einwilligung-" + breite + "-" + farbschema.name());
+            assertThat((Boolean) page.evaluate(
+                    "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
+                    .as("Die Anlass-Einwilligung darf bei %d px und %s nicht horizontal scrollen",
+                            breite, farbschema)
+                    .isTrue();
+        }
+    }
+
+    private void pruefeKontaktwegFehlt(int breite, ColorScheme farbschema) {
+        leereBeratungsdrosselung();
+        try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                .setViewportSize(breite, 800)
+                .setColorScheme(farbschema));
+             Page page = kontext.newPage()) {
+            page.navigate("http://localhost:" + port + dynamischeVorteilsseitePfad);
+            page.locator("#beratung-vorname").fill("Beispiel");
+            page.locator("#beratung-nachname").fill("Kontakt");
+            page.locator("#beratung-einwilligung").check();
+            page.locator("#beratungsformular button[type=submit]").click();
+            page.locator("#beratung-kontaktweg-fehler").waitFor();
+            page.waitForFunction("() => document.activeElement.id === 'beratung-telefon'");
+            assertThat(page.locator("#beratung-telefon").getAttribute("aria-describedby"))
+                    .contains("beratung-kontaktweg-fehler");
+            pruefeAxe(page, dynamischeVorteilsseitePfad + "-kontaktweg-fehlt-" + breite + "-" + farbschema.name());
+        }
+    }
+
+    private void leereBeratungsdrosselung() {
+        jdbc.update("delete from formular_drosselung where formular = ?", Formular.BERATUNG.name());
     }
 
     private void fokussiereMitTab(Page page, String selector) {

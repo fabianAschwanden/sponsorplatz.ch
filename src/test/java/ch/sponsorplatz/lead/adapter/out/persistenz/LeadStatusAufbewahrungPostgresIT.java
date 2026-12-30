@@ -249,7 +249,7 @@ class LeadStatusAufbewahrungPostgresIT {
                 "Beispielvorname",
                 "Beispielnachname",
                 null,
-                "beispiel@example.test"), true);
+                "beispiel@example.test"), true, "Testwortlaut");
         leadIds.add(ergebnis.leadId());
         return ergebnis.leadId();
     }

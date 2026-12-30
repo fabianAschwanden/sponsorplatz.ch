@@ -40,12 +40,6 @@ public class LeadService implements LeadEingangPort {
 
     @Override
     @Transactional
-    public LeadAnlageErgebnis legeKontaktAn(LeadEingabe eingabe, boolean einwilligung) {
-        return legeKontaktAn(eingabe, einwilligung, LeadEinwilligung.beratungsanfrageWortlaut());
-    }
-
-    @Override
-    @Transactional
     public LeadAnlageErgebnis legeKontaktAn(
             LeadEingabe eingabe, boolean einwilligung, String einwilligungsWortlaut) {
         pruefeFunktion();

@@ -28,7 +28,6 @@ public class VorteilsseiteService {
     public static final String BEISPIEL_KURZLINK = "muster22";
 
     private static final ZoneId ZEITZONE = ZoneId.of("Europe/Zurich");
-    private static final String NEUTRALE_PARTNERIN = "Versicherungspartnerin";
 
     private final VorteilsseiteAblage ablage;
     private final VorteilsseiteRechtePort rechte;
@@ -135,9 +134,7 @@ public class VorteilsseiteService {
         String adresse = URI.create(basisAdresse.basisAdresse())
                 .resolve("/v/" + daten.seite().kurzlink().wert())
                 .toASCIIString();
-        String partnerinAnzeige = daten.seite().darfPartnerinMitNamenNennen()
-                ? daten.partnerName()
-                : NEUTRALE_PARTNERIN;
+        String partnerinAnzeige = daten.seite().oeffentlichePartnerinAnzeige(daten.partnerName());
         String mailBetreff = "Vorteile für Mitglieder von " + daten.vereinName();
         String mailText = "Hallo\n\n"
                 + daten.vereinName() + " und " + partnerinAnzeige
@@ -411,9 +408,7 @@ public class VorteilsseiteService {
                 .filter(vorteil -> vorteil.istGueltigAm(heute))
                 .filter(vorteil -> vorteil.zielgruppe() == VorteilZielgruppe.ALLE)
                 .count();
-        String partnerinAnzeige = daten.seite().darfPartnerinMitNamenNennen()
-                ? daten.partnerName()
-                : NEUTRALE_PARTNERIN;
+        String partnerinAnzeige = daten.seite().oeffentlichePartnerinAnzeige(daten.partnerName());
         return new VorteilsseiteView(
                 daten.vereinName(), partnerinAnzeige, daten.seite().kurzlink().wert(),
                 anzahlFuerAlle, einloesenSchritte(daten.seite().einloesenSchritte()),

@@ -17,6 +17,8 @@ public record Vorteilsseite(
         String einloesenSchritte,
         List<Vorteil> vorteile) {
 
+    private static final String NEUTRALE_PARTNERIN = "Versicherungspartnerin";
+
     public Vorteilsseite {
         Objects.requireNonNull(id);
         Objects.requireNonNull(vereinId);
@@ -35,6 +37,10 @@ public record Vorteilsseite(
 
     public boolean darfPartnerinMitNamenNennen() {
         return partnerinMitNamen && freigabeVereinAm != null && freigabePartnerAm != null;
+    }
+
+    public String oeffentlichePartnerinAnzeige(String partnerName) {
+        return darfPartnerinMitNamenNennen() ? partnerName : NEUTRALE_PARTNERIN;
     }
 
     public Vorteilsseite mitInhalt(

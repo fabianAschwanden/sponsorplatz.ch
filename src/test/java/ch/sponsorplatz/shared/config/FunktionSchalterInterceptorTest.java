@@ -9,6 +9,7 @@ import ch.sponsorplatz.anfrage.payment.PaymentRedirectController;
 import ch.sponsorplatz.anfrage.payment.PaymentWebhookController;
 import ch.sponsorplatz.aufgabe.AdminAufgabenDefinitionController;
 import ch.sponsorplatz.aufgabe.AufgabenController;
+import ch.sponsorplatz.vorteilsseite.adapter.in.web.VorteilsseiteOeffentlichController;
 import ch.sponsorplatz.lead.adapter.in.web.LeadController;
 import ch.sponsorplatz.lead.domain.LeadStatus;
 import org.junit.jupiter.api.Test;
@@ -22,6 +23,8 @@ import java.util.List;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 class FunktionSchalterInterceptorTest {
     private static final List<Class<?>> CONTROLLER_KLASSEN = List.of(
@@ -100,6 +103,25 @@ class FunktionSchalterInterceptorTest {
                 "/auf%67aben", "//payment/aufgaben", "/aufgaben/", "/AUFGABEN");
         assertAbgeschaltet(interceptor, testHandler, "kontakte",
                 "/widerruf/test-token", "/organisationen/beispiel/kontakte");
+    }
+
+    @Test
+    void beratungsanfrageBleibtBeiDeaktivierterKontaktfunktionNichtVerfuegbar() throws Exception {
+        FunktionSchalterInterceptor interceptor =
+                new FunktionSchalterInterceptor(new FunktionSchalter(false, false, false, false, false, false));
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        Method method = java.util.Arrays.stream(VorteilsseiteOeffentlichController.class.getDeclaredMethods())
+                .filter(kandidat -> kandidat.getName().equals("absenden"))
+                .findFirst()
+                .orElseThrow();
+        VorteilsseiteOeffentlichController controller = mock(VorteilsseiteOeffentlichController.class);
+        HandlerMethod handlerMethod = new HandlerMethod(controller, method);
+
+        assertThat(interceptor.preHandle(
+                new MockHttpServletRequest("POST", "/v/abc23456/beratung"), response, handlerMethod))
+                .isFalse();
+        assertThat(response.getStatus()).isEqualTo(HttpServletResponse.SC_NOT_FOUND);
+        verifyNoInteractions(controller);
     }
 
     @Test

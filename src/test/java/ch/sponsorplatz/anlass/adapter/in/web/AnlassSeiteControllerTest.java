@@ -2,6 +2,7 @@ package ch.sponsorplatz.anlass.adapter.in.web;
 
 import ch.sponsorplatz.anlass.application.AnlassBasisAdressePort;
 import ch.sponsorplatz.anlass.application.AnlassKontaktErgebnis;
+import ch.sponsorplatz.anlass.application.AnlassSeiteView;
 import ch.sponsorplatz.anlass.application.AnlassService;
 import ch.sponsorplatz.shared.config.ModelAttributeNames;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -12,10 +13,13 @@ import org.springframework.validation.BeanPropertyBindingResult;
 
 import java.util.UUID;
 import java.util.Locale;
+import java.time.LocalDate;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -53,6 +57,39 @@ class AnlassSeiteControllerTest {
 
         assertThat(antwort.getModel().get(ModelAttributeNames.ANLASS_WIDERRUFS_LINK))
                 .isEqualTo(BASIS_ADRESSE + "/widerruf/" + TOKEN);
+    }
+
+    @org.junit.jupiter.api.Test
+    void fehlerformularVergleichtUndZeigtEinwilligungAusDerselbenSeitenabfrage() {
+        AnlassService anlaesse = mock(AnlassService.class);
+        AnlassSeiteView angezeigteSeite = new AnlassSeiteView(
+                "test-kurzlink", UUID.randomUUID(), "Beispielanlass", LocalDate.of(2026, 12, 31),
+                "Beispielort", "Beispielangebot", "Beispielsponsor", false, null, true,
+                "Angezeigter Wortlaut", "aktuelle-kennung", "teilnahme-csrf", "kontakt-csrf");
+        when(anlaesse.findeOeffentlicheSeite("test-kurzlink", Locale.getDefault())).thenReturn(angezeigteSeite);
+        AnlassSeiteController controller = new AnlassSeiteController(anlaesse, () -> BASIS_ADRESSE);
+        AnlassKontaktForm form = new AnlassKontaktForm();
+        form.setEinwilligungsKennung("aktuelle-kennung");
+        var binding = new BeanPropertyBindingResult(form, ModelAttributeNames.ANLASS_KONTAKTFORM);
+        binding.rejectValue("email", "ungueltig");
+
+        var antwort = controller.kontakt(
+                "test-kurzlink", form, binding, "kontakt-csrf",
+                new MockHttpServletRequest(), new MockHttpServletResponse());
+
+        assertThat(antwort.getModel().get(ModelAttributeNames.ANLASS_SEITE_VIEW)).isSameAs(angezeigteSeite);
+        verify(anlaesse).findeOeffentlicheSeite("test-kurzlink", Locale.getDefault());
+        verify(anlaesse, never()).hinterlasseKontakt(
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.anyBoolean(),
+                org.mockito.ArgumentMatchers.nullable(String.class),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(Locale.class));
     }
 
     private static Stream<org.junit.jupiter.params.provider.Arguments> kontaktwege() {

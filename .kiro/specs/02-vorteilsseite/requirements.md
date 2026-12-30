@@ -46,7 +46,8 @@ mir bringt, ohne mich anzumelden.
 1. Die Plattform SOLL je Verein eine Seite ohne Login liefern, die auf dem Handy in einer Minute zeigt, was die
    Partnerschaft bringt.
 2. Die Seite SOLL den Verein nennen und die Partnerin neutral oder mit Namen, je nach Einstellung der Seite;
-   Standard ist neutral. `[offen: E9]`
+   Standard ist neutral. Beiträge der Partnerin SOLLEN ihren Namen ebenfalls nur bei entsprechender Freigabe
+   nennen. `[offen: E9]`
 3. Die Seite SOLL ohne JavaScript lesbar sein und dann beide Wege zeigen.
 4. Die Seite SOLL einen kurzen, teilbaren Link haben.
 
@@ -89,7 +90,7 @@ freigegebene Agentur oder Marke; das Formular erscheint erst nach dieser Freigab
 
 1. Die Seite SOLL eine Anfrage mit Vorname, Nachname und einem Kontaktweg (Telefon oder E-Mail) annehmen und
    eine ausdrückliche Einwilligung in die Weitergabe an die mit Namen genannte Agentur oder Marke mit Vermerk
-   des Vereins einholen.
+   des Vereins einholen. Das Kontaktformular SOLL erst nach Freigabe der Namensnennung erscheinen.
 2. Die Plattform SOLL daraus einen Kontakt der Agentur mit Quelle «Vorteilsseite» und Bezug zum Verein anlegen
    (Spec 04, Requirement 1).
 3. Die Seite SOLL keine Angaben zur Gesundheit erfragen.

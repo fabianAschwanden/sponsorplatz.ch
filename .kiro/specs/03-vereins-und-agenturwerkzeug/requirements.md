@@ -258,7 +258,8 @@ auch ohne Ton nachvollziehen können.
    der deutschen Fassung SOLL sie darauf hinweisen, dass das Video deutsch gesprochen ist. Die Startseite,
    `/sponsoren`, `/so-funktioniert-es`, `/pilot` und `/pilot/bestaetigung`, öffentliche Vorteils- und Anlass-Seiten
    sowie die öffentliche Drosselungsseite SOLLEN auf die Hilfeseite verlinken; Datenschutz, Impressum und AGB
-   verlinken ebenfalls. `/kunde/` und Fehlerseiten bleiben unverändert. Ihr Schluss SOLL zur Pilot-Anmeldung der
-   Startseite führen. Änderung vom 29.12.2026 nach Entscheid Fabian: `/kunde/` bleibt unverändert. Nachweis: JUnit.
+   verlinken ebenfalls. `/kunde/` und Fehlerseiten bleiben unverändert. Der Schluss der Hilfeseite SOLL zur
+   Pilot-Anmeldung der Startseite führen. Änderung vom 29.12.2026 nach Entscheid Fabian: `/kunde/` bleibt
+   unverändert. Nachweis: JUnit.
 4. Die automatische Prüfung der Zugänglichkeit SOLL auf der Hilfeseite bei 360 und 1280 px in hellem und dunklem
    Farbschema keinen neuen Befund zeigen und kein waagrechtes Scrollen feststellen. Nachweis: JUnit.
