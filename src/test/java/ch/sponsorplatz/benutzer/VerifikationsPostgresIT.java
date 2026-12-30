@@ -1,7 +1,5 @@
-package ch.sponsorplatz.e2e;
+package ch.sponsorplatz.benutzer;
 
-import ch.sponsorplatz.benutzer.AppUser;
-import ch.sponsorplatz.benutzer.AppUserRepository;
 import ch.sponsorplatz.shared.mail.MailVersand;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,9 +27,11 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -130,29 +130,35 @@ class VerifikationsPostgresIT {
     }
 
     @Test
-    void gleichzeitigeAnfragenErzeugenGenauEinenTokenUndEineMail() throws Exception {
-        AppUser user = konto("parallel@example.test", false, true, null);
-        CountDownLatch start = new CountDownLatch(1);
-        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
-            Future<MvcResult> erste = executor.submit(() -> {
-                start.await();
-                return anfordern(user.getEmail());
-            });
-            Future<MvcResult> zweite = executor.submit(() -> {
-                start.await();
-                return anfordern(user.getEmail());
-            });
-            start.countDown();
-            MvcResult ersteAntwort = erste.get();
-            MvcResult zweiteAntwort = zweite.get();
-            assertThat(ersteAntwort.getResponse().getStatus()).isEqualTo(200);
-            assertThat(zweiteAntwort.getResponse().getStatus()).isEqualTo(200);
-            assertThat(ersteAntwort.getResponse().getContentAsString())
-                    .isEqualTo(zweiteAntwort.getResponse().getContentAsString());
-        }
+    void gleichzeitigeAnfragenErzeugenJeRundeGenauEinenTokenUndEineMail() throws Exception {
+        for (int runde = 0; runde < 60; runde++) {
+            int aktuelleRunde = runde;
+            String email = "parallel-" + aktuelleRunde + "@example.test";
+            AppUser user = konto(email, false, true, null);
+            CyclicBarrier start = new CyclicBarrier(3);
+            try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+                Future<MvcResult> erste = executor.submit(() -> {
+                    start.await(5, TimeUnit.SECONDS);
+                    return anfordern(user.getEmail(), "192.0.2." + (aktuelleRunde + 1));
+                });
+                Future<MvcResult> zweite = executor.submit(() -> {
+                    start.await(5, TimeUnit.SECONDS);
+                    return anfordern(user.getEmail(), "198.51.100." + (aktuelleRunde + 1));
+                });
+                start.await(5, TimeUnit.SECONDS);
+                MvcResult ersteAntwort = erste.get(5, TimeUnit.SECONDS);
+                MvcResult zweiteAntwort = zweite.get(5, TimeUnit.SECONDS);
+                assertThat(ersteAntwort.getResponse().getStatus()).isEqualTo(200);
+                assertThat(zweiteAntwort.getResponse().getStatus()).isEqualTo(200);
+                assertThat(ersteAntwort.getResponse().getContentAsString())
+                        .isEqualTo(zweiteAntwort.getResponse().getContentAsString());
+            }
 
-        await().during(Duration.ofMillis(500)).atMost(Duration.ofSeconds(5)).untilAsserted(() ->
-                verify(mailVersand, times(1)).sendeHtml(eq(user.getEmail()), any(), any()));
+            assertThat(benutzer.findById(user.getId()).orElseThrow().getVerifikationsToken()).isNotBlank();
+            await().during(Duration.ofMillis(150)).atMost(Duration.ofSeconds(5)).untilAsserted(() ->
+                    verify(mailVersand, times(aktuelleRunde + 1)).sendeHtml(any(), any(), any()));
+            verify(mailVersand).sendeHtml(eq(email), any(), any());
+        }
     }
 
     @Test
@@ -215,20 +221,46 @@ class VerifikationsPostgresIT {
         }).when(mailVersand).sendeHtml(any(), any(), any());
 
         try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
-            Future<MvcResult> antwort = executor.submit(() -> anfordern(user.getEmail()));
-            assertThat(mailGestartet.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
-            MvcResult result = antwort.get(1, java.util.concurrent.TimeUnit.SECONDS);
-            assertThat(result.getResponse().getStatus()).isEqualTo(200);
-            mailFreigeben.countDown();
-        } finally {
-            mailFreigeben.countDown();
+            try {
+                Future<MvcResult> antwort = executor.submit(() -> anfordern(user.getEmail()));
+                assertThat(mailGestartet.await(5, TimeUnit.SECONDS)).isTrue();
+                MvcResult result = antwort.get(1, TimeUnit.SECONDS);
+                assertThat(result.getResponse().getStatus()).isEqualTo(200);
+            } finally {
+                mailFreigeben.countDown();
+            }
         }
     }
 
-    private MvcResult anfordern(String email) throws Exception {
-        return mockMvc.perform(post("/verifizieren")
-                        .param("email", email)
+    @Test
+    void nulzeichenInEmailUndTokenZeigenDieUeblicheSeite() throws Exception {
+        String emailMitNul = "kontakt" + (char) 0 + "@example.test";
+        mockMvc.perform(post("/verifizieren")
+                        .param("email", emailMitNul)
                         .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString())
+                        .contains("Falls zu dieser Adresse ein unbestätigtes Konto besteht"));
+
+        String tokenMitNul = "ungueltig" + (char) 0;
+        mockMvc.perform(get("/verifizieren").param("token", tokenMitNul))
+                .andExpect(status().isOk())
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString())
+                        .contains("Bestätigungslink ist ungültig", "name=\"email\""));
+    }
+
+    private MvcResult anfordern(String email) throws Exception {
+        return anfordern(email, null);
+    }
+
+    private MvcResult anfordern(String email, String ip) throws Exception {
+        var anfrage = post("/verifizieren")
+                .param("email", email)
+                .with(csrf());
+        if (ip != null) {
+            anfrage.header("X-Forwarded-For", ip);
+        }
+        return mockMvc.perform(anfrage)
                 .andExpect(status().isOk())
                 .andReturn();
     }

@@ -52,7 +52,8 @@ class VerifikationsControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("benutzer/verifizierung"))
                 .andExpect(result -> assertThat(result.getResponse().getContentAsString())
-                        .contains("Bestätigungslink ist abgelaufen", "name=\"email\""));
+                        .contains("Bestätigungslink ist abgelaufen", "name=\"email\"")
+                        .satisfies(body -> assertThat(body.split("<h1", -1)).hasSize(2)));
     }
 
     @Test
@@ -99,6 +100,7 @@ class VerifikationsControllerTest {
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(inhalt).contains(MELDUNG);
+        assertThat(inhalt).contains("href=\"/login\"");
         assertThat(inhalt).doesNotContain("kontakt@example.test");
         verify(verifikationsService).fordereVerifikationslinkErneutAn("kontakt@example.test");
     }

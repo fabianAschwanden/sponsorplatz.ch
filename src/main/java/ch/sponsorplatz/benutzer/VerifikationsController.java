@@ -20,6 +20,11 @@ public class VerifikationsController {
         if (token == null || token.isBlank()) {
             return "benutzer/verifizierung";
         }
+        if (token.indexOf('\0') >= 0) {
+            model.addAttribute("erfolg", false);
+            model.addAttribute("fehlermeldungKey", "verifizierung.fehlerUngueltig");
+            return "benutzer/verifizierung";
+        }
 
         try {
             verifikationsService.verifiziere(token);
@@ -38,7 +43,9 @@ public class VerifikationsController {
     public String fordereVerifikationslinkErneutAn(
             @RequestParam(required = false) String email,
             Model model) {
-        verifikationsService.fordereVerifikationslinkErneutAn(email);
+        if (email == null || email.indexOf('\0') < 0) {
+            verifikationsService.fordereVerifikationslinkErneutAn(email);
+        }
         model.addAttribute("anfrageGesendet", true);
         return "benutzer/verifizierung";
     }

@@ -34,7 +34,7 @@ class VerifikationsMailListenerTest {
     @Test
     void versandfehlerVeraendertDenAufrufNicht(CapturedOutput ausgabe) {
         MailVersand mailVersand = mock(MailVersand.class);
-        doThrow(new MailSendException("SMTP down"))
+        doThrow(new MailSendException("SMTP down for private@example.test"))
                 .when(mailVersand).sendeHtml(any(), any(), any());
         VerifikationsMailListener listener = new VerifikationsMailListener(mailVersand);
 

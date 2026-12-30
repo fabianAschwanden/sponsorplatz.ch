@@ -7,6 +7,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -15,6 +16,7 @@ import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
@@ -110,5 +112,25 @@ class RechnungsMailServiceTest {
         service.sendeRechnungPerEmail(id);
 
         verify(mailService, never()).sendeHtmlMitAnhang(any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("Rechnungsdaten aus Benutzereingaben werden im HTML maskiert")
+    void maskiertBenutzereingabenImHtml() {
+        Rechnung rechnung = testRechnung("finance@acme.ch");
+        rechnung.getOrg().setName("<FC> & Partner");
+        rechnung.setIban("<CH> & 123");
+        rechnung.setZahlungszweck("<Gold> & Paket");
+        when(rechnungRepository.findById(rechnung.getId())).thenReturn(Optional.of(rechnung));
+        when(pdfGenerator.erzeuge(any(), any(), any())).thenReturn("FAKEPDF".getBytes());
+        lenient().when(qrBillService.erzeugeAlsDataUrl(rechnung)).thenReturn("data:image/png;base64,ABC");
+
+        service.sendeRechnungPerEmail(rechnung.getId());
+
+        ArgumentCaptor<String> inhalt = ArgumentCaptor.forClass(String.class);
+        verify(mailService).sendeHtmlMitAnhang(any(), any(), inhalt.capture(), any());
+        assertThat(inhalt.getValue())
+                .contains("&lt;FC&gt; &amp; Partner", "&lt;CH&gt; &amp; 123", "&lt;Gold&gt; &amp; Paket")
+                .doesNotContain("<FC>", "<CH>", "<Gold>");
     }
 }

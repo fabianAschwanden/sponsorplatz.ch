@@ -35,13 +35,17 @@
             <p class="app-meldung erfolg" role="status" th:text="#{verifizierung.anforderungGesendet}">
                 Falls zu dieser Adresse ein unbestätigtes Konto besteht, haben wir dir einen neuen Link geschickt.
             </p>
+            <div class="app-form-actions" style="margin-top: 1.5rem;">
+                <a th:href="@{/login}" class="app-btn app-btn-secondary" style="width: 100%; justify-content: center;"
+                   th:text="#{verifizierung.zurAnmeldung}">Zur Anmeldung</a>
+            </div>
         </div>
         <div th:if="${fehlermeldungKey != null}">
             <h1 style="color: var(--dash-coral-text);" th:text="#{verifizierung.fehlerTitel}">Verifizierung fehlgeschlagen</h1>
             <p class="app-meldung fehler" role="alert" th:text="#{${fehlermeldungKey}}">Der Bestätigungslink ist ungültig.</p>
         </div>
         <div th:unless="${erfolg == true or anfrageGesendet == true}">
-            <h1 th:text="#{verifizierung.anforderungTitel}">Bestätigungslink erneut anfordern</h1>
+            <h2 th:text="#{verifizierung.anforderungTitel}">Bestätigungslink erneut anfordern</h2>
             <p class="app-muted" th:text="#{verifizierung.anforderungEinleitung}">
                 Gib deine E-Mail-Adresse ein, um einen neuen Bestätigungslink anzufordern.
             </p>

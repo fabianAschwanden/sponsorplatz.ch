@@ -45,7 +45,7 @@ public class EinladungsMailListener {
         String link = basisUrl + "/einladung/annehmen?token=" + event.token();
         String html = "<h2>Sie wurden eingeladen!</h2>" +
                 "<p>" + HtmlUtils.htmlEscape(event.eingeladenVonName())
-                + " hat dich eingeladen, Mitglied von <strong>"
+                + " hat Sie eingeladen, Mitglied von <strong>"
                 + HtmlUtils.htmlEscape(event.orgName()) + "</strong> zu werden.</p>" +
                 "<p><a href=\"" + link + "\">Einladung annehmen</a></p>" +
                 "<p>Der Link ist 7 Tage gültig.</p>";

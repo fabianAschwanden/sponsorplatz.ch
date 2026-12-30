@@ -57,6 +57,8 @@ class EinladungsMailListenerTest {
         org.mockito.ArgumentCaptor<String> inhalt = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(mailService).sendeHtml(eq("neu@example.ch"), any(String.class), inhalt.capture());
         assertThat(inhalt.getValue()).contains("&lt;Admin&gt;", "&lt;Organisation &amp; Partner&gt;")
+                .contains("Sie wurden eingeladen", "hat Sie eingeladen")
+                .doesNotContain("dich eingeladen")
                 .doesNotContain("<Admin>", "<Organisation & Partner>");
     }
 
