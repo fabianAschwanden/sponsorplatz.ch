@@ -19,6 +19,7 @@ public final class AuditAktion {
     public static final String PASSWORT_GEAENDERT = "PASSWORT_GEAENDERT";
     public static final String BACKUP_ERSTELLT = "BACKUP_ERSTELLT";
     public static final String DATEI_BACKUP_ERSTELLT = "DATEI_BACKUP_ERSTELLT";
+    public static final String DATEI_BACKUP_FEHLGESCHLAGEN = "DATEI_BACKUP_FEHLGESCHLAGEN";
     public static final String DATEI_BACKUP_RESTORED = "DATEI_BACKUP_RESTORED";
 
     // 2-Faktor-Authentifizierung (Phase 13.2) — siehe docs/bestand/specs/AUTH_2FA_TOTP.md

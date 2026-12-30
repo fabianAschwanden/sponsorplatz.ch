@@ -9,6 +9,9 @@ import ch.sponsorplatz.backup.DateiBackupService.DateiBackupErgebnis;
 import ch.sponsorplatz.benutzer.SponsorplatzUserDetailsService;
 import ch.sponsorplatz.shared.config.SecurityConfig;
 import ch.sponsorplatz.shared.exception.GlobalExceptionHandler;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,10 +22,12 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.slf4j.LoggerFactory;
 
 import java.nio.file.Path;
 import java.util.List;
 import java.io.IOException;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -167,7 +172,7 @@ class AdminAuditControllerTest {
     @WithMockUser(roles = "PLATFORM_ADMIN")
     void dateiBackupMeldetEnthalteneUndUebersprungeneEintraegeInAllenSprachen() throws Exception {
         when(dateiBackupService.erstelleDateiBackup())
-                .thenReturn(new DateiBackupErgebnis(Path.of("backup.zip"), 2, 1));
+                .thenReturn(new DateiBackupErgebnis(Optional.of(Path.of("backup.zip")), 2, 1));
 
         for (String[] spracheUndText : new String[][]{
                 {"de", "2 Dateien enthalten, 1 Eintrag übersprungen"},
@@ -188,7 +193,7 @@ class AdminAuditControllerTest {
     @WithMockUser(roles = "PLATFORM_ADMIN")
     void dateiBackupMeldungenVerwendenInAllenSprachenDieRichtigeEinzahl() throws Exception {
         when(dateiBackupService.erstelleDateiBackup())
-                .thenReturn(new DateiBackupErgebnis(Path.of("backup.zip"), 1, 1));
+                .thenReturn(new DateiBackupErgebnis(Optional.of(Path.of("backup.zip")), 1, 1));
 
         for (String[] spracheUndText : new String[][]{
                 {"de", "1 Datei enthalten, 1 Eintrag übersprungen"},
@@ -208,13 +213,13 @@ class AdminAuditControllerTest {
     @WithMockUser(roles = "PLATFORM_ADMIN")
     void dateiBackupMitNurUebersprungenenEintraegenMeldetFehlerInAllenSprachen() throws Exception {
         when(dateiBackupService.erstelleDateiBackup())
-                .thenReturn(new DateiBackupErgebnis(Path.of("backup.zip"), 0, 2));
+                .thenReturn(new DateiBackupErgebnis(Optional.empty(), 0, 2));
 
         for (String[] spracheUndText : new String[][]{
                 {"de", "2 Einträge wurden übersprungen"},
                 {"en", "All 2 entries were skipped"},
                 {"fr", "2 entrées ont toutes été ignorées"},
-                {"it", "2 voci sono state ignorate"}}) {
+                {"it", "tutte e 2 le voci sono state ignorate"}}) {
             mockMvc.perform(post("/admin/datei-backups/erstellen")
                             .param("lang", spracheUndText[0])
                             .with(csrf()))
@@ -230,23 +235,56 @@ class AdminAuditControllerTest {
 
     @Test
     @WithMockUser(roles = "PLATFORM_ADMIN")
-    void dateiBackupFehlerMeldetKeinenAusnahmetextUndKeinenDateinamen() throws Exception {
+    void dateiBackupMitEinemUebersprungenenEintragVerwendetDieEinzahl() throws Exception {
         when(dateiBackupService.erstelleDateiBackup())
-                .thenThrow(new IOException("Fehler bei /private/uploads/geheime-datei.png"));
+                .thenReturn(new DateiBackupErgebnis(Optional.empty(), 0, 1));
 
         for (String[] spracheUndText : new String[][]{
-                {"de", "Datei-Backup konnte nicht erstellt werden. Bitte versucht es später erneut."},
-                {"en", "File backup could not be created. Please try again later."},
-                {"fr", "La sauvegarde des fichiers n’a pas pu être créée. Réessayez plus tard."},
-                {"it", "Il backup dei file non è stato creato. Riprova più tardi."}}) {
+                {"de", "1 Eintrag wurde übersprungen"},
+                {"en", "1 entry was skipped"},
+                {"fr", "une entrée a été ignorée"},
+                {"it", "1 voce è stata ignorata"}}) {
             mockMvc.perform(post("/admin/datei-backups/erstellen")
                             .param("lang", spracheUndText[0])
                             .with(csrf()))
                     .andExpect(status().is3xxRedirection())
-                    .andExpect(flash().attribute("fehlermeldung", spracheUndText[1]))
-                    .andExpect(result -> assertThat(result.getFlashMap().get("fehlermeldung").toString())
-                            .doesNotContain("/private/uploads", "geheime-datei.png"));
+                    .andExpect(flash().attribute("fehlermeldung",
+                            org.hamcrest.Matchers.containsString(spracheUndText[1])));
         }
+    }
+
+    @Test
+    @WithMockUser(roles = "PLATFORM_ADMIN")
+    void dateiBackupFehlerMeldetKeinenAusnahmetextUndKeinenDateinamen() throws Exception {
+        when(dateiBackupService.erstelleDateiBackup())
+                .thenThrow(new IOException("Fehler bei /private/uploads/geheime-datei.png"));
+
+        Logger logger = (Logger) LoggerFactory.getLogger(AdminAuditController.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            for (String[] spracheUndText : new String[][]{
+                    {"de", "Datei-Backup konnte nicht erstellt werden. Bitte versucht es später erneut."},
+                    {"en", "File backup could not be created. Please try again later."},
+                    {"fr", "La sauvegarde des fichiers n’a pas pu être créée. Réessayez plus tard."},
+                    {"it", "Il backup dei file non è stato creato. Riprova più tardi."}}) {
+                mockMvc.perform(post("/admin/datei-backups/erstellen")
+                                .param("lang", spracheUndText[0])
+                                .with(csrf()))
+                        .andExpect(status().is3xxRedirection())
+                        .andExpect(flash().attribute("fehlermeldung", spracheUndText[1]))
+                        .andExpect(result -> assertThat(result.getFlashMap().get("fehlermeldung").toString())
+                                .doesNotContain("/private/uploads", "geheime-datei.png"));
+            }
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+        assertThat(appender.list).hasSize(4).allSatisfy(eintrag ->
+                assertThat(eintrag.getFormattedMessage())
+                        .contains("IOException")
+                        .doesNotContain("/private/uploads", "geheime-datei.png"));
     }
 }
 

@@ -48,7 +48,7 @@
             <h1 th:if="${fehlermeldungKey == null}" th:text="#{verifizierung.anforderungTitel}">
                 Bestätigungslink erneut anfordern
             </h1>
-            <h2 th:if="${fehlermeldungKey != null}" th:text="#{verifizierung.anforderungTitel}">
+            <h2 class="verifizierung-titel" th:if="${fehlermeldungKey != null}" th:text="#{verifizierung.anforderungTitel}">
                 Bestätigungslink erneut anfordern
             </h2>
             <p class="app-muted" th:text="#{verifizierung.anforderungEinleitung}">

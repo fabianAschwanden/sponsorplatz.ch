@@ -15,7 +15,9 @@ public class StorageOperationException extends RuntimeException {
             "Operation not permitted",
             "Permission denied",
             "Read-only file system",
-            "Too many levels of symbolic links");
+            "Too many levels of symbolic links or unable to access attributes of symbolic link",
+            "Not a directory",
+            "Is a directory");
 
     private final Class<? extends Throwable> ursacheKlasse;
 
@@ -30,28 +32,12 @@ public class StorageOperationException extends RuntimeException {
 
     private static String beschreibung(Throwable ursache) {
         String klasse = ursache.getClass().getSimpleName();
-        if (!(ursache instanceof FileSystemException dateifehler)) {
-            return klasse;
-        }
-        String grund = dateifehler.getReason();
-        if (grund == null || !ERLAUBTE_DATEISYSTEMGRUENDE.contains(grund)
-                || enthaeltPfad(grund, dateifehler)) {
+        String grund = ursache instanceof FileSystemException dateifehler
+                ? dateifehler.getReason()
+                : ursache.getMessage();
+        if (grund == null || !ERLAUBTE_DATEISYSTEMGRUENDE.contains(grund)) {
             return klasse;
         }
         return klasse + ": " + grund;
-    }
-
-    private static boolean enthaeltPfad(String grund, FileSystemException dateifehler) {
-        return enthaeltPfadteil(grund, dateifehler.getFile())
-                || enthaeltPfadteil(grund, dateifehler.getOtherFile());
-    }
-
-    private static boolean enthaeltPfadteil(String grund, String pfad) {
-        if (pfad == null || pfad.isBlank()) {
-            return false;
-        }
-        int trenner = Math.max(pfad.lastIndexOf('/'), pfad.lastIndexOf('\\'));
-        String dateiname = pfad.substring(trenner + 1);
-        return grund.contains(pfad) || !dateiname.isBlank() && grund.contains(dateiname);
     }
 }

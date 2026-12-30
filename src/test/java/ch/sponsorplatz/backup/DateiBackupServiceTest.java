@@ -80,7 +80,7 @@ class DateiBackupServiceTest {
         when(storageService.ladeAlsResource("organisation/xyz/cover.jpg"))
                 .thenReturn(new ByteArrayResource(new byte[]{4, 5, 6, 7}));
 
-        Path zipPfad = service.erstelleDateiBackup().pfad();
+        Path zipPfad = service.erstelleDateiBackup().pfad().orElseThrow();
 
         assertThat(zipPfad.getFileName().toString())
                 .startsWith("sponsorplatz_uploads_").endsWith(".zip");
@@ -101,7 +101,7 @@ class DateiBackupServiceTest {
         when(storageService.ladeAlsResource("user/abc/weg.png"))
                 .thenThrow(new StorageObjectNotFoundException());
 
-        Path zipPfad = service.erstelleDateiBackup().pfad();
+        Path zipPfad = service.erstelleDateiBackup().pfad().orElseThrow();
 
         Map<String, byte[]> entries = leseZipEintraege(zipPfad);
         assertThat(entries).hasSize(1);
@@ -128,7 +128,7 @@ class DateiBackupServiceTest {
         when(medienAssetRepository.findAll())
                 .thenReturn(List.of(asset("gut.png", "image/png"), asset("privater-name.png", "image/png")));
 
-        Path zipPfad = echtesBackup.erstelleDateiBackup().pfad();
+        Path zipPfad = echtesBackup.erstelleDateiBackup().pfad().orElseThrow();
 
         Map<String, byte[]> eintraege = leseZipEintraege(zipPfad);
         assertThat(eintraege).hasSize(1);
@@ -222,20 +222,23 @@ class DateiBackupServiceTest {
 
         Path erstesBackup = null;
         Path zweitesBackup = null;
+        int ersterIndex = -1;
         for (int versuch = 0; versuch < 20; versuch++) {
-            Path erstes = service.erstelleDateiBackup().pfad();
-            Path zweites = service.erstelleDateiBackup().pfad();
+            int index = anzahl.get();
+            Path erstes = service.erstelleDateiBackup().pfad().orElseThrow();
+            Path zweites = service.erstelleDateiBackup().pfad().orElseThrow();
             if (zeitstempel(erstes).equals(zeitstempel(zweites))) {
                 erstesBackup = erstes;
                 zweitesBackup = zweites;
+                ersterIndex = index;
                 break;
             }
         }
 
         assertThat(erstesBackup).isNotNull();
         assertThat(zweitesBackup).isNotNull();
-        assertThat(leseZipEintraege(erstesBackup).keySet()).contains("bild-0.png");
-        assertThat(leseZipEintraege(zweitesBackup).keySet()).contains("bild-1.png");
+        assertThat(leseZipEintraege(erstesBackup).keySet()).contains("bild-" + ersterIndex + ".png");
+        assertThat(leseZipEintraege(zweitesBackup).keySet()).contains("bild-" + (ersterIndex + 1) + ".png");
     }
 
     @Test
@@ -267,7 +270,7 @@ class DateiBackupServiceTest {
             assertThat(service.listeDateiBackups()).isEmpty();
 
             fortsetzen.countDown();
-            assertThat(lauf.get(5, TimeUnit.SECONDS).pfad()).exists();
+            assertThat(Files.exists(lauf.get(5, TimeUnit.SECONDS).pfad().orElseThrow())).isTrue();
         } finally {
             fortsetzen.countDown();
         }
@@ -298,9 +301,10 @@ class DateiBackupServiceTest {
 
         assertThat(ergebnis.enthalten()).isZero();
         assertThat(ergebnis.uebersprungen()).isEqualTo(1);
-        assertThat(ergebnis.pfad()).doesNotExist();
+        assertThat(ergebnis.pfad()).isEmpty();
         assertThat(service.listeDateiBackups()).isEmpty();
-        org.mockito.Mockito.verifyNoInteractions(auditService);
+        verify(auditService).protokolliere(
+                eq("DATEI_BACKUP_FEHLGESCHLAGEN"), eq("SYSTEM"), isNull(), eq("DATEI_BACKUP"), any(String.class));
     }
 
     @Test
@@ -308,7 +312,7 @@ class DateiBackupServiceTest {
     void protokolliertAudit() throws IOException {
         when(medienAssetRepository.findAll()).thenReturn(List.of());
 
-        Path zipPfad = service.erstelleDateiBackup().pfad();
+        Path zipPfad = service.erstelleDateiBackup().pfad().orElseThrow();
 
         verify(auditService).protokolliere(
                 eq(AuditAktion.DATEI_BACKUP_ERSTELLT),

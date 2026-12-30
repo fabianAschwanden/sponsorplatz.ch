@@ -349,6 +349,23 @@ class A11ySmokeIT {
                                 .as("%s darf bei %d px und %s nicht horizontal überlaufen",
                                         pfad, breite, farbschema)
                                 .isTrue();
+                        if (pfad.contains("token") && breite == 360) {
+                            assertThat((Boolean) page.evaluate("""
+                                    () => {
+                                        const card = document.querySelector(".public-auth-card");
+                                        const title = card.querySelector("h2.verifizierung-titel");
+                                        const range = document.createRange();
+                                        range.selectNodeContents(title);
+                                        const text = range.getBoundingClientRect();
+                                        const box = card.getBoundingClientRect();
+                                        const style = getComputedStyle(card);
+                                        return text.left >= box.left + parseFloat(style.paddingLeft)
+                                            && text.right <= box.right - parseFloat(style.paddingRight);
+                                    }
+                                    """))
+                                    .as("Der Titel bleibt bei 360 px innerhalb des Karten-Innenabstands")
+                                    .isTrue();
+                        }
                         pruefeAxe(page, "verifizieren-" + breite + "-" + farbschema.name());
                     }
                 }
@@ -366,6 +383,33 @@ class A11ySmokeIT {
                 page.locator("[role='status']").waitFor();
                 assertThat(page.locator("h1").count()).isEqualTo(1);
                 pruefeAxe(page, "verifizieren-gesendet-" + farbschema.name());
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Sponsor-Registrierung behält ihren eigenen Titelstil")
+    void sponsorRegistrierungBehaltTitelstil() {
+        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            for (int breite : List.of(360, 1280)) {
+                try (Page page = authContext.newPage()) {
+                    page.setViewportSize(breite, 800);
+                    page.emulateMedia(new Page.EmulateMediaOptions().setColorScheme(farbschema));
+                    page.navigate("http://localhost:" + port + "/sponsor/registrieren");
+                    assertThat(page.locator(".public-auth-card h2").count()).isEqualTo(2);
+                    assertThat(page.locator(".public-auth-card h2").first().evaluate(
+                            "element => getComputedStyle(element).textAlign"))
+                            .isEqualTo("start");
+                    assertThat(page.locator(".public-auth-card h2").first().evaluate(
+                            "element => getComputedStyle(element).fontFamily"))
+                            .isEqualTo(page.evaluate("() => getComputedStyle(document.body).fontFamily"));
+                    assertThat((Boolean) page.evaluate(
+                            "() => document.documentElement.scrollWidth <= window.innerWidth"))
+                            .as("Sponsor-Registrierung darf bei %d px und %s nicht horizontal überlaufen",
+                                    breite, farbschema)
+                            .isTrue();
+                    pruefeAxe(page, "sponsor-registrierung-" + breite + "-" + farbschema.name());
+                }
             }
         }
     }

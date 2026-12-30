@@ -19,12 +19,14 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardOpenOption;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -48,6 +50,8 @@ public class DateiBackupService {
     private static final DateTimeFormatter TIMESTAMP_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
     private static final String DATEI_PRAEFIX = "sponsorplatz_uploads_";
     private static final String SUFFIX = ".zip";
+    private static final String TEIL_SUFFIX = ".zip.teil";
+    private static final Duration UNFERTIGES_BACKUP_MAX_ALTER = Duration.ofDays(1);
 
     private final MedienAssetRepository medienAssetRepository;
     private final StorageService storageService;
@@ -69,22 +73,23 @@ public class DateiBackupService {
      * Bricht nicht ab, wenn einzelne Objekte fehlen — die werden im Audit-Log
      * dokumentiert.
      *
-     * @return Pfad der erstellten ZIP-Datei
+     * @return Ergebnis mit dem Pfad der ZIP-Datei oder ohne Pfad, wenn alle Objekte übersprungen wurden
      */
     public DateiBackupErgebnis erstelleDateiBackup() throws IOException {
         Path verzeichnis = Paths.get(backupVerzeichnis);
         Files.createDirectories(verzeichnis);
+        bereinigeUnfertigeBackups(verzeichnis);
 
         List<MedienAsset> assets = medienAssetRepository.findAll();
         String timestamp = LocalDateTime.now().format(TIMESTAMP_FORMAT);
-        Path zipPfad = reserviereBackupPfad(verzeichnis, timestamp);
+        DateiBackupPfade backupPfade = reserviereBackupPfad(verzeichnis, timestamp);
+        Path teilPfad = backupPfade.teilPfad();
 
         int included = 0;
         int skipped = 0;
 
         try {
-            try (OutputStream fileOut = Files.newOutputStream(
-                    zipPfad, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
+            try (OutputStream fileOut = Files.newOutputStream(teilPfad);
                  ZipOutputStream zip = new ZipOutputStream(fileOut)) {
                 for (MedienAsset asset : assets) {
                     try {
@@ -107,38 +112,75 @@ public class DateiBackupService {
             }
         } catch (IOException | RuntimeException | Error e) {
             try {
-                Files.deleteIfExists(zipPfad);
+                Files.deleteIfExists(teilPfad);
             } catch (IOException aufraeumFehler) {
                 e.addSuppressed(aufraeumFehler);
             }
             throw e;
         }
 
-        DateiBackupErgebnis ergebnis = new DateiBackupErgebnis(zipPfad, included, skipped);
         if (included == 0 && skipped > 0) {
-            Files.deleteIfExists(zipPfad);
+            Files.deleteIfExists(teilPfad);
             log.warn("Datei-Backup nicht erstellt: alle {} Einträge wurden übersprungen", skipped);
-            return ergebnis;
+            auditService.protokolliere(AuditAktion.DATEI_BACKUP_FEHLGESCHLAGEN,
+                    "SYSTEM", null, "DATEI_BACKUP", "0 enthalten, " + skipped + " übersprungen");
+            return new DateiBackupErgebnis(Optional.empty(), included, skipped);
         }
 
+        try {
+            Files.move(teilPfad, backupPfade.zipPfad());
+        } catch (IOException | RuntimeException | Error e) {
+            try {
+                Files.deleteIfExists(teilPfad);
+            } catch (IOException aufraeumFehler) {
+                e.addSuppressed(aufraeumFehler);
+            }
+            throw e;
+        }
+
+        Path zipPfad = backupPfade.zipPfad();
         String detail = zipPfad + " (" + included + " inkl., " + skipped + " skipped)";
         auditService.protokolliere(AuditAktion.DATEI_BACKUP_ERSTELLT, "SYSTEM", null, "DATEI_BACKUP", detail);
-        log.info("Datei-Backup erstellt: {} ({} Dateien, {} skipped)", zipPfad, included, skipped);
-        return ergebnis;
+        log.info("Datei-Backup erstellt: {} (enthalten: {}, übersprungen: {})", zipPfad, included, skipped);
+        return new DateiBackupErgebnis(Optional.of(zipPfad), included, skipped);
     }
 
-    public record DateiBackupErgebnis(Path pfad, int enthalten, int uebersprungen) {
+    public record DateiBackupErgebnis(Optional<Path> pfad, int enthalten, int uebersprungen) {
     }
 
-    private Path reserviereBackupPfad(Path verzeichnis, String timestamp) throws IOException {
+    private DateiBackupPfade reserviereBackupPfad(Path verzeichnis, String timestamp) throws IOException {
         int laufnummer = 0;
         while (true) {
             String suffix = laufnummer == 0 ? "" : "_" + laufnummer;
             Path zipPfad = verzeichnis.resolve(DATEI_PRAEFIX + timestamp + suffix + SUFFIX);
+            Path teilPfad = verzeichnis.resolve(DATEI_PRAEFIX + timestamp + suffix + TEIL_SUFFIX);
+            if (Files.exists(zipPfad)) {
+                laufnummer++;
+                continue;
+            }
             try {
-                return Files.createFile(zipPfad);
+                Files.createFile(teilPfad);
+                return new DateiBackupPfade(zipPfad, teilPfad);
             } catch (FileAlreadyExistsException e) {
                 laufnummer++;
+            }
+        }
+    }
+
+    private record DateiBackupPfade(Path zipPfad, Path teilPfad) {
+    }
+
+    private void bereinigeUnfertigeBackups(Path verzeichnis) throws IOException {
+        Instant aelterAls = Instant.now().minus(UNFERTIGES_BACKUP_MAX_ALTER);
+        try (Stream<Path> dateien = Files.list(verzeichnis)) {
+            for (Path datei : dateien
+                    .filter(pfad -> pfad.getFileName().toString().startsWith(DATEI_PRAEFIX)
+                            && pfad.getFileName().toString().endsWith(TEIL_SUFFIX)
+                            && Files.isRegularFile(pfad))
+                    .toList()) {
+                if (Files.getLastModifiedTime(datei).toInstant().isBefore(aelterAls)) {
+                    Files.deleteIfExists(datei);
+                }
             }
         }
     }

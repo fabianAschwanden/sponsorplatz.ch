@@ -252,7 +252,7 @@ class LokalerStorageServiceTest {
                 "Not a directory",
                 "Is a directory",
                 "File name too long")) {
-            String dateiname = grund.equals("File name too long") ? "file" : "privater-name.png";
+            String dateiname = grund.equals("File name too long") ? "File" : "privater-name.png";
             StorageOperationException fehler = new StorageOperationException(
                     "Speichern fehlgeschlagen",
                     new FileSystemException("/privat/ablage/" + dateiname, null, grund));

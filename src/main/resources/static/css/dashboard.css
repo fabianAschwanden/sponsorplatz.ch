@@ -2021,12 +2021,19 @@ body.public-body {
     box-shadow: var(--dash-shadow-md);
 }
 
-.public-auth-card h1,
-.public-auth-card h2 {
+.public-auth-card h1 {
     font-family: var(--dash-font-head);
     font-size: 1.65rem;
     margin: 0 0 1.5rem;
     text-align: center;
+}
+
+.public-auth-card h2.verifizierung-titel {
+    font-family: var(--dash-font-head);
+    font-size: 1.65rem;
+    margin: 0 0 1.5rem;
+    text-align: center;
+    overflow-wrap: anywhere;
 }
 
 .public-auth-card .app-form { max-width: 100%; }
