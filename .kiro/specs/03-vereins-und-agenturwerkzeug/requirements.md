@@ -263,3 +263,14 @@ auch ohne Ton nachvollziehen können.
    unverändert. Nachweis: JUnit.
 4. Die automatische Prüfung der Zugänglichkeit SOLL auf der Hilfeseite bei 360 und 1280 px in hellem und dunklem
    Farbschema keinen neuen Befund zeigen und kein waagrechtes Scrollen feststellen. Nachweis: JUnit.
+
+### Requirement 18: Anlassbild auf dem Dashboard (ohne v5-Kennung)
+**User Story:** Als Verein möchte ich einem Anlass ein Bild zuordnen, damit Mitglieder den Anlass im Dashboard
+auf einen Blick erkennen.
+
+#### Acceptance Criteria
+1. WENN ein Verein ein Anlassbild hochlädt, DANN SOLL die Plattform genau ein JPG-, PNG- oder WebP-Bild bis
+   5 MB je Anlass speichern, nur Personen mit Bearbeitungsrecht dürfen es ändern oder entfernen, und das Bild
+   SOLL denselben Personen wie die Anlassliste der Organisation angezeigt werden. Das Dashboard SOLL das Bild
+   beim Anlass anzeigen und ohne Bild eine gleich grosse neutrale Kachel zeigen. WIRD ein Bild ersetzt oder der
+   Anlass gelöscht, DANN SOLL das bisherige Bild einschliesslich Datei entfernt werden.
