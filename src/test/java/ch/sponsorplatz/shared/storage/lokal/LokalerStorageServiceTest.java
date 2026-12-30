@@ -246,6 +246,26 @@ class LokalerStorageServiceTest {
     }
 
     @Test
+    void bekannteDateisystemgruendeUndEinfacheIOExceptionWerdenUebernommen() {
+        for (String grund : Set.of(
+                "Too many levels of symbolic links or unable to access attributes of symbolic link",
+                "Not a directory",
+                "Is a directory",
+                "File name too long")) {
+            String dateiname = grund.equals("File name too long") ? "file" : "privater-name.png";
+            StorageOperationException fehler = new StorageOperationException(
+                    "Speichern fehlgeschlagen",
+                    new FileSystemException("/privat/ablage/" + dateiname, null, grund));
+
+            assertThat(fehler.getMessage()).contains(grund).doesNotContain("/privat/ablage");
+        }
+
+        StorageOperationException vollerDatentraeger = new StorageOperationException(
+                "Speichern fehlgeschlagen", new IOException("No space left on device"));
+        assertThat(vollerDatentraeger.getMessage()).contains("No space left on device");
+    }
+
+    @Test
     void handlerProtokolliertKeinenAblagepfadAusDerUrsache() throws Throwable {
         Path basis = tempDir.resolve("uploads");
         LokalerStorageService service = new LokalerStorageService(basis.toString());

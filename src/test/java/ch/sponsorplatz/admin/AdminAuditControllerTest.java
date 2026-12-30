@@ -22,6 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.io.IOException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -169,10 +170,10 @@ class AdminAuditControllerTest {
                 .thenReturn(new DateiBackupErgebnis(Path.of("backup.zip"), 2, 1));
 
         for (String[] spracheUndText : new String[][]{
-                {"de", "2 enthalten, 1 übersprungen"},
-                {"en", "2 included, 1 skipped"},
-                {"fr", "2 inclus, 1 ignoré"},
-                {"it", "2 inclusi, 1 ignorato"}}) {
+                {"de", "2 Dateien enthalten, 1 Eintrag übersprungen"},
+                {"en", "2 files included, 1 entry skipped"},
+                {"fr", "2 fichiers inclus, 1 entrée ignorée"},
+                {"it", "2 file inclusi, 1 voce ignorata"}}) {
             mockMvc.perform(post("/admin/datei-backups/erstellen")
                             .param("lang", spracheUndText[0])
                             .with(csrf()))
@@ -185,15 +186,35 @@ class AdminAuditControllerTest {
 
     @Test
     @WithMockUser(roles = "PLATFORM_ADMIN")
+    void dateiBackupMeldungenVerwendenInAllenSprachenDieRichtigeEinzahl() throws Exception {
+        when(dateiBackupService.erstelleDateiBackup())
+                .thenReturn(new DateiBackupErgebnis(Path.of("backup.zip"), 1, 1));
+
+        for (String[] spracheUndText : new String[][]{
+                {"de", "1 Datei enthalten, 1 Eintrag übersprungen"},
+                {"en", "1 file included, 1 entry skipped"},
+                {"fr", "1 fichier inclus, 1 entrée ignorée"},
+                {"it", "1 file incluso, 1 voce ignorata"}}) {
+            mockMvc.perform(post("/admin/datei-backups/erstellen")
+                            .param("lang", spracheUndText[0])
+                            .with(csrf()))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(flash().attribute("erfolgsMeldung",
+                            org.hamcrest.Matchers.containsString(spracheUndText[1])));
+        }
+    }
+
+    @Test
+    @WithMockUser(roles = "PLATFORM_ADMIN")
     void dateiBackupMitNurUebersprungenenEintraegenMeldetFehlerInAllenSprachen() throws Exception {
         when(dateiBackupService.erstelleDateiBackup())
                 .thenReturn(new DateiBackupErgebnis(Path.of("backup.zip"), 0, 2));
 
         for (String[] spracheUndText : new String[][]{
-                {"de", "Alle 2 Einträge wurden übersprungen"},
+                {"de", "2 Einträge wurden übersprungen"},
                 {"en", "All 2 entries were skipped"},
-                {"fr", "les 2 entrées ont toutes été ignorées"},
-                {"it", "tutte e 2 le voci sono state ignorate"}}) {
+                {"fr", "2 entrées ont toutes été ignorées"},
+                {"it", "2 voci sono state ignorate"}}) {
             mockMvc.perform(post("/admin/datei-backups/erstellen")
                             .param("lang", spracheUndText[0])
                             .with(csrf()))
@@ -204,6 +225,27 @@ class AdminAuditControllerTest {
                         assertThat(result.getFlashMap().get("fehlermeldung").toString())
                                 .contains(spracheUndText[1]);
                     });
+        }
+    }
+
+    @Test
+    @WithMockUser(roles = "PLATFORM_ADMIN")
+    void dateiBackupFehlerMeldetKeinenAusnahmetextUndKeinenDateinamen() throws Exception {
+        when(dateiBackupService.erstelleDateiBackup())
+                .thenThrow(new IOException("Fehler bei /private/uploads/geheime-datei.png"));
+
+        for (String[] spracheUndText : new String[][]{
+                {"de", "Datei-Backup konnte nicht erstellt werden. Bitte versucht es später erneut."},
+                {"en", "File backup could not be created. Please try again later."},
+                {"fr", "La sauvegarde des fichiers n’a pas pu être créée. Réessayez plus tard."},
+                {"it", "Il backup dei file non è stato creato. Riprova più tardi."}}) {
+            mockMvc.perform(post("/admin/datei-backups/erstellen")
+                            .param("lang", spracheUndText[0])
+                            .with(csrf()))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(flash().attribute("fehlermeldung", spracheUndText[1]))
+                    .andExpect(result -> assertThat(result.getFlashMap().get("fehlermeldung").toString())
+                            .doesNotContain("/private/uploads", "geheime-datei.png"));
         }
     }
 }
