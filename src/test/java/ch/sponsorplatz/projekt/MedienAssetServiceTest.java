@@ -83,6 +83,36 @@ class MedienAssetServiceTest {
     }
 
     @Test
+    void anlassbildErlaubtRasterbilderUndLehntSvgUndDokumenteAb() {
+        UUID eventId = UUID.randomUUID();
+        when(repository.countByEntityTypAndEntityId(EntityTyp.EVENT, eventId)).thenReturn(0L);
+        when(storageService.speichere(any(), anyString())).thenReturn("event/" + eventId + "/bild.jpg");
+        when(repository.save(any(MedienAsset.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        for (String contentType : List.of("image/jpeg", "image/png", "image/webp")) {
+            MockMultipartFile bild = new MockMultipartFile(
+                    "datei", "bild", contentType, new byte[100]);
+            assertThat(service.speichere(bild, EntityTyp.EVENT, eventId, AssetTyp.COVER).getEntityTyp())
+                    .isEqualTo(EntityTyp.EVENT);
+        }
+        for (String contentType : List.of("image/svg+xml", "application/pdf")) {
+            MockMultipartFile datei = new MockMultipartFile("datei", "datei", contentType, new byte[100]);
+            assertThatThrownBy(() -> service.speichere(datei, EntityTyp.EVENT, eventId, AssetTyp.COVER))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Test
+    void anlassbildUeberFuenfMbWirdAbgelehnt() {
+        MockMultipartFile datei = new MockMultipartFile(
+                "datei", "gross.png", "image/png", new byte[5 * 1024 * 1024 + 1]);
+
+        assertThatThrownBy(() -> service.speichere(datei, EntityTyp.EVENT, UUID.randomUUID(), AssetTyp.COVER))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("5 MB");
+    }
+
+    @Test
     void speichertDemoBytesUeberStorageService() {
         byte[] inhalt = "<svg/>".getBytes();
         UUID entityId = UUID.randomUUID();
@@ -144,6 +174,25 @@ class MedienAssetServiceTest {
     }
 
     @Test
+    void loescheNachEntityEntferntAnlassbildAusDbUndStorage() {
+        UUID eventId = UUID.randomUUID();
+        MedienAsset bild = new MedienAsset();
+        bild.setId(UUID.randomUUID());
+        bild.setEntityTyp(EntityTyp.EVENT);
+        bild.setEntityId(eventId);
+        bild.setAssetTyp(AssetTyp.COVER);
+        bild.setStoragePfad("event/" + eventId + "/bild.jpg");
+        when(repository.findByEntityTypAndEntityIdOrderBySortierungAsc(EntityTyp.EVENT, eventId))
+                .thenReturn(List.of(bild));
+        when(repository.findById(bild.getId())).thenReturn(Optional.of(bild));
+
+        service.loescheNachEntity(EntityTyp.EVENT, eventId);
+
+        verify(storageService).loesche(bild.getStoragePfad());
+        verify(repository).delete(bild);
+    }
+
+    @Test
     void findeCoversLaedtMehrereEntitiesInEinerAbfrage() {
         List<UUID> projektIds = List.of(UUID.randomUUID(), UUID.randomUUID());
         List<MedienAsset> covers = List.of(new MedienAsset(), new MedienAsset());
@@ -161,6 +210,24 @@ class MedienAssetServiceTest {
     @Test
     void findeCoversMitLeererListeFragtRepositoryNichtAb() {
         assertThat(service.findeOeffentlicheProjektCovers(List.of())).isEmpty();
+
+        org.mockito.Mockito.verifyNoInteractions(repository);
+    }
+
+    @Test
+    void findeEventBilderFragtAlleEventsGemeinsamAb() {
+        List<UUID> eventIds = List.of(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+        List<MedienAsset> bilder = List.of(new MedienAsset());
+        when(repository.findeEventBilder(eventIds, EntityTyp.EVENT, AssetTyp.COVER)).thenReturn(bilder);
+
+        assertThat(service.findeEventBilder(eventIds)).isSameAs(bilder);
+
+        verify(repository).findeEventBilder(eventIds, EntityTyp.EVENT, AssetTyp.COVER);
+    }
+
+    @Test
+    void findeEventBilderMitLeererListeFragtRepositoryNichtAb() {
+        assertThat(service.findeEventBilder(List.of())).isEmpty();
 
         org.mockito.Mockito.verifyNoInteractions(repository);
     }

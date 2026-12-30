@@ -25,6 +25,9 @@ public class MedienAssetService {
     private static final Set<String> ERLAUBTE_BILD_TYPES = Set.of(
             "image/jpeg", "image/png", "image/webp", "image/svg+xml"
     );
+    private static final Set<String> ERLAUBTE_EVENT_BILD_TYPES = Set.of(
+            "image/jpeg", "image/png", "image/webp"
+    );
     private static final Set<String> ERLAUBTE_DOKUMENT_TYPES = Set.of(
             "application/pdf",
             "application/vnd.openxmlformats-officedocument.presentationml.presentation", // pptx
@@ -54,7 +57,7 @@ public class MedienAssetService {
     }
 
     public MedienAsset speichere(MultipartFile datei, EntityTyp entityTyp, UUID entityId, AssetTyp assetTyp) {
-        validiereUpload(datei, entityTyp, entityId);
+        validiereUpload(datei, entityTyp, entityId, assetTyp);
 
         String dateiname = datei.getOriginalFilename() != null
                 ? datei.getOriginalFilename()
@@ -69,7 +72,7 @@ public class MedienAssetService {
 
     public MedienAsset speichereBytes(byte[] inhalt, String dateiname, String contentType,
                                       EntityTyp entityTyp, UUID entityId, AssetTyp assetTyp) {
-        validiereBytes(inhalt, contentType, entityTyp, entityId);
+        validiereBytes(inhalt, contentType, entityTyp, entityId, assetTyp);
 
         String gespeicherterPfad = storageService.speichereBytes(
                 inhalt, contentType, erstelleStoragePfad(entityTyp, entityId, dateiname));
@@ -86,6 +89,12 @@ public class MedienAssetService {
                 .orElseThrow(() -> new IllegalArgumentException("Asset nicht gefunden: " + assetId));
         storageService.loesche(asset.getStoragePfad());
         repository.delete(asset);
+    }
+
+    public void loescheNachEntity(EntityTyp entityTyp, UUID entityId) {
+        findeNachEntity(entityTyp, entityId).stream()
+                .map(MedienAsset::getId)
+                .forEach(this::loesche);
     }
 
     @Transactional(readOnly = true)
@@ -150,6 +159,14 @@ public class MedienAssetService {
                 projektIds, EntityTyp.PROJEKT, AssetTyp.COVER, Sichtbarkeit.OEFFENTLICH, OrgStatus.SICHTBAR);
     }
 
+    @Transactional(readOnly = true)
+    public List<MedienAsset> findeEventBilder(Collection<UUID> eventIds) {
+        if (eventIds == null || eventIds.isEmpty()) {
+            return List.of();
+        }
+        return repository.findeEventBilder(eventIds, EntityTyp.EVENT, AssetTyp.COVER);
+    }
+
     /**
      * Liefert den Auslieferungs-Pfad des Cover-Assets — Controller braucht
      * keinen Entity-Zugriff (ARCH-02). Returns {@code Optional.empty()} wenn
@@ -203,28 +220,36 @@ public class MedienAssetService {
                 entityTyp, entityId, AssetTyp.GALERIE);
     }
 
-    private void validiereUpload(MultipartFile datei, EntityTyp entityTyp, UUID entityId) {
+    private void validiereUpload(MultipartFile datei, EntityTyp entityTyp, UUID entityId, AssetTyp assetTyp) {
         if (datei == null || datei.isEmpty()) {
             throw new IllegalArgumentException("Keine Datei hochgeladen");
         }
-        validiereContentTypeUndGroesse(datei.getContentType(), datei.getSize(), entityTyp, entityId);
+        validiereContentTypeUndGroesse(datei.getContentType(), datei.getSize(), entityTyp, entityId, assetTyp);
     }
 
-    private void validiereBytes(byte[] inhalt, String contentType, EntityTyp entityTyp, UUID entityId) {
+    private void validiereBytes(byte[] inhalt, String contentType, EntityTyp entityTyp, UUID entityId,
+                                AssetTyp assetTyp) {
         if (inhalt == null || inhalt.length == 0) {
             throw new IllegalArgumentException("Keine Datei hochgeladen");
         }
-        validiereContentTypeUndGroesse(contentType, inhalt.length, entityTyp, entityId);
+        validiereContentTypeUndGroesse(contentType, inhalt.length, entityTyp, entityId, assetTyp);
     }
 
     private void validiereContentTypeUndGroesse(String contentType, long groesse,
-                                                 EntityTyp entityTyp, UUID entityId) {
-        boolean istBild = ERLAUBTE_BILD_TYPES.contains(contentType);
-        boolean istDokument = ERLAUBTE_DOKUMENT_TYPES.contains(contentType);
+                                                 EntityTyp entityTyp, UUID entityId, AssetTyp assetTyp) {
+        boolean istEventbild = entityTyp == EntityTyp.EVENT;
+        if (istEventbild && assetTyp != AssetTyp.COVER) {
+            throw new IllegalArgumentException("Ein Anlass kann nur ein Titelbild erhalten.");
+        }
+        boolean istBild = (istEventbild ? ERLAUBTE_EVENT_BILD_TYPES : ERLAUBTE_BILD_TYPES)
+                .contains(contentType);
+        boolean istDokument = !istEventbild && ERLAUBTE_DOKUMENT_TYPES.contains(contentType);
         if (!istBild && !istDokument) {
             throw new IllegalArgumentException(
-                    "Ungültiger Dateityp: " + contentType
-                    + ". Erlaubt: Bilder (JPEG, PNG, WebP) oder Dokumente (PDF, PPTX, DOCX, XLSX)");
+                    istEventbild
+                            ? "Erlaubt sind nur JPG-, PNG- oder WebP-Bilder."
+                            : "Ungültiger Dateityp: " + contentType
+                                    + ". Erlaubt: Bilder (JPEG, PNG, WebP) oder Dokumente (PDF, PPTX, DOCX, XLSX)");
         }
         long maxBytes = istDokument ? MAX_DOKUMENT_BYTES : MAX_GROESSE_BYTES;
         if (groesse > maxBytes) {

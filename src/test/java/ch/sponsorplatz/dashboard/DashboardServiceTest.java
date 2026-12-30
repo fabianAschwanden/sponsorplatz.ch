@@ -1,7 +1,9 @@
 package ch.sponsorplatz.dashboard;
 import ch.sponsorplatz.projekt.EventService;
+import ch.sponsorplatz.projekt.Event;
 import ch.sponsorplatz.projekt.ProjektService;
 import ch.sponsorplatz.anfrage.SponsoringAnfrageService;
+import ch.sponsorplatz.shared.medien.EventBildLookup;
 
 import ch.sponsorplatz.benutzer.AppUser;
 import ch.sponsorplatz.benutzer.AppUserService;
@@ -15,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -40,6 +43,9 @@ class DashboardServiceTest {
 
     @Mock
     private EventService eventService;
+
+    @Mock
+    private EventBildLookup eventBildLookup;
 
     @InjectMocks
     private DashboardService dashboardService;
@@ -69,7 +75,7 @@ class DashboardServiceTest {
         assertThat(daten.anzahlProjekte()).isZero();
         assertThat(daten.anzahlAnfragen()).isZero();
         assertThat(daten.anzahlOffeneAnfragen()).isZero();
-        verifyNoInteractions(mitgliedschaftRepository, projektService, anfrageService);
+        verifyNoInteractions(mitgliedschaftRepository, projektService, anfrageService, eventBildLookup);
     }
 
     /** DASH-05: User ohne Mitgliedschaften → alle Zähler 0, keine count-Aufrufe. */
@@ -83,6 +89,7 @@ class DashboardServiceTest {
         assertThat(daten.anzahlOrganisationen()).isZero();
         assertThat(daten.anzahlProjekte()).isZero();
         verifyNoInteractions(projektService, anfrageService);
+        verifyNoInteractions(eventBildLookup);
     }
 
     /** DASH-06: Zählt Orgs korrekt (= Anzahl Mitgliedschaften). */
@@ -145,6 +152,38 @@ class DashboardServiceTest {
         verify(projektService, times(1)).zaehleOeffentlicheNachOrgIds(List.of(orgId1, orgId2));
         verify(anfrageService, times(1)).zaehleEingehende(List.of(orgId1, orgId2));
         verify(anfrageService, times(1)).zaehleNeue(List.of(orgId1, orgId2));
+    }
+
+    @Test
+    void ladeDashboardBilderDerDreiNaechstenEventsMitEinerAbfrage() {
+        when(appUserService.findeOptionalIdNachEmail(testUser.getEmail())).thenReturn(Optional.of(testUser.getId()));
+        when(mitgliedschaftRepository.findOrgIdsByUserId(testUser.getId())).thenReturn(List.of(orgId1));
+        when(projektService.zaehleOeffentlicheNachOrgIds(List.of(orgId1))).thenReturn(0L);
+        when(anfrageService.zaehleEingehende(List.of(orgId1))).thenReturn(0L);
+        when(anfrageService.zaehleNeue(List.of(orgId1))).thenReturn(0L);
+        List<Event> events = List.of(event(orgId1), event(orgId1), event(orgId1));
+        when(eventService.findeKommendeNachOrgIds(List.of(orgId1), 3)).thenReturn(events);
+        List<UUID> eventIds = events.stream().map(Event::getId).toList();
+        when(eventBildLookup.findeBildUrls(eventIds)).thenReturn(Map.of(eventIds.get(0), "/medien/bild"));
+
+        DashboardDaten daten = dashboardService.ladeDashboardDaten(testUser.getEmail());
+
+        assertThat(daten.naechsteEvents()).hasSize(3);
+        assertThat(daten.eventBildUrls()).containsEntry(eventIds.get(0), "/medien/bild");
+        verify(eventBildLookup, times(1)).findeBildUrls(eventIds);
+    }
+
+    private Event event(UUID orgId) {
+        ch.sponsorplatz.organisation.Organisation organisation = new ch.sponsorplatz.organisation.Organisation();
+        organisation.setId(orgId);
+        organisation.setName("Verein");
+        organisation.setSlug("verein");
+        Event event = new Event();
+        event.setId(UUID.randomUUID());
+        event.setName("Anlass");
+        event.setDatum(java.time.LocalDate.now().plusDays(1));
+        event.setOrg(organisation);
+        return event;
     }
 
     /** DASH-11 (M5-Fix): aktuellerMonat und aktuelleKw kommen direkt aus dem DTO — Controller muss nichts mehr berechnen. */

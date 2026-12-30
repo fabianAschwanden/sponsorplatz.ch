@@ -21,6 +21,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.ArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -120,6 +121,53 @@ class DemoSeedRunnerTest {
 
         verify(medienAssetService, never()).speichereBytes(
                 any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("Ein fehlendes Anlassbild wird auch bei wiederholtem Seed nur einmal angelegt")
+    void fehlendesAnlassbildWirdIdempotentErgaenzt() {
+        Organisation startOrganisation = new Organisation();
+        startOrganisation.setId(java.util.UUID.randomUUID());
+        startOrganisation.setSlug("fc-beispiel-zuerich");
+        startOrganisation.setBeispiel(true);
+        Organisation verein = new Organisation();
+        verein.setId(java.util.UUID.randomUUID());
+        verein.setSlug("turnverein-musterdorf");
+        verein.setBeispiel(true);
+        Event anlass = new Event();
+        anlass.setId(java.util.UUID.randomUUID());
+        anlass.setSlug("turnfest-musterdorf");
+        anlass.setOrg(verein);
+
+        when(orgRepository.findBySlug(any())).thenReturn(Optional.empty());
+        when(orgRepository.findBySlug("fc-beispiel-zuerich")).thenReturn(Optional.of(startOrganisation));
+        when(orgRepository.findBySlug("turnverein-musterdorf")).thenReturn(Optional.of(verein));
+        when(eventRepository.findBySlug("turnfest-musterdorf")).thenReturn(Optional.of(anlass));
+        List<MedienAsset> eventBilder = new ArrayList<>();
+        when(medienAssetService.findeNachEntity(any(EntityTyp.class),
+                org.mockito.ArgumentMatchers.nullable(java.util.UUID.class)))
+                .thenAnswer(aufruf -> aufruf.getArgument(0) == EntityTyp.EVENT
+                        && anlass.getId().equals(aufruf.getArgument(1))
+                        ? List.copyOf(eventBilder)
+                        : List.of());
+        when(medienAssetService.speichereBytes(any(), any(), any(), any(), any(), any()))
+                .thenAnswer(aufruf -> {
+                    if (aufruf.getArgument(3) == EntityTyp.EVENT) {
+                        MedienAsset bild = new MedienAsset();
+                        bild.setAssetTyp((AssetTyp) aufruf.getArgument(5));
+                        eventBilder.add(bild);
+                    }
+                    return new MedienAsset();
+                });
+
+        DemoSeedRunner runner = erstelleRunner();
+        runner.run();
+        runner.run();
+
+        verify(medienAssetService, times(1)).speichereBytes(
+                any(), eq("turnfest-musterdorf.jpg"), eq("image/jpeg"),
+                eq(EntityTyp.EVENT), eq(anlass.getId()), eq(AssetTyp.COVER));
+        assertThat(eventBilder).hasSize(1);
     }
 }
 

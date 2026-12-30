@@ -12,6 +12,7 @@ import ch.sponsorplatz.benutzer.AppUserRepository;
 import ch.sponsorplatz.gegenleistung.application.GegenleistungPaketAnwendung;
 import ch.sponsorplatz.projekt.AssetTyp;
 import ch.sponsorplatz.projekt.EntityTyp;
+import ch.sponsorplatz.projekt.Event;
 import ch.sponsorplatz.projekt.MedienAssetRepository;
 import ch.sponsorplatz.projekt.Projekt;
 import ch.sponsorplatz.projekt.ProjektRepository;
@@ -261,6 +262,9 @@ class DemoSeedIT {
         assertThat(projekte.count()).isEqualTo(projekteVorher);
         assertThat(pakete.count()).isEqualTo(paketeVorher);
         assertThat(events.count()).isEqualTo(anlaesseVorher);
+        Event anlass = events.findBySlug("turnfest-musterdorf").orElseThrow();
+        assertThat(medienAssets.findByEntityTypAndEntityIdAndAssetTypOrderBySortierungAsc(
+                EntityTyp.EVENT, anlass.getId(), AssetTyp.COVER)).hasSize(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sponsoring_anfrage", Long.class))
                 .isEqualTo(anfragenVorher);
         assertThat(mitgliedschaften.findByOrgId(
@@ -292,6 +296,9 @@ class DemoSeedIT {
         assertThat(gegenleistungAnwendung.findeNachPaket(paket.getId())).isNotEmpty();
         assertThat(gegenleistungAnwendung.findeNachPaket(bestehendesPaket.getId())).isNotEmpty();
         assertThat(events.findBySlug("turnfest-musterdorf")).isPresent();
+        Event anlass = events.findBySlug("turnfest-musterdorf").orElseThrow();
+        assertThat(medienAssets.findByEntityTypAndEntityIdAndAssetTypOrderBySortierungAsc(
+                EntityTyp.EVENT, anlass.getId(), AssetTyp.COVER)).hasSize(1);
         assertThat(vorteilsseiten.findeNachKurzlink(VorteilsseiteService.BEISPIEL_KURZLINK)).isPresent();
         long vorteileNachErgaenzung = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM vorteil WHERE vorteilsseite_id = "
@@ -327,6 +334,12 @@ class DemoSeedIT {
             assertThat(logos.getFirst().getDateiname()).isEqualTo(slug + ".svg");
             assertThat(logos.getFirst().getContentType()).isEqualTo("image/svg+xml");
         });
+        Event anlass = events.findBySlug("turnfest-musterdorf").orElseThrow();
+        var bilder = medienAssets.findByEntityTypAndEntityIdAndAssetTypOrderBySortierungAsc(
+                EntityTyp.EVENT, anlass.getId(), AssetTyp.COVER);
+        assertThat(bilder).hasSize(1);
+        assertThat(bilder.getFirst().getDateiname()).isEqualTo("turnfest-musterdorf.jpg");
+        assertThat(bilder.getFirst().getContentType()).isEqualTo("image/jpeg");
     }
 
     @Test

@@ -2,8 +2,10 @@ package ch.sponsorplatz.dashboard;
 import ch.sponsorplatz.projekt.EventView;
 import ch.sponsorplatz.projekt.EventService;
 import ch.sponsorplatz.projekt.ProjektService;
+import ch.sponsorplatz.shared.medien.EventBildLookup;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -39,17 +41,20 @@ public class DashboardService {
     private final ProjektService projektService;
     private final SponsoringAnfrageService anfrageService;
     private final EventService eventService;
+    private final EventBildLookup eventBildLookup;
 
     public DashboardService(AppUserService appUserService,
             MitgliedschaftRepository mitgliedschaftRepository,
             ProjektService projektService,
             SponsoringAnfrageService anfrageService,
-            EventService eventService) {
+            EventService eventService,
+            EventBildLookup eventBildLookup) {
         this.appUserService = appUserService;
         this.mitgliedschaftRepository = mitgliedschaftRepository;
         this.projektService = projektService;
         this.anfrageService = anfrageService;
         this.eventService = eventService;
+        this.eventBildLookup = eventBildLookup;
     }
 
     /**
@@ -66,12 +71,15 @@ public class DashboardService {
                     }
                     List<EventView> events = EventView.von(
                             eventService.findeKommendeNachOrgIds(orgIds, 3));
+                    Map<UUID, String> eventBildUrls = eventBildLookup.findeBildUrls(
+                            events.stream().map(EventView::id).toList());
                     return DashboardDaten.von(
                             orgIds.size(),
                             projektService.zaehleOeffentlicheNachOrgIds(orgIds),
                             anfrageService.zaehleEingehende(orgIds),
                             anfrageService.zaehleNeue(orgIds),
-                            events);
+                            events,
+                            eventBildUrls);
                 })
                 .orElse(DashboardDaten.leer());
     }

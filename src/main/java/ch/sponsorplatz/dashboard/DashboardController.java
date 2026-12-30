@@ -108,6 +108,7 @@ public class DashboardController {
         model.addAttribute("anzahlAnfragen", daten.anzahlAnfragen());
         model.addAttribute("anzahlOffeneAnfragen", daten.anzahlOffeneAnfragen());
         model.addAttribute("naechsteEvents", daten.naechsteEvents());
+        model.addAttribute("eventBildUrls", daten.eventBildUrls());
 
         // Charts: Sponsoring-Entwicklung (Zeitfenster aus Dropdown) + Finanzierungs-Status.
         DashboardChartDaten charts = dashboardChartService.ladeCharts(auth.getName(), zeitraum);

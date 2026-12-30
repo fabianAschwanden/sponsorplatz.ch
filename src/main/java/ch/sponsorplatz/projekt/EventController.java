@@ -15,6 +15,9 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.UUID;
 
@@ -25,13 +28,16 @@ public class EventController {
     private final EventService eventService;
     private final OrganisationService organisationService;
     private final AccessControl accessControl;
+    private final MedienAssetService medienAssetService;
 
     public EventController(EventService eventService,
                            OrganisationService organisationService,
-                           AccessControl accessControl) {
+                           AccessControl accessControl,
+                           MedienAssetService medienAssetService) {
         this.eventService = eventService;
         this.organisationService = organisationService;
         this.accessControl = accessControl;
+        this.medienAssetService = medienAssetService;
     }
 
     @GetMapping
@@ -52,8 +58,35 @@ public class EventController {
         EventView event = eventService.findeViewNachOrgUndId(orgId, eventId);
         model.addAttribute("bearbeitenEventId", eventId);
         model.addAttribute("eventForm", EventFormDto.von(event));
+        model.addAttribute("eventBildUrl",
+                medienAssetService.findeCoverUrl(EntityTyp.EVENT, eventId).orElse(null));
         ladeListenDaten(slug, auth, model);
         return "projekt/event-liste";
+    }
+
+    @PostMapping("/{eventId}/bild")
+    public String bildAendern(@PathVariable String slug,
+                              @PathVariable UUID eventId,
+                              @RequestParam(value = "datei", required = false) MultipartFile datei,
+                              @RequestParam(value = "entfernen", defaultValue = "false") boolean entfernen,
+                              Authentication auth,
+                              RedirectAttributes redirectAttributes) {
+        UUID orgId = pruefeEditRecht(slug, auth);
+        eventService.findeViewNachOrgUndId(orgId, eventId);
+        String bearbeiten = "redirect:/organisationen/" + slug + "/events/" + eventId + "/bearbeiten";
+        if (entfernen) {
+            eventService.loescheBild(orgId, eventId);
+            redirectAttributes.addFlashAttribute("erfolgsMeldung", "eventBild.erfolg.entfernt");
+            return bearbeiten;
+        }
+        try {
+            eventService.speichereBild(orgId, eventId, datei);
+        } catch (IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("fehlermeldung", "eventBild.fehler");
+            return bearbeiten;
+        }
+        redirectAttributes.addFlashAttribute("erfolgsMeldung", "eventBild.erfolg.gespeichert");
+        return bearbeiten;
     }
 
     @PostMapping("/speichern")

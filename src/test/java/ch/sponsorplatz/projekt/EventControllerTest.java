@@ -13,6 +13,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.mock.web.MockMultipartFile;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -22,6 +23,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = EventController.class)
@@ -33,6 +35,7 @@ class EventControllerTest {
     @MockitoBean private EventService eventService;
     @MockitoBean private OrganisationService organisationService;
     @MockitoBean private AccessControl accessControl;
+    @MockitoBean private MedienAssetService medienAssetService;
 
     @Test
     @DisplayName("EVT-02: POST .../events/speichern ohne Edit-Recht -> 403")
@@ -91,6 +94,112 @@ class EventControllerTest {
         mockMvc.perform(post("/organisationen/fc-test/events/{eventId}/loeschen", UUID.randomUUID())
                         .with(csrf()))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Anlassbild hochladen verlangt Bearbeitungsrecht und leitet zur Bearbeiten-Seite")
+    @WithMockUser(username = "user@test.ch")
+    void bildHochladenMitRechtLeitetZurBearbeitenSeite() throws Exception {
+        UUID orgId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        when(organisationService.findeIdNachSlug("fc-test")).thenReturn(orgId);
+        when(accessControl.kannOrgEditieren(eq(orgId), any())).thenReturn(true);
+        when(eventService.findeViewNachOrgUndId(orgId, eventId)).thenReturn(
+                        new EventView(eventId, "Turnier", "turnier", null, "Bern",
+                                java.time.LocalDate.now().plusDays(2), null, null, "Verein", "fc-test"));
+
+        mockMvc.perform(multipart("/organisationen/fc-test/events/{eventId}/bild", eventId)
+                                .file(new MockMultipartFile("datei", "bild.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                                .with(csrf()))
+                        .andExpect(status().is3xxRedirection())
+                        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                                .redirectedUrl("/organisationen/fc-test/events/" + eventId + "/bearbeiten"));
+    }
+
+    @Test
+    @DisplayName("Anlassbild ohne CSRF-Token wird abgelehnt")
+    @WithMockUser(username = "user@test.ch")
+    void bildHochladenOhneCsrfWirdAbgelehnt() throws Exception {
+        mockMvc.perform(multipart("/organisationen/fc-test/events/{eventId}/bild", UUID.randomUUID())
+                                .file(new MockMultipartFile("datei", "bild.jpg", "image/jpeg", new byte[] {1, 2, 3})))
+                        .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Anlassbild einer fremden Organisation wird nicht gefunden")
+    @WithMockUser(username = "user@test.ch")
+    void fremderAnlassIstNichtGefunden() throws Exception {
+        UUID orgId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        when(organisationService.findeIdNachSlug("fc-test")).thenReturn(orgId);
+        when(accessControl.kannOrgEditieren(eq(orgId), any())).thenReturn(true);
+        when(eventService.findeViewNachOrgUndId(orgId, eventId))
+                        .thenThrow(new ch.sponsorplatz.shared.exception.NotFoundException("Anlass nicht gefunden."));
+
+        mockMvc.perform(multipart("/organisationen/fc-test/events/{eventId}/bild", eventId)
+                                .file(new MockMultipartFile("datei", "bild.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                                .with(csrf()))
+                        .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("Anlassbild kann ohne Bearbeitungsrecht nicht geändert werden")
+    @WithMockUser(username = "user@test.ch")
+    void bildAendernOhneRechtVerboten() throws Exception {
+        UUID orgId = UUID.randomUUID();
+        when(organisationService.findeIdNachSlug("fc-test")).thenReturn(orgId);
+        when(accessControl.kannOrgEditieren(eq(orgId), any())).thenReturn(false);
+
+        mockMvc.perform(multipart("/organisationen/fc-test/events/{eventId}/bild", UUID.randomUUID())
+                                .file(new MockMultipartFile("datei", "bild.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                                .with(csrf()))
+                        .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Ungültiges Anlassbild führt mit verständlicher Meldung zurück zum Formular")
+    @WithMockUser(username = "user@test.ch")
+    void ungueltigesBildZeigtFormularMeldung() throws Exception {
+        UUID orgId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        when(organisationService.findeIdNachSlug("fc-test")).thenReturn(orgId);
+        when(accessControl.kannOrgEditieren(eq(orgId), any())).thenReturn(true);
+        when(eventService.findeViewNachOrgUndId(orgId, eventId)).thenReturn(
+                        new EventView(eventId, "Turnier", "turnier", null, "Bern",
+                                java.time.LocalDate.now().plusDays(2), null, null, "Verein", "fc-test"));
+        org.mockito.Mockito.doThrow(new IllegalArgumentException("ungültig"))
+                        .when(eventService).speichereBild(eq(orgId), eq(eventId), any());
+
+        mockMvc.perform(multipart("/organisationen/fc-test/events/{eventId}/bild", eventId)
+                                .file(new MockMultipartFile("datei", "bild.svg", "image/svg+xml", new byte[] {1, 2, 3}))
+                                .with(csrf()))
+                        .andExpect(status().is3xxRedirection())
+                        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                                .redirectedUrl("/organisationen/fc-test/events/" + eventId + "/bearbeiten"))
+                        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash()
+                                .attribute("fehlermeldung", "eventBild.fehler"));
+    }
+
+    @Test
+    @DisplayName("Bild entfernen leitet fix zur Anlassbearbeitung weiter")
+    @WithMockUser(username = "user@test.ch")
+    void bildEntfernenLeitetFixZurBearbeitenSeite() throws Exception {
+        UUID orgId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        when(organisationService.findeIdNachSlug("fc-test")).thenReturn(orgId);
+        when(accessControl.kannOrgEditieren(eq(orgId), any())).thenReturn(true);
+        when(eventService.findeViewNachOrgUndId(orgId, eventId)).thenReturn(
+                        new EventView(eventId, "Turnier", "turnier", null, "Bern",
+                                java.time.LocalDate.now().plusDays(2), null, null, "Verein", "fc-test"));
+
+        mockMvc.perform(post("/organisationen/fc-test/events/{eventId}/bild", eventId)
+                                .param("entfernen", "true")
+                                .param("redirect", "https://example.test")
+                                .with(csrf()))
+                        .andExpect(status().is3xxRedirection())
+                        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                                .redirectedUrl("/organisationen/fc-test/events/" + eventId + "/bearbeiten"));
+        org.mockito.Mockito.verify(eventService).loescheBild(orgId, eventId);
     }
 }
 

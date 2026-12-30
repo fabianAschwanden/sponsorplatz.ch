@@ -26,6 +26,7 @@ class MedienAssetRepositoryTest {
     @Autowired private MedienAssetRepository medienAssetRepository;
     @Autowired private OrganisationRepository organisationRepository;
     @Autowired private ProjektRepository projektRepository;
+    @Autowired private EventRepository eventRepository;
 
     @Test
     void findeOeffentlicheProjektCoversFiltertSichtbarkeitUndSortiertInEinerAbfrage() {
@@ -48,6 +49,53 @@ class MedienAssetRepositoryTest {
                 .containsExactly(coverMitSortierungEins.getId(), coverMitSortierungZwei.getId());
         assertThat(covers).extracting(MedienAsset::getEntityId)
                 .containsOnly(oeffentlichesProjekt.getId());
+    }
+
+    @Test
+    void findeEventBilderLaedtBilderMehrererAnlaesseGemeinsam() {
+        Organisation organisation = neueOrganisation();
+        Event ersterAnlass = event(organisation, "erster");
+        Event zweiterAnlass = event(organisation, "zweiter");
+        MedienAsset erstesBild = eventBild(ersterAnlass, 1);
+        MedienAsset zweitesBild = eventBild(zweiterAnlass, 0);
+
+        List<MedienAsset> bilder = medienAssetRepository.findeEventBilder(
+                List.of(ersterAnlass.getId(), zweiterAnlass.getId()), EntityTyp.EVENT, AssetTyp.COVER);
+
+        assertThat(bilder).extracting(MedienAsset::getId)
+                .containsExactly(zweitesBild.getId(), erstesBild.getId());
+    }
+
+    private Organisation neueOrganisation() {
+        Organisation organisation = new Organisation();
+        organisation.setName("Beispielverein");
+        organisation.setSlug("beispiel-" + UUID.randomUUID());
+        organisation.setTyp(OrgTyp.VEREIN);
+        organisation.setBranche(Branche.SPORT);
+        organisation.setStatus(OrgStatus.VERIFIED);
+        return organisationRepository.saveAndFlush(organisation);
+    }
+
+    private Event event(Organisation organisation, String namenszusatz) {
+        Event event = new Event();
+        event.setOrg(organisation);
+        event.setName("Anlass " + namenszusatz);
+        event.setSlug("anlass-" + namenszusatz + "-" + UUID.randomUUID());
+        event.setDatum(java.time.LocalDate.now().plusDays(1));
+        return eventRepository.saveAndFlush(event);
+    }
+
+    private MedienAsset eventBild(Event event, int sortierung) {
+        MedienAsset bild = new MedienAsset();
+        bild.setDateiname("bild.jpg");
+        bild.setContentType("image/jpeg");
+        bild.setGroesseBytes(100);
+        bild.setStoragePfad("event/" + event.getId() + "/bild.jpg");
+        bild.setEntityTyp(EntityTyp.EVENT);
+        bild.setEntityId(event.getId());
+        bild.setAssetTyp(AssetTyp.COVER);
+        bild.setSortierung(sortierung);
+        return medienAssetRepository.saveAndFlush(bild);
     }
 
     private Projekt projekt(OrgStatus orgStatus, Sichtbarkeit sichtbarkeit) {

@@ -527,12 +527,23 @@ body.dashboard-body {
     align-items: center;
 }
 
-.dash-event-marker {
-    width: 38px; height: 38px;
-    background: linear-gradient(135deg, var(--dash-violet-light), var(--dash-violet));
-    border-radius: 50%;
+.dash-event-image,
+.dash-event-placeholder {
+    width: 48px;
+    height: 48px;
+    border-radius: 0.75rem;
     flex-shrink: 0;
-    box-shadow: inset 0 0 0 2px var(--dash-violet-dark);
+}
+
+.dash-event-image {
+    object-fit: cover;
+}
+
+.dash-event-placeholder {
+    display: grid;
+    place-items: center;
+    color: var(--dash-muted);
+    background: var(--dash-violet-light);
 }
 
 .dash-event-name { font-weight: 700; font-size: 0.95rem; }

@@ -168,6 +168,7 @@ class A11ySmokeIT {
     private String vereinsprofilPfad;
     private String vereinsprofilBearbeitenPfad;
     private String anlassPfad;
+    private String anlassBearbeitenPfad;
     private String anlassSeitePfad;
     private String anlassKontaktPfad;
     private String anlassSeiteVerwaltungPfad;
@@ -1368,6 +1369,17 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("Dashboard und Anlassbildformular sind bei 360 und 1280 px barrierefrei")
+    void dashboardUndAnlassbildformularDesktopHandyHellUndDunkel() {
+        for (String pfad : List.of("/dashboard", anlassBearbeitenPfad)) {
+            for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+                pruefeAuthDesktopOhneHorizontalScrollen(pfad, farbschema);
+                pruefeAuthSeiteAmHandyOhneHorizontalScrollen(pfad, farbschema);
+            }
+        }
+    }
+
+    @Test
     @DisplayName("Anlass-Seite und Verwaltung sind auf Handy und Desktop hell und dunkel zugänglich")
     void anlassSeiteUndVerwaltungDesktopHandyHellUndDunkel() {
         for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
@@ -1409,6 +1421,7 @@ class A11ySmokeIT {
         vereinsprofilPfad = "/vereine/" + gespeichert.getSlug();
         vereinsprofilBearbeitenPfad = "/organisationen/" + gespeichert.getSlug() + "/bearbeiten";
         anlassPfad = "/organisationen/" + gespeichert.getSlug() + "/events";
+        anlassBearbeitenPfad = anlassPfad + "/" + anlass.getId() + "/bearbeiten";
         anlassSeitePfad = "/a/" + seite.kurzlink();
         anlassSeiteVerwaltungPfad = "/organisationen/" + gespeichert.getSlug()
                 + "/events/" + anlass.getId() + "/anlass-seite";
@@ -1699,6 +1712,23 @@ class A11ySmokeIT {
                         .isTrue();
             }
             pruefeMitContext(pfad, handy);
+        }
+    }
+
+    private void pruefeAuthDesktopOhneHorizontalScrollen(String pfad, ColorScheme farbschema) {
+        try (BrowserContext desktop = browser.newContext(new Browser.NewContextOptions()
+                .setViewportSize(1280, 800)
+                .setColorScheme(farbschema))) {
+            desktop.addCookies(authContext.cookies());
+            try (Page page = desktop.newPage()) {
+                page.navigate("http://localhost:" + port + pfad);
+                assertThat((Boolean) page.evaluate(
+                        "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
+                        .as("Die Seite %s darf bei 1280 px im Farbschema %s nicht horizontal scrollen",
+                                pfad, farbschema)
+                        .isTrue();
+            }
+            pruefeMitContext(pfad, desktop);
         }
     }
 

@@ -31,6 +31,7 @@ public class MedienController {
     private final MedienAssetService medienAssetService;
     private final StorageService storageService;
     private final ProjektService projektService;
+    private final EventService eventService;
     private final OrganisationService organisationService;
     private final AccessControl accessControl;
     private final AppUserService appUserService;
@@ -38,12 +39,14 @@ public class MedienController {
     public MedienController(MedienAssetService medienAssetService,
             StorageService storageService,
             ProjektService projektService,
+            EventService eventService,
             OrganisationService organisationService,
             AccessControl accessControl,
             AppUserService appUserService) {
         this.medienAssetService = medienAssetService;
         this.storageService = storageService;
         this.projektService = projektService;
+        this.eventService = eventService;
         this.organisationService = organisationService;
         this.accessControl = accessControl;
         this.appUserService = appUserService;
@@ -106,6 +109,10 @@ public class MedienController {
                     || projektService.findeOrgIdNachProjektId(snapshot.entityId())
                             .map(orgId -> accessControl.kannSponsorDatenSehen(orgId, auth))
                             .orElse(false);
+            case EVENT -> eventService.findeOrgIdNachEventId(snapshot.entityId())
+                    .flatMap(organisationService::findeSlugNachId)
+                    .map(slug -> accessControl.kannOrgSehenNachSlug(slug, auth))
+                    .orElse(false);
         };
     }
 
@@ -167,6 +174,10 @@ public class MedienController {
                     .orElse(false);
             case USER -> appUserService.findeOptionalIdNachEmail(auth.getName())
                     .map(uid -> uid.equals(snap.entityId()))
+                    .orElse(false);
+            case EVENT -> eventService.findeOrgIdNachEventId(snap.entityId())
+                    .flatMap(organisationService::findeSlugNachId)
+                    .map(slug -> accessControl.kannOrgEditierenNachSlug(slug, auth))
                     .orElse(false);
         };
         if (!erlaubt) {
