@@ -1,5 +1,6 @@
 package ch.sponsorplatz.anfrage;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
@@ -144,7 +145,10 @@ public class VertragController {
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
                 .header(HttpHeaders.CONTENT_DISPOSITION,
-                        "attachment; filename=\"" + dateiname + "\"")
+                        ContentDisposition.attachment()
+                                .filename(dateiname, StandardCharsets.UTF_8)
+                                .build()
+                                .toString())
                 .contentLength(pdf.length)
                 .body(new ByteArrayResource(pdf));
     }
@@ -203,10 +207,9 @@ public class VertragController {
             // Orphaned: DB-Verweis vorhanden, Storage-Objekt fehlt → 404 statt 500.
             return ResponseEntity.notFound().build();
         }
-        // ContentDisposition.attachment().filename(...) encodet RFC-5987 +
-        // filtert Quotes/Newlines → kein Header-Injection über den Dateinamen.
         ContentDisposition disposition = ContentDisposition.attachment()
-                .filename(snap.dateiname() != null ? snap.dateiname() : "vertrag.pdf")
+                .filename(snap.dateiname() != null ? snap.dateiname() : "vertrag.pdf",
+                        StandardCharsets.UTF_8)
                 .build();
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)

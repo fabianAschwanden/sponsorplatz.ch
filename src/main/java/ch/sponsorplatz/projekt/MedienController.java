@@ -1,5 +1,6 @@
 package ch.sponsorplatz.projekt;
 
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 import org.springframework.core.io.Resource;
@@ -82,21 +83,24 @@ public class MedienController {
                 && snap.contentType().startsWith("image/")
                 && !istSvg;
 
-        // Spring's ContentDisposition.builder() encoded den Filename gemäss
-        // RFC 5987 (UTF-8) und filtert Quotes/Newlines — schützt gegen
-        // Header-Injection durch user-uploaded Dateinamen.
         ContentDisposition disposition = istInlineBild
                 ? ContentDisposition.inline().build()
-                : ContentDisposition.attachment().filename(snap.dateiname()).build();
+                : ContentDisposition.attachment()
+                        .filename(snap.dateiname(), StandardCharsets.UTF_8)
+                        .build();
 
-        return ResponseEntity.ok()
+        ResponseEntity.BodyBuilder antwort = ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_TYPE, snap.contentType())
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
                 .header(HttpHeaders.CACHE_CONTROL, "public, max-age=86400")
                 // Kein MIME-Sniffing — Browser respektiert den deklarierten Typ,
                 // verhindert dass ein als image/png getarntes HTML als HTML läuft.
-                .header("X-Content-Type-Options", "nosniff")
-                .body(resource);
+                .header("X-Content-Type-Options", "nosniff");
+        if (istSvg) {
+            antwort.header("Content-Security-Policy",
+                    "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+        }
+        return antwort.body(resource);
     }
 
     private boolean darfAssetSehen(MedienAssetService.AuslieferungsSnapshot snapshot, Authentication auth) {

@@ -4,6 +4,9 @@ import ch.sponsorplatz.audit.AuditAktion;
 import ch.sponsorplatz.audit.AuditService;
 import ch.sponsorplatz.shared.storage.StorageService;
 import ch.sponsorplatz.shared.storage.lokal.LokalerStorageService;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -12,6 +15,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -26,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -97,6 +102,50 @@ class DateiBackupRestoreServiceTest {
         assertThat(report.skipped()).isEqualTo(1);
         verify(storageService).speichereBytes(any(byte[].class), any(String.class), eq("user/abc/sauber.png"));
         verify(storageService, never()).speichereBytes(any(byte[].class), any(String.class), eq("../etc/passwd"));
+    }
+
+    @Test
+    @DisplayName("DATEI-RESTORE: zwei Punkte innerhalb eines Dateinamens sind erlaubt")
+    void zweiPunkteImDateinamenWerdenNichtAlsPfadsegmentAbgelehnt() throws IOException {
+        String dateipfad = "user/abc/report..old.png";
+        byte[] zipBytes = baueZip(eintrag(dateipfad, new byte[] {1}));
+
+        DateiBackupRestoreService.RestoreReport report = service.restore(zipBytes, "admin");
+
+        assertThat(report.restored()).isEqualTo(1);
+        assertThat(report.skipped()).isZero();
+        verify(storageService).speichereBytes(any(byte[].class), eq("image/png"), eq(dateipfad));
+    }
+
+    @Test
+    @DisplayName("DATEI-RESTORE: vom Storage abgelehnte Einträge werden ohne Pfad übersprungen")
+    void vomStorageAbgelehnterEintragWirdUebersprungen() throws IOException {
+        String abgelehnterPfad = "user/abc/abgelehnt.png";
+        byte[] zipBytes = baueZip(
+                eintrag(abgelehnterPfad, new byte[] {9}),
+                eintrag("user/abc/sauber.png", new byte[] {1}));
+        doThrow(new IllegalArgumentException("Abgelehnter Storage-Pfad: " + abgelehnterPfad))
+                .when(storageService).speichereBytes(any(byte[].class), any(String.class), eq(abgelehnterPfad));
+        Logger logger = (Logger) LoggerFactory.getLogger(DateiBackupRestoreService.class);
+        ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+
+        DateiBackupRestoreService.RestoreReport report;
+        try {
+            report = service.restore(zipBytes, "admin");
+        } finally {
+            logger.detachAppender(appender);
+        }
+
+        assertThat(report.restored()).isEqualTo(1);
+        assertThat(report.skipped()).isEqualTo(1);
+        verify(storageService).speichereBytes(any(byte[].class), any(String.class), eq("user/abc/sauber.png"));
+        assertThat(appender.list)
+                .anySatisfy(eintrag -> {
+                    assertThat(eintrag.getLevel()).isEqualTo(Level.WARN);
+                    assertThat(eintrag.getFormattedMessage()).doesNotContain(abgelehnterPfad);
+                });
     }
 
     @Test

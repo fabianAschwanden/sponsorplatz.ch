@@ -362,6 +362,21 @@ class VertragServiceTest {
     }
 
     @Test
+    @DisplayName("VTR-21b: Vertragsdokument ohne Content-Type zeigt die normale PDF-Meldung")
+    void speichereDokumentOhneContentType() {
+        Vertrag v = new Vertrag();
+        v.setId(UUID.randomUUID());
+        when(repository.findById(v.getId())).thenReturn(Optional.of(v));
+        var dokument = new org.springframework.mock.web.MockMultipartFile(
+                "dokument", "vertrag.pdf", null, "PDF".getBytes());
+
+        assertThatThrownBy(() -> service.speichereDokument(v.getId(), dokument, "u"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("PDF")
+                .hasMessageNotContaining("null");
+    }
+
+    @Test
     @DisplayName("VTR-22: speichereDokument ersetzt vorhandenes Dokument (altes Storage-Objekt gelöscht)")
     void speichereDokumentErsetztVorhandenes() {
         Vertrag v = new Vertrag();

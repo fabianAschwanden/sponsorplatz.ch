@@ -6,6 +6,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -114,6 +115,16 @@ class LokalerStorageServiceTest {
                 .isInstanceOf(IllegalArgumentException.class);
 
         assertThat(Files.readString(marker)).isEqualTo("bleibt bestehen");
+    }
+
+    @Test
+    void ioFehlerBeiLagepruefungIstEinServerfehler() throws IOException {
+        Path basis = tempDir.resolve("uploads");
+        LokalerStorageService service = new LokalerStorageService(basis.toString());
+        Files.createSymbolicLink(basis.resolve("verweis"), tempDir.resolve("nicht-vorhanden"));
+
+        assertThatThrownBy(() -> service.speichereBytes(new byte[] {1}, "image/png", "verweis/bild.png"))
+                .isInstanceOf(UncheckedIOException.class);
     }
 
     private void assertOrdnerIstLeer(Path ordner) throws IOException {

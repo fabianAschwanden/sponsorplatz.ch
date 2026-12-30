@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.MalformedURLException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -129,7 +130,7 @@ public class LokalerStorageService implements StorageService {
                 throw new IllegalArgumentException("Storage-Ziel liegt ausserhalb der Ablage");
             }
         } catch (IOException e) {
-            throw new IllegalArgumentException("Storage-Ziel kann nicht geprüft werden", e);
+            throw new UncheckedIOException("Storage-Ziel kann nicht geprüft werden", e);
         }
     }
 

@@ -305,7 +305,7 @@ public class MedienAssetService {
                 try {
                     storageService.loesche(storagePfad);
                 } catch (RuntimeException fehler) {
-                    LOGGER.error("Medien-Datei für Entity-Typ {} mit Entity-ID {} und Asset-ID {} konnte nach "
+                    LOGGER.warn("Medien-Datei für Entity-Typ {} mit Entity-ID {} und Asset-ID {} konnte nach "
                                     + "Commit nicht entfernt werden ({}).",
                             entityTyp, entityId, assetId, fehler.getClass().getSimpleName());
                 }
@@ -327,14 +327,16 @@ public class MedienAssetService {
         if (istEventbild && assetTyp != AssetTyp.COVER) {
             throw new IllegalArgumentException("Ein Anlass kann nur ein Titelbild erhalten.");
         }
-        boolean istBild = (istEventbild ? ERLAUBTE_EVENT_BILD_TYPES : ERLAUBTE_BILD_TYPES)
-                .contains(contentType);
-        boolean istDokument = !istEventbild && ERLAUBTE_DOKUMENT_TYPES.contains(contentType);
+        boolean istBild = contentType != null
+                && (istEventbild ? ERLAUBTE_EVENT_BILD_TYPES : ERLAUBTE_BILD_TYPES).contains(contentType);
+        boolean istDokument = !istEventbild
+                && contentType != null && ERLAUBTE_DOKUMENT_TYPES.contains(contentType);
         if (!istBild && !istDokument) {
             throw new IllegalArgumentException(
                     istEventbild
                             ? "Erlaubt sind nur JPG-, PNG- oder WebP-Bilder."
-                            : "Ungültiger Dateityp: " + contentType
+                            : "Ungültiger Dateityp: "
+                                    + (contentType == null || contentType.isBlank() ? "nicht erkannt" : contentType)
                                     + ". Erlaubt: Bilder (JPEG, PNG, WebP) oder Dokumente (PDF, PPTX, DOCX, XLSX)");
         }
         long maxBytes = istDokument ? MAX_DOKUMENT_BYTES : MAX_GROESSE_BYTES;
