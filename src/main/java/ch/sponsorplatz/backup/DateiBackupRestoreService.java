@@ -74,8 +74,13 @@ public class DateiBackupRestoreService {
                 }
                 byte[] inhalt = zip.readAllBytes();
                 String contentType = abgeleiteterContentType(pfad);
-                storageService.speichereBytes(inhalt, contentType, pfad);
-                restored++;
+                try {
+                    storageService.speichereBytes(inhalt, contentType, pfad);
+                    restored++;
+                } catch (IllegalArgumentException e) {
+                    log.warn("Datei-Restore-Skip — Storage lehnt Eintrag ab");
+                    skipped++;
+                }
                 zip.closeEntry();
             }
         }
@@ -94,7 +99,7 @@ public class DateiBackupRestoreService {
     }
 
     private static boolean ungueltigerStoragePfad(String pfad) {
-        if (pfad == null || pfad.isBlank() || pfad.contains("..")) {
+        if (pfad == null || pfad.isBlank()) {
             return true;
         }
         String plattformneutral = pfad.replace('\\', '/');
@@ -103,6 +108,11 @@ public class DateiBackupRestoreService {
         }
         try {
             Path pfadObjekt = Path.of(plattformneutral);
+            for (Path segment : pfadObjekt) {
+                if ("..".equals(segment.toString())) {
+                    return true;
+                }
+            }
             String normalisiert = pfadObjekt.normalize().toString();
             return pfadObjekt.isAbsolute() || normalisiert.isBlank() || ".".equals(normalisiert);
         } catch (InvalidPathException e) {

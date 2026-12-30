@@ -131,6 +131,17 @@ class MedienAssetServiceTest {
                 .hasMessageContaining("Ungültiger Dateityp");
     }
 
+    @Test
+    void speichernOhneContentTypeZeigtNormaleDateitypMeldung() {
+        MockMultipartFile datei = new MockMultipartFile(
+                "datei", "bild.png", null, new byte[] {1});
+
+        assertThatThrownBy(() -> service.speichere(datei, EntityTyp.PROJEKT, UUID.randomUUID(), AssetTyp.COVER))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Dateityp")
+                .hasMessageNotContaining("null");
+    }
+
     /** MA-02b: SVG ist als Bild-Typ erlaubt (Org-Logo-Upload). */
     @Test
     void speichernSvgWirdAkzeptiert() {
@@ -292,7 +303,46 @@ class MedienAssetServiceTest {
         verify(repository).delete(bild);
         assertThat(appender.list)
                 .anySatisfy(eintrag -> {
-                    assertThat(eintrag.getLevel()).isEqualTo(Level.ERROR);
+                    assertThat(eintrag.getLevel()).isEqualTo(Level.WARN);
+                    assertThat(eintrag.getFormattedMessage())
+                            .contains(EntityTyp.EVENT.name(), entityId.toString(), assetId.toString())
+                            .doesNotContain("privater-name.png", storagePfad);
+                });
+    }
+
+    @Test
+    void bestandszeileMitAbgelehntemPfadWirdGeloeschtUndNurMitKennungenGewarnt() {
+        UUID entityId = UUID.randomUUID();
+        UUID assetId = UUID.randomUUID();
+        String storagePfad = "../nicht-erlaubt/privater-name.png";
+        MedienAsset bild = new MedienAsset();
+        bild.setId(assetId);
+        bild.setEntityTyp(EntityTyp.EVENT);
+        bild.setEntityId(entityId);
+        bild.setStoragePfad(storagePfad);
+        when(repository.findById(assetId)).thenReturn(Optional.of(bild));
+        org.mockito.Mockito.doThrow(new IllegalArgumentException("Abgelehnter Pfad: " + storagePfad))
+                .when(storageService).loesche(storagePfad);
+        Logger logger = (Logger) LoggerFactory.getLogger(MedienAssetService.class);
+        ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+
+        try {
+            TransactionSynchronizationManager.initSynchronization();
+            service.loesche(assetId);
+            TransactionSynchronizationManager.getSynchronizations().forEach(
+                    TransactionSynchronization::afterCommit);
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+            logger.detachAppender(appender);
+        }
+
+        verify(repository).delete(bild);
+        verify(storageService).loesche(storagePfad);
+        assertThat(appender.list)
+                .anySatisfy(eintrag -> {
+                    assertThat(eintrag.getLevel()).isEqualTo(Level.WARN);
                     assertThat(eintrag.getFormattedMessage())
                             .contains(EntityTyp.EVENT.name(), entityId.toString(), assetId.toString())
                             .doesNotContain("privater-name.png", storagePfad);

@@ -362,6 +362,9 @@ public class VertragService {
             throw new IllegalArgumentException("Keine Datei hochgeladen.");
         }
         if (!ERLAUBTER_DOKUMENT_TYP.equals(datei.getContentType())) {
+            if (datei.getContentType() == null || datei.getContentType().isBlank()) {
+                throw new IllegalArgumentException("Nur PDF-Dateien sind als Vertragsdokument erlaubt.");
+            }
             throw new IllegalArgumentException(
                     "Nur PDF-Dateien sind als Vertragsdokument erlaubt (erhalten: "
                             + datei.getContentType() + ").");
