@@ -1,5 +1,6 @@
 package ch.sponsorplatz.projekt;
 import ch.sponsorplatz.organisation.OrgStatus;
+import ch.sponsorplatz.shared.storage.DateinameBereinigung;
 import ch.sponsorplatz.shared.storage.StorageService;
 
 import org.springframework.stereotype.Service;
@@ -7,7 +8,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Collection;
+import java.util.Locale;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -34,6 +37,19 @@ public class MedienAssetService {
             "application/msword",             // doc
             "application/vnd.ms-excel"        // xls
     );
+    private static final Map<String, String> DATEIENDUNGEN = Map.ofEntries(
+            Map.entry("image/jpeg", "jpg"),
+            Map.entry("image/png", "png"),
+            Map.entry("image/webp", "webp"),
+            Map.entry("image/svg+xml", "svg"),
+            Map.entry("application/pdf", "pdf"),
+            Map.entry("application/vnd.openxmlformats-officedocument.presentationml.presentation", "pptx"),
+            Map.entry("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx"),
+            Map.entry("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"),
+            Map.entry("application/vnd.ms-powerpoint", "ppt"),
+            Map.entry("application/msword", "doc"),
+            Map.entry("application/vnd.ms-excel", "xls"));
+    private static final int MAX_DATEINAME_LAENGE = 255;
 
     private final MedienAssetRepository repository;
     private final StorageService storageService;
@@ -56,11 +72,10 @@ public class MedienAssetService {
     public MedienAsset speichere(MultipartFile datei, EntityTyp entityTyp, UUID entityId, AssetTyp assetTyp) {
         validiereUpload(datei, entityTyp, entityId);
 
-        String dateiname = datei.getOriginalFilename() != null
-                ? datei.getOriginalFilename()
-                : "upload-" + UUID.randomUUID();
+        String dateiname = DateinameBereinigung.bereinige(
+                datei.getOriginalFilename(), MAX_DATEINAME_LAENGE, "datei");
 
-        String pfad = erstelleStoragePfad(entityTyp, entityId, dateiname);
+        String pfad = erstelleStoragePfad(entityTyp, entityId, datei.getContentType());
         String gespeicherterPfad = storageService.speichere(datei, pfad);
 
         return repository.save(erstelleAsset(dateiname, datei.getContentType(), datei.getSize(),
@@ -70,11 +85,13 @@ public class MedienAssetService {
     public MedienAsset speichereBytes(byte[] inhalt, String dateiname, String contentType,
                                       EntityTyp entityTyp, UUID entityId, AssetTyp assetTyp) {
         validiereBytes(inhalt, contentType, entityTyp, entityId);
+        String bereinigterDateiname = DateinameBereinigung.bereinige(
+                dateiname, MAX_DATEINAME_LAENGE, "datei");
 
         String gespeicherterPfad = storageService.speichereBytes(
-                inhalt, contentType, erstelleStoragePfad(entityTyp, entityId, dateiname));
+                inhalt, contentType, erstelleStoragePfad(entityTyp, entityId, contentType));
 
-        return repository.save(erstelleAsset(dateiname, contentType, inhalt.length,
+        return repository.save(erstelleAsset(bereinigterDateiname, contentType, inhalt.length,
                 gespeicherterPfad, entityTyp, entityId, assetTyp));
     }
 
@@ -237,8 +254,13 @@ public class MedienAssetService {
         }
     }
 
-    private String erstelleStoragePfad(EntityTyp entityTyp, UUID entityId, String dateiname) {
-        return entityTyp.name().toLowerCase() + "/" + entityId + "/" + UUID.randomUUID() + "-" + dateiname;
+    private String erstelleStoragePfad(EntityTyp entityTyp, UUID entityId, String contentType) {
+        String dateiendung = DATEIENDUNGEN.get(contentType);
+        if (dateiendung == null) {
+            throw new IllegalArgumentException("Ungültiger Dateityp: " + contentType);
+        }
+        return entityTyp.name().toLowerCase(Locale.ROOT) + "/" + entityId + "/"
+                + UUID.randomUUID() + "." + dateiendung;
     }
 
     private MedienAsset erstelleAsset(String dateiname, String contentType, long groesseBytes,
