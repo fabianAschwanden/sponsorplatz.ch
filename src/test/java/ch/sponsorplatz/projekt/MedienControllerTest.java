@@ -138,14 +138,15 @@ class MedienControllerTest {
     }
 
     @Test
-    void eventbildIstFuerSichtbareOrganisationUndMitgliedSichtbar() throws Exception {
+    void eventbildIstFuerOeffentlichSichtbareOrganisationSichtbar() throws Exception {
         UUID id = UUID.randomUUID();
         UUID eventId = UUID.randomUUID();
+        UUID orgId = UUID.randomUUID();
         when(medienAssetService.findeAuslieferungsSnapshot(id))
                 .thenReturn(new MedienAssetService.AuslieferungsSnapshot(
                         "event/" + eventId + "/bild.jpg", "image/jpeg", "bild.jpg", EntityTyp.EVENT, eventId));
-        when(eventService.findeOrgIdNachEventId(eventId)).thenReturn(java.util.Optional.of(UUID.randomUUID()));
-        when(organisationService.findeSlugNachId(org.mockito.ArgumentMatchers.any()))
+        when(eventService.findeOrgIdNachEventId(eventId)).thenReturn(java.util.Optional.of(orgId));
+        when(organisationService.findeSlugNachId(orgId))
                 .thenReturn(java.util.Optional.of("verein"));
         when(accessControl.kannOrgSehenNachSlug(
                 org.mockito.ArgumentMatchers.eq("verein"),
@@ -156,6 +157,25 @@ class MedienControllerTest {
 
         mockMvc.perform(get("/medien/{id}", id))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void eventbildIstFuerMitgliedDerOrganisationSichtbar() throws Exception {
+        UUID id = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        UUID orgId = UUID.randomUUID();
+        when(medienAssetService.findeAuslieferungsSnapshot(id))
+                .thenReturn(new MedienAssetService.AuslieferungsSnapshot(
+                        "event/" + eventId + "/bild.jpg", "image/jpeg", "bild.jpg", EntityTyp.EVENT, eventId));
+        when(eventService.findeOrgIdNachEventId(eventId)).thenReturn(java.util.Optional.of(orgId));
+        when(organisationService.findeSlugNachId(orgId)).thenReturn(java.util.Optional.of("verein"));
+        when(accessControl.kannOrgSehenNachSlug(
+                org.mockito.ArgumentMatchers.eq("verein"),
+                org.mockito.ArgumentMatchers.nullable(org.springframework.security.core.Authentication.class)))
+                .thenReturn(true);
+        when(storageService.ladeAlsResource("event/" + eventId + "/bild.jpg"))
+                .thenReturn(new ByteArrayResource(new byte[] {1, 2, 3}));
+
         mockMvc.perform(get("/medien/{id}", id).with(user("mitglied@example.test")))
                 .andExpect(status().isOk());
     }

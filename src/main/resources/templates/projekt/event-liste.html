@@ -63,28 +63,28 @@
             <p class="app-muted" th:text="#{eventBild.rechteHinweis}">
                 Verwendet nur Bilder, für die ihr die Rechte habt und abgebildete Personen ihr Einverständnis gegeben haben.
             </p>
-            <form th:action="@{/organisationen/{slug}/events/{eventId}/bild(slug=${orgSlug}, eventId=${bearbeitenEventId})}"
-                  method="post" enctype="multipart/form-data" class="app-form">
-                <div class="app-form-group">
-                    <label for="event-bild" th:text="#{eventBild.datei}">Bilddatei</label>
-                    <input id="event-bild" type="file" name="datei"
-                           accept="image/jpeg,image/png,image/webp" required>
-                </div>
-                <div class="app-form-actions">
+            <div class="app-form-actions">
+                <form th:action="@{/organisationen/{slug}/events/{eventId}/bild(slug=${orgSlug}, eventId=${bearbeitenEventId})}"
+                      method="post" enctype="multipart/form-data" class="app-form">
+                    <div class="app-form-group">
+                        <label for="event-bild" th:text="#{eventBild.datei}">Bilddatei</label>
+                        <input id="event-bild" type="file" name="datei"
+                               accept="image/jpeg,image/png,image/webp" required>
+                    </div>
                     <button type="submit" class="app-btn"
                             th:text="${eventBildUrl != null} ? #{eventBild.ersetzen} : #{eventBild.hochladen}">
                         Bild hochladen
                     </button>
-                </div>
-            </form>
-            <form th:if="${eventBildUrl != null}"
-                  th:action="@{/organisationen/{slug}/events/{eventId}/bild(slug=${orgSlug}, eventId=${bearbeitenEventId})}"
-                  method="post">
-                <input type="hidden" name="entfernen" value="true">
-                <button type="submit" class="app-btn app-btn-danger" th:text="#{eventBild.entfernen}">
-                    Bild entfernen
-                </button>
-            </form>
+                </form>
+                <form th:if="${eventBildUrl != null}"
+                      th:action="@{/organisationen/{slug}/events/{eventId}/bild(slug=${orgSlug}, eventId=${bearbeitenEventId})}"
+                      method="post">
+                    <input type="hidden" name="entfernen" value="true">
+                    <button type="submit" class="app-btn app-btn-danger" th:text="#{eventBild.entfernen}">
+                        Bild entfernen
+                    </button>
+                </form>
+            </div>
         </section>
 
         <p th:if="${#lists.isEmpty(events)}" class="app-muted" th:text="#{eventListe.empty}">

@@ -98,8 +98,8 @@ public class LeadSteps {
                 .isEqualTo(ctx.<UUID>daten("leadBezugId"));
         assertThat(jdbc.queryForObject(
                 "select count(*) from einwilligung where bezug_art = 'LEAD' and bezug_id = ? "
-                        + "and wortlaut like 'Version 1:%' and zeitpunkt is not null",
-                Integer.class, leadId)).isEqualTo(1);
+                        + "and wortlaut = ? and zeitpunkt is not null",
+                Integer.class, leadId, "Testwortlaut")).isEqualTo(1);
     }
 
     @Und("nur ein direktes Mitglied der besitzenden Organisation sieht den Kontakt")

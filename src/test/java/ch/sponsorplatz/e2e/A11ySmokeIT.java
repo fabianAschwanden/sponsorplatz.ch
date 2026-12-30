@@ -21,8 +21,11 @@ import ch.sponsorplatz.organisation.MitgliedschaftService;
 import ch.sponsorplatz.organisation.Rolle;
 import ch.sponsorplatz.organisation.SponsorBranche;
 import ch.sponsorplatz.organisation.VereinsSportart;
+import ch.sponsorplatz.projekt.AssetTyp;
+import ch.sponsorplatz.projekt.EntityTyp;
 import ch.sponsorplatz.projekt.Event;
 import ch.sponsorplatz.projekt.EventRepository;
+import ch.sponsorplatz.projekt.MedienAssetService;
 import ch.sponsorplatz.projekt.Projekt;
 import ch.sponsorplatz.projekt.ProjektRepository;
 import ch.sponsorplatz.projekt.Sichtbarkeit;
@@ -189,6 +192,7 @@ class A11ySmokeIT {
     @Autowired private MitgliedschaftService mitgliedschaften;
     @Autowired private ProjektRepository projekte;
     @Autowired private EventRepository anlaesse;
+    @Autowired private MedienAssetService medienAssetService;
     @Autowired private SponsoringPaketRepository pakete;
     @Autowired private SponsoringAnfrageService anfragen;
     @Autowired private EngagementAbfragen engagements;
@@ -1371,6 +1375,13 @@ class A11ySmokeIT {
     @Test
     @DisplayName("Dashboard und Anlassbildformular sind bei 360 und 1280 px barrierefrei")
     void dashboardUndAnlassbildformularDesktopHandyHellUndDunkel() {
+        try (Page page = authContext.newPage()) {
+            page.navigate("http://localhost:" + port + "/dashboard");
+            assertThat(page.locator(".dash-event-image").count()).isGreaterThan(0);
+            page.navigate("http://localhost:" + port + anlassBearbeitenPfad);
+            assertThat(page.locator(".app-card img[src^='/medien/']").count()).isEqualTo(1);
+            assertThat(page.locator(".app-card form button.app-btn-danger").count()).isEqualTo(1);
+        }
         for (String pfad : List.of("/dashboard", anlassBearbeitenPfad)) {
             for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
                 pruefeAuthDesktopOhneHorizontalScrollen(pfad, farbschema);
@@ -1390,7 +1401,7 @@ class A11ySmokeIT {
         }
     }
 
-    private void erstelleVereinsprofilPfade() {
+    private void erstelleVereinsprofilPfade() throws IOException {
         String eindeutigkeit = UUID.randomUUID().toString();
         Organisation verein = new Organisation();
         verein.setName("Beispielverein Barrierefreiheit Profil");
@@ -1412,6 +1423,14 @@ class A11ySmokeIT {
         anlass.setDatum(LocalDate.now().plusDays(20));
         anlass.setOrt("Zürich");
         anlaesse.saveAndFlush(anlass);
+        try (var bild = getClass().getResourceAsStream("/seed/demo-bilder/projekte/turnfest-musterdorf.jpg")) {
+            if (bild == null) {
+                throw new IllegalStateException("Demo-Anlassbild fehlt im Test-Classpath.");
+            }
+            medienAssetService.speichereBytes(
+                    bild.readAllBytes(), "beispielanlass.jpg", "image/jpeg",
+                    EntityTyp.EVENT, anlass.getId(), AssetTyp.COVER);
+        }
         var dev = benutzer.findByEmail("dev@sponsorplatz.ch").orElseThrow();
         mitgliedschaften.fuegeHinzu(gespeichert.getId(), dev.getId(), Rolle.ORG_OWNER, null);
         var seite = anlassSeiten.konfiguriere(

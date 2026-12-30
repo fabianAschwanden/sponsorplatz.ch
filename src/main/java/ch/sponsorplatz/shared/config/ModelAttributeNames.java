@@ -55,6 +55,8 @@ public final class ModelAttributeNames {
     public static final String PAKETSUCHE_SEITE = "paketsuche";
     public static final String FEHLERMELDUNG = "fehlermeldung";
     public static final String ERFOLGS_MELDUNG = "erfolgsMeldung";
+    public static final String EVENT_BILD_URL = "eventBildUrl";
+    public static final String EVENT_BILD_URLS = "eventBildUrls";
 
     private ModelAttributeNames() {
     }

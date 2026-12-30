@@ -13,6 +13,8 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.net.MalformedURLException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
@@ -37,9 +39,10 @@ public class LokalerStorageService implements StorageService {
 
     @Override
     public String speichere(MultipartFile datei, String zielpfad) {
+        Path ziel = zielpfad(zielpfad);
         try {
-            Path ziel = basisPfad.resolve(zielpfad).normalize();
             erstelleVerzeichnis(ziel.getParent());
+            pruefeRealeLage(ziel);
             Files.copy(datei.getInputStream(), ziel, StandardCopyOption.REPLACE_EXISTING);
             return zielpfad;
         } catch (IOException e) {
@@ -49,9 +52,10 @@ public class LokalerStorageService implements StorageService {
 
     @Override
     public String speichereBytes(byte[] inhalt, String contentType, String zielpfad) {
+        Path ziel = zielpfad(zielpfad);
         try {
-            Path ziel = basisPfad.resolve(zielpfad).normalize();
             erstelleVerzeichnis(ziel.getParent());
+            pruefeRealeLage(ziel);
             Files.write(ziel, inhalt);
             return zielpfad;
         } catch (IOException e) {
@@ -61,8 +65,8 @@ public class LokalerStorageService implements StorageService {
 
     @Override
     public void loesche(String storagePfad) {
+        Path pfad = zielpfad(storagePfad);
         try {
-            Path pfad = basisPfad.resolve(storagePfad).normalize();
             Files.deleteIfExists(pfad);
         } catch (IOException e) {
             throw new RuntimeException("Datei konnte nicht gelöscht werden: " + storagePfad, e);
@@ -71,8 +75,13 @@ public class LokalerStorageService implements StorageService {
 
     @Override
     public Resource ladeAlsResource(String storagePfad) {
+        Path pfad;
         try {
-            Path pfad = basisPfad.resolve(storagePfad).normalize();
+            pfad = zielpfad(storagePfad);
+        } catch (IllegalArgumentException e) {
+            throw new StorageObjectNotFoundException(storagePfad, e);
+        }
+        try {
             Resource resource = new UrlResource(pfad.toUri());
             if (resource.exists() && resource.isReadable()) {
                 return resource;
@@ -80,6 +89,47 @@ public class LokalerStorageService implements StorageService {
             throw new StorageObjectNotFoundException(storagePfad);
         } catch (MalformedURLException e) {
             throw new RuntimeException("Ungültiger Pfad: " + storagePfad, e);
+        }
+    }
+
+    private Path zielpfad(String storagePfad) {
+        if (storagePfad == null || storagePfad.isBlank()) {
+            throw new IllegalArgumentException("Storage-Pfad darf nicht leer sein");
+        }
+        try {
+            Path relativ = Paths.get(storagePfad);
+            if (relativ.isAbsolute()) {
+                throw new IllegalArgumentException("Absoluter Storage-Pfad ist nicht erlaubt");
+            }
+            for (Path teil : relativ) {
+                if ("..".equals(teil.toString())) {
+                    throw new IllegalArgumentException("Storage-Pfad darf nicht nach oben führen");
+                }
+            }
+            Path ziel = basisPfad.resolve(relativ).normalize();
+            if (ziel.equals(basisPfad) || !ziel.startsWith(basisPfad)) {
+                throw new IllegalArgumentException("Storage-Ziel liegt ausserhalb der Ablage");
+            }
+            pruefeRealeLage(ziel);
+            return ziel;
+        } catch (InvalidPathException e) {
+            throw new IllegalArgumentException("Ungültiger Storage-Pfad", e);
+        }
+    }
+
+    private void pruefeRealeLage(Path ziel) {
+        try {
+            Path vorhanden = ziel;
+            while (vorhanden != null && !Files.exists(vorhanden, LinkOption.NOFOLLOW_LINKS)) {
+                vorhanden = vorhanden.getParent();
+            }
+            Path realeBasis = basisPfad.toRealPath();
+            Path realerVorfahr = vorhanden == null ? realeBasis : vorhanden.toRealPath();
+            if (!realerVorfahr.startsWith(realeBasis)) {
+                throw new IllegalArgumentException("Storage-Ziel liegt ausserhalb der Ablage");
+            }
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Storage-Ziel kann nicht geprüft werden", e);
         }
     }
 

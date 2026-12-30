@@ -6,6 +6,7 @@ import ch.sponsorplatz.aufgabe.AufgabenEngine;
 import ch.sponsorplatz.organisation.OrgTyp;
 import ch.sponsorplatz.organisation.Organisation;
 import ch.sponsorplatz.shared.exception.NotFoundException;
+import ch.sponsorplatz.shared.storage.DateinameBereinigung;
 import ch.sponsorplatz.shared.storage.StorageService;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -51,6 +52,7 @@ public class VertragService {
     private static final String ERLAUBTER_DOKUMENT_TYP = "application/pdf";
     /** Max. 20 MB, konsistent mit MedienAssetService.MAX_DOKUMENT_BYTES. */
     private static final long MAX_DOKUMENT_BYTES = 20L * 1024 * 1024;
+    private static final int MAX_DOKUMENT_DATEINAME_LAENGE = 255;
 
     public VertragService(VertragRepository repository,
                           SponsoringAnfrageRepository anfrageRepository,
@@ -287,7 +289,8 @@ public class VertragService {
         String storagePfad = storageService.speichere(datei, zielpfad);
 
         v.setDokumentStoragePfad(storagePfad);
-        v.setDokumentDateiname(dateinameOderDefault(datei));
+        v.setDokumentDateiname(DateinameBereinigung.bereinige(
+                datei.getOriginalFilename(), MAX_DOKUMENT_DATEINAME_LAENGE, "vertrag.pdf"));
         v.setDokumentContentType(ERLAUBTER_DOKUMENT_TYP);
         v.setDokumentGroesseBytes(datei.getSize());
         v.setDokumentHochgeladenAm(Instant.now());
@@ -368,11 +371,6 @@ public class VertragService {
                     "Vertragsdokument ist zu gross (max. " + (MAX_DOKUMENT_BYTES / (1024 * 1024))
                             + " MB).");
         }
-    }
-
-    private static String dateinameOderDefault(MultipartFile datei) {
-        String name = datei.getOriginalFilename();
-        return (name != null && !name.isBlank()) ? name : "vertrag.pdf";
     }
 
     /**

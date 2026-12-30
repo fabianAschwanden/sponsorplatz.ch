@@ -1,13 +1,20 @@
 package ch.sponsorplatz.projekt;
 import ch.sponsorplatz.organisation.OrgStatus;
+import ch.sponsorplatz.shared.storage.DateinameBereinigung;
 import ch.sponsorplatz.shared.storage.StorageService;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Collection;
+import java.util.Locale;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -19,6 +26,7 @@ import java.util.UUID;
 @Transactional
 public class MedienAssetService {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(MedienAssetService.class);
     private static final long MAX_GROESSE_BYTES = 5 * 1024 * 1024; // 5 MB
     private static final long MAX_DOKUMENT_BYTES = 20 * 1024 * 1024; // 20 MB
     private static final int MAX_ASSETS_PRO_ENTITY = 10;
@@ -37,6 +45,19 @@ public class MedienAssetService {
             "application/msword",             // doc
             "application/vnd.ms-excel"        // xls
     );
+    private static final Map<String, String> DATEIENDUNGEN = Map.ofEntries(
+            Map.entry("image/jpeg", "jpg"),
+            Map.entry("image/png", "png"),
+            Map.entry("image/webp", "webp"),
+            Map.entry("image/svg+xml", "svg"),
+            Map.entry("application/pdf", "pdf"),
+            Map.entry("application/vnd.openxmlformats-officedocument.presentationml.presentation", "pptx"),
+            Map.entry("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx"),
+            Map.entry("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"),
+            Map.entry("application/vnd.ms-powerpoint", "ppt"),
+            Map.entry("application/msword", "doc"),
+            Map.entry("application/vnd.ms-excel", "xls"));
+    private static final int MAX_DATEINAME_LAENGE = 255;
 
     private final MedienAssetRepository repository;
     private final StorageService storageService;
@@ -59,26 +80,29 @@ public class MedienAssetService {
     public MedienAsset speichere(MultipartFile datei, EntityTyp entityTyp, UUID entityId, AssetTyp assetTyp) {
         validiereUpload(datei, entityTyp, entityId, assetTyp);
 
-        String dateiname = datei.getOriginalFilename() != null
-                ? datei.getOriginalFilename()
-                : "upload-" + UUID.randomUUID();
+        String dateiname = DateinameBereinigung.bereinige(
+                datei.getOriginalFilename(), MAX_DATEINAME_LAENGE, "datei");
 
-        String pfad = erstelleStoragePfad(entityTyp, entityId, dateiname);
+        String pfad = erstelleStoragePfad(entityTyp, entityId, datei.getContentType());
         String gespeicherterPfad = storageService.speichere(datei, pfad);
+        registriereBereinigungBeiRollback(gespeicherterPfad, entityId);
 
-        return repository.save(erstelleAsset(dateiname, datei.getContentType(), datei.getSize(),
-                gespeicherterPfad, entityTyp, entityId, assetTyp));
+        return speichereAsset(erstelleAsset(dateiname, datei.getContentType(), datei.getSize(),
+                gespeicherterPfad, entityTyp, entityId, assetTyp), gespeicherterPfad);
     }
 
     public MedienAsset speichereBytes(byte[] inhalt, String dateiname, String contentType,
                                       EntityTyp entityTyp, UUID entityId, AssetTyp assetTyp) {
         validiereBytes(inhalt, contentType, entityTyp, entityId, assetTyp);
+        String bereinigterDateiname = DateinameBereinigung.bereinige(
+                dateiname, MAX_DATEINAME_LAENGE, "datei");
 
         String gespeicherterPfad = storageService.speichereBytes(
-                inhalt, contentType, erstelleStoragePfad(entityTyp, entityId, dateiname));
+                inhalt, contentType, erstelleStoragePfad(entityTyp, entityId, contentType));
+        registriereBereinigungBeiRollback(gespeicherterPfad, entityId);
 
-        return repository.save(erstelleAsset(dateiname, contentType, inhalt.length,
-                gespeicherterPfad, entityTyp, entityId, assetTyp));
+        return speichereAsset(erstelleAsset(bereinigterDateiname, contentType, inhalt.length,
+                gespeicherterPfad, entityTyp, entityId, assetTyp), gespeicherterPfad);
     }
 
     /**
@@ -87,8 +111,8 @@ public class MedienAssetService {
     public void loesche(UUID assetId) {
         MedienAsset asset = repository.findById(assetId)
                 .orElseThrow(() -> new IllegalArgumentException("Asset nicht gefunden: " + assetId));
-        storageService.loesche(asset.getStoragePfad());
         repository.delete(asset);
+        registriereLoeschungNachCommit(asset.getId(), asset.getStoragePfad());
     }
 
     public void loescheNachEntity(EntityTyp entityTyp, UUID entityId) {
@@ -227,6 +251,60 @@ public class MedienAssetService {
         validiereContentTypeUndGroesse(datei.getContentType(), datei.getSize(), entityTyp, entityId, assetTyp);
     }
 
+    private MedienAsset speichereAsset(MedienAsset asset, String storagePfad) {
+        try {
+            return repository.save(asset);
+        } catch (RuntimeException | Error fehler) {
+            if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+                try {
+                    storageService.loesche(storagePfad);
+                } catch (RuntimeException bereinigungsFehler) {
+                    fehler.addSuppressed(bereinigungsFehler);
+                }
+            }
+            throw fehler;
+        }
+    }
+
+    private void registriereBereinigungBeiRollback(String storagePfad, UUID entityId) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status != STATUS_ROLLED_BACK) {
+                    return;
+                }
+                try {
+                    storageService.loesche(storagePfad);
+                } catch (RuntimeException fehler) {
+                    LOGGER.error("Neue Medien-Datei für Entity {} konnte nach Rollback nicht bereinigt werden.",
+                            entityId, fehler);
+                }
+            }
+        });
+    }
+
+    private void registriereLoeschungNachCommit(UUID assetId, String storagePfad) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            storageService.loesche(storagePfad);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                try {
+                    storageService.loesche(storagePfad);
+                } catch (RuntimeException fehler) {
+                    LOGGER.error("Medien-Datei für Asset {} konnte nach Commit nicht entfernt werden.",
+                            assetId, fehler);
+                    throw fehler;
+                }
+            }
+        });
+    }
+
     private void validiereBytes(byte[] inhalt, String contentType, EntityTyp entityTyp, UUID entityId,
                                 AssetTyp assetTyp) {
         if (inhalt == null || inhalt.length == 0) {
@@ -262,8 +340,13 @@ public class MedienAssetService {
         }
     }
 
-    private String erstelleStoragePfad(EntityTyp entityTyp, UUID entityId, String dateiname) {
-        return entityTyp.name().toLowerCase() + "/" + entityId + "/" + UUID.randomUUID() + "-" + dateiname;
+    private String erstelleStoragePfad(EntityTyp entityTyp, UUID entityId, String contentType) {
+        String dateiendung = DATEIENDUNGEN.get(contentType);
+        if (dateiendung == null) {
+            throw new IllegalArgumentException("Ungültiger Dateityp: " + contentType);
+        }
+        return entityTyp.name().toLowerCase(Locale.ROOT) + "/" + entityId + "/"
+                + UUID.randomUUID() + "." + dateiendung;
     }
 
     private MedienAsset erstelleAsset(String dateiname, String contentType, long groesseBytes,

@@ -15,6 +15,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.mock.web.MockMultipartFile;
 
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -22,8 +24,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = EventController.class)
@@ -200,6 +204,54 @@ class EventControllerTest {
                         .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
                                 .redirectedUrl("/organisationen/fc-test/events/" + eventId + "/bearbeiten"));
         org.mockito.Mockito.verify(eventService).loescheBild(orgId, eventId);
+    }
+
+    @Test
+    @DisplayName("Anlassdatum wird im ISO-Format für type=date ausgegeben")
+    @WithMockUser(username = "user@test.ch")
+    void bearbeitenGibtDatumImIsoFormatAus() throws Exception {
+        UUID orgId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        LocalDate datum = LocalDate.of(2027, 3, 30);
+        EventView event = new EventView(eventId, "Turnier", "turnier", null, "Bern",
+                datum, null, null, "Verein", "fc-test");
+        when(organisationService.findeIdNachSlug("fc-test")).thenReturn(orgId);
+        when(accessControl.kannOrgEditieren(eq(orgId), any())).thenReturn(true);
+        when(eventService.findeViewNachOrgUndId(orgId, eventId)).thenReturn(event);
+        when(eventService.findeViewsNachOrg(orgId)).thenReturn(List.of(event));
+        when(organisationService.findeKopfNachSlug("fc-test"))
+                .thenReturn(new OrganisationService.OrgKopf(orgId, "Verein"));
+        when(medienAssetService.findeCoverUrl(EntityTyp.EVENT, eventId)).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/organisationen/fc-test/events/{eventId}/bearbeiten", eventId))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "id=\"event-datum\" type=\"date\" required name=\"datum\" value=\"2027-03-30\"")));
+    }
+
+    @Test
+    @DisplayName("Anlassbildvorschau bleibt bei einem Eingabefehler im Bearbeiten-Formular sichtbar")
+    @WithMockUser(username = "user@test.ch")
+    void bildvorschauBleibtBeiEingabefehlerErhalten() throws Exception {
+        UUID orgId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        when(organisationService.findeIdNachSlug("fc-test")).thenReturn(orgId);
+        when(accessControl.kannOrgEditieren(eq(orgId), any())).thenReturn(true);
+        when(eventService.findeViewsNachOrg(orgId)).thenReturn(List.of());
+        when(organisationService.findeKopfNachSlug("fc-test"))
+                .thenReturn(new OrganisationService.OrgKopf(orgId, "Verein"));
+        when(medienAssetService.findeCoverUrl(EntityTyp.EVENT, eventId))
+                .thenReturn(Optional.of("/medien/" + UUID.randomUUID()));
+
+        mockMvc.perform(post("/organisationen/fc-test/events/{eventId}/speichern", eventId)
+                        .param("name", "Turnier")
+                        .param("datum", "30.03.27")
+                        .param("ort", "Bern")
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "alt=\"Vorschau des Anlassbilds\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Bild entfernen")));
     }
 }
 

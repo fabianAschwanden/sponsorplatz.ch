@@ -9,6 +9,7 @@ import ch.sponsorplatz.organisation.OrgStatus;
 import ch.sponsorplatz.organisation.OrgTyp;
 import ch.sponsorplatz.organisation.Organisation;
 import ch.sponsorplatz.organisation.OrganisationRepository;
+import ch.sponsorplatz.organisation.OrganisationsLoeschauftragService;
 import ch.sponsorplatz.organisation.SponsorBranche;
 import ch.sponsorplatz.projekt.Event;
 import ch.sponsorplatz.projekt.EventService;
@@ -29,6 +30,7 @@ import ch.sponsorplatz.sponsorart.application.SponsorArtSpeicherPort;
 import ch.sponsorplatz.sponsorart.domain.SponsorArt;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -41,6 +43,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
@@ -75,6 +79,7 @@ class AnlassPostgresIT {
     @Autowired private EventService events;
     @Autowired private MedienAssetService medienAssetService;
     @Autowired private StorageService storageService;
+    @Autowired private OrganisationsLoeschauftragService organisationsLoeschung;
     @Autowired private AnlassService anlaesse;
     @Autowired private ProjektRepository projekte;
     @Autowired private SponsoringPaketRepository pakete;
@@ -82,6 +87,8 @@ class AnlassPostgresIT {
     @Autowired private EngagementAbfragen engagemente;
     @Autowired private GegenleistungPaketAnwendung gegenleistungen;
     @Autowired private SponsorArtSpeicherPort sponsorArten;
+    @Value("${sponsorplatz.storage.lokal.basis-pfad}")
+    private String storageBasisPfad;
 
     @Test
     void oeffentlicheSeiteUndTeilnahmeSpeichernKeinePersonendatenOderCookies() throws Exception {
@@ -172,13 +179,20 @@ class AnlassPostgresIT {
         MedienAsset bild = medienAssetService.speichereBytes(
                 new byte[] {1, 2, 3}, "anlass.jpg", "image/jpeg",
                 EntityTyp.EVENT, event.getId(), AssetTyp.COVER);
+        UUID auftragId = UUID.randomUUID();
+        jdbc.update("""
+                insert into organisations_loeschauftrag (id, organisation_id, status, angefordert_am)
+                values (?, ?, 'OFFEN', current_timestamp)
+                """, auftragId, verein.getId());
 
-        events.loescheBilderNachOrg(verein.getId());
+        organisationsLoeschung.fuehreAus(auftragId);
 
         assertThat(medienAssetService.findeNachId(bild.getId())).isEmpty();
         assertThatThrownBy(() -> storageService.ladeAlsResource(bild.getStoragePfad()))
                 .isInstanceOf(StorageObjectNotFoundException.class);
-        assertThat(events.findeNachId(event.getId()).getId()).isEqualTo(event.getId());
+        assertThat(jdbc.queryForObject(
+                "select status from organisations_loeschauftrag where id = ?", String.class, auftragId))
+                .isEqualTo("AUSGEFUEHRT");
     }
 
     @Test
@@ -198,6 +212,68 @@ class AnlassPostgresIT {
         assertThat(medienAssetService.findeNachId(alt.getId())).isEmpty();
         assertThatThrownBy(() -> storageService.ladeAlsResource(alt.getStoragePfad()))
                 .isInstanceOf(StorageObjectNotFoundException.class);
+    }
+
+    @Test
+    @org.springframework.security.test.context.support.WithMockUser(
+            username = BetriebsUmgebung.ADMIN_EMAIL, roles = "PLATFORM_ADMIN")
+    void uploadMitPfadteilenImDateinamenBleibtInDerMedienablage() throws Exception {
+        Organisation verein = neueOrganisation(OrgTyp.VEREIN, OrgStatus.VERIFIED);
+        Event event = neuerAnlass(verein);
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .multipart("/organisationen/{slug}/events/{eventId}/bild", verein.getSlug(), event.getId())
+                        .file(new MockMultipartFile(
+                                "datei", "../../../../../../aussenseite.png", "image/png", new byte[] {1, 2, 3}))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection());
+
+        MedienAsset bild = medienAssetService.findeNachEntity(EntityTyp.EVENT, event.getId()).getFirst();
+        assertThat(bild.getStoragePfad())
+                .matches("event/" + event.getId() + "/[0-9a-f-]{36}\\.png")
+                .doesNotContain("..", "aussenseite");
+        assertThat(storageService.ladeAlsResource(bild.getStoragePfad()).exists()).isTrue();
+    }
+
+    @Test
+    void fehlgeschlagenerCommitLaesstAltesBildUndEntferntNeues() throws Exception {
+        Organisation verein = neueOrganisation(OrgTyp.VEREIN, OrgStatus.VERIFIED);
+        Event event = neuerAnlass(verein);
+        MedienAsset alt = medienAssetService.speichereBytes(
+                new byte[] {1, 2, 3}, "alt.jpg", "image/jpeg",
+                EntityTyp.EVENT, event.getId(), AssetTyp.COVER);
+        jdbc.execute("""
+                create or replace function eventbild_commit_fehler() returns trigger
+                language plpgsql as $$
+                begin
+                    raise exception 'commit test failure';
+                end;
+                $$;
+                """);
+        jdbc.execute("""
+                create constraint trigger eventbild_commit_fehler
+                after insert on medien_asset
+                deferrable initially deferred
+                for each row execute function eventbild_commit_fehler()
+                """);
+
+        try {
+            assertThatThrownBy(() -> events.speichereBild(verein.getId(), event.getId(),
+                    new MockMultipartFile("datei", "neu.png", "image/png", new byte[] {4, 5, 6})))
+                    .isInstanceOf(RuntimeException.class);
+        } finally {
+            jdbc.execute("drop trigger if exists eventbild_commit_fehler on medien_asset");
+            jdbc.execute("drop function if exists eventbild_commit_fehler()");
+        }
+
+        assertThat(medienAssetService.findeNachEntity(EntityTyp.EVENT, event.getId()))
+                .extracting(MedienAsset::getId)
+                .containsExactly(alt.getId());
+        assertThat(storageService.ladeAlsResource(alt.getStoragePfad()).getContentAsByteArray())
+                .containsExactly(1, 2, 3);
+        try (var dateien = Files.list(Path.of(storageBasisPfad, "event", event.getId().toString()))) {
+            assertThat(dateien.count()).isEqualTo(1);
+        }
     }
 
     @Test

@@ -58,8 +58,7 @@ public class EventController {
         EventView event = eventService.findeViewNachOrgUndId(orgId, eventId);
         model.addAttribute("bearbeitenEventId", eventId);
         model.addAttribute("eventForm", EventFormDto.von(event));
-        model.addAttribute("eventBildUrl",
-                medienAssetService.findeCoverUrl(EntityTyp.EVENT, eventId).orElse(null));
+        ladeEventBildUrl(eventId, model);
         ladeListenDaten(slug, auth, model);
         return "projekt/event-liste";
     }
@@ -76,16 +75,18 @@ public class EventController {
         String bearbeiten = "redirect:/organisationen/" + slug + "/events/" + eventId + "/bearbeiten";
         if (entfernen) {
             eventService.loescheBild(orgId, eventId);
-            redirectAttributes.addFlashAttribute("erfolgsMeldung", "eventBild.erfolg.entfernt");
+            redirectAttributes.addFlashAttribute(
+                    ModelAttributeNames.ERFOLGS_MELDUNG, "eventBild.erfolg.entfernt");
             return bearbeiten;
         }
         try {
             eventService.speichereBild(orgId, eventId, datei);
         } catch (IllegalArgumentException ex) {
-            redirectAttributes.addFlashAttribute("fehlermeldung", "eventBild.fehler");
+            redirectAttributes.addFlashAttribute(ModelAttributeNames.FEHLERMELDUNG, "eventBild.fehler");
             return bearbeiten;
         }
-        redirectAttributes.addFlashAttribute("erfolgsMeldung", "eventBild.erfolg.gespeichert");
+        redirectAttributes.addFlashAttribute(
+                ModelAttributeNames.ERFOLGS_MELDUNG, "eventBild.erfolg.gespeichert");
         return bearbeiten;
     }
 
@@ -115,6 +116,7 @@ public class EventController {
         UUID orgId = pruefeEditRecht(slug, auth);
         if (bindingResult.hasErrors()) {
             model.addAttribute("bearbeitenEventId", eventId);
+            ladeEventBildUrl(eventId, model);
             ladeListenDaten(slug, auth, model);
             return "projekt/event-liste";
         }
@@ -150,6 +152,11 @@ public class EventController {
         model.addAttribute("events", eventService.findeViewsNachOrg(kopf.id()));
         model.addAttribute("kannBearbeiten", accessControl.kannOrgEditieren(kopf.id(), auth));
         return "projekt/event-liste";
+    }
+
+    private void ladeEventBildUrl(UUID eventId, Model model) {
+        model.addAttribute(ModelAttributeNames.EVENT_BILD_URL,
+                medienAssetService.findeCoverUrl(EntityTyp.EVENT, eventId).orElse(null));
     }
 
     private UUID pruefeEditRecht(String slug, Authentication auth) {

@@ -3,6 +3,7 @@ package ch.sponsorplatz.projekt;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDate;
 
@@ -13,6 +14,7 @@ public class EventFormDto {
     private String name;
 
     @NotNull(message = "{event.validierung.datum}")
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate datum;
 
     @NotBlank(message = "{event.validierung.ort}")

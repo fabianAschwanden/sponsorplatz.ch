@@ -52,6 +52,64 @@ class MedienAssetServiceTest {
         verify(storageService).speichere(any(), anyString());
     }
 
+    @Test
+    void dateinameBestimmtWederStoragePfadNochUnguereinigteMetadaten() {
+        UUID entityId = UUID.randomUUID();
+        when(repository.save(any(MedienAsset.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(storageService.speichere(any(), anyString())).thenAnswer(inv -> inv.getArgument(1));
+        when(storageService.speichereBytes(any(byte[].class), anyString(), anyString()))
+                .thenAnswer(inv -> inv.getArgument(2));
+
+        List<String> dateinamen = List.of(
+                "../bild.jpg",
+                "..\\bild.jpg",
+                "/tmp/bild.jpg",
+                "zeile\nbild.png",
+                "x".repeat(500),
+                "");
+        List<String> bereinigt = List.of(
+                "bild.jpg",
+                "bild.jpg",
+                "bild.jpg",
+                "zeilebild.png",
+                "x".repeat(255),
+                "datei");
+
+        for (int i = 0; i < dateinamen.size(); i++) {
+            MockMultipartFile datei = new MockMultipartFile(
+                    "datei", dateinamen.get(i), "image/png", new byte[]{1});
+
+            MedienAsset asset = service.speichere(datei, EntityTyp.PROJEKT, entityId, AssetTyp.COVER);
+
+            assertThat(asset.getDateiname()).isEqualTo(bereinigt.get(i));
+            assertThat(asset.getStoragePfad())
+                    .matches("projekt/" + entityId + "/[0-9a-f-]{36}\\.png");
+
+            MedienAsset bytesAsset = service.speichereBytes(
+                    new byte[]{1}, dateinamen.get(i), "image/png", EntityTyp.PROJEKT, entityId, AssetTyp.COVER);
+
+            assertThat(bytesAsset.getDateiname()).isEqualTo(bereinigt.get(i));
+            assertThat(bytesAsset.getStoragePfad())
+                    .matches("projekt/" + entityId + "/[0-9a-f-]{36}\\.png");
+        }
+    }
+
+    @Test
+    void eventbildMitPfadteilenImDateinamenBleibtUnterEntityStoragePfad() {
+        UUID eventId = UUID.randomUUID();
+        when(repository.countByEntityTypAndEntityId(EntityTyp.EVENT, eventId)).thenReturn(0L);
+        when(storageService.speichere(any(), anyString())).thenAnswer(inv -> inv.getArgument(1));
+        when(repository.save(any(MedienAsset.class))).thenAnswer(inv -> inv.getArgument(0));
+        MockMultipartFile datei = new MockMultipartFile(
+                "datei", "../../../../ausserhalb.png", "image/png", new byte[] {1});
+
+        MedienAsset bild = service.speichere(datei, EntityTyp.EVENT, eventId, AssetTyp.COVER);
+
+        assertThat(bild.getDateiname()).isEqualTo("ausserhalb.png");
+        assertThat(bild.getStoragePfad())
+                .matches("event/" + eventId + "/[0-9a-f-]{36}\\.png");
+    }
+
     /** MA-02: Ungültiger Content-Type wird abgelehnt. */
     @Test
     void speichernMitUngueltigemContentTypeWirft() {
@@ -118,7 +176,7 @@ class MedienAssetServiceTest {
         UUID entityId = UUID.randomUUID();
         when(repository.countByEntityTypAndEntityId(EntityTyp.PROJEKT, entityId)).thenReturn(0L);
         when(storageService.speichereBytes(eq(inhalt), eq("image/svg+xml"), anyString()))
-                .thenReturn("projekt/" + entityId + "/demo.svg");
+                .thenAnswer(inv -> inv.getArgument(2));
         when(repository.save(any(MedienAsset.class))).thenAnswer(inv -> inv.getArgument(0));
 
         MedienAsset asset = service.speichereBytes(
@@ -130,6 +188,7 @@ class MedienAssetServiceTest {
         assertThat(asset.getEntityTyp()).isEqualTo(EntityTyp.PROJEKT);
         assertThat(asset.getEntityId()).isEqualTo(entityId);
         assertThat(asset.getAssetTyp()).isEqualTo(AssetTyp.COVER);
+        assertThat(asset.getStoragePfad()).matches("projekt/" + entityId + "/[0-9a-f-]{36}\\.svg");
         verify(storageService).speichereBytes(eq(inhalt), eq("image/svg+xml"), anyString());
     }
 
