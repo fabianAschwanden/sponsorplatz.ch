@@ -116,7 +116,7 @@ class MedienControllerTest {
                 .thenReturn(new MedienAssetService.AuslieferungsSnapshot(
                         "user/abc/orphan.png", "image/png", "orphan.png", EntityTyp.USER, UUID.randomUUID()));
         when(storageService.ladeAlsResource("user/abc/orphan.png"))
-                .thenThrow(new StorageObjectNotFoundException("user/abc/orphan.png"));
+                .thenThrow(new StorageObjectNotFoundException());
 
         mockMvc.perform(get("/medien/{id}", id))
                 .andExpect(status().isNotFound());

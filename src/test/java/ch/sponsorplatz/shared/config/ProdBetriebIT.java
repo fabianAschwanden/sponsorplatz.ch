@@ -3,16 +3,21 @@ package ch.sponsorplatz.shared.config;
 import ch.sponsorplatz.benutzer.AppUser;
 import ch.sponsorplatz.benutzer.AppUserRepository;
 import ch.sponsorplatz.benutzer.PlatformRolle;
+import ch.sponsorplatz.projekt.EntityTyp;
+import ch.sponsorplatz.projekt.MedienAssetService;
+import ch.sponsorplatz.shared.storage.StorageService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.io.IOException;
 import java.net.URI;
@@ -20,6 +25,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -56,6 +62,12 @@ class ProdBetriebIT {
 
     @Autowired
     private AppUserRepository benutzer;
+
+    @MockitoBean
+    private MedienAssetService medienAssetService;
+
+    @MockitoBean
+    private StorageService storageService;
 
     private final HttpClient client = HttpClient.newBuilder()
             .followRedirects(HttpClient.Redirect.NEVER)
@@ -111,6 +123,27 @@ class ProdBetriebIT {
         assertThat(hole("/actuator/prometheus").statusCode()).isNotEqualTo(200);
         assertThat(hole("/actuator/health").statusCode()).isNotEqualTo(200);
         assertThat(hole("/readyz").statusCode()).isNotEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("SVG-Medienantwort trägt genau ihre eigene Content-Security-Policy")
+    void svgAntwortTraegtGenauEineEigeneContentSecurityPolicy() throws Exception {
+        UUID id = UUID.randomUUID();
+        org.mockito.Mockito.when(medienAssetService.findeAuslieferungsSnapshot(id))
+                .thenReturn(new MedienAssetService.AuslieferungsSnapshot(
+                        "user/" + id + "/logo.svg", "image/svg+xml", "logo.svg",
+                        EntityTyp.USER, UUID.randomUUID()));
+        org.mockito.Mockito.when(storageService.ladeAlsResource("user/" + id + "/logo.svg"))
+                .thenReturn(new ByteArrayResource(new byte[] {1, 2, 3}));
+        HttpRequest anfrage = HttpRequest.newBuilder(
+                        URI.create("http://localhost:" + port + "/medien/" + id))
+                .GET().build();
+
+        HttpResponse<byte[]> antwort = client.send(anfrage, HttpResponse.BodyHandlers.ofByteArray());
+
+        assertThat(antwort.statusCode()).isEqualTo(200);
+        assertThat(antwort.headers().allValues("Content-Security-Policy"))
+                .containsExactly("default-src 'none'; style-src 'unsafe-inline'; sandbox");
     }
 
     @Test

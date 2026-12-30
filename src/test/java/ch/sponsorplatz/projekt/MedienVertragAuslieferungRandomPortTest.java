@@ -88,8 +88,8 @@ class MedienVertragAuslieferungRandomPortTest {
                 assertThat(disposition.getType()).isEqualTo("attachment");
                 assertThat(disposition.getFilename()).isEqualTo(dateiname);
                 if ("image/svg+xml".equals(contentType)) {
-                    assertThat(response.getHeaders().getFirst("Content-Security-Policy"))
-                            .isEqualTo("default-src 'none'; style-src 'unsafe-inline'; sandbox");
+                    assertThat(response.getHeaders().getValuesAsList("Content-Security-Policy"))
+                            .containsExactly("default-src 'none'; style-src 'unsafe-inline'; sandbox");
                 }
             }
         }
@@ -133,11 +133,12 @@ class MedienVertragAuslieferungRandomPortTest {
     static class TestSecurityConfiguration {
         @Bean
         @Order(0)
-        SecurityFilterChain endpointTestSecurity(HttpSecurity http) throws Exception {
-            return http.securityMatcher("/medien/**", "/organisationen/*/vertraege/**")
+        SecurityFilterChain vertragsTestSecurity(HttpSecurity http) throws Exception {
+            return http.securityMatcher("/organisationen/*/vertraege/**")
                     .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
                     .csrf(csrf -> csrf.disable())
                     .build();
         }
     }
+
 }

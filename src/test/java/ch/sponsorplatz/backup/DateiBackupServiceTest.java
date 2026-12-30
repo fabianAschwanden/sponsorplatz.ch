@@ -5,7 +5,9 @@ import ch.sponsorplatz.audit.AuditService;
 import ch.sponsorplatz.projekt.MedienAsset;
 import ch.sponsorplatz.projekt.MedienAssetRepository;
 import ch.sponsorplatz.shared.storage.StorageObjectNotFoundException;
+import ch.sponsorplatz.shared.storage.StorageOperationException;
 import ch.sponsorplatz.shared.storage.StorageService;
+import ch.sponsorplatz.shared.storage.lokal.LokalerStorageService;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -87,7 +89,7 @@ class DateiBackupServiceTest {
         when(storageService.ladeAlsResource("user/abc/echte.png"))
                 .thenReturn(new ByteArrayResource(new byte[]{1}));
         when(storageService.ladeAlsResource("user/abc/weg.png"))
-                .thenThrow(new StorageObjectNotFoundException("user/abc/weg.png"));
+                .thenThrow(new StorageObjectNotFoundException());
 
         Path zipPfad = service.erstelleDateiBackup();
 
@@ -95,6 +97,55 @@ class DateiBackupServiceTest {
         assertThat(entries).hasSize(1);
         assertThat(entries).containsKey("user/abc/echte.png");
         assertThat(entries).doesNotContainKey("user/abc/weg.png");
+        org.mockito.ArgumentCaptor<String> detail = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(auditService).protokolliere(
+                eq(AuditAktion.DATEI_BACKUP_ERSTELLT), eq("SYSTEM"), isNull(), eq("DATEI_BACKUP"), detail.capture());
+        assertThat(detail.getValue()).contains("1 skipped");
+    }
+
+    @Test
+    @DisplayName("Datei-Backup mit echter Ablage überspringt genau einen defekten Link")
+    void echteAblageUeberspringtDefektenLinkUndEnthaeltGuteDatei() throws IOException {
+        Path basis = tempDir.resolve("uploads");
+        Files.createDirectories(basis);
+        Files.write(basis.resolve("gut.png"), new byte[]{1, 2, 3});
+        Files.createSymbolicLink(basis.resolve("privater-name.png"), tempDir.resolve("nicht-vorhanden"));
+        LokalerStorageService echteAblage = new LokalerStorageService(basis.toString());
+        DateiBackupService echtesBackup =
+                new DateiBackupService(medienAssetRepository, echteAblage, auditService);
+        Path backupVerzeichnis = tempDir.resolve("backups");
+        ReflectionTestUtils.setField(echtesBackup, "backupVerzeichnis", backupVerzeichnis.toString());
+        when(medienAssetRepository.findAll())
+                .thenReturn(List.of(asset("gut.png", "image/png"), asset("privater-name.png", "image/png")));
+
+        Path zipPfad = echtesBackup.erstelleDateiBackup();
+
+        Map<String, byte[]> eintraege = leseZipEintraege(zipPfad);
+        assertThat(eintraege).hasSize(1);
+        assertThat(eintraege.get("gut.png")).containsExactly(1, 2, 3);
+        org.mockito.ArgumentCaptor<String> detail = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(auditService).protokolliere(
+                eq(AuditAktion.DATEI_BACKUP_ERSTELLT), eq("SYSTEM"), isNull(), eq("DATEI_BACKUP"), detail.capture());
+        assertThat(detail.getValue()).contains("1 inkl.", "1 skipped");
+    }
+
+    @Test
+    @DisplayName("Datei-Backup scheitert, wenn der Basisordner der Ablage fehlt")
+    void backupMitFehlendemBasisordnerScheitert() throws IOException {
+        Path basis = tempDir.resolve("uploads");
+        LokalerStorageService echteAblage = new LokalerStorageService(basis.toString());
+        DateiBackupService echtesBackup =
+                new DateiBackupService(medienAssetRepository, echteAblage, auditService);
+        ReflectionTestUtils.setField(
+                echtesBackup, "backupVerzeichnis", tempDir.resolve("backups").toString());
+        when(medienAssetRepository.findAll()).thenReturn(List.of(asset("privater-name.png", "image/png")));
+        Files.delete(basis);
+
+        assertThatThrownBy(echtesBackup::erstelleDateiBackup)
+                .isInstanceOf(StorageOperationException.class)
+                .hasMessageContaining("sponsorplatz.storage.lokal.basis-pfad");
+
+        org.mockito.Mockito.verifyNoInteractions(auditService);
     }
 
     @Test
@@ -145,6 +196,7 @@ class DateiBackupServiceTest {
 
     private MedienAsset asset(String storagePfad, String contentType) {
         MedienAsset a = new MedienAsset();
+        a.setId(java.util.UUID.randomUUID());
         a.setStoragePfad(storagePfad);
         a.setContentType(contentType);
         a.setDateiname(storagePfad.substring(storagePfad.lastIndexOf('/') + 1));

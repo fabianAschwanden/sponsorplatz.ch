@@ -1,6 +1,7 @@
 package ch.sponsorplatz.projekt;
 import ch.sponsorplatz.organisation.OrgStatus;
 import ch.sponsorplatz.shared.storage.DateinameBereinigung;
+import ch.sponsorplatz.shared.storage.StorageOperationException;
 import ch.sponsorplatz.shared.storage.StorageService;
 
 import org.slf4j.Logger;
@@ -287,7 +288,7 @@ public class MedienAssetService {
                 } catch (RuntimeException fehler) {
                     LOGGER.error("Neue Medien-Datei für Entity-Typ {} mit Entity-ID {} konnte nach Rollback "
                             + "nicht bereinigt werden ({}).",
-                            entityTyp, entityId, fehler.getClass().getSimpleName());
+                            entityTyp, entityId, ursacheKlasse(fehler));
                 }
             }
         });
@@ -305,12 +306,26 @@ public class MedienAssetService {
                 try {
                     storageService.loesche(storagePfad);
                 } catch (RuntimeException fehler) {
-                    LOGGER.warn("Medien-Datei für Entity-Typ {} mit Entity-ID {} und Asset-ID {} konnte nach "
+                    if (fehler instanceof IllegalArgumentException) {
+                        LOGGER.warn("Medien-Datei für Entity-Typ {} mit Entity-ID {} und Asset-ID {} konnte nach "
+                                        + "Commit nicht entfernt werden ({}).",
+                                entityTyp, entityId, assetId, ursacheKlasse(fehler));
+                        return;
+                    }
+                    LOGGER.error("Medien-Datei für Entity-Typ {} mit Entity-ID {} und Asset-ID {} konnte nach "
                                     + "Commit nicht entfernt werden ({}).",
-                            entityTyp, entityId, assetId, fehler.getClass().getSimpleName());
+                            entityTyp, entityId, assetId, ursacheKlasse(fehler));
                 }
             }
         });
+    }
+
+    private String ursacheKlasse(RuntimeException fehler) {
+        if (fehler instanceof StorageOperationException storageFehler) {
+            return storageFehler.ursacheKlasse().getSimpleName();
+        }
+        Throwable ursache = fehler.getCause();
+        return (ursache == null ? fehler : ursache).getClass().getSimpleName();
     }
 
     private void validiereBytes(byte[] inhalt, String contentType, EntityTyp entityTyp, UUID entityId,
