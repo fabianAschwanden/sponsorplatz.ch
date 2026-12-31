@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
@@ -26,7 +27,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.slf4j.LoggerFactory;
 
 import java.nio.file.Path;
-import java.nio.file.AccessDeniedException;
 import java.nio.file.FileSystemException;
 import java.util.List;
 import java.io.IOException;
@@ -343,9 +343,10 @@ class AdminAuditControllerTest {
 
     @Test
     @WithMockUser(roles = "PLATFORM_ADMIN")
-    void dateiBackupProtokolliertSicherungsordnerBeiZugriffsfehlerOhnePfad() throws Exception {
+    void dateiBackupProtokolliertAndereFehlerNurMitKlasseOhneOrtOderPfad() throws Exception {
         when(dateiBackupService.erstelleDateiBackup())
-                .thenThrow(new AccessDeniedException("/private/backup/geheimer-name.zip"));
+                .thenThrow(new DataAccessResourceFailureException(
+                        "Fehler in /private/db/geheime-daten", new IOException("details")));
 
         Logger logger = (Logger) LoggerFactory.getLogger(AdminAuditController.class);
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
@@ -361,8 +362,9 @@ class AdminAuditControllerTest {
 
         assertThat(appender.list).singleElement().satisfies(eintrag ->
                 assertThat(eintrag.getFormattedMessage())
-                        .contains("Sicherungsordner", "sponsorplatz.backup.verzeichnis", "AccessDeniedException")
-                        .doesNotContain("/private/backup", "geheimer-name.zip"));
+                        .isEqualTo("Datei-Backup fehlgeschlagen: DataAccessResourceFailureException")
+                        .doesNotContain("Sicherungsordner", "Medienablage", "sponsorplatz.backup.verzeichnis",
+                                "/private/db", "geheime-daten", "details"));
     }
 
     @Test

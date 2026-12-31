@@ -224,8 +224,11 @@ public class AdminAuditController {
         if (fehler instanceof StorageOperationException) {
             return "Medienablage (" + fehler.getClass().getSimpleName() + "): " + fehler.getMessage();
         }
-        return "Sicherungsordner (sponsorplatz.backup.verzeichnis): "
-                + StorageOperationException.sichereUrsachenbeschreibung(fehler);
+        if (fehler instanceof IOException) {
+            return "Sicherungsordner (sponsorplatz.backup.verzeichnis): "
+                    + StorageOperationException.sichereUrsachenbeschreibung(fehler);
+        }
+        return fehler.getClass().getSimpleName();
     }
 
     private String meldung(String schluessel, Object... argumente) {

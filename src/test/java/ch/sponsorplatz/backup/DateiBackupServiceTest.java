@@ -21,6 +21,7 @@ import org.springframework.core.io.ByteArrayResource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -34,6 +35,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
 import java.util.stream.Stream;
 import java.util.Set;
 import java.util.zip.ZipEntry;
@@ -196,13 +198,18 @@ class DateiBackupServiceTest {
                 .thenReturn(new ByteArrayResource(new byte[0]) {
                     @Override
                     public java.io.InputStream getInputStream() throws IOException {
-                        throw new IOException("Lesen abgebrochen");
+                        return new java.io.InputStream() {
+                            @Override
+                            public int read() throws IOException {
+                                throw new IOException("Lesen abgebrochen");
+                            }
+                        };
                     }
                 });
 
         assertThatThrownBy(service::erstelleDateiBackup)
-                .isInstanceOf(IOException.class)
-                .hasMessage("Lesen abgebrochen");
+                .isInstanceOf(StorageOperationException.class)
+                .hasMessageContaining("Mediendatei konnte nicht gelesen werden");
 
         assertThat(service.listeDateiBackups()).containsExactly(fruehereSicherung);
         assertThat(Files.readString(fruehereSicherung)).isEqualTo("bleibt bestehen");
@@ -214,8 +221,8 @@ class DateiBackupServiceTest {
     }
 
     @Test
-    @DisplayName("Datei-Backup versucht bei belegtem ZIP-Namen die nächste Nummer")
-    void versuchtNaechsteNummerWennZipBeimUmbenennenSchonExistiert() throws IOException {
+    @DisplayName("Datei-Backup bricht ab, wenn der reservierte ZIP-Name vor dem Umbenennen belegt wird")
+    void brichtBeiBelegtemZipNamenVorDemUmbenennenAb() throws IOException {
         when(medienAssetRepository.findAll()).thenReturn(List.of(asset("bild.png", "image/png")));
         when(storageService.ladeAlsResource("bild.png")).thenReturn(new ByteArrayResource(new byte[]{1, 2, 3}) {
             @Override
@@ -233,43 +240,96 @@ class DateiBackupServiceTest {
             }
         });
 
-        Path zipPfad = service.erstelleDateiBackup().pfad().orElseThrow();
+        assertThatThrownBy(service::erstelleDateiBackup)
+                .isInstanceOf(java.nio.file.FileAlreadyExistsException.class);
 
-        assertThat(zipPfad.getFileName().toString()).matches("sponsorplatz_uploads_\\d{8}_\\d{6}_1\\.zip");
-        assertThat(Files.readString(tempDir.resolve(
-                zipPfad.getFileName().toString().replaceFirst("_1\\.zip$", ".zip"))))
-                .isEqualTo("besteht bereits");
-        assertThat(leseZipEintraege(zipPfad)).containsKey("bild.png");
+        try (Stream<Path> dateien = Files.list(tempDir)) {
+            List<Path> zips = dateien.filter(pfad -> pfad.getFileName().toString().endsWith(".zip")).toList();
+            assertThat(zips).singleElement().satisfies(zip ->
+                    assertThat(Files.readString(zip)).isEqualTo("besteht bereits"));
+        }
     }
 
     @Test
-    @DisplayName("Zwei Datei-Backups mit gleichem Zeitstempel überschreiben sich nicht")
-    void gleicherZeitstempelUeberschreibtFrueheresBackupNicht() throws IOException {
-        AtomicInteger anzahl = new AtomicInteger();
-        when(medienAssetRepository.findAll()).thenAnswer(aufruf ->
-                List.of(asset("bild-" + anzahl.getAndIncrement() + ".png", "image/png")));
-        when(storageService.ladeAlsResource(anyString())).thenAnswer(aufruf ->
-                new ByteArrayResource(new byte[]{(byte) anzahl.get()}));
-
-        Path erstesBackup = null;
-        Path zweitesBackup = null;
-        int ersterIndex = -1;
-        for (int versuch = 0; versuch < 20; versuch++) {
-            int index = anzahl.get();
-            Path erstes = service.erstelleDateiBackup().pfad().orElseThrow();
-            Path zweites = service.erstelleDateiBackup().pfad().orElseThrow();
-            if (zeitstempel(erstes).equals(zeitstempel(zweites))) {
-                erstesBackup = erstes;
-                zweitesBackup = zweites;
-                ersterIndex = index;
-                break;
+    @DisplayName("12 gleichzeitige Aufrufer erstellen 240 eindeutige und lesbare Backups zur selben Uhrzeit")
+    void gleichzeitigeBackupsSindEindeutigUndLesbar() throws Exception {
+        int aufrufer = 12;
+        int backupsProAufrufer = 20;
+        int anzahlBackups = aufrufer * backupsProAufrufer;
+        AtomicInteger naechstesAsset = new AtomicInteger();
+        AtomicInteger aktiveAbfragen = new AtomicInteger();
+        AtomicInteger maximaleGleichzeitigeAbfragen = new AtomicInteger();
+        when(medienAssetRepository.findAll()).thenAnswer(aufruf -> {
+            int aktiv = aktiveAbfragen.incrementAndGet();
+            maximaleGleichzeitigeAbfragen.accumulateAndGet(aktiv, Math::max);
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(1));
+            try {
+                return List.of(asset("bild-" + naechstesAsset.getAndIncrement() + ".png", "image/png"));
+            } finally {
+                aktiveAbfragen.decrementAndGet();
             }
-        }
+        });
+        when(storageService.ladeAlsResource(anyString())).thenAnswer(aufruf ->
+                new ByteArrayResource(aufruf.getArgument(0, String.class).getBytes(StandardCharsets.UTF_8)));
+        DateiBackupService serviceMitFesterUhrzeit = new DateiBackupService(
+                medienAssetRepository, storageService, auditService) {
+            @Override
+            String zeitstempelFuerBackup() {
+                return "20261231_011826";
+            }
+        };
+        ReflectionTestUtils.setField(serviceMitFesterUhrzeit, "backupVerzeichnis", tempDir.toString());
+        CountDownLatch bereit = new CountDownLatch(aufrufer);
+        CountDownLatch start = new CountDownLatch(1);
 
-        assertThat(erstesBackup).isNotNull();
-        assertThat(zweitesBackup).isNotNull();
-        assertThat(leseZipEintraege(erstesBackup).keySet()).contains("bild-" + ersterIndex + ".png");
-        assertThat(leseZipEintraege(zweitesBackup).keySet()).contains("bild-" + (ersterIndex + 1) + ".png");
+        try (var executor = Executors.newFixedThreadPool(aufrufer)) {
+            List<java.util.concurrent.Future<List<Path>>> laeufe = new java.util.ArrayList<>();
+            for (int nummer = 0; nummer < aufrufer; nummer++) {
+                laeufe.add(executor.submit(() -> {
+                    bereit.countDown();
+                    if (!start.await(5, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Start der parallelen Backups ist fehlgeschlagen");
+                    }
+                    return java.util.stream.IntStream.range(0, backupsProAufrufer)
+                            .mapToObj(index -> {
+                                try {
+                                    return serviceMitFesterUhrzeit.erstelleDateiBackup().pfad().orElseThrow();
+                                } catch (IOException e) {
+                                    throw new java.util.concurrent.CompletionException(e);
+                                }
+                            })
+                            .toList();
+                }));
+            }
+            assertThat(bereit.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+
+            List<Path> ergebnisse = laeufe.stream()
+                    .flatMap(lauf -> {
+                        try {
+                            return lauf.get(30, TimeUnit.SECONDS).stream();
+                        } catch (Exception e) {
+                            throw new java.util.concurrent.CompletionException(e);
+                        }
+                    })
+                    .toList();
+
+            assertThat(ergebnisse).hasSize(anzahlBackups);
+            assertThat(ergebnisse).extracting(pfad -> pfad.getFileName().toString()).doesNotHaveDuplicates();
+            assertThat(ergebnisse).allSatisfy(pfad ->
+                    assertThat(pfad.getFileName().toString())
+                            .matches("sponsorplatz_uploads_20261231_011826(?:_\\d+)?\\.zip"));
+            assertThat(maximaleGleichzeitigeAbfragen).hasValue(1);
+            assertThat(serviceMitFesterUhrzeit.listeDateiBackups()).hasSize(anzahlBackups);
+            for (Path ergebnis : ergebnisse) {
+                Map<String, byte[]> eintraege = leseZipEintraege(ergebnis);
+                assertThat(eintraege).hasSize(1);
+                String dateiname = eintraege.keySet().iterator().next();
+                assertThat(eintraege.get(dateiname)).containsExactly(dateiname.getBytes(StandardCharsets.UTF_8));
+            }
+        } finally {
+            start.countDown();
+        }
     }
 
     @Test
@@ -440,10 +500,6 @@ class DateiBackupServiceTest {
         };
         ReflectionTestUtils.setField(serviceMitFehler, "backupVerzeichnis", tempDir.toString());
         return serviceMitFehler;
-    }
-
-    private String zeitstempel(Path backup) {
-        return backup.getFileName().toString().replaceFirst("_\\d+\\.zip$", ".zip");
     }
 
     private Map<String, byte[]> leseZipEintraege(Path zip) throws IOException {

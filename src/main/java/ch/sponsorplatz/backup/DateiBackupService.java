@@ -5,6 +5,7 @@ import ch.sponsorplatz.audit.AuditService;
 import ch.sponsorplatz.projekt.MedienAsset;
 import ch.sponsorplatz.projekt.MedienAssetRepository;
 import ch.sponsorplatz.shared.storage.StorageObjectNotFoundException;
+import ch.sponsorplatz.shared.storage.StorageOperationException;
 import ch.sponsorplatz.shared.storage.StorageService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -73,16 +74,17 @@ public class DateiBackupService {
      * Erstellt ein ZIP-Backup aller im DB-Index referenzierten Storage-Objekte.
      * Bricht nicht ab, wenn einzelne Objekte fehlen — die werden im Audit-Log
      * dokumentiert.
+     * Die Anwendung läuft in genau einem Prozess.
      *
      * @return Ergebnis mit dem Pfad der ZIP-Datei oder ohne Pfad, wenn alle Objekte übersprungen wurden
      */
-    public DateiBackupErgebnis erstelleDateiBackup() throws IOException {
+    public synchronized DateiBackupErgebnis erstelleDateiBackup() throws IOException {
         Path verzeichnis = Paths.get(backupVerzeichnis);
         Files.createDirectories(verzeichnis);
         bereinigeUnfertigeBackups(verzeichnis);
 
         List<MedienAsset> assets = medienAssetRepository.findAll();
-        String timestamp = LocalDateTime.now().format(TIMESTAMP_FORMAT);
+        String timestamp = zeitstempelFuerBackup();
         DateiBackupPfade backupPfade = reserviereBackupPfad(verzeichnis, timestamp);
         Path teilPfad = backupPfade.teilPfad();
 
@@ -100,8 +102,12 @@ public class DateiBackupService {
                             entry.setComment(asset.getContentType());
                         }
                         zip.putNextEntry(entry);
-                        try (InputStream in = resource.getInputStream()) {
-                            in.transferTo(zip);
+                        try (InputStream in = oeffneMediendatei(resource)) {
+                            byte[] puffer = new byte[8192];
+                            int gelesen;
+                            while ((gelesen = leseMediendatei(in, puffer)) != -1) {
+                                zip.write(puffer, 0, gelesen);
+                            }
                         }
                         zip.closeEntry();
                         included++;
@@ -161,29 +167,43 @@ public class DateiBackupService {
             }
             try {
                 Files.createFile(teilPfad);
-                return new DateiBackupPfade(zipPfad, teilPfad, timestamp, laufnummer);
+                return new DateiBackupPfade(zipPfad, teilPfad);
             } catch (FileAlreadyExistsException e) {
                 laufnummer++;
             }
         }
     }
 
-    private record DateiBackupPfade(Path zipPfad, Path teilPfad, String timestamp, int laufnummer) {
+    private int leseMediendatei(InputStream in, byte[] puffer) {
+        try {
+            return in.read(puffer);
+        } catch (IOException e) {
+            throw new StorageOperationException("Mediendatei konnte nicht gelesen werden", e);
+        }
+    }
+
+    private InputStream oeffneMediendatei(Resource resource) {
+        try {
+            return resource.getInputStream();
+        } catch (IOException e) {
+            throw new StorageOperationException("Mediendatei konnte nicht gelesen werden", e);
+        }
+    }
+
+    private record DateiBackupPfade(Path zipPfad, Path teilPfad) {
     }
 
     private Path veroeffentlicheBackup(Path teilPfad, DateiBackupPfade backupPfade) throws IOException {
         Path zipPfad = backupPfade.zipPfad();
-        int laufnummer = backupPfade.laufnummer();
-        while (true) {
-            try {
-                Files.move(teilPfad, zipPfad);
-                return zipPfad;
-            } catch (FileAlreadyExistsException e) {
-                laufnummer++;
-                zipPfad = teilPfad.getParent().resolve(
-                        DATEI_PRAEFIX + backupPfade.timestamp() + "_" + laufnummer + SUFFIX);
-            }
+        if (Files.exists(zipPfad)) {
+            throw new FileAlreadyExistsException(zipPfad.toString());
         }
+        Files.move(teilPfad, zipPfad);
+        return zipPfad;
+    }
+
+    String zeitstempelFuerBackup() {
+        return LocalDateTime.now().format(TIMESTAMP_FORMAT);
     }
 
     private void bereinigeUnfertigeBackups(Path verzeichnis) {
