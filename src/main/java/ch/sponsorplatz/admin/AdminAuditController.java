@@ -6,6 +6,9 @@ import ch.sponsorplatz.backup.BackupRestoreService;
 import ch.sponsorplatz.backup.BackupService;
 import ch.sponsorplatz.backup.DateiBackupRestoreService;
 import ch.sponsorplatz.backup.DateiBackupService;
+import ch.sponsorplatz.shared.storage.StorageOperationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -35,6 +38,8 @@ import java.util.List;
 @RequestMapping("/admin")
 @PreAuthorize("hasRole('PLATFORM_ADMIN')")
 public class AdminAuditController {
+
+    private static final Logger log = LoggerFactory.getLogger(AdminAuditController.class);
 
     private final AuditService auditService;
     private final BackupService backupService;
@@ -181,17 +186,49 @@ public class AdminAuditController {
         try {
             DateiBackupService.DateiBackupErgebnis ergebnis = dateiBackupService.erstelleDateiBackup();
             if (ergebnis.enthalten() == 0 && ergebnis.uebersprungen() > 0) {
+                String fehlermeldung = ergebnis.uebersprungen() == 1
+                        ? meldung("admin.dateiBackup.alleUebersprungen.einzahl")
+                        : meldung("admin.dateiBackup.alleUebersprungen", ergebnis.uebersprungen());
                 redirect.addFlashAttribute(ModelAttributeNames.FEHLERMELDUNG,
-                        meldung("admin.dateiBackup.alleUebersprungen", ergebnis.uebersprungen()));
+                        fehlermeldung);
             } else {
                 redirect.addFlashAttribute(ModelAttributeNames.ERFOLGS_MELDUNG,
-                        meldung("admin.dateiBackup.erstellt", ergebnis.enthalten(), ergebnis.uebersprungen()));
+                        meldung("admin.dateiBackup.erstellt",
+                                zaehlerMeldung(ergebnis.enthalten(), "admin.dateiBackup.enthalten.null",
+                                        "admin.dateiBackup.enthalten.einzahl",
+                                        "admin.dateiBackup.enthalten.mehrzahl"),
+                                zaehlerMeldung(ergebnis.uebersprungen(), "admin.dateiBackup.uebersprungen.null",
+                                        "admin.dateiBackup.uebersprungen.einzahl",
+                                        "admin.dateiBackup.uebersprungen.mehrzahl")));
             }
         } catch (IOException | RuntimeException e) {
+            log.error("Datei-Backup fehlgeschlagen: {}", fehlerProtokolltext(e));
             redirect.addFlashAttribute(ModelAttributeNames.FEHLERMELDUNG,
-                    "Datei-Backup fehlgeschlagen: " + e.getMessage());
+                    meldung("admin.dateiBackup.fehler"));
         }
         return "redirect:/admin/datei-backups";
+    }
+
+    private String zaehlerMeldung(
+            int anzahl, String nullSchluessel, String singularSchluessel, String pluralSchluessel) {
+        if (anzahl == 0) {
+            return meldung(nullSchluessel);
+        }
+        if (anzahl == 1) {
+            return meldung(singularSchluessel);
+        }
+        return meldung(pluralSchluessel, anzahl);
+    }
+
+    private String fehlerProtokolltext(Exception fehler) {
+        if (fehler instanceof StorageOperationException) {
+            return "Medienablage (" + fehler.getClass().getSimpleName() + "): " + fehler.getMessage();
+        }
+        if (fehler instanceof IOException) {
+            return "Sicherungsordner (sponsorplatz.backup.verzeichnis): "
+                    + StorageOperationException.sichereUrsachenbeschreibung(fehler);
+        }
+        return fehler.getClass().getSimpleName();
     }
 
     private String meldung(String schluessel, Object... argumente) {

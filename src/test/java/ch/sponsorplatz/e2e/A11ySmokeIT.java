@@ -335,7 +335,7 @@ class A11ySmokeIT {
     void verifizierungsseiteIstZugaenglich() {
         for (String pfad : List.of("/verifizieren", "/verifizieren?token=ungueltig")) {
             for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
-                for (int breite : List.of(360, 1280)) {
+                for (int breite : List.of(320, 360, 1280)) {
                     try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
                             .setViewportSize(breite, 800)
                             .setColorScheme(farbschema));
@@ -344,28 +344,130 @@ class A11ySmokeIT {
                         assertThat(page.locator("h1").count())
                                 .as("%s hat genau eine Hauptüberschrift", pfad)
                                 .isEqualTo(1);
+                        pruefeVerifizierungsTitel(page, pfad, breite);
                         assertThat((Boolean) page.evaluate(
                                 "() => document.documentElement.scrollWidth <= window.innerWidth"))
                                 .as("%s darf bei %d px und %s nicht horizontal überlaufen",
                                         pfad, breite, farbschema)
                                 .isTrue();
                         pruefeAxe(page, "verifizieren-" + breite + "-" + farbschema.name());
+                        if (breite == 1280 && pfad.equals("/verifizieren")) {
+                            try (Page referenz = kontext.newPage()) {
+                                referenz.navigate("http://localhost:" + port + "/passwort-vergessen");
+                                String referenzGroesse = referenz.locator(".public-auth-card h1")
+                                        .evaluate("element => getComputedStyle(element).fontSize").toString();
+                                assertThat(page.locator(".verifizierung-titel").first()
+                                        .evaluate("element => getComputedStyle(element).fontSize").toString())
+                                        .isEqualTo(referenzGroesse);
+                            }
+                        }
                     }
                 }
             }
         }
 
         for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
-            try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
-                    .setViewportSize(360, 800)
-                    .setColorScheme(farbschema));
-                 Page page = kontext.newPage()) {
-                page.navigate("http://localhost:" + port + "/verifizieren");
-                page.locator("#email").fill("a11y-kontakt@example.test");
-                page.locator("form button[type='submit']").click();
-                page.locator("[role='status']").waitFor();
-                assertThat(page.locator("h1").count()).isEqualTo(1);
-                pruefeAxe(page, "verifizieren-gesendet-" + farbschema.name());
+            for (int breite : List.of(320, 360, 1280)) {
+                try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                        .setViewportSize(breite, 800)
+                        .setColorScheme(farbschema));
+                     Page page = kontext.newPage()) {
+                    page.navigate("http://localhost:" + port + "/verifizieren");
+                    page.locator("#email").fill("a11y-kontakt@example.test");
+                    page.locator("form button[type='submit']").click();
+                    page.locator("[role='status']").waitFor();
+                    assertThat(page.locator("h1").count()).isEqualTo(1);
+                    pruefeVerifizierungsTitel(page, "nach dem Absenden", breite);
+                    pruefeAxe(page, "verifizieren-gesendet-" + breite + "-" + farbschema.name());
+                }
+            }
+        }
+
+        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            for (int breite : List.of(320, 360, 1280)) {
+                AppUser konto = erstelleVerifizierungsKonto();
+                try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                        .setViewportSize(breite, 800)
+                        .setColorScheme(farbschema));
+                     Page page = kontext.newPage()) {
+                    page.navigate("http://localhost:" + port + "/verifizieren?token="
+                            + konto.getVerifikationsToken());
+                    assertThat(page.locator("h1").count()).isEqualTo(1);
+                    pruefeVerifizierungsTitel(page, "nach der Bestätigung", breite);
+                    pruefeAxe(page, "verifizieren-bestaetigt-" + breite + "-" + farbschema.name());
+                } finally {
+                    benutzer.delete(konto);
+                }
+            }
+        }
+    }
+
+    private void pruefeVerifizierungsTitel(Page page, String zustand, int breite) {
+        assertThat((Boolean) page.evaluate("""
+                () => {
+                    const card = document.querySelector(".public-auth-card");
+                    const titles = [...card.querySelectorAll(".verifizierung-titel")]
+                        .filter(title => title.getClientRects().length > 0);
+                    const box = card.getBoundingClientRect();
+                    const style = getComputedStyle(card);
+                    const links = box.left + parseFloat(style.paddingLeft);
+                    const rechts = box.right - parseFloat(style.paddingRight);
+                    return titles.length > 0 && titles.every(title => {
+                        const textRange = document.createRange();
+                        textRange.selectNodeContents(title);
+                        const withinCard = [...textRange.getClientRects()]
+                            .every(rect => rect.left >= links && rect.right <= rechts);
+                        const text = title.firstChild;
+                        const wordPosition = text?.textContent?.indexOf("Bestätigungslink") ?? -1;
+                        if (wordPosition < 0) return withinCard;
+                        const wordRange = document.createRange();
+                        wordRange.setStart(text, wordPosition);
+                        wordRange.setEnd(text, wordPosition + "Bestätigungslink".length);
+                        return withinCard && wordRange.getClientRects().length === 1;
+                    });
+                }
+                """))
+                .as("Titel bleiben im Zustand %s bei %d px im Karten-Innenabstand; «Bestätigungslink» bleibt ungetrennt",
+                        zustand, breite)
+                .isTrue();
+    }
+
+    private AppUser erstelleVerifizierungsKonto() {
+        AppUser konto = new AppUser();
+        konto.setEmail("a11y-verifizierung-" + UUID.randomUUID() + "@example.test");
+        konto.setPasswortHash(passwortEncoder.encode("A11y-Test-Passwort-2026!"));
+        konto.setAnzeigename("Beispielkonto");
+        konto.setEmailVerifiziert(false);
+        konto.setAktiv(true);
+        konto.setPlatformRolle(PlatformRolle.PLATFORM_ADMIN);
+        konto.setVerifikationsToken(UUID.randomUUID().toString());
+        konto.setTokenGueltigBis(Instant.now().plusSeconds(3600));
+        return benutzer.saveAndFlush(konto);
+    }
+
+    @Test
+    @DisplayName("Sponsor-Registrierung behält ihren eigenen Titelstil")
+    void sponsorRegistrierungBehaltTitelstil() {
+        for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+            for (int breite : List.of(360, 1280)) {
+                try (Page page = authContext.newPage()) {
+                    page.setViewportSize(breite, 800);
+                    page.emulateMedia(new Page.EmulateMediaOptions().setColorScheme(farbschema));
+                    page.navigate("http://localhost:" + port + "/sponsor/registrieren");
+                    assertThat(page.locator(".public-auth-card h2").count()).isEqualTo(2);
+                    assertThat(page.locator(".public-auth-card h2").first().evaluate(
+                            "element => getComputedStyle(element).textAlign"))
+                            .isEqualTo("start");
+                    assertThat(page.locator(".public-auth-card h2").first().evaluate(
+                            "element => getComputedStyle(element).fontFamily"))
+                            .isEqualTo(page.evaluate("() => getComputedStyle(document.body).fontFamily"));
+                    assertThat((Boolean) page.evaluate(
+                            "() => document.documentElement.scrollWidth <= window.innerWidth"))
+                            .as("Sponsor-Registrierung darf bei %d px und %s nicht horizontal überlaufen",
+                                    breite, farbschema)
+                            .isTrue();
+                    pruefeAxe(page, "sponsor-registrierung-" + breite + "-" + farbschema.name());
+                }
             }
         }
     }
