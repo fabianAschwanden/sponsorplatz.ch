@@ -5,7 +5,7 @@
 #   spec      Tests der CI-Skripte und die Tests, die .kiro/ und docs/ lesen; läuft immer
 #   tests     Unit- und Integrationstests, verteilt auf parallele Jobs (.github/scripts/testgruppen.py)
 #   testzahl  jede Testklasse lief in genau einem Job (.github/scripts/pruefe-testaufteilung.py)
-#   e2e       Browser-Prüfungen: Smoke und Zugänglichkeit (Playwright, axe)
+#   e2e       Browser-Prüfungen (Playwright), je ein Job: Smoke und Zugänglichkeit (axe), Cucumber-Szenarien
 #   docker    Image bauen und starten
 #   fertig    der eine Pflicht-Check für den Branch-Schutz
 # «tests», «e2e» und «docker» laufen nebeneinander; vorher warteten E2E und Docker auf den Testlauf.
@@ -200,11 +200,22 @@ jobs:
             gruppe-1=berichte/surefire-gruppe-1 rest=berichte/surefire-rest
 
   e2e:
-    name: E2E (Smoke + A11y)
+    name: E2E (${{ matrix.name }})
     if: needs.art.outputs.nur-spec != 'true'
     needs: art
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Smoke + A11y
+            kurz: smoke
+            klassen: SmokeIT,A11ySmokeIT
+          # Alle Szenarien unter src/test/resources/features/, gegen PostgreSQL (Testcontainers)
+          - name: Cucumber
+            kurz: cucumber
+            klassen: SponsorplatzE2EIT
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -228,17 +239,21 @@ jobs:
           key: playwright-${{ runner.os }}-1.49.0
       # Nur die Browser-Prüfungen (Failsafe, -Dit.test). Die Unit-Tests laufen im Job «tests»: -Dtest nennt eine
       # Klasse, die es nicht gibt, damit Surefire hier nichts ausführt.
-      - name: Smoke und Zugänglichkeit (Failsafe, Profil e2e)
+      - name: ${{ matrix.name }} (Failsafe, Profil e2e)
+        env:
+          KLASSEN: ${{ matrix.klassen }}
         run: |
-          mvn -B -ntp verify -P e2e -Dit.test='SmokeIT,A11ySmokeIT' -DfailIfNoTests=false \
+          mvn -B -ntp verify -P e2e -Dit.test="$KLASSEN" -DfailIfNoTests=false \
             -Dtest=KeinUnitTestImE2eJob -Dsurefire.failIfNoSpecifiedTests=false
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: e2e-artefakte-${{ github.run_attempt }}
+          name: e2e-artefakte-${{ matrix.kurz }}-${{ github.run_attempt }}
           path: |
             target/failsafe-reports/
             target/a11y-*.png
+            target/cucumber-report.html
+            target/e2e-failure-*.png
           retention-days: 3
 
   docker:

@@ -209,6 +209,7 @@ body.dashboard-body {
     align-items: center;
     gap: 0.5rem;
     flex: 1;
+    min-width: 0; /* langer Name wird gekürzt statt das Abmelden aus dem Bild zu schieben */
     padding: 0.4rem 0.5rem;
     border-radius: 0.375rem;
     color: var(--dash-sidebar-text);
