@@ -1,5 +1,6 @@
 package ch.sponsorplatz.benutzer;
 
+import ch.sponsorplatz.benutzer.oidc.SponsorplatzOidcUserService;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -26,6 +27,10 @@ public class SponsorplatzUserDetailsService implements UserDetailsService {
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
         AppUser appUser = appUserRepository.findByEmail(email.toLowerCase().trim())
                 .orElseThrow(() -> new UsernameNotFoundException("Benutzer nicht gefunden: " + email));
+
+        if (SponsorplatzOidcUserService.OIDC_ONLY_PASSWORT_MARKER.equals(appUser.getPasswortHash())) {
+            throw new UsernameNotFoundException("Konto nicht für die Passwortanmeldung verfügbar.");
+        }
 
         if (!appUser.isAktiv()) {
             throw new UsernameNotFoundException("Benutzer ist gesperrt: " + email);
