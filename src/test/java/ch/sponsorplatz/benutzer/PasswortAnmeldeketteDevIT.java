@@ -67,6 +67,9 @@ class PasswortAnmeldeketteDevIT {
         benutzer.saveAndFlush(gesperrtesKonto);
         AppUser unbestaetigtesKonto = neuesKonto(false, false, false);
         AppUser normalesKonto = neuesKonto(false, true, false);
+        AppUser anderesHashformat = neuesKonto(false, true, false);
+        anderesHashformat.setPasswortHash("kein-bcrypt-hash");
+        benutzer.saveAndFlush(anderesHashformat);
         benutzer.flush();
 
         List<String> adressen = List.of(
@@ -74,7 +77,8 @@ class PasswortAnmeldeketteDevIT {
                 "unbekannt-" + UUID.randomUUID() + "@example.test",
                 gesperrtesKonto.getEmail(),
                 unbestaetigtesKonto.getEmail(),
-                normalesKonto.getEmail());
+                normalesKonto.getEmail(),
+                anderesHashformat.getEmail());
         String erwarteteWeiterleitung = null;
 
         for (String adresse : adressen) {
