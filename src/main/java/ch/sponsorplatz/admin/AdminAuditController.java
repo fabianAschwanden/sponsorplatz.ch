@@ -194,9 +194,11 @@ public class AdminAuditController {
             } else {
                 redirect.addFlashAttribute(ModelAttributeNames.ERFOLGS_MELDUNG,
                         meldung("admin.dateiBackup.erstellt",
-                                zaehlerMeldung(ergebnis.enthalten(), "admin.dateiBackup.enthalten.einzahl",
+                                zaehlerMeldung(ergebnis.enthalten(), "admin.dateiBackup.enthalten.null",
+                                        "admin.dateiBackup.enthalten.einzahl",
                                         "admin.dateiBackup.enthalten.mehrzahl"),
-                                zaehlerMeldung(ergebnis.uebersprungen(), "admin.dateiBackup.uebersprungen.einzahl",
+                                zaehlerMeldung(ergebnis.uebersprungen(), "admin.dateiBackup.uebersprungen.null",
+                                        "admin.dateiBackup.uebersprungen.einzahl",
                                         "admin.dateiBackup.uebersprungen.mehrzahl")));
             }
         } catch (IOException | RuntimeException e) {
@@ -207,7 +209,11 @@ public class AdminAuditController {
         return "redirect:/admin/datei-backups";
     }
 
-    private String zaehlerMeldung(int anzahl, String singularSchluessel, String pluralSchluessel) {
+    private String zaehlerMeldung(
+            int anzahl, String nullSchluessel, String singularSchluessel, String pluralSchluessel) {
+        if (anzahl == 0) {
+            return meldung(nullSchluessel);
+        }
         if (anzahl == 1) {
             return meldung(singularSchluessel);
         }
@@ -216,9 +222,10 @@ public class AdminAuditController {
 
     private String fehlerProtokolltext(Exception fehler) {
         if (fehler instanceof StorageOperationException) {
-            return fehler.getMessage();
+            return "Medienablage (" + fehler.getClass().getSimpleName() + "): " + fehler.getMessage();
         }
-        return fehler.getClass().getSimpleName();
+        return "Sicherungsordner (sponsorplatz.backup.verzeichnis): "
+                + StorageOperationException.sichereUrsachenbeschreibung(fehler);
     }
 
     private String meldung(String schluessel, Object... argumente) {

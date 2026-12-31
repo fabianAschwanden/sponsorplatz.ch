@@ -22,7 +22,7 @@ public class StorageOperationException extends RuntimeException {
     private final Class<? extends Throwable> ursacheKlasse;
 
     public StorageOperationException(String meldung, Throwable ursache) {
-        super(meldung + " (" + beschreibung(ursache) + ")");
+        super(meldung + " (" + sichereUrsachenbeschreibung(ursache) + ")");
         this.ursacheKlasse = ursache.getClass();
     }
 
@@ -30,7 +30,7 @@ public class StorageOperationException extends RuntimeException {
         return ursacheKlasse;
     }
 
-    private static String beschreibung(Throwable ursache) {
+    public static String sichereUrsachenbeschreibung(Throwable ursache) {
         String klasse = ursache.getClass().getSimpleName();
         String grund = ursache instanceof FileSystemException dateifehler
                 ? dateifehler.getReason()

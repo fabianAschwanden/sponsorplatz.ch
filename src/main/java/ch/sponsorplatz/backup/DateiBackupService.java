@@ -17,6 +17,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.Duration;
@@ -127,8 +128,9 @@ public class DateiBackupService {
             return new DateiBackupErgebnis(Optional.empty(), included, skipped);
         }
 
+        Path zipPfad;
         try {
-            Files.move(teilPfad, backupPfade.zipPfad());
+            zipPfad = veroeffentlicheBackup(teilPfad, backupPfade);
         } catch (IOException | RuntimeException | Error e) {
             try {
                 Files.deleteIfExists(teilPfad);
@@ -138,7 +140,6 @@ public class DateiBackupService {
             throw e;
         }
 
-        Path zipPfad = backupPfade.zipPfad();
         String detail = zipPfad + " (" + included + " inkl., " + skipped + " skipped)";
         auditService.protokolliere(AuditAktion.DATEI_BACKUP_ERSTELLT, "SYSTEM", null, "DATEI_BACKUP", detail);
         log.info("Datei-Backup erstellt: {} (enthalten: {}, übersprungen: {})", zipPfad, included, skipped);
@@ -160,28 +161,59 @@ public class DateiBackupService {
             }
             try {
                 Files.createFile(teilPfad);
-                return new DateiBackupPfade(zipPfad, teilPfad);
+                return new DateiBackupPfade(zipPfad, teilPfad, timestamp, laufnummer);
             } catch (FileAlreadyExistsException e) {
                 laufnummer++;
             }
         }
     }
 
-    private record DateiBackupPfade(Path zipPfad, Path teilPfad) {
+    private record DateiBackupPfade(Path zipPfad, Path teilPfad, String timestamp, int laufnummer) {
     }
 
-    private void bereinigeUnfertigeBackups(Path verzeichnis) throws IOException {
+    private Path veroeffentlicheBackup(Path teilPfad, DateiBackupPfade backupPfade) throws IOException {
+        Path zipPfad = backupPfade.zipPfad();
+        int laufnummer = backupPfade.laufnummer();
+        while (true) {
+            try {
+                Files.move(teilPfad, zipPfad);
+                return zipPfad;
+            } catch (FileAlreadyExistsException e) {
+                laufnummer++;
+                zipPfad = teilPfad.getParent().resolve(
+                        DATEI_PRAEFIX + backupPfade.timestamp() + "_" + laufnummer + SUFFIX);
+            }
+        }
+    }
+
+    private void bereinigeUnfertigeBackups(Path verzeichnis) {
         Instant aelterAls = Instant.now().minus(UNFERTIGES_BACKUP_MAX_ALTER);
         try (Stream<Path> dateien = Files.list(verzeichnis)) {
             for (Path datei : dateien
                     .filter(pfad -> pfad.getFileName().toString().startsWith(DATEI_PRAEFIX)
-                            && pfad.getFileName().toString().endsWith(TEIL_SUFFIX)
-                            && Files.isRegularFile(pfad))
+                            && pfad.getFileName().toString().endsWith(TEIL_SUFFIX))
                     .toList()) {
-                if (Files.getLastModifiedTime(datei).toInstant().isBefore(aelterAls)) {
-                    Files.deleteIfExists(datei);
+                try {
+                    entferneAlteTeildatei(datei, aelterAls);
+                } catch (NoSuchFileException ignored) {
+                    // Eine parallel abgeschlossene Sicherung hat die Teildatei bereits umbenannt.
+                } catch (IOException e) {
+                    log.warn("Unfertiges Datei-Backup konnte nicht entfernt werden: {}",
+                            e.getClass().getSimpleName());
                 }
             }
+        } catch (NoSuchFileException ignored) {
+            // Das Verzeichnis wurde parallel entfernt.
+        } catch (IOException e) {
+            log.warn("Unfertige Datei-Backups konnten nicht geprüft werden: {}",
+                    e.getClass().getSimpleName());
+        }
+    }
+
+    void entferneAlteTeildatei(Path datei, Instant aelterAls) throws IOException {
+        if (Files.isRegularFile(datei)
+                && Files.getLastModifiedTime(datei).toInstant().isBefore(aelterAls)) {
+            Files.deleteIfExists(datei);
         }
     }
 

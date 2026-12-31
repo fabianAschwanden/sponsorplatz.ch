@@ -6,6 +6,7 @@ import ch.sponsorplatz.backup.BackupService;
 import ch.sponsorplatz.backup.DateiBackupRestoreService;
 import ch.sponsorplatz.backup.DateiBackupService;
 import ch.sponsorplatz.backup.DateiBackupService.DateiBackupErgebnis;
+import ch.sponsorplatz.shared.storage.StorageOperationException;
 import ch.sponsorplatz.benutzer.SponsorplatzUserDetailsService;
 import ch.sponsorplatz.shared.config.SecurityConfig;
 import ch.sponsorplatz.shared.exception.GlobalExceptionHandler;
@@ -25,6 +26,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.slf4j.LoggerFactory;
 
 import java.nio.file.Path;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.FileSystemException;
 import java.util.List;
 import java.io.IOException;
 import java.util.Optional;
@@ -211,6 +214,32 @@ class AdminAuditControllerTest {
 
     @Test
     @WithMockUser(roles = "PLATFORM_ADMIN")
+    void dateiBackupZaehlerTexteSindBeiNullEinsUndZweiInAllenSprachenRichtig() throws Exception {
+        for (int anzahl : List.of(0, 1, 2)) {
+            when(dateiBackupService.erstelleDateiBackup())
+                    .thenReturn(new DateiBackupErgebnis(Optional.of(Path.of("backup.zip")), anzahl, anzahl));
+            for (String[] spracheUndText : new String[][]{
+                    {"de", anzahl + (anzahl == 1 ? " Datei enthalten, 1 Eintrag übersprungen"
+                            : " Dateien enthalten, " + anzahl + " Einträge übersprungen")},
+                    {"en", anzahl + (anzahl == 1 ? " file included, 1 entry skipped"
+                            : " files included, " + anzahl + " entries skipped")},
+                    {"fr", anzahl + (anzahl == 1 ? " fichier inclus, 1 entrée ignorée"
+                            : anzahl == 0 ? " fichier inclus, 0 entrée ignorée"
+                            : " fichiers inclus, " + anzahl + " entrées ignorées")},
+                    {"it", anzahl + (anzahl == 1 ? " file incluso, 1 voce ignorata"
+                            : " file inclusi, " + anzahl + " voci ignorate")}}) {
+                mockMvc.perform(post("/admin/datei-backups/erstellen")
+                                .param("lang", spracheUndText[0])
+                                .with(csrf()))
+                        .andExpect(status().is3xxRedirection())
+                        .andExpect(flash().attribute("erfolgsMeldung",
+                                org.hamcrest.Matchers.containsString(spracheUndText[1])));
+            }
+        }
+    }
+
+    @Test
+    @WithMockUser(roles = "PLATFORM_ADMIN")
     void dateiBackupMitNurUebersprungenenEintraegenMeldetFehlerInAllenSprachen() throws Exception {
         when(dateiBackupService.erstelleDateiBackup())
                 .thenReturn(new DateiBackupErgebnis(Optional.empty(), 0, 2));
@@ -283,8 +312,80 @@ class AdminAuditControllerTest {
         }
         assertThat(appender.list).hasSize(4).allSatisfy(eintrag ->
                 assertThat(eintrag.getFormattedMessage())
-                        .contains("IOException")
+                        .contains("Sicherungsordner", "sponsorplatz.backup.verzeichnis", "IOException")
                         .doesNotContain("/private/uploads", "geheime-datei.png"));
+    }
+
+    @Test
+    @WithMockUser(roles = "PLATFORM_ADMIN")
+    void dateiBackupProtokolliertMedienablageUndErlaubtenSystemgrund() throws Exception {
+        when(dateiBackupService.erstelleDateiBackup()).thenThrow(new StorageOperationException(
+                "Datei konnte nicht gelesen werden",
+                new FileSystemException("/private/uploads/geheimer-name.png", null, "Permission denied")));
+
+        Logger logger = (Logger) LoggerFactory.getLogger(AdminAuditController.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            mockMvc.perform(post("/admin/datei-backups/erstellen").with(csrf()))
+                    .andExpect(status().is3xxRedirection());
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+
+        assertThat(appender.list).singleElement().satisfies(eintrag ->
+                assertThat(eintrag.getFormattedMessage())
+                        .contains("Medienablage", "StorageOperationException", "Permission denied")
+                        .doesNotContain("/private/uploads", "geheimer-name.png"));
+    }
+
+    @Test
+    @WithMockUser(roles = "PLATFORM_ADMIN")
+    void dateiBackupProtokolliertSicherungsordnerBeiZugriffsfehlerOhnePfad() throws Exception {
+        when(dateiBackupService.erstelleDateiBackup())
+                .thenThrow(new AccessDeniedException("/private/backup/geheimer-name.zip"));
+
+        Logger logger = (Logger) LoggerFactory.getLogger(AdminAuditController.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            mockMvc.perform(post("/admin/datei-backups/erstellen").with(csrf()))
+                    .andExpect(status().is3xxRedirection());
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+
+        assertThat(appender.list).singleElement().satisfies(eintrag ->
+                assertThat(eintrag.getFormattedMessage())
+                        .contains("Sicherungsordner", "sponsorplatz.backup.verzeichnis", "AccessDeniedException")
+                        .doesNotContain("/private/backup", "geheimer-name.zip"));
+    }
+
+    @Test
+    @WithMockUser(roles = "PLATFORM_ADMIN")
+    void dateiBackupProtokolliertErlaubtenSystemgrundDesSicherungsordners() throws Exception {
+        when(dateiBackupService.erstelleDateiBackup()).thenThrow(new IOException("No space left on device"));
+
+        Logger logger = (Logger) LoggerFactory.getLogger(AdminAuditController.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            mockMvc.perform(post("/admin/datei-backups/erstellen").with(csrf()))
+                    .andExpect(status().is3xxRedirection());
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+
+        assertThat(appender.list).singleElement().satisfies(eintrag ->
+                assertThat(eintrag.getFormattedMessage())
+                        .contains("Sicherungsordner", "sponsorplatz.backup.verzeichnis",
+                                "IOException: No space left on device"));
     }
 }
 

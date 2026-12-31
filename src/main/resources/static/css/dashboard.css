@@ -2028,12 +2028,12 @@ body.public-body {
     text-align: center;
 }
 
+.public-auth-card h1.verifizierung-titel,
 .public-auth-card h2.verifizierung-titel {
     font-family: var(--dash-font-head);
-    font-size: 1.65rem;
+    font-size: clamp(1.25rem, 6.5vw, 1.65rem);
     margin: 0 0 1.5rem;
     text-align: center;
-    overflow-wrap: anywhere;
 }
 
 .public-auth-card .app-form { max-width: 100%; }

@@ -22,9 +22,11 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.FileTime;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -212,6 +214,35 @@ class DateiBackupServiceTest {
     }
 
     @Test
+    @DisplayName("Datei-Backup versucht bei belegtem ZIP-Namen die nächste Nummer")
+    void versuchtNaechsteNummerWennZipBeimUmbenennenSchonExistiert() throws IOException {
+        when(medienAssetRepository.findAll()).thenReturn(List.of(asset("bild.png", "image/png")));
+        when(storageService.ladeAlsResource("bild.png")).thenReturn(new ByteArrayResource(new byte[]{1, 2, 3}) {
+            @Override
+            public java.io.InputStream getInputStream() throws IOException {
+                try (Stream<Path> dateien = Files.list(tempDir)) {
+                    Path teilPfad = dateien
+                            .filter(pfad -> pfad.getFileName().toString().endsWith(".zip.teil"))
+                            .findFirst()
+                            .orElseThrow();
+                    String zipName = teilPfad.getFileName().toString()
+                            .replaceFirst("\\.zip\\.teil$", ".zip");
+                    Files.writeString(tempDir.resolve(zipName), "besteht bereits");
+                }
+                return super.getInputStream();
+            }
+        });
+
+        Path zipPfad = service.erstelleDateiBackup().pfad().orElseThrow();
+
+        assertThat(zipPfad.getFileName().toString()).matches("sponsorplatz_uploads_\\d{8}_\\d{6}_1\\.zip");
+        assertThat(Files.readString(tempDir.resolve(
+                zipPfad.getFileName().toString().replaceFirst("_1\\.zip$", ".zip"))))
+                .isEqualTo("besteht bereits");
+        assertThat(leseZipEintraege(zipPfad)).containsKey("bild.png");
+    }
+
+    @Test
     @DisplayName("Zwei Datei-Backups mit gleichem Zeitstempel überschreiben sich nicht")
     void gleicherZeitstempelUeberschreibtFrueheresBackupNicht() throws IOException {
         AtomicInteger anzahl = new AtomicInteger();
@@ -291,6 +322,35 @@ class DateiBackupServiceTest {
     }
 
     @Test
+    @DisplayName("Fehler beim Entfernen einer alten Teildatei verhindert kein neues Backup")
+    void aufraeumfehlerVerhindertNeuesBackupNicht() throws IOException {
+        Path alt = Files.writeString(tempDir.resolve("sponsorplatz_uploads_alt.zip.teil"), "unfertig");
+        Files.setLastModifiedTime(alt, FileTime.fromMillis(System.currentTimeMillis() - TimeUnit.DAYS.toMillis(2)));
+        DateiBackupService serviceMitFehler = serviceMitAufraeumFehler(new IOException("Fehler"));
+        when(medienAssetRepository.findAll()).thenReturn(List.of());
+
+        DateiBackupService.DateiBackupErgebnis ergebnis = serviceMitFehler.erstelleDateiBackup();
+
+        assertThat(ergebnis.pfad()).isPresent();
+        assertThat(alt).exists();
+    }
+
+    @Test
+    @DisplayName("Verschwundene alte Teildatei ist beim Aufräumen kein Fehler")
+    void verschwundeneTeildateiIstKeinAufraeumfehler() throws IOException {
+        Path alt = Files.writeString(tempDir.resolve("sponsorplatz_uploads_alt.zip.teil"), "unfertig");
+        Files.setLastModifiedTime(alt, FileTime.fromMillis(System.currentTimeMillis() - TimeUnit.DAYS.toMillis(2)));
+        DateiBackupService serviceMitVerschwundenerDatei = serviceMitAufraeumFehler(
+                new NoSuchFileException(alt.toString()), alt);
+        when(medienAssetRepository.findAll()).thenReturn(List.of());
+
+        DateiBackupService.DateiBackupErgebnis ergebnis = serviceMitVerschwundenerDatei.erstelleDateiBackup();
+
+        assertThat(ergebnis.pfad()).isPresent();
+        assertThat(alt).doesNotExist();
+    }
+
+    @Test
     @DisplayName("Datei-Backup mit ausschliesslich fehlenden Objekten wird nicht gespeichert")
     void backupMitNurUebersprungenenObjektenWirdNichtGespeichert() throws IOException {
         when(medienAssetRepository.findAll()).thenReturn(List.of(asset("fehlt.png", "image/png")));
@@ -360,6 +420,26 @@ class DateiBackupServiceTest {
         a.setContentType(contentType);
         a.setDateiname(storagePfad.substring(storagePfad.lastIndexOf('/') + 1));
         return a;
+    }
+
+    private DateiBackupService serviceMitAufraeumFehler(IOException fehler) throws IOException {
+        return serviceMitAufraeumFehler(fehler, null);
+    }
+
+    private DateiBackupService serviceMitAufraeumFehler(IOException fehler, Path vorFehlerEntfernen)
+            throws IOException {
+        DateiBackupService serviceMitFehler = new DateiBackupService(
+                medienAssetRepository, storageService, auditService) {
+            @Override
+            void entferneAlteTeildatei(Path datei, Instant aelterAls) throws IOException {
+                if (vorFehlerEntfernen != null) {
+                    Files.deleteIfExists(vorFehlerEntfernen);
+                }
+                throw fehler;
+            }
+        };
+        ReflectionTestUtils.setField(serviceMitFehler, "backupVerzeichnis", tempDir.toString());
+        return serviceMitFehler;
     }
 
     private String zeitstempel(Path backup) {

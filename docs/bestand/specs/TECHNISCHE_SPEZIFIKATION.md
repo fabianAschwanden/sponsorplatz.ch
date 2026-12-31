@@ -165,7 +165,7 @@ Parallel zum DB-Backup: alle in `MedienAsset` referenzierten Storage-Objekte wer
 - `DateiBackupService.erstelleDateiBackup()` walkt das `MedienAssetRepository`, streamt jede Datei via `StorageService.ladeAlsResource(...)` in den `ZipOutputStream`. Orphaned Records (Storage-404) werden geloggt + im Audit-Detail dokumentiert, der Backup-Lauf bricht nicht ab.
 - `DateiBackupRestoreService.restore(byte[], ausgefuehrtVon)` liest jeden ZIP-Entry, prüft Path-Traversal, leitet Content-Type aus Datei-Endung ab (`URLConnection.guessContentTypeFromName`) und ruft `StorageService.speichereBytes(...)`. Bestehende Storage-Objekte werden überschrieben.
 - UI: `/admin/datei-backups` (Liste + Create + Download + Delete + Restore-Form mit RESTORE-Bestätigung).
-- Audit-Aktionen: `DATEI_BACKUP_ERSTELLT`, `DATEI_BACKUP_RESTORED`.
+- Audit-Aktionen: `DATEI_BACKUP_ERSTELLT`, `DATEI_BACKUP_FEHLGESCHLAGEN`, `DATEI_BACKUP_RESTORED`.
 
 ## Routen-Tabelle
 
