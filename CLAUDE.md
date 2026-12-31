@@ -155,6 +155,7 @@ mvn test                                         # alle Tests ohne Browser
 mvn test -Dtest=OrganisationServiceTest          # einzeln
 mvn verify                                       # wie die CI, mit JaCoCo
 mvn verify -P e2e -Dit.test='SmokeIT,A11ySmokeIT'  # Browser-Prüfungen (Playwright, axe)
+mvn verify -P e2e -Dit.test=SponsorplatzE2EIT      # Cucumber-Szenarien (braucht Docker)
 docker compose -f docker/docker-compose.yml up -d postgres mailhog   # nur die Hilfsdienste
 rm -rf data/                                     # H2 zurücksetzen
 ```
