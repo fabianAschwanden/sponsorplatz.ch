@@ -198,7 +198,8 @@ public class AgenturMarkeSteps {
     private void legeMitgliedAn(Organisation organisation, String email, String passwort, Rolle rolle) {
         AppUser user = new AppUser();
         user.setEmail(email);
-        user.setAnzeigename("Beispielmitglied Marke");
+        // Lang, damit die Breitenprüfung unabhängig von der Schrift des Rechners greift
+        user.setAnzeigename("Beispielmitglied Marke mit langem Namen");
         user.setPasswortHash(passwordEncoder.encode(passwort));
         user.setEmailVerifiziert(true);
         user.setAktiv(true);
