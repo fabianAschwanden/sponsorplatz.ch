@@ -80,7 +80,7 @@
                               method="post" style="display:inline; margin-left:0.5rem;"
                               onsubmit="return confirm('Datei-Backup endgültig löschen?');">
                             <button type="submit" class="app-btn app-btn-ghost"
-                                    style="padding:0.25rem 0.75rem; color:#dc2626;">Löschen</button>
+                                    style="padding:0.25rem 0.75rem; color:var(--danger);">Löschen</button>
                         </form>
                     </td>
                 </tr>
@@ -89,10 +89,10 @@
         </div>
 
         <!-- ── Restore ──────────────────────────────────────────────── -->
-        <section class="app-card" style="margin-top:2rem; border-left:4px solid #dc2626;">
+        <section class="app-card" style="margin-top:2rem; border-left:4px solid var(--danger);">
             <h2 style="margin-top:0;">Restore aus ZIP</h2>
             <p class="app-muted">
-                <strong style="color:#dc2626;">Achtung:</strong> Vorhandene Storage-
+                <strong style="color:var(--danger);">Achtung:</strong> Vorhandene Storage-
                 Objekte mit identischem Pfad werden überschrieben. Empfehlung:
                 vorher einen Datei-Backup ziehen.
             </p>
@@ -116,7 +116,7 @@
                                placeholder="RESTORE">
                     </label>
                 </div>
-                <button type="submit" class="app-btn" style="background:#dc2626; color:white;">
+                <button type="submit" class="app-btn" style="background:var(--danger); color:white;">
                     Restore ausführen
                 </button>
             </form>
@@ -127,8 +127,8 @@
 <style>
     .admin-table-wrapper { overflow-x: auto; }
     .admin-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-    .admin-table th, .admin-table td { padding: 0.75rem 0.5rem; text-align: left; border-bottom: 1px solid var(--dash-border, #e5e7eb); }
-    .admin-table th { font-weight: 600; color: var(--dash-muted, #6b7280); font-size: 0.8rem; text-transform: uppercase; }
+    .admin-table th, .admin-table td { padding: 0.75rem 0.5rem; text-align: left; border-bottom: 1px solid var(--dash-border, var(--surface-2)); }
+    .admin-table th { font-weight: 600; color: var(--dash-muted, var(--muted)); font-size: 0.8rem; text-transform: uppercase; }
 </style>
 
 </body>

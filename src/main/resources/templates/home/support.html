@@ -24,10 +24,10 @@
 
         <div th:if="${erfolgsMeldung != null}" class="alert success" th:text="${erfolgsMeldung}" style="margin-top:1rem;"></div>
         <div th:if="${fehlermeldung != null}" class="alert error" th:text="${fehlermeldung}"
-             style="margin-top:1rem; padding:0.75rem 1rem; background:#fef2f2; border:1px solid #fecaca; border-radius:0.5rem; color:#991b1b;"></div>
+             style="margin-top:1rem; padding:0.75rem 1rem; background:var(--danger-soft); border:1px solid var(--danger-soft); border-radius: var(--radius); color:var(--danger);"></div>
 
-        <div style="background:var(--dash-surface, #fff); border:1px solid var(--dash-border, #e5e7eb); border-radius:0.75rem; padding:1.5rem; margin-top:1rem;">
-            <p style="color:#6b7280; font-size:0.9rem; margin-top:0; margin-bottom:1.25rem;"
+        <div style="background:var(--dash-surface, var(--surface)); border:1px solid var(--dash-border, var(--surface-2)); border-radius: var(--radius); padding:1.5rem; margin-top:1rem;">
+            <p style="color:var(--muted); font-size:0.9rem; margin-top:0; margin-bottom:1.25rem;"
                th:text="#{support.intro}">Haben Sie eine Frage oder ein Problem?</p>
 
             <form th:action="@{/support}" method="post" th:object="${supportForm}">
@@ -38,9 +38,9 @@
                     <input type="text" id="betreff" th:field="*{betreff}"
                            th:placeholder="#{support.feld.betreffPlaceholder}"
                            placeholder="z.B. Frage zur Verifizierung"
-                           style="width:100%; padding:0.6rem 0.75rem; border:1px solid #d1d5db; border-radius:0.375rem; font-size:0.9rem;">
+                           style="width:100%; padding:0.6rem 0.75rem; border:1px solid var(--surface-2); border-radius: var(--radius); font-size:0.9rem;">
                     <span th:if="${#fields.hasErrors('betreff')}" th:errors="*{betreff}"
-                          style="color:#ef4444; font-size:0.8rem; margin-top:0.2rem; display:block;"></span>
+                          style="color:var(--danger); font-size:0.8rem; margin-top:0.2rem; display:block;"></span>
                 </div>
 
                 <div style="margin-bottom:1.25rem;">
@@ -49,24 +49,24 @@
                     <textarea id="nachricht" th:field="*{nachricht}" rows="8"
                               th:placeholder="#{support.feld.nachrichtPlaceholder}"
                               placeholder="Beschreiben Sie Ihr Anliegen möglichst genau..."
-                              style="width:100%; padding:0.6rem 0.75rem; border:1px solid #d1d5db; border-radius:0.375rem; font-size:0.9rem; resize:vertical;"></textarea>
+                              style="width:100%; padding:0.6rem 0.75rem; border:1px solid var(--surface-2); border-radius: var(--radius); font-size:0.9rem; resize:vertical;"></textarea>
                     <span th:if="${#fields.hasErrors('nachricht')}" th:errors="*{nachricht}"
-                          style="color:#ef4444; font-size:0.8rem; margin-top:0.2rem; display:block;"></span>
+                          style="color:var(--danger); font-size:0.8rem; margin-top:0.2rem; display:block;"></span>
                 </div>
 
                 <div style="display:flex; gap:0.75rem; align-items:center;">
                     <button type="submit" class="btn btn-primary" style="padding:0.6rem 1.5rem;"
                             th:text="#{support.btn.absenden}">Absenden</button>
-                    <a th:href="@{/dashboard}" style="color:#6b7280; font-size:0.9rem; text-decoration:none;"
+                    <a th:href="@{/dashboard}" style="color:var(--muted); font-size:0.9rem; text-decoration:none;"
                        th:text="#{allgemein.abbrechen}">Abbrechen</a>
                 </div>
             </form>
         </div>
 
-        <div style="margin-top:1.5rem; padding:1rem; background:#f9fafb; border-radius:0.5rem; font-size:0.85rem; color:#6b7280;">
+        <div style="margin-top:1.5rem; padding:1rem; background:var(--verein-soft); border-radius: var(--radius); font-size:0.85rem; color:var(--muted);">
             <strong th:text="#{support.tipp.label}">Tipp:</strong>
             <span th:text="#{support.tipp.text}">Für dringende Anliegen erreichen Sie uns auch direkt per E-Mail an</span>
-            <a href="mailto:support@sponsorplatz.ch" style="color:var(--dash-violet, #7c3aed);">support@sponsorplatz.ch</a>
+            <a href="mailto:support@sponsorplatz.ch" style="color:var(--dash-violet, var(--verein));">support@sponsorplatz.ch</a>
         </div>
     </main>
 </div>

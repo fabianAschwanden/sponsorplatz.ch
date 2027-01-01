@@ -1,44 +1,29 @@
-/* ============================================================================
-   Sponsorplatz Dashboard — angelehnt an EcoLearn-Layout
-   Linke dunkle Sidebar · Mittlere Fläche mit Stats+Charts · Rechte Rail
-   Brand: Teal #1E3A5F · Korall #E07A5F · Cream #F4F1ED
-   Akzent für Charts: Lavendel #B8B5FF (sanfter, modern)
-   ============================================================================ */
-
 :root {
-    --dash-sidebar-bg:    #0F172A;
-    --dash-sidebar-text:  #E2E8F0;
-    --dash-sidebar-mute:  #94A3B8;
-    --dash-sidebar-accent:#22C55E;
-
-    --dash-bg:            #F4F1ED;
-    --dash-card:          #FFFFFF;
-    --dash-border:        #E2DAD0;
-    --dash-text:          #1A202C;
-    --dash-muted:         #475569;   /* slate-600 — WCAG-AA-safe (>4.5:1 auf #fff) */
-
-    --dash-violet:        #B8B5FF;
-    --dash-violet-light:  #ECEAFF;
-    --dash-violet-dark:   #6E68C2;
-    --dash-violet-text:   #5146A5;
-    --dash-coral:         #E07A5F;
-    --dash-coral-light:   #FBE3DB;
-    /* Accessible Coral-Variante (≥4.5:1 auf weiss) — für Text-Nutzung. Das
-       hellere --dash-coral bleibt für Buttons/Icons/Borders (Dekoration). */
-    --dash-coral-text:    #8B3A1F;
-    /* Sekundärer Text auf hellem Background — ≥4.5:1 auf weiss (#475569 = 7.5:1). */
-    --dash-text-muted:    #475569;
-    --dash-success:       #2C7A7B;
-
-    --dash-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.06);
-    --dash-shadow-md: 0 2px 6px rgba(15, 23, 42, 0.05), 0 8px 16px rgba(15, 23, 42, 0.04);
-
-    --dash-radius:    14px;
-    --dash-radius-sm: 8px;
-    --dash-radius-pill: 999px;
-
-    --dash-font-head: 'Cambria', Georgia, serif;
-    --dash-font-body: 'Inter', system-ui, -apple-system, 'Calibri', sans-serif;
+    --dash-sidebar-bg: var(--surface);
+    --dash-sidebar-text: var(--ink);
+    --dash-sidebar-mute: var(--muted);
+    --dash-sidebar-accent: var(--verein);
+    --dash-bg: var(--bg);
+    --dash-card: var(--surface);
+    --dash-border: var(--line);
+    --dash-text: var(--ink);
+    --dash-muted: var(--muted);
+    --dash-violet: var(--verein);
+    --dash-violet-light: var(--surface-2);
+    --dash-violet-dark: var(--verein);
+    --dash-violet-text: var(--verein);
+    --dash-coral: var(--sponsor);
+    --dash-coral-light: var(--sponsor-soft);
+    --dash-coral-text: var(--sponsor);
+    --dash-text-muted: var(--muted);
+    --dash-success: var(--verein);
+    --dash-shadow-sm: none;
+    --dash-shadow-md: none;
+    --dash-radius: var(--radius);
+    --dash-radius-sm: var(--radius);
+    --dash-radius-pill: var(--radius);
+    --dash-font-head: var(--font-display);
+    --dash-font-body: var(--font-body);
 }
 
 /* Body-Override fürs Dashboard (ohne globalen Header/Fußzeile) */
@@ -83,6 +68,7 @@ body.dashboard-body {
     flex-direction: column;
     padding: 1.5rem 1rem 1.25rem;
     overflow-y: auto;
+    border-right: 1px solid var(--line);
 }
 
 .dash-sidebar-top {
@@ -96,34 +82,14 @@ body.dashboard-body {
     display: flex;
     align-items: center;
     gap: 0.6rem;
-    color: #fff;
+    color: var(--ink);
     text-decoration: none;
     font-family: var(--dash-font-head);
     font-weight: 700;
     font-size: 1.05rem;
 }
 
-.dash-logo-mark {
-    background: var(--dash-coral);
-    color: #fff;
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-    display: grid;
-    place-items: center;
-    font-size: 0.78rem;
-    letter-spacing: 0.5px;
-}
-
-/* SVG-Logo-Icon (Zwei Ringe) — ersetzt seit Mai 2026 die SP-Buchstaben-Marke.
-   Light-Variante (icon-ringe.svg) auf hellem Header, Dark-Variante (icon-ringe-on-dark.svg)
-   in der dunklen Sidebar. Beide haben identische 64x64-viewBox, derselbe CSS-Block reicht. */
-.dash-logo-icon {
-    width: 32px;
-    height: 32px;
-    flex-shrink: 0;
-    display: block;
-}
+.dash-logo .mark { width: 34px; height: 34px; }
 
 .dash-back {
     display: inline-flex;
@@ -149,7 +115,9 @@ body.dashboard-body {
     align-items: center;
     gap: 0.65rem;
     padding: 0.6rem 0.75rem;
-    border-radius: 0.5rem;
+    border: 0;
+    border-left: 3px solid transparent;
+    border-radius: var(--radius);
     color: var(--dash-sidebar-mute);
     text-decoration: none;
     font-size: 0.9rem;
@@ -160,14 +128,17 @@ body.dashboard-body {
 .dash-nav-item svg { flex-shrink: 0; }
 
 .dash-nav-item:hover {
-    background: rgba(255, 255, 255, 0.04);
+    background: var(--surface-2);
     color: var(--dash-sidebar-text);
 }
 
 .dash-nav-item.aktiv {
-    background: rgba(255, 255, 255, 0.08);
-    color: #fff;
+    background: var(--surface-2);
+    color: var(--ink);
+    border-left-color: var(--verein);
 }
+
+.dash-nav-item:focus-visible { outline-offset: -2px; }
 
 /* Hilfe sitzt am unteren Ende der Navigation (über der Benutzer-Box):
    margin-top:auto schiebt es im flex-column-Nav ganz nach unten. */
@@ -175,19 +146,25 @@ body.dashboard-body {
     margin-top: auto;
 }
 
-.dash-nav-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--dash-sidebar-accent);
-    box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.18);
-    flex-shrink: 0;
+.dash-nav-admin {
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--line);
+}
+
+.dash-nav-group-title {
+    display: block;
+    padding: 0 0.75rem 0.25rem;
+    color: var(--muted);
+    font: 700 0.7rem var(--font-display);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
 }
 
 .dash-nav-badge {
     margin-left: auto;
     background: var(--dash-coral);
-    color: #fff;
+    color: var(--on-accent);
     font-size: 0.72rem;
     font-weight: 700;
     padding: 0.1rem 0.5rem;
@@ -200,7 +177,7 @@ body.dashboard-body {
     align-items: center;
     gap: 0.7rem;
     padding: 0.75rem 0.5rem;
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    border-top: 1px solid var(--line);
     margin-top: 0.5rem;
 }
 
@@ -211,13 +188,13 @@ body.dashboard-body {
     flex: 1;
     min-width: 0; /* langer Name wird gekürzt statt das Abmelden aus dem Bild zu schieben */
     padding: 0.4rem 0.5rem;
-    border-radius: 0.375rem;
+    border-radius: var(--radius);
     color: var(--dash-sidebar-text);
     text-decoration: none;
     transition: background 0.15s;
 }
-.dash-user-link:hover { background: rgba(255, 255, 255, 0.08); }
-.dash-user-link.aktiv { background: rgba(255, 255, 255, 0.12); }
+.dash-user-link:hover { background: var(--surface-2); }
+.dash-user-link.aktiv { background: var(--surface-2); }
 .dash-user-link .dash-avatar { flex: 0 0 auto; }
 .dash-user-link .dash-user-info { flex: 1; min-width: 0; }
 
@@ -225,8 +202,8 @@ body.dashboard-body {
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    background: linear-gradient(135deg, var(--dash-coral), var(--dash-violet-dark));
-    color: #fff;
+    background: var(--verein);
+    color: var(--on-accent);
     display: grid;
     place-items: center;
     font-weight: 700;
@@ -249,8 +226,8 @@ body.dashboard-body {
     display: inline-grid;
     place-items: center;
     border-radius: 50%;
-    background: linear-gradient(135deg, var(--dash-coral), var(--dash-violet-dark));
-    color: #fff;
+    background: var(--verein);
+    color: var(--on-accent);
     font-weight: 700;
     flex-shrink: 0;
     overflow: hidden;
@@ -280,7 +257,7 @@ body.dashboard-body {
     align-items: center;
     gap: 0.5rem;
     font-size: 0.85rem;
-    color: var(--app-muted, #6b7280);
+    color: var(--app-muted, var(--muted));
     margin-bottom: 0.4rem;
 }
 
@@ -328,6 +305,7 @@ body.dashboard-body {
     grid-area: main;
     overflow-y: auto;
     padding: 1.75rem 2rem 3rem;
+    min-width: 0;
 }
 
 .dash-topbar {
@@ -397,7 +375,7 @@ body.dashboard-body {
     color: var(--dash-violet-dark);
     border-color: var(--dash-violet-light);
 }
-.dash-icon-btn.primary:hover { background: var(--dash-violet); color: #fff; }
+.dash-icon-btn.primary:hover { background: var(--dash-violet); color: var(--surface); }
 
 /* Stats */
 .dash-stats {
@@ -417,18 +395,17 @@ body.dashboard-body {
     padding: 1rem 1.25rem;
     text-decoration: none;
     color: inherit;
-    transition: transform 0.15s, box-shadow 0.15s;
+    transition: transform 0.15s;
 }
 
 .dash-stat-card:hover {
     transform: translateY(-1px);
-    box-shadow: var(--dash-shadow-md);
 }
 
 .dash-stat-icon {
     width: 44px;
     height: 44px;
-    border-radius: 12px;
+    border-radius: var(--radius);
     display: grid;
     place-items: center;
     flex-shrink: 0;
@@ -532,7 +509,7 @@ body.dashboard-body {
 .dash-event-placeholder {
     width: 48px;
     height: 48px;
-    border-radius: 0.75rem;
+    border-radius: var(--radius);
     flex-shrink: 0;
 }
 
@@ -620,13 +597,12 @@ body.dashboard-body {
     left: calc(240/480 * 100%);
     transform: translateX(-50%);
     background: var(--dash-text);
-    color: #fff;
+    color: var(--surface);
     padding: 0.4rem 0.75rem;
-    border-radius: 0.5rem;
+    border-radius: var(--radius);
     font-size: 0.78rem;
     text-align: center;
     line-height: 1.3;
-    box-shadow: var(--dash-shadow-md);
 }
 
 .dash-chart-tooltip-val { display: block; font-weight: 700; }
@@ -643,8 +619,8 @@ body.dashboard-body {
 
 .dash-chart-axis span {
     background: var(--dash-violet-light);
-    /* WCAG-AA-safe: #3F3A8C auf #ECEAFF ≈ 7.5:1 (vorher #6E68C2 ≈ 3.2:1) */
-    color: #3F3A8C;
+    /* WCAG-AA-safe: var(--verein) auf var(--verein-soft) ≈ 7.5:1 (vorher var(--verein) ≈ 3.2:1) */
+    color: var(--verein);
     padding: 0.1rem 0;
     border-radius: 50%;
     width: 22px;
@@ -656,7 +632,7 @@ body.dashboard-body {
 
 .dash-chart-axis span.aktiv {
     background: var(--dash-violet-dark);
-    color: #fff;
+    color: var(--surface);
 }
 
 /* Donut */
@@ -710,9 +686,9 @@ body.dashboard-body {
     border: 1px solid var(--dash-border);
     border-radius: var(--dash-radius);
     padding: 1rem 1.25rem 1.1rem;
-    transition: box-shadow 0.15s;
+    transition: border-color 0.15s;
 }
-.dash-project-card:hover { box-shadow: var(--dash-shadow-md); }
+.dash-project-card:hover { border-color: var(--line); }
 
 .dash-project-top {
     display: flex;
@@ -724,7 +700,7 @@ body.dashboard-body {
 .dash-grip {
     width: 18px;
     height: 12px;
-    background-image: radial-gradient(circle, var(--dash-muted) 1.4px, transparent 1.4px);
+    background-image: none;
     background-size: 6px 6px;
     background-position: 0 0;
     opacity: 0.7;
@@ -758,10 +734,9 @@ body.dashboard-body {
     position: absolute;
     top: 3px; left: 3px;
     width: 16px; height: 16px;
-    background: #fff;
+    background: var(--surface);
     border-radius: 50%;
     transition: transform 0.2s;
-    box-shadow: var(--dash-shadow-sm);
 }
 
 .dash-toggle input:checked + span {
@@ -803,6 +778,15 @@ body.dashboard-body {
     font-size: 1rem;
     font-weight: 700;
     margin: 0;
+}
+
+.app-page-rubrik::before {
+    content: "";
+    display: inline-block;
+    width: 24px;
+    height: 3px;
+    margin: 0 0.55rem 0.2rem 0;
+    background: var(--verein);
 }
 
 .dash-rail-meta {
@@ -895,7 +879,7 @@ body.dashboard-body {
     height: 18px;
     padding: 0;
     border: 1.5px solid var(--dash-border);
-    border-radius: 4px;
+    border-radius: var(--radius);
     background: var(--dash-card);
     color: transparent;
     cursor: pointer;
@@ -940,8 +924,8 @@ a.dash-todo-label:hover {
     width: 30px;
     height: 30px;
     border-radius: 50%;
-    background: linear-gradient(135deg, var(--dash-violet), var(--dash-coral));
-    color: #fff;
+    background: var(--verein);
+    color: var(--surface);
     display: grid;
     place-items: center;
     font-size: 0.7rem;
@@ -952,9 +936,9 @@ a.dash-todo-label:hover {
 .dash-mini-avatar:first-child { margin-left: 0; }
 
 .dash-avatar-plus {
-    /* WCAG-AA: weiss auf #8B3A1F ≈ 9.5:1 (vorher var(--dash-coral) #E07A5F ≈ 3.0:1). */
+    /* WCAG-AA: weiss auf var(--danger) ≈ 9.5:1 (vorher var(--dash-coral) var(--danger) ≈ 3.0:1). */
     background: var(--dash-coral-text);
-    color: #fff;
+    color: var(--surface);
 }
 
 .dash-meeting-actions {
@@ -973,8 +957,7 @@ a.dash-todo-label:hover {
 
 .dash-btn-pill {
     background: var(--dash-coral-light);
-    /* WCAG-AA: #8B3A1F auf #FBE3DB ≈ 8:1 (vorher var(--dash-coral) ≈ 2.5:1). */
-    color: var(--dash-coral-text);
+    color: var(--ink);
     border: none;
     padding: 0.35rem 0.85rem;
     border-radius: var(--dash-radius-pill);
@@ -983,16 +966,13 @@ a.dash-todo-label:hover {
     cursor: pointer;
     margin-left: 0.25rem;
 }
-.dash-btn-pill:hover { background: var(--dash-coral-text); color: #fff; }
+.dash-btn-pill:hover { background: var(--dash-coral-text); color: var(--surface); }
 
 /* Wissensdatenbank */
 .dash-rail-knowledge {
     background: var(--dash-violet-light);
     border-radius: var(--dash-radius);
     margin-bottom: 1.25rem;
-    background-image:
-        radial-gradient(circle at 80% 30%, var(--dash-violet) 0%, transparent 35%),
-        radial-gradient(circle at 20% 75%, rgba(184, 181, 255, 0.6) 0%, transparent 40%);
 }
 
 .dash-knowledge-link {
@@ -1011,7 +991,7 @@ a.dash-todo-label:hover {
 .dash-support {
     width: 100%;
     background: var(--dash-text);
-    color: #fff;
+    color: var(--surface);
     border: none;
     padding: 0.85rem 1.25rem;
     border-radius: var(--dash-radius-pill);
@@ -1036,29 +1016,29 @@ a.dash-todo-label:hover {
     cursor: pointer;
     width: 32px;
     height: 32px;
-    border-radius: 8px;
+    border-radius: var(--radius);
     display: grid;
     place-items: center;
     transition: background 0.15s, color 0.15s;
 }
-.dash-logout-btn:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
+.dash-logout-btn:hover { background: var(--surface-2); color: var(--ink); }
 
 /* Sprachumschalter unten in der Sidebar — minimal, dezent.
  * Wrapper-Opacity entfernt: senkte den effektiven Kontrast unter WCAG-AA.
- * Stattdessen explizit gemuteter Link-Color (#C2C8D2 ≈ 9.5:1 auf #0F172A). */
+ * Stattdessen explizit gemuteter Link-Color (var(--surface-2) ≈ 9.5:1 auf var(--verein)). */
 .dash-sidebar-lang {
     padding: 0.5rem 0.75rem;
     font-size: 0.7rem;
     text-align: center;
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    border-top: 1px solid var(--line);
 }
 .dash-sidebar-lang a {
-    color: #C2C8D2;
+    color: var(--muted);
     text-decoration: none;
     padding: 0 0.35rem;
 }
-.dash-sidebar-lang a:hover { color: #fff; }
-.dash-sidebar-lang span { color: #6B7280; }
+.dash-sidebar-lang a:hover { color: var(--verein); }
+.dash-sidebar-lang span { color: var(--muted); }
 
 /* =========================== Hierarchie-Tree (Org-Detail) =========================== */
 /* Visuelle Darstellung der Konzern-Struktur:
@@ -1075,8 +1055,8 @@ a.dash-todo-label:hover {
     height: 56px;
     object-fit: contain;
     border-radius: var(--dash-radius, 8px);
-    background: #fff;
-    border: 1px solid var(--dash-border, #e2dad0);
+    background: var(--surface);
+    border: 1px solid var(--dash-border, var(--sponsor-soft));
     padding: 4px;
 }
 .org-logo-vorschau {
@@ -1084,8 +1064,8 @@ a.dash-todo-label:hover {
     max-height: 120px;
     object-fit: contain;
     border-radius: var(--dash-radius, 8px);
-    background: #fff;
-    border: 1px solid var(--dash-border, #e2dad0);
+    background: var(--surface);
+    border: 1px solid var(--dash-border, var(--sponsor-soft));
     padding: 8px;
 }
 
@@ -1114,7 +1094,7 @@ a.dash-todo-label:hover {
 .h-knoten a:hover { border-bottom-color: var(--dash-violet-dark); }
 .h-aktiv {
     background: var(--dash-coral-light);
-    border-radius: 0.4rem;
+    border-radius: var(--radius);
     padding: 0.15rem 0.6rem;
     margin: 0.15rem 0;
 }
@@ -1127,7 +1107,7 @@ a.dash-todo-label:hover {
     margin-left: 0.25rem;
 }
 .h-kind {
-    color: #555;
+    color: var(--muted);
 }
 
 /* =========================== App-Layout (Sidebar + Main, ohne Rail) =========================== */
@@ -1135,9 +1115,9 @@ a.dash-todo-label:hover {
 
 body.app-body {
     margin: 0;
-    background: var(--dash-bg);
-    font-family: var(--dash-font-body);
-    color: var(--dash-text);
+    background: var(--surface);
+    font-family: var(--font-body);
+    color: var(--ink);
     min-height: 100vh;
 }
 
@@ -1284,6 +1264,7 @@ body.app-body {
     padding: 2rem 2.5rem 3rem;
     max-width: 1180px;
     width: 100%;
+    min-width: 0;
 }
 
 .app-table-scroll {
@@ -1306,19 +1287,19 @@ body.app-body {
 }
 
 .app-page-head h1 {
-    font-family: var(--dash-font-head);
-    font-size: 1.85rem;
+    font-family: var(--font-display);
+    font-size: clamp(1.9rem, 3vw, 2.4rem);
     font-weight: 700;
     margin: 0.25rem 0 0;
-    color: var(--dash-text);
+    color: var(--ink);
 }
 
 .app-page-rubrik {
-    color: var(--dash-muted);
+    color: var(--verein);
     font-size: 0.78rem;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    font-weight: 600;
+    font-weight: 700;
     margin: 0;
 }
 
@@ -1327,45 +1308,46 @@ body.app-body {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    background: var(--dash-text);
-    color: #fff;
-    border: none;
+    background: var(--verein);
+    color: var(--on-accent);
+    border: 1px solid var(--verein);
     padding: 0.6rem 1.1rem;
-    border-radius: var(--dash-radius-pill);
+    border-radius: var(--radius);
     font-size: 0.9rem;
     font-weight: 600;
     cursor: pointer;
     text-decoration: none;
-    transition: background 0.15s, transform 0.05s;
+    transition: border-color 0.15s, transform 0.05s;
 }
-.app-btn:hover { background: var(--dash-violet-dark); }
+.app-btn:hover { background: var(--verein); border-color: var(--ink); }
 .app-btn:active { transform: translateY(1px); }
 
 .app-btn-secondary {
-    background: var(--dash-card);
-    color: var(--dash-text);
-    border: 1px solid var(--dash-border);
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
 }
-.app-btn-secondary:hover { background: var(--dash-violet-light); border-color: var(--dash-violet-light); }
+.app-btn-secondary:hover { background: var(--surface-2); border-color: var(--line); }
 
 .app-btn-danger {
-    background: #9f3328;
-    color: #fff;
+    background: var(--danger);
+    color: var(--on-accent);
+    border-color: var(--danger);
 }
-.app-btn-danger:hover { background: #78251e; }
+.app-btn-danger:hover { background: var(--danger); }
 
 /* Ghost-Button: heller Grund, dunkler Text, dezenter Rahmen — für sekundäre
    Aktionen (z.B. „Öffnen" neben einem gefüllten „PDF"-Button). War bisher
    nirgends definiert und fiel auf .app-btn zurück (dunkler Grund). */
 .app-btn-ghost {
-    background: var(--dash-card);
-    color: var(--dash-text);
-    border: 1px solid var(--dash-border);
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
 }
 .app-btn-ghost:hover {
-    background: var(--dash-violet-light);
-    border-color: var(--dash-violet-light);
-    color: var(--dash-text);
+    background: var(--surface-2);
+    border-color: var(--line);
+    color: var(--ink);
 }
 
 /* Kompakte Button-Grösse — bisher pro Template lokal definiert. */
@@ -1373,18 +1355,18 @@ body.app-body {
 
 /* Cards / Container */
 .app-card {
-    background: var(--dash-card);
-    border: 1px solid var(--dash-border);
-    border-radius: var(--dash-radius);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 1.5rem 1.75rem;
     margin-bottom: 1.5rem;
 }
 
 /* Filter-Leiste über Listen (Organisationen-Liste, später ggf. mehr) */
 .app-filter {
-    background: var(--dash-card);
-    border: 1px solid var(--dash-border);
-    border-radius: var(--dash-radius);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     padding: 1rem 1.25rem;
     margin-bottom: 1rem;
     display: flex;
@@ -1401,20 +1383,20 @@ body.app-body {
     flex-direction: column;
     gap: 0.25rem;
     font-size: 0.85rem;
-    color: var(--dash-muted);
+    color: var(--muted);
 }
 .app-filter-felder select,
 .app-filter-felder input {
     padding: 0.45rem 0.6rem;
-    border: 1px solid var(--dash-border);
-    border-radius: var(--dash-radius-pill);
-    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
     font-size: 0.9rem;
-    color: var(--dash-text);
+    color: var(--ink);
 }
 .app-filter-felder select:focus,
 .app-filter-felder input:focus {
-    outline: 2px solid var(--dash-violet);
+    outline: 2px solid var(--verein);
     outline-offset: 1px;
 }
 .app-filter-aktionen {
@@ -1426,9 +1408,9 @@ body.app-body {
 /* Tabelle im neuen Stil */
 .app-table {
     width: 100%;
-    background: var(--dash-card);
-    border: 1px solid var(--dash-border);
-    border-radius: var(--dash-radius);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     overflow: hidden;
     border-collapse: collapse;
 }
@@ -1440,35 +1422,35 @@ body.app-body {
 }
 
 .app-table thead {
-    background: var(--dash-bg);
+    background: var(--surface-2);
 }
 
 .app-table th {
-    color: var(--dash-muted);
+    color: var(--muted);
     font-size: 0.78rem;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     font-weight: 600;
-    border-bottom: 1px solid var(--dash-border);
+    border-bottom: 1px solid var(--line);
 }
 
-.app-table tbody tr { border-bottom: 1px solid var(--dash-border); }
+.app-table tbody tr { border-bottom: 1px solid var(--line); }
 .app-table tbody tr:last-child { border-bottom: none; }
-.app-table tbody tr:hover { background: var(--dash-violet-light); }
+.app-table tbody tr:hover { background: var(--surface-2); }
 
-.app-table a { color: var(--dash-text); font-weight: 600; text-decoration: none; }
-.app-table a:hover { color: var(--dash-violet-dark); }
+.app-table a { color: var(--verein); font-weight: 600; text-decoration: none; }
+.app-table a:hover { color: var(--ink); }
 
 /* Buttons in Tabellenzellen: die generische `.app-table a`-Regel (dunkle
    Textfarbe für Datenlinks) würde sonst die weisse Button-Schrift auf dem
    dunklen .app-btn-Grund überschreiben → unlesbar. Höhere Spezifität stellt
    die jeweilige Button-Textfarbe wieder her. */
-.app-table a.app-btn { color: #fff; }
-.app-table a.app-btn:hover { color: #fff; }
+.app-table a.app-btn { color: var(--on-accent); }
+.app-table a.app-btn:hover { color: var(--on-accent); }
 .app-table a.app-btn-ghost,
-.app-table a.app-btn-secondary { color: var(--dash-text); }
+.app-table a.app-btn-secondary { color: var(--ink); }
 
-.app-muted { color: var(--dash-muted); font-size: 0.85rem; }
+.app-muted { color: var(--muted); font-size: 0.85rem; }
 
 /* =========================== Generische Listen-UX ===========================
    Einheitliches Listen-Erlebnis (Zähler, Filter-/Suchleiste, sortierbare
@@ -1484,6 +1466,111 @@ body.app-body {
     flex-wrap: wrap;
     align-items: flex-end;
     column-gap: 1rem;
+}
+
+.dash-main h1,
+.app-main h1 {
+    font-family: var(--font-display);
+    font-size: clamp(1.9rem, 3vw, 2.4rem);
+    line-height: 1.1;
+    color: var(--ink);
+}
+
+.dash-section-title,
+.app-main h2 {
+    font-family: var(--font-display);
+    color: var(--ink);
+}
+
+.dash-section-title { font-size: clamp(1.35rem, 2vw, 1.8rem); }
+.app-main h2 { font-size: clamp(1.35rem, 2vw, 1.8rem); }
+
+@media (max-width: 720px) {
+    body.dashboard-body {
+        height: auto;
+        min-height: 100vh;
+        overflow-x: hidden;
+        overflow-y: auto;
+    }
+
+    .dashboard-layout,
+    .app-layout {
+        height: auto;
+        min-height: 100vh;
+        overflow: visible;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "sidebar" "main";
+    }
+
+    .dash-sidebar,
+    .app-layout .dash-sidebar {
+        position: static;
+        height: auto;
+        max-height: none;
+        overflow: visible;
+        padding: 0.75rem 1rem;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .dash-sidebar-top {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0 0 0.65rem;
+    }
+
+    .dash-back { display: none; }
+    .dash-sidebar .theme-btn { justify-self: end; padding: 0.5rem; }
+    .dash-sidebar .theme-btn .t-text { display: none; }
+
+    .dash-nav {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        gap: 0.25rem;
+        margin-top: 0;
+        padding-bottom: 0.25rem;
+    }
+
+    .dash-nav-admin {
+        display: contents;
+        margin: 0;
+        padding: 0;
+        border: 0;
+    }
+
+    .dash-nav-group-title { display: none; }
+    .dash-nav-item { flex: 0 0 auto; white-space: nowrap; }
+    .dash-nav-hilfe { margin-top: 0; }
+    .dash-userbox {
+        display: flex;
+        flex: 0 0 auto;
+        gap: 0.4rem;
+        margin-top: 0.5rem;
+        padding: 0.5rem 0 0;
+    }
+
+    .dash-main,
+    .app-main {
+        width: 100%;
+        max-width: none;
+        min-width: 0;
+        box-sizing: border-box;
+        overflow: visible;
+        padding: 1rem;
+    }
+
+    .dash-topbar { align-items: flex-start; gap: 0.75rem; flex-wrap: wrap; }
+    .dash-stats { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+    .app-page-head { align-items: flex-start; margin-bottom: 1.25rem; }
+    .app-page-head h1,
+    .dash-main h1,
+    .app-main h1 { font-size: clamp(1.9rem, 8vw, 2.4rem); }
+    .app-card { padding: 1rem; }
+    .app-table-scroll { overflow-x: auto; }
 }
 /* Feld-Block wächst und reiht seine Felder horizontal: Selects sizen auf ihren
    Inhalt, das Suchfeld (.liste-suche, flex:1) füllt den Rest. Bei Platzmangel
@@ -1519,7 +1606,7 @@ body.app-body {
 /* Paginierung */
 .liste-pager { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-top: 1rem;
     font-size: 0.85rem; color: var(--dash-muted); }
-.liste-pager-groesse select { padding: 0.25rem 0.5rem; border: 1px solid var(--dash-border); border-radius: 6px; }
+.liste-pager-groesse select { padding: 0.25rem 0.5rem; border: 1px solid var(--dash-border); border-radius: var(--radius); }
 .liste-pager-info { margin-left: auto; }
 .liste-pager-nav a { color: var(--dash-violet-dark); font-weight: 600; text-decoration: none; padding: 0 0.4rem; }
 
@@ -1527,9 +1614,9 @@ body.app-body {
 .liste-check { width: 2.2rem; text-align: center; }
 .liste-bulkbar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;
     background: var(--dash-violet-light); border: 1px solid var(--dash-violet);
-    border-radius: 8px; padding: 0.5rem 0.9rem; margin-bottom: 0.75rem; }
+    border-radius: var(--radius); padding: 0.5rem 0.9rem; margin-bottom: 0.75rem; }
 .liste-bulkbar-anzahl { font-weight: 600; font-size: 0.85rem; color: var(--dash-violet-dark); }
-.liste-bulkbar select { padding: 0.35rem 0.6rem; border: 1px solid var(--dash-border); border-radius: 6px; }
+.liste-bulkbar select { padding: 0.35rem 0.6rem; border: 1px solid var(--dash-border); border-radius: var(--radius); }
 .liste-bulk-alle { font-size: 0.82rem; color: var(--dash-violet-dark); text-decoration: underline; cursor: pointer; }
 
 /* Chips / Status */
@@ -1551,10 +1638,10 @@ body.app-body {
     font-size: 0.75rem;
     font-weight: 600;
 }
-.app-status.status-pending   { background: #FEF3C7; color: #92400E; }
-.app-status.status-verified  { background: #DBEAFE; color: #1E40AF; }
-.app-status.status-active    { background: #D1FAE5; color: #065F46; }
-.app-status.status-suspended { background: #FEE2E2; color: #991B1B; }
+.app-status.status-pending   { background: var(--sponsor-soft); color: var(--sponsor); }
+.app-status.status-verified  { background: var(--verein-soft); color: var(--ink); }
+.app-status.status-active    { background: var(--verein-soft); color: var(--ink); }
+.app-status.status-suspended { background: var(--danger-soft); color: var(--danger); }
 
 /* Definitions-Liste (Detail-Seite) */
 .app-datenliste {
@@ -1592,7 +1679,7 @@ body.app-body {
 .app-datenliste code {
     background: var(--dash-bg);
     padding: 0.15rem 0.5rem;
-    border-radius: 6px;
+    border-radius: var(--radius);
     font-size: 0.85rem;
 }
 
@@ -1622,15 +1709,15 @@ body.app-body {
     font-family: inherit;
     font-size: 0.95rem;
     color: var(--dash-text);
-    transition: border-color 0.15s, box-shadow 0.15s;
+    transition: border-color 0.15s;
 }
 
 .app-form-group input:focus,
 .app-form-group select:focus,
 .app-form-group textarea:focus {
-    outline: none;
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
     border-color: var(--dash-violet-dark);
-    box-shadow: 0 0 0 3px var(--dash-violet-light);
 }
 
 .app-form-group textarea { min-height: 100px; resize: vertical; }
@@ -1690,8 +1777,8 @@ body.app-body {
     font-size: 0.92rem;
     border: 1px solid transparent;
 }
-.app-meldung.erfolg { background: #D1FAE5; color: #065F46; border-color: #A7F3D0; }
-.app-meldung.fehler { background: #FEE2E2; color: #991B1B; border-color: #FECACA; }
+.app-meldung.erfolg { background: var(--verein-soft); color: var(--ink); border-color: var(--verein-soft); }
+.app-meldung.fehler { background: var(--danger-soft); color: var(--ink); border-color: var(--danger-soft); }
 .app-meldung.info   { background: var(--dash-violet-light); color: var(--dash-violet-dark); border-color: var(--dash-violet); }
 .public-auth-card .app-meldung.info.login-abgelaufen { color: var(--dash-violet-text); }
 
@@ -1759,8 +1846,8 @@ body.public-body {
 }
 .public-nav a:hover, .public-nav a.aktiv { color: var(--dash-text); }
 
-.public-nav .app-btn { color: #fff; }
-.public-nav .app-btn:hover { color: #fff; }
+.public-nav .app-btn { color: var(--surface); }
+.public-nav .app-btn:hover { color: var(--surface); }
 
 @media (max-width: 480px) {
     .public-login-body .public-topbar { padding-inline: 1rem; }
@@ -1940,9 +2027,9 @@ body.public-body {
     padding: 0.3rem 0.7rem;
     /* Background-Tint stärker als die alten 12% — sichert ≥4.5:1 Kontrast
        für den Text in dash-coral-text auf jedem hellen Hintergrund. */
-    background: var(--dash-coral-soft, rgba(224, 122, 95, 0.18));
+    background: var(--dash-coral-soft, color-mix(in srgb, var(--danger) 18%, transparent));
     color: var(--dash-coral-text);
-    border-radius: 999px;
+    border-radius: var(--radius);
     font-size: 0.85rem;
     font-weight: 600;
     letter-spacing: 0.2px;
@@ -1965,7 +2052,7 @@ body.public-body {
 .public-balance-rubrik {
     font-family: var(--dash-font-head);
     font-size: 0.85rem;
-    color: #3F3A8C;
+    color: var(--verein);
     letter-spacing: 0.4px;
     text-transform: uppercase;
     margin: 0 0 0.5rem;
@@ -1987,9 +2074,9 @@ body.public-body {
 .public-balance-tag {
     display: inline-block;
     padding: 0.15rem 0.65rem;
-    background: #3F3A8C;
-    color: #fff;
-    border-radius: 999px;
+    background: var(--verein);
+    color: var(--surface);
+    border-radius: var(--radius);
     font-weight: 700;
     letter-spacing: 0.3px;
 }
@@ -2002,11 +2089,11 @@ body.public-body {
 
 /* Health-Chip im Admin-Verifizierungsworkflow */
 .app-chip-health {
-    background: var(--dash-coral-soft, rgba(224, 122, 95, 0.15));
-    color: var(--dash-coral-dark, #b35a44);
-    border: 1px solid var(--dash-coral, #E07A5F);
+    background: var(--dash-coral-soft, color-mix(in srgb, var(--danger) 15%, transparent));
+    color: var(--dash-coral-dark, var(--danger));
+    border: 1px solid var(--dash-coral, var(--danger));
     padding: 0.2rem 0.55rem;
-    border-radius: 6px;
+    border-radius: var(--radius);
     font-weight: 600;
     font-size: 0.85rem;
 }
@@ -2019,12 +2106,11 @@ body.public-body {
     border: 1px solid var(--dash-border);
     border-radius: var(--dash-radius);
     padding: 2.25rem 2.25rem 2rem;
-    box-shadow: var(--dash-shadow-md);
 }
 
 .public-auth-card h1 {
     font-family: var(--dash-font-head);
-    font-size: 1.65rem;
+    font-size: clamp(1.9rem, 3vw, 2.4rem);
     margin: 0 0 1.5rem;
     text-align: center;
 }
@@ -2032,7 +2118,7 @@ body.public-body {
 .public-auth-card h1.verifizierung-titel,
 .public-auth-card h2.verifizierung-titel {
     font-family: var(--dash-font-head);
-    font-size: clamp(1.25rem, 6.5vw, 1.65rem);
+    font-size: clamp(1.5rem, calc(4vw + 0.75rem), 2.4rem);
     margin: 0 0 1.5rem;
     text-align: center;
 }
@@ -2066,11 +2152,10 @@ body.public-body {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
-    transition: transform 0.15s, box-shadow 0.15s;
+    transition: transform 0.15s;
 }
 .public-card:hover {
     transform: translateY(-2px);
-    box-shadow: var(--dash-shadow-md);
 }
 
 .public-card-name {
@@ -2122,25 +2207,24 @@ body.public-body {
 }
 
 .nachricht-bubble {
-    background: #fff;
+    background: var(--surface);
     border: 1px solid var(--dash-border);
-    border-radius: 0.75rem;
+    border-radius: var(--radius);
     padding: 0.75rem 1rem;
     max-width: 80%;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.03);
 }
 
 /* eingehend = von der anderen Org → links + neutral */
 .nachricht-bubble.nachricht-eingehend {
     align-self: flex-start;
-    background: #f9fafb;
+    background: var(--verein-soft);
     border-top-left-radius: 0.2rem;
 }
 
 /* eigen = vom angemeldeten User → rechts + akzentuiert */
 .nachricht-bubble.nachricht-eigene {
     align-self: flex-end;
-    background: color-mix(in srgb, var(--dash-violet) 8%, #fff);
+    background: color-mix(in srgb, var(--dash-violet) 8%, var(--surface));
     border-color: color-mix(in srgb, var(--dash-violet) 25%, var(--dash-border));
     border-top-right-radius: 0.2rem;
 }
@@ -2162,7 +2246,7 @@ body.public-body {
 .nachricht-form textarea {
     width: 100%;
     border: 1px solid var(--dash-border);
-    border-radius: 0.5rem;
+    border-radius: var(--radius);
     padding: 0.6rem 0.75rem;
     font-family: inherit;
     font-size: 0.92rem;
@@ -2195,13 +2279,12 @@ body.public-body {
     border: 1px solid var(--dash-border);
     border-radius: var(--dash-radius);
     padding: 1.25rem;
-    transition: box-shadow 0.15s, border-color 0.15s;
+    transition: border-color 0.15s;
     text-decoration: none;
     color: inherit;
 }
 .hilfe-karte:hover {
     border-color: var(--dash-violet);
-    box-shadow: 0 2px 8px color-mix(in srgb, var(--dash-violet-dark) 18%, transparent);
 }
 .hilfe-karte-mehr {
     display: inline-block;

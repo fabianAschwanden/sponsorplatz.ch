@@ -129,7 +129,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>Liegt im {@code e2e}-Paket, läuft via {@code mvn verify -P e2e -Dit.test=A11ySmokeIT}.
  *
- * <p>Test-IDs: A11Y-01..11 (existing pages), A11Y-12..13 (pilot pages) and A11Y-28 (Gegenleistungen).
+ * <p>Test-IDs: A11Y-01..11 (existing pages), A11Y-12..13 (pilot pages), A11Y-28 (Gegenleistungen),
+ * and A11Y-29 (logged-in responsive design).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT,
         properties = {"server.port=18086", "sponsorplatz.basis-url=http://localhost:18086"})
@@ -460,7 +461,8 @@ class A11ySmokeIT {
                             .isEqualTo("start");
                     assertThat(page.locator(".public-auth-card h2").first().evaluate(
                             "element => getComputedStyle(element).fontFamily"))
-                            .isEqualTo(page.evaluate("() => getComputedStyle(document.body).fontFamily"));
+                            .isEqualTo(page.locator(".public-auth-card h1")
+                                    .evaluate("element => getComputedStyle(element).fontFamily"));
                     assertThat((Boolean) page.evaluate(
                             "() => document.documentElement.scrollWidth <= window.innerWidth"))
                             .as("Sponsor-Registrierung darf bei %d px und %s nicht horizontal überlaufen",
@@ -1288,11 +1290,11 @@ class A11ySmokeIT {
     }
 
     @Test
-    @DisplayName("Kontakt bleibt bei dunkler Systemeinstellung hell")
-    void kontaktBleibtBeiDunklerSystemeinstellungHell() {
+    @DisplayName("Kontakt übernimmt das Systemfarbschema")
+    void kontaktUebernimmtSystemfarbschema() {
         String helleHintergrundfarbe = bodyHintergrundfarbe("/kontakt", ColorScheme.LIGHT);
         String dunkleHintergrundfarbe = bodyHintergrundfarbe("/kontakt", ColorScheme.DARK);
-        assertThat(dunkleHintergrundfarbe).isEqualTo(helleHintergrundfarbe);
+        assertThat(dunkleHintergrundfarbe).isNotEqualTo(helleHintergrundfarbe);
     }
 
     @Test
@@ -1368,6 +1370,24 @@ class A11ySmokeIT {
     @DisplayName("A11Y-07: /dashboard (auth) hat keine kritischen WCAG-Verstösse")
     void dashboard() {
         pruefeAuthSeite("/dashboard");
+    }
+
+    @Test
+    @DisplayName("A11Y-29: Angemeldete Bereiche sind bei 360 und 1280 px hell und dunkel zugänglich")
+    void angemeldeteBereicheSindResponsiveUndZugaenglich() {
+        List<String> pfade = List.of(
+                "/dashboard",
+                "/admin",
+                "/admin/benutzer",
+                "/admin/system",
+                "/admin/mail-einstellungen");
+        for (String pfad : pfade) {
+            for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+                for (int breite : List.of(1280, 360)) {
+                    pruefeAngemeldeteSeite(pfad, breite, farbschema);
+                }
+            }
+        }
     }
 
     @Test
@@ -2241,6 +2261,45 @@ class A11ySmokeIT {
         assertThat(page.locator(selector).evaluate("element => getComputedStyle(element).outlineStyle"))
                 .as("Der Fokus auf %s ist sichtbar", selector)
                 .isNotEqualTo("none");
+    }
+
+    private void pruefeAngemeldeteSeite(String pfad, int breite, ColorScheme farbschema) {
+        try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                .setViewportSize(breite, 800)
+                .setColorScheme(farbschema))) {
+            kontext.addCookies(authContext.cookies());
+            try (Page page = kontext.newPage()) {
+                page.navigate("http://localhost:" + port + pfad);
+                assertThat((Boolean) page.evaluate(
+                        "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
+                        .as("%s darf bei %d px und %s nicht seitlich scrollen",
+                                pfad, breite, farbschema)
+                        .isTrue();
+                if (pfad.equals("/admin/benutzer") && breite == 360) {
+                    assertThat(page.locator(".admin-table-wrapper").evaluate(
+                            "element => getComputedStyle(element).overflowX"))
+                            .as("Die Benutzertabelle scrollt in ihrem eigenen Rahmen")
+                            .isEqualTo("auto");
+                    assertThat((Boolean) page.locator(".admin-table").evaluate(
+                            "element => element.scrollWidth > element.parentElement.clientWidth"))
+                            .as("Die breite Benutzertabelle bleibt innerhalb ihres Scrollrahmens")
+                            .isTrue();
+                }
+                if (pfad.equals("/admin") && breite == 1280 && farbschema == ColorScheme.LIGHT) {
+                    boolean sidebarFokus = false;
+                    for (int versuch = 0; versuch < 20 && !sidebarFokus; versuch++) {
+                        page.keyboard().press("Tab");
+                        sidebarFokus = (Boolean) page.evaluate(
+                                "() => document.activeElement.matches('.dash-nav-item')");
+                    }
+                    assertThat(sidebarFokus)
+                            .as("Ein Seitenleisten-Eintrag ist per Tastatur erreichbar")
+                            .isTrue();
+                    pruefeFokusSichtbar(page, ".dash-nav-item:focus-visible");
+                }
+                pruefeAxe(page, pfad + "-" + breite + "-" + farbschema.name());
+            }
+        }
     }
 
     private void pruefePilotOeffentlichenZustand(Page page, String pfad, ColorScheme farbschema) {

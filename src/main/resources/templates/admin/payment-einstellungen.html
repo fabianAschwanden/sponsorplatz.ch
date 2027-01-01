@@ -34,14 +34,14 @@
 
                     <!-- Option: QR-Rechnung -->
                     <label class="app-card" style="cursor:pointer; padding:1rem; border:2px solid"
-                           th:style="${aktiverModus.name() == 'QR_RECHNUNG'} ? 'border-color:#6d28d9; background:#f5f3ff;' : 'border-color:#e5e7eb;'">
+                           th:style="${aktiverModus.name() == 'QR_RECHNUNG'} ? 'border-color:var(--verein); background:var(--verein-soft);' : 'border-color:var(--surface-2);'">
                         <div style="display:flex; align-items:flex-start; gap:0.75rem;">
                             <input type="radio" name="paymentModus" value="QR_RECHNUNG"
                                    th:checked="${aktiverModus.name() == 'QR_RECHNUNG'}"
                                    style="margin-top:0.25rem;">
                             <div>
                                 <strong>QR-Rechnung per E-Mail</strong>
-                                <span style="display:inline-block; background:#16a34a; color:white; font-size:0.7rem; padding:0.1rem 0.4rem; border-radius:4px; margin-left:0.5rem;">Kostenlos</span>
+                                <span style="display:inline-block; background:var(--verein); color:white; font-size:0.7rem; padding:0.1rem 0.4rem; border-radius: var(--radius); margin-left:0.5rem;">Kostenlos</span>
                                 <p class="app-muted" style="margin:0.25rem 0 0;">
                                     Die Rechnung wird als PDF mit Swiss QR-Code an die Sponsor-E-Mail gesendet.
                                     Der Sponsor scannt den QR-Code mit seiner Banking-App und überweist direkt
@@ -53,14 +53,14 @@
 
                     <!-- Option: Datatrans -->
                     <label class="app-card" style="cursor:pointer; padding:1rem; border:2px solid"
-                           th:style="${aktiverModus.name() == 'DATATRANS'} ? 'border-color:#6d28d9; background:#f5f3ff;' : 'border-color:#e5e7eb;'">
+                           th:style="${aktiverModus.name() == 'DATATRANS'} ? 'border-color:var(--verein); background:var(--verein-soft);' : 'border-color:var(--surface-2);'">
                         <div style="display:flex; align-items:flex-start; gap:0.75rem;">
                             <input type="radio" name="paymentModus" value="DATATRANS"
                                    th:checked="${aktiverModus.name() == 'DATATRANS'}"
                                    style="margin-top:0.25rem;">
                             <div>
                                 <strong>Online-Zahlung (Datatrans)</strong>
-                                <span style="display:inline-block; background:#f59e0b; color:white; font-size:0.7rem; padding:0.1rem 0.4rem; border-radius:4px; margin-left:0.5rem;">Gebühren</span>
+                                <span style="display:inline-block; background:var(--sponsor); color:white; font-size:0.7rem; padding:0.1rem 0.4rem; border-radius: var(--radius); margin-left:0.5rem;">Gebühren</span>
                                 <p class="app-muted" style="margin:0.25rem 0 0;">
                                     Sponsoren bezahlen direkt online: TWINT, Kreditkarte (Visa/Mastercard),
                                     PostFinance. In diesem Modus wird <strong>keine</strong> QR-Rechnung per
@@ -81,7 +81,7 @@
         </section>
 
         <!-- Info-Box -->
-        <section class="app-card" style="max-width:600px; margin-top:1.5rem; border-left:4px solid #6d28d9;">
+        <section class="app-card" style="max-width:600px; margin-top:1.5rem; border-left:4px solid var(--verein);">
             <h3 style="margin-top:0;">Hinweis</h3>
             <p>Die beiden Modi sind <strong>exklusiv</strong>:</p>
             <ul style="margin:0.5rem 0 0; padding-left:1.2rem;">

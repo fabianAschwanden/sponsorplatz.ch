@@ -21,7 +21,7 @@
     <!-- Empty-State: weder Verein- noch Sponsor-Mitgliedschaft -->
     <div th:if="${!vereinStatistik.hatVereinOrgs() and !sponsorStatistik.hatSponsorOrgs()}"
          class="app-empty"
-         style="text-align:center; padding:3rem 1rem; background:#f9fafb; border-radius:0.5rem;">
+         style="text-align:center; padding:3rem 1rem; background:var(--verein-soft); border-radius: var(--radius);">
         <strong th:text="#{statistik.empty.titel}">Keine Statistik verfügbar</strong>
         <p style="margin:0.5rem 0 0;" th:text="#{statistik.empty.text}">
             Diese Seite zeigt Statistiken, sobald Sie Mitglied einer Vereins- oder Unternehmens-Org sind.
@@ -97,7 +97,7 @@
                     </div>
                     <div>
                         <div class="app-muted" style="font-size:0.85rem;" th:text="#{sponsorStatistik.abgelehnt}">Abgelehnt</div>
-                        <div style="font-size:1.8rem; font-weight:700; color:var(--dash-coral, #ef4444);"
+                        <div style="font-size:1.8rem; font-weight:700; color:var(--dash-coral, var(--danger));"
                              th:text="${vereinStatistik.anzahlAnfragenEingehendAbgelehnt()}">2</div>
                     </div>
                     <div>
@@ -125,7 +125,7 @@
                     </div>
                     <div>
                         <div class="app-muted" style="font-size:0.85rem;" th:text="#{sponsorStatistik.abgelehnt}">Abgelehnt</div>
-                        <div style="font-size:1.8rem; font-weight:700; color:var(--dash-coral, #ef4444);"
+                        <div style="font-size:1.8rem; font-weight:700; color:var(--dash-coral, var(--danger));"
                              th:text="${vereinStatistik.anzahlAnfragenAusgehendAbgelehnt()}">1</div>
                     </div>
                     <div>
@@ -252,7 +252,7 @@
                     </div>
                     <div>
                         <div class="app-muted" style="font-size:0.85rem;" th:text="#{sponsorStatistik.abgelehnt}">Abgelehnt</div>
-                        <div style="font-size:1.8rem; font-weight:700; color:var(--dash-coral, #ef4444);"
+                        <div style="font-size:1.8rem; font-weight:700; color:var(--dash-coral, var(--danger));"
                              th:text="${sponsorStatistik.anzahlAnfragenAbgelehnt()}">2</div>
                     </div>
                     <div>
@@ -297,7 +297,7 @@
                     <div th:each="entry : ${sponsorStatistik.vertraegeProBranche()}"
                          style="display:grid; grid-template-columns:11rem 1fr auto; gap:0.75rem; align-items:center; margin-bottom:0.5rem;">
                         <span th:text="${entry.key.anzeige}" style="font-size:0.9rem;">Branche</span>
-                        <div style="background:#f3f4f6; border-radius:4px; height:8px; position:relative; overflow:hidden;">
+                        <div style="background:var(--surface); border-radius: var(--radius); height:8px; position:relative; overflow:hidden;">
                             <div th:style="'width:' + (${entry.value} * 100 / ${sponsorStatistik.anzahlVertraegeUnterzeichnet()}) + '%; background:var(--dash-violet); height:100%;'"></div>
                         </div>
                         <span th:text="${entry.value}" style="font-weight:600; font-size:0.9rem; min-width:2rem; text-align:right;">5</span>

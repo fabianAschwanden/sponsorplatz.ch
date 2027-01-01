@@ -54,7 +54,7 @@
     <!-- Cover-Bild als Hero — falls vorhanden. Fix-höhe + object-fit, damit
          hochformatige Uploads nicht das ganze Layout dominieren. -->
     <figure class="projekt-cover" th:if="${projekt.coverUrl}"
-            style="max-width:800px; margin:0 0 1.5rem; border-radius:0.75rem; overflow:hidden; background:#f3f4f6;">
+            style="max-width:800px; margin:0 0 1.5rem; border-radius: var(--radius); overflow:hidden; background:var(--surface);">
         <img th:src="${projekt.coverUrl}" alt=""
              style="display:block; width:100%; height:auto; max-height:420px; object-fit:cover;">
     </figure>
@@ -102,7 +102,7 @@
         <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:0.75rem;">
             <a th:each="g : ${galerie}" th:href="${g.url()}" target="_blank" rel="noopener"
                th:title="${g.dateiname()}"
-               style="display:block; aspect-ratio:1/1; overflow:hidden; border-radius:0.5rem; background:#f3f4f6; border:1px solid #e5e7eb;">
+               style="display:block; aspect-ratio:1/1; overflow:hidden; border-radius: var(--radius); background:var(--surface); border:1px solid var(--surface-2);">
                 <img th:src="${g.url()}" th:alt="${g.dateiname()}" loading="lazy"
                      style="width:100%; height:100%; object-fit:cover; display:block; transition:transform 0.2s;"
                      onmouseover="this.style.transform='scale(1.04)'" onmouseout="this.style.transform='scale(1)'">
@@ -129,13 +129,13 @@
         <div style="display:flex; flex-direction:column; gap:0.5rem;">
             <a th:each="a : ${anhaenge}"
                th:href="@{/medien/{id}(id=${a.id()})}"
-               style="display:flex; align-items:center; gap:0.75rem; padding:0.75rem 1rem; background:#f9fafb; border:1px solid #e5e7eb; border-radius:0.5rem; text-decoration:none; color:inherit; transition:background 0.15s;"
-               onmouseover="this.style.background='#f3f4f6'" onmouseout="this.style.background='#f9fafb'">
+               style="display:flex; align-items:center; gap:0.75rem; padding:0.75rem 1rem; background:var(--verein-soft); border:1px solid var(--surface-2); border-radius: var(--radius); text-decoration:none; color:inherit; transition:background 0.15s;"
+               onmouseover="this.style.background='var(--surface)'" onmouseout="this.style.background='var(--verein-soft)'">
                 <span style="font-size:1.5rem;"
                       th:text="${a.endung() == 'pdf' ? '📄' : (a.endung() == 'pptx' or a.endung() == 'ppt') ? '📊' : (a.endung() == 'docx' or a.endung() == 'doc') ? '📝' : '📎'}">📄</span>
                 <div style="flex:1; min-width:0;">
                     <span th:text="${a.dateiname()}" style="font-weight:600; color:var(--farbe-primaer); display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Datei.pdf</span>
-                    <span style="font-size:0.8rem; color:#6b7280;">
+                    <span style="font-size:0.8rem; color:var(--muted);">
                         <span th:text="${a.endung().toUpperCase()}">PDF</span> ·
                         <span th:text="${a.groesseFormatiert()}">1.2 MB</span>
                     </span>

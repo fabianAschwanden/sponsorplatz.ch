@@ -74,19 +74,19 @@
 <style>
     .admin-table-wrapper { overflow-x: auto; }
     .admin-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-    .admin-table th, .admin-table td { padding: 0.6rem 0.4rem; text-align: left; border-bottom: 1px solid var(--dash-border, #e5e7eb); }
-    .admin-table th { font-weight: 600; color: var(--dash-muted, #6b7280); font-size: 0.75rem; text-transform: uppercase; }
-    .admin-table tr:hover td { background: var(--dash-surface-hover, #f9fafb); }
-    .audit-erstellt { background: #dcfce7; color: #166534; }
-    .audit-geloescht, .audit-suspendiert, .audit-gesperrt { background: #fecaca; color: #991b1b; }
-    .audit-verifiziert, .audit-entsperrt { background: #d1fae5; color: #065f46; }
-    .audit-registriert { background: #dbeafe; color: #1e40af; }
-    .audit-backup_erstellt, .audit-datei_backup_erstellt, .audit-datei_backup_restored { background: #e0e7ff; color: #3730a3; }
+    .admin-table th, .admin-table td { padding: 0.6rem 0.4rem; text-align: left; border-bottom: 1px solid var(--dash-border, var(--surface-2)); }
+    .admin-table th { font-weight: 600; color: var(--dash-muted, var(--muted)); font-size: 0.75rem; text-transform: uppercase; }
+    .admin-table tr:hover td { background: var(--dash-surface-hover, var(--verein-soft)); }
+    .audit-erstellt { background: var(--verein-soft); color: var(--verein); }
+    .audit-geloescht, .audit-suspendiert, .audit-gesperrt { background: var(--danger-soft); color: var(--danger); }
+    .audit-verifiziert, .audit-entsperrt { background: var(--verein-soft); color: var(--verein); }
+    .audit-registriert { background: var(--verein-soft); color: var(--verein); }
+    .audit-backup_erstellt, .audit-datei_backup_erstellt, .audit-datei_backup_restored { background: var(--verein-soft); color: var(--verein); }
     .umgebung-chip { font-size: 0.7rem; padding: 0.1rem 0.5rem; }
-    .umgebung-lokal { background: #f3f4f6; color: #4b5563; }
-    .umgebung-oci-staging-free { background: #fef3c7; color: #92400e; }
-    .umgebung-azure-staging { background: #dbeafe; color: #1e40af; }
-    .umgebung-unknown { background: #fce7f3; color: #9d174d; }
+    .umgebung-lokal { background: var(--surface); color: var(--muted); }
+    .umgebung-oci-staging-free { background: var(--sponsor-soft); color: var(--sponsor); }
+    .umgebung-azure-staging { background: var(--verein-soft); color: var(--verein); }
+    .umgebung-unknown { background: var(--verein-soft); color: var(--verein); }
 </style>
 
 </body>

@@ -21,7 +21,7 @@
         <div th:replace="~{fragments/a11y :: flash-meldungen}"></div>
 
         <div th:if="${anzahlGesamt == 0}" class="app-empty"
-             style="text-align:center; padding:3rem 1rem; background:#f9fafb; border-radius:0.5rem;">
+             style="text-align:center; padding:3rem 1rem; background:var(--verein-soft); border-radius: var(--radius);">
             <strong th:text="#{aufgaben.empty.titel}">Keine offenen Aufgaben</strong>
             <p style="margin:0.5rem 0 0;" th:text="#{aufgaben.empty.text}">
                 Sobald eine Aufgabe ausgelöst wird, erscheint sie hier.
@@ -58,7 +58,7 @@
         <div th:if="${anzahlGezeigt > 0}" class="app-card" style="padding:0;">
             <table class="app-table" style="width:100%; border-collapse:collapse;">
                 <thead>
-                    <tr style="background:#f3f4f6;">
+                    <tr style="background:var(--surface);">
                         <th th:replace="~{aufgabe/aufgaben :: sortKopf('titel', #{aufgaben.spalte.titel})}">Aufgabe</th>
                         <th th:replace="~{aufgabe/aufgaben :: sortKopf('zugewiesen', #{aufgaben.spalte.zugewiesen})}">Zugewiesen an</th>
                         <th th:replace="~{aufgabe/aufgaben :: sortKopf('erstellt', #{aufgaben.spalte.erstellt})}">Erstellt</th>
@@ -66,12 +66,12 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <tr th:each="a : ${aufgaben}" style="border-top:1px solid #e5e7eb;">
+                    <tr th:each="a : ${aufgaben}" style="border-top:1px solid var(--surface-2);">
                         <td style="padding:0.75rem 1rem;">
-                            <!-- color: app-violet #6d28d9 (Kontrast 7.1:1 auf Weiss, WCAG-AA).
-                                 var(--dash-violet) #B8B5FF war nur 1.89:1 → A11Y-Verstoss. -->
+                            <!-- color: app-violet var(--verein) (Kontrast 7.1:1 auf Weiss, WCAG-AA).
+                                 var(--dash-violet) var(--verein-soft) war nur 1.89:1 → A11Y-Verstoss. -->
                             <a th:if="${a.link() != null}" th:href="${a.link()}" th:text="${a.titel()}"
-                               style="font-weight:600; color:#6d28d9; text-decoration:none;">Titel</a>
+                               style="font-weight:600; color:var(--verein); text-decoration:none;">Titel</a>
                             <span th:unless="${a.link() != null}" th:text="${a.titel()}"
                                   style="font-weight:600;">Titel</span>
                         </td>

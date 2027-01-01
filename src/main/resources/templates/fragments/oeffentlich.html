@@ -22,6 +22,7 @@
     </th:block>
     <script th:src="@{/js/farbschema.js}"></script>
     <link rel="stylesheet" th:href="@{/css/farben.css}">
+    <link rel="stylesheet" th:href="@{/css/designsystem.css}">
     <link rel="stylesheet" th:href="@{/css/hallenboden.css}">
     <link th:if="${aktiveSeite == 'home' or aktiveSeite == 'sponsoren' or aktiveSeite == 'so-funktioniert-es'}"
           rel="stylesheet" th:href="@{/css/startseite.css}">
@@ -32,16 +33,7 @@
 
 <header class="site-header" th:fragment="kopfzeile" id="top">
     <div class="wrap header-inner">
-        <a class="brand" th:href="@{/}">
-            <svg class="mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                <path d="M1 15.5 23 12.5" style="stroke:var(--verein)" stroke-width="2.2" stroke-linecap="round"/>
-                <path d="M6.5 1 9.5 23" style="stroke:var(--sponsor)" stroke-width="2.2" stroke-linecap="round"/>
-                <path d="M19 1 14.5 23" style="stroke:var(--mitglieder)" stroke-width="2.2" stroke-linecap="round"/>
-                <circle cx="12" cy="11" r="7" fill="none" style="stroke:var(--ink)" stroke-width="2"/>
-                <circle cx="12" cy="11" r="1.8" style="fill:var(--ink)"/>
-            </svg>
-            <span class="wordmark"><span class="wm-main">sponsorplatz</span><span class="wm-sub">GESUNDHEIT</span></span>
-        </a>
+        <th:block th:replace="~{fragments/marke :: marke(@{/}, '', null)}"></th:block>
         <nav class="site-nav" th:aria-label="#{navigation.hauptnavigation}" aria-label="Hauptnavigation">
             <a th:if="${aktiveSeite == 'home'}" href="/sponsoren" th:text="#{navigation.sponsoren}">Für Sponsoren</a>
             <a th:if="${aktiveSeite == 'home'}" href="#ablauf" th:text="#{navigation.ablauf}">Freischaltung</a>
@@ -70,16 +62,7 @@
 <footer class="site-footer" th:fragment="fuss">
     <div class="wrap">
         <div class="footer-top">
-            <a class="brand" th:href="@{/}">
-                <svg class="mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <path d="M1 15.5 23 12.5" style="stroke:var(--verein)" stroke-width="2.2" stroke-linecap="round"/>
-                    <path d="M6.5 1 9.5 23" style="stroke:var(--sponsor)" stroke-width="2.2" stroke-linecap="round"/>
-                    <path d="M19 1 14.5 23" style="stroke:var(--mitglieder)" stroke-width="2.2" stroke-linecap="round"/>
-                    <circle cx="12" cy="11" r="7" fill="none" style="stroke:var(--ink)" stroke-width="2"/>
-                    <circle cx="12" cy="11" r="1.8" style="fill:var(--ink)"/>
-                </svg>
-                <span class="wordmark"><span class="wm-main">sponsorplatz</span><span class="wm-sub">GESUNDHEIT</span></span>
-            </a>
+            <th:block th:replace="~{fragments/marke :: marke(@{/}, '', null)}"></th:block>
             <p th:text="#{index.footerText}">Der Sponsoring-Marktplatz für Sport und Gesundheit.</p>
         </div>
         <ul class="footer-links">

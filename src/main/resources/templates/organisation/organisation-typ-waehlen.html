@@ -134,32 +134,31 @@
         padding: 1.25rem 1.4rem;
         text-decoration: none;
         color: inherit;
-        transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+        transition: transform 0.15s ease, border-color 0.15s ease;
         position: relative;
     }
     .typ-card:hover {
         transform: translateY(-2px);
-        box-shadow: 0 6px 18px rgba(40, 30, 80, 0.08);
         border-color: var(--dash-violet);
     }
     .typ-card:focus-visible {
-        outline: none;
+        outline: 3px solid var(--focus);
+        outline-offset: 2px;
         border-color: var(--dash-violet-dark);
-        box-shadow: 0 0 0 3px var(--dash-violet-light);
     }
 
     .typ-card-icon {
         width: 56px;
         height: 56px;
-        border-radius: 14px;
+        border-radius: var(--radius);
         display: grid;
         place-items: center;
         flex-shrink: 0;
     }
     .typ-card-verein .typ-card-icon  { background: var(--dash-coral-light); color: var(--dash-coral); }
     .typ-card-unternehmen .typ-card-icon { background: var(--dash-violet-light); color: var(--dash-violet-dark); }
-    .typ-card-stiftung .typ-card-icon { background: #E6F0E5; color: #4F7C4D; }
-    .typ-card-andere .typ-card-icon   { background: #F1ECE2; color: #8A7B5A; }
+    .typ-card-stiftung .typ-card-icon { background: var(--verein-soft); color: var(--verein); }
+    .typ-card-andere .typ-card-icon   { background: var(--sponsor-soft); color: var(--sponsor); }
 
     .typ-card-body { min-width: 0; }
     .typ-card-titel {

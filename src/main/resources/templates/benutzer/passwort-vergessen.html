@@ -12,10 +12,7 @@
 
 <header class="public-topbar">
     <div class="public-topbar-inner">
-        <a class="public-logo" th:href="@{/}">
-            <img class="dash-logo-icon" th:src="@{/images/logo/icon-ringe.svg}" alt="">
-            <span>Sponsorplatz</span>
-        </a>
+        <th:block th:replace="~{fragments/marke :: marke(@{/}, 'public-logo', null)}"></th:block>
         <nav class="public-nav">
             <a sec:authorize="isAuthenticated()" th:href="@{/marktplatz}" th:text="#{navigation.marktplatz}">Marktplatz</a>
             <a sec:authorize="!isAuthenticated()" th:href="@{/kontakt}" th:text="#{navigation.kontakt}">Kontakt</a>
@@ -38,7 +35,7 @@
         </div>
 
         <div th:unless="${gesendet}">
-            <p style="margin-bottom:1.5rem; color:var(--dash-muted, #6b7280);" th:text="#{passwortVergessen.intro}">Geben Sie Ihre E-Mail-Adresse ein…</p>
+            <p style="margin-bottom:1.5rem; color:var(--dash-muted, var(--muted));" th:text="#{passwortVergessen.intro}">Geben Sie Ihre E-Mail-Adresse ein…</p>
 
             <form th:action="@{/passwort-vergessen}" method="post" class="app-form">
                 <div class="app-form-group">

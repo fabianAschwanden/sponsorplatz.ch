@@ -2,13 +2,10 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <head>
 
-<!--
-  Style-Stack — wird in jedem Layout-Head per th:replace eingebunden statt
-  dashboard.css direkt zu linken. Das StyleAdvice setzt aktiverStyle als
-  Model-Attribut. Zurzeit gibt es nur den Style 'default'; ein Theme-Override
-  (überschreibt nur :root-Variablen) würde hier zusätzlich eingebunden.
--->
 <th:block th:fragment="styles">
+    <script th:src="@{/js/farbschema.js}"></script>
+    <link rel="stylesheet" th:href="@{/css/farben.css}">
+    <link rel="stylesheet" th:href="@{/css/designsystem.css}">
     <link rel="stylesheet" th:href="@{/css/dashboard.css}">
 </th:block>
 

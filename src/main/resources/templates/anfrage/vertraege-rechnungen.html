@@ -25,7 +25,7 @@
         <h2 style="margin-top:1.5rem;" th:text="#{vertraegeRechnungen.vertraege.titel}">Verträge</h2>
 
         <div th:if="${vAnzahlGesamt == 0}" class="app-empty"
-             style="text-align:center; padding:2rem 1rem; background:#f9fafb; border-radius:0.5rem;">
+             style="text-align:center; padding:2rem 1rem; background:var(--verein-soft); border-radius: var(--radius);">
             <strong th:text="#{vertraegeRechnungen.vertraege.leer}">Noch keine Verträge.</strong>
         </div>
 
@@ -59,7 +59,7 @@
         <div th:if="${vAnzahlGezeigt > 0}" class="app-card" style="padding:0;">
             <table class="app-table" style="width:100%; border-collapse:collapse;">
                 <thead>
-                    <tr style="background:#f3f4f6;">
+                    <tr style="background:var(--surface);">
                         <th th:replace="~{anfrage/vertraege-rechnungen :: vSortKopf('partner', #{vertraegeRechnungen.spalte.partner})}">Partner</th>
                         <th th:replace="~{anfrage/vertraege-rechnungen :: vSortKopf('paket', #{vertraegeRechnungen.spalte.paket})}">Paket</th>
                         <th th:replace="~{anfrage/vertraege-rechnungen :: vSortKopf('status', #{vertraegeRechnungen.spalte.status})}">Status</th>
@@ -69,11 +69,11 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <tr th:each="v : ${vertraege}" style="border-top:1px solid #e5e7eb;">
+                    <tr th:each="v : ${vertraege}" style="border-top:1px solid var(--surface-2);">
                         <td style="padding:0.75rem 1rem;">
                             <a th:href="@{'/organisationen/' + ${v.orgSlug} + '/vertraege/' + ${v.id}}"
                                th:text="${v.sponsorName ?: v.sponsorOrgName ?: '—'}"
-                               style="font-weight:600; color:#6d28d9; text-decoration:none;">Sponsor</a>
+                               style="font-weight:600; color:var(--verein); text-decoration:none;">Sponsor</a>
                             <div class="app-muted" style="font-size:0.8rem;" th:text="${v.orgName}">Verein</div>
                         </td>
                         <td style="padding:0.75rem 1rem;" th:text="${v.paketName}">Paket</td>
@@ -81,7 +81,7 @@
                             <span class="app-badge"
                                   th:text="#{'status.vertrag.' + ${v.status.name()}}">Status</span>
                             <span th:if="${v.hatHochgeladenesDokument}" class="app-badge"
-                                  style="background:#ede9fe; color:#5b21b6; margin-left:0.25rem;"
+                                  style="background:var(--verein-soft); color:var(--verein); margin-left:0.25rem;"
                                   th:text="#{vertraegeRechnungen.dokumentBadge}">eigenes Dokument</span>
                         </td>
                         <td style="padding:0.75rem 1rem; text-align:right;"
@@ -134,7 +134,7 @@
         <h2 style="margin-top:2rem;" th:text="#{vertraegeRechnungen.rechnungen.titel}">Rechnungen</h2>
 
         <div th:if="${rAnzahlGesamt == 0}" class="app-empty"
-             style="text-align:center; padding:2rem 1rem; background:#f9fafb; border-radius:0.5rem;">
+             style="text-align:center; padding:2rem 1rem; background:var(--verein-soft); border-radius: var(--radius);">
             <strong th:text="#{vertraegeRechnungen.rechnungen.leer}">Noch keine Rechnungen.</strong>
         </div>
 
@@ -168,7 +168,7 @@
         <div th:if="${rAnzahlGezeigt > 0}" class="app-card" style="padding:0;">
             <table class="app-table" style="width:100%; border-collapse:collapse;">
                 <thead>
-                    <tr style="background:#f3f4f6;">
+                    <tr style="background:var(--surface);">
                         <th th:replace="~{anfrage/vertraege-rechnungen :: rSortKopf('nummer', #{vertraegeRechnungen.spalte.nummer})}">Nummer</th>
                         <th th:replace="~{anfrage/vertraege-rechnungen :: rSortKopf('schuldner', #{vertraegeRechnungen.spalte.schuldner})}">Schuldner</th>
                         <th th:replace="~{anfrage/vertraege-rechnungen :: rSortKopf('status', #{vertraegeRechnungen.spalte.status})}">Status</th>
@@ -178,11 +178,11 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <tr th:each="r : ${rechnungen}" style="border-top:1px solid #e5e7eb;">
+                    <tr th:each="r : ${rechnungen}" style="border-top:1px solid var(--surface-2);">
                         <td style="padding:0.75rem 1rem;">
                             <a th:href="@{'/organisationen/' + ${r.orgSlug} + '/rechnungen/' + ${r.id}}"
                                th:text="${r.rechnungsnummer}"
-                               style="font-weight:600; color:#6d28d9; text-decoration:none;">R-2026-00001</a>
+                               style="font-weight:600; color:var(--verein); text-decoration:none;">R-2026-00001</a>
                             <div class="app-muted" style="font-size:0.8rem;" th:text="${r.orgName}">Verein</div>
                         </td>
                         <td style="padding:0.75rem 1rem;" th:text="${r.sponsorName ?: '—'}">Schuldner</td>

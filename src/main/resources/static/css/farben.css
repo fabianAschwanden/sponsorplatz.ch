@@ -12,6 +12,10 @@
   --danger: #A61B29;
   --on-accent: #FFFFFF;
   --focus: #13221B;
+  --verein-soft: color-mix(in srgb, var(--verein) 12%, var(--surface));
+  --sponsor-soft: color-mix(in srgb, var(--sponsor) 12%, var(--surface));
+  --mitglieder-soft: color-mix(in srgb, var(--mitglieder) 18%, var(--surface));
+  --danger-soft: color-mix(in srgb, var(--danger) 12%, var(--surface));
   color-scheme: light;
 }
 
@@ -30,6 +34,10 @@
     --danger: #FF8A8A;
     --on-accent: #0E1915;
     --focus: #E9C445;
+    --verein-soft: color-mix(in srgb, var(--verein) 16%, var(--surface));
+    --sponsor-soft: color-mix(in srgb, var(--sponsor) 16%, var(--surface));
+    --mitglieder-soft: color-mix(in srgb, var(--mitglieder) 18%, var(--surface));
+    --danger-soft: color-mix(in srgb, var(--danger) 16%, var(--surface));
     color-scheme: dark;
   }
 }
@@ -48,5 +56,9 @@
   --danger: #FF8A8A;
   --on-accent: #0E1915;
   --focus: #E9C445;
+  --verein-soft: color-mix(in srgb, var(--verein) 16%, var(--surface));
+  --sponsor-soft: color-mix(in srgb, var(--sponsor) 16%, var(--surface));
+  --mitglieder-soft: color-mix(in srgb, var(--mitglieder) 18%, var(--surface));
+  --danger-soft: color-mix(in srgb, var(--danger) 16%, var(--surface));
   color-scheme: dark;
 }

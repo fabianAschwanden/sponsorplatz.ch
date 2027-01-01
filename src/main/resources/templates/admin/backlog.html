@@ -10,34 +10,34 @@
         .backlog-table { width:100%; border-collapse:collapse; font-size:0.9rem; }
         .backlog-table th, .backlog-table td {
             padding:0.625rem 0.5rem; text-align:left;
-            border-bottom:1px solid #e5e7eb; vertical-align:top;
+            border-bottom:1px solid var(--surface-2); vertical-align:top;
         }
-        .backlog-table th { font-weight:600; color:#6b7280; font-size:0.75rem; text-transform:uppercase; letter-spacing:0.04em; }
-        .backlog-titel { font-weight:600; color:#1f2937; }
-        .backlog-beschreibung { font-size:0.8rem; color:#64748b; white-space:pre-wrap; margin-top:0.25rem; }
-        .backlog-row-abgeschlossen .backlog-titel { text-decoration:line-through; color:#94a3b8; }
-        .backlog-row-abgeschlossen .backlog-beschreibung { color:#94a3b8; }
+        .backlog-table th { font-weight:600; color:var(--muted); font-size:0.75rem; text-transform:uppercase; letter-spacing:0.04em; }
+        .backlog-titel { font-weight:600; color:var(--verein); }
+        .backlog-beschreibung { font-size:0.8rem; color:var(--verein); white-space:pre-wrap; margin-top:0.25rem; }
+        .backlog-row-abgeschlossen .backlog-titel { text-decoration:line-through; color:var(--verein); }
+        .backlog-row-abgeschlossen .backlog-beschreibung { color:var(--verein); }
         .badge {
-            display:inline-block; padding:0.125rem 0.5rem; border-radius:0.5rem;
+            display:inline-block; padding:0.125rem 0.5rem; border-radius: var(--radius);
             font-size:0.7rem; font-weight:600; text-transform:uppercase; letter-spacing:0.03em;
         }
-        .badge-prio-HOCH    { background:#fee2e2; color:#b91c1c; }
-        .badge-prio-MITTEL  { background:#fef3c7; color:#92400e; }
-        .badge-prio-NIEDRIG { background:#e5e7eb; color:#374151; }
-        .badge-stat-OFFEN     { background:#dbeafe; color:#1e40af; }
-        .badge-stat-IN_ARBEIT { background:#ede9fe; color:#6d28d9; }
-        .badge-stat-ERLEDIGT  { background:#d1fae5; color:#065f46; }
-        .badge-stat-VERWORFEN { background:#e5e7eb; color:#6b7280; }
+        .badge-prio-HOCH    { background:var(--danger-soft); color:var(--danger); }
+        .badge-prio-MITTEL  { background:var(--sponsor-soft); color:var(--sponsor); }
+        .badge-prio-NIEDRIG { background:var(--surface-2); color:var(--verein); }
+        .badge-stat-OFFEN     { background:var(--verein-soft); color:var(--verein); }
+        .badge-stat-IN_ARBEIT { background:var(--verein-soft); color:var(--verein); }
+        .badge-stat-ERLEDIGT  { background:var(--verein-soft); color:var(--verein); }
+        .badge-stat-VERWORFEN { background:var(--surface-2); color:var(--muted); }
         .backlog-actions { display:flex; gap:0.25rem; justify-content:flex-end; flex-wrap:nowrap; }
         .backlog-actions form { display:inline; }
         .backlog-icon-btn {
-            background:none; border:1px solid #e5e7eb; cursor:pointer;
-            padding:0.25rem 0.5rem; border-radius:0.375rem; color:#374151;
+            background:none; border:1px solid var(--surface-2); cursor:pointer;
+            padding:0.25rem 0.5rem; border-radius: var(--radius); color:var(--verein);
             font-size:0.85rem; transition:background 0.15s;
         }
-        .backlog-icon-btn:hover { background:#f3f4f6; }
-        .backlog-icon-btn.gefahr { color:#dc2626; border-color:#fecaca; }
-        .backlog-icon-btn.gefahr:hover { background:#fef2f2; }
+        .backlog-icon-btn:hover { background:var(--surface); }
+        .backlog-icon-btn.gefahr { color:var(--danger); border-color:var(--danger-soft); }
+        .backlog-icon-btn.gefahr:hover { background:var(--danger-soft); }
     </style>
 </head>
 <body class="app-body">
@@ -70,9 +70,9 @@
             <a th:href="@{/admin/backlog}" class="app-btn">Backlog</a>
         </nav>
 
-        <div th:if="${erfolgsMeldung != null}" class="app-card" style="border-left:4px solid #16a34a;"
+        <div th:if="${erfolgsMeldung != null}" class="app-card" style="border-left:4px solid var(--verein);"
              th:text="${erfolgsMeldung}"></div>
-        <div th:if="${fehlermeldung != null}" class="app-card" style="border-left:4px solid #dc2626;"
+        <div th:if="${fehlermeldung != null}" class="app-card" style="border-left:4px solid var(--danger);"
              th:text="${fehlermeldung}"></div>
 
         <!-- ── Neue Idee anlegen ───────────────────────────────────── -->

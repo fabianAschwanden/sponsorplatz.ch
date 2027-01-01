@@ -4,19 +4,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title th:text="#{region.schaufenster.titel(${schaufenster.regionName})}">Schaufenster der Region</title>
-    <link rel="stylesheet" th:href="@{/css/main.css}">
+    <script th:src="@{/js/farbschema.js}"></script>
     <link rel="stylesheet" th:href="@{/css/farben.css}">
+    <link rel="stylesheet" th:href="@{/css/designsystem.css}">
+    <link rel="stylesheet" th:href="@{/css/main.css}">
     <link rel="stylesheet" th:href="@{/css/hallenboden.css}">
     <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
 </head>
 <body>
 <header class="site-header">
     <div class="wrap header-inner">
-        <a class="brand" th:href="@{/}" th:aria-label="#{region.schaufenster.home}">
-            <img class="mark" th:src="@{/images/logo/icon-ringe.svg}" alt="">
-            <span class="wordmark"><span class="wm-main">Sponsorplatz</span></span>
-        </a>
-        <button id="theme-toggle" class="theme-btn" type="button"
+        <th:block th:replace="~{fragments/marke :: marke(@{/}, '', null)}"></th:block>
+        <button id="theme-toggle" class="theme-btn" type="button" data-state="auto"
                 th:aria-label="#{region.schaufenster.farbschema}">
             <span id="theme-state" th:text="#{region.schaufenster.automatisch}">Automatisch</span>
         </button>
@@ -73,14 +72,13 @@
         </article>
     </section>
 </main>
-<script th:src="@{/js/farbschema.js}" defer></script>
 <style>
     .region-schaufenster { padding-block: clamp(40px, 8vw, 88px); }
     .region-schaufenster > .lead { margin-top: 1rem; }
     .region-schaufenster-liste { display: grid; gap: 1.5rem; margin-top: 2rem; }
     .region-schaufenster-karte {
         background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
-        box-shadow: var(--shadow-card); padding: clamp(1rem, 3vw, 2rem);
+        padding: clamp(1rem, 3vw, 2rem);
     }
     .region-schaufenster-karte h2 { margin-bottom: 1rem; }
     .region-schaufenster-karte h3 { margin-bottom: .4rem; }
