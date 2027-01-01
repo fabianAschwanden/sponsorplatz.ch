@@ -12,7 +12,7 @@ umfang="${1:-}"
 case "$umfang" in deploy|rollback|vorab|weiterleitungen) ;; *) echo "Aufruf: schutz_pruefen.sh deploy|rollback|vorab|weiterleitungen" >&2; exit 2 ;; esac
 # Nur eigene Adressen: Der Vorschau-Zugang geht nie an einen anderen Server
 if [ -z "${SCHUTZ_BASIS:-}" ]; then
-  case "${HOST_APP:-}" in sponsorplatz.apps.urinet.ch|sponsorplatz.ch) ;; *)
+  case "${HOST_APP:-}" in sponsorplatz.apps.urinet.ch|sponsorplatz-live.apps.urinet.ch|sponsorplatz.ch) ;; *)
     echo "::error::HOST_APP «${HOST_APP:-}» ist keine Adresse der Plattform"; exit 1 ;;
   esac
 fi
@@ -100,6 +100,13 @@ elif [ "${SITE_MODE:-vorschau}" = vorschau ]; then
   fi
 else
   erwarte 200 "/" "$basis/"
-  if [ "$umfang" = deploy ]; then erwarte 302 "Actuator" "$basis/actuator/prometheus"; fi
+  if [ "$umfang" = deploy ]; then
+    # Die Domain soll in Suchmaschinen, die Prüfadresse nie
+    noindex=nein; if grep -qi '^x-robots-tag:.*noindex' "$kopf"; then noindex=ja; fi
+    soll=ja; if [ "${HOST_APP:-}" = sponsorplatz.ch ]; then soll=nein; fi
+    if [ "$noindex" = "$soll" ]; then echo "ok: noindex $noindex"
+    else echo "::error::X-Robots-Tag noindex: $noindex, erwartet $soll"; fehler=1; fi
+    erwarte 302 "Actuator" "$basis/actuator/prometheus"
+  fi
 fi
 exit "$fehler"

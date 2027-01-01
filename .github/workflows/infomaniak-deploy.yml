@@ -9,6 +9,12 @@ name: Infomaniak Deploy
 
 on:
   workflow_dispatch:
+    inputs:
+      instanz:
+        description: 'Instanz: demo (sponsorplatz.apps.urinet.ch) oder live (sponsorplatz.ch)'
+        type: choice
+        options: [demo, live]
+        default: demo
   push:
     tags: ['v*']
 
@@ -17,13 +23,23 @@ permissions:
   actions: read
 
 concurrency:
+  # eine Gruppe für beide Instanzen: auf der VPS läuft nie mehr als ein Deploy
   group: infomaniak-deploy-sponsorplatz
   cancel-in-progress: false
 
 env:
-  APP: sponsorplatz
-  # Hauptadresse: Vorschau, bis die Repo-Variable HOST_APP die Domain nennt (docs/betrieb: «Auf die Domain umschalten»)
-  HOST_APP: ${{ vars.HOST_APP || 'sponsorplatz.apps.urinet.ch' }}
+  # Zwei getrennte Apps auf derselben VPS. Ohne Angabe (auch bei einem Release-Tag) gilt die Demo.
+  INSTANZ: ${{ inputs.instanz || 'demo' }}
+  APP: ${{ inputs.instanz == 'live' && 'sponsorplatz-live' || 'sponsorplatz' }}
+  # Secrets und Variablen der Produktion heissen LIVE_…: Fehlt einer, gilt nie der Wert der Demo: Pflichtwerte brechen den Lauf ab, sonst gilt der sichere Standard (Vorschau, keine Mails)
+  PRAEFIX: ${{ inputs.instanz == 'live' && 'LIVE_' || '' }}
+  # Immer erreichbare Adresse der Instanz auf der VPS
+  PRUEF_HOST: ${{ inputs.instanz == 'live' && 'sponsorplatz-live.apps.urinet.ch' || 'sponsorplatz.apps.urinet.ch' }}
+  # Die jeweils andere Instanz: muss nach dem Lauf noch gesund sein
+  ANDERE_INSTANZ: ${{ inputs.instanz == 'live' && 'sponsorplatz.apps.urinet.ch' || 'sponsorplatz-live.apps.urinet.ch' }}
+  # Hauptadresse: nur die Produktion zieht auf die Domain, sobald LIVE_HOST_APP sie nennt (docs/betrieb: «Auf die Domain umschalten»)
+  HOST_APP: ${{ inputs.instanz == 'live' && (vars.LIVE_HOST_APP || 'sponsorplatz-live.apps.urinet.ch') || 'sponsorplatz.apps.urinet.ch' }}
+  COMPOSE: ${{ inputs.instanz == 'live' && 'deploy/infomaniak/compose.live.yml' || 'deploy/infomaniak/compose.yml' }}
   # Speicherbudget der App auf der gemeinsamen VPS (tech.md); liegt compose.yml darüber, gibt es keinen Deploy
   BUDGET_MEM_MIB: '1024'
   BUDGET_CPUS: '1.0'
@@ -33,6 +49,8 @@ jobs:
     name: Deploy
     # Nur main oder ein Release-Tag; ohne Server-Variable läuft nichts
     if: vars.INFOMANIAK_HOST != '' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    # Die Produktion wartet auf die Freigabe der Umgebung «produktion»; dort liegen auch ihre Secrets
+    environment: ${{ inputs.instanz == 'live' && 'produktion' || 'demo' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -54,7 +72,7 @@ jobs:
         id: speicher
         run: |
           : > deploy/infomaniak/.env
-          docker compose -p "$APP" -f deploy/infomaniak/compose.yml config --format json \
+          docker compose -p "$APP" -f "$COMPOSE" config --format json \
             | python3 .github/scripts/pruefe-speicherbudget.py "$BUDGET_MEM_MIB" "$BUDGET_CPUS"
           rm -f deploy/infomaniak/.env
 
@@ -71,34 +89,56 @@ jobs:
           fi
           echo "Grüne CI-Läufe für ${GITHUB_SHA::7}: $gruen"
 
+      - name: Stand läuft in der Demo
+        if: env.INSTANZ == 'live'
+        run: |
+          # In die Produktion geht nur, was vorher in der Demo lief
+          ist=$(curl -s -D - -o /dev/null --max-time 15 --retry 3 --retry-all-errors https://sponsorplatz.apps.urinet.ch/livez \
+            | tr -d '\r' | sed -n 's/^[Xx]-[Aa]pp-[Vv]ersion: *//p' | tail -n1)
+          if [ "$ist" != "${GITHUB_SHA::7}" ]; then
+            echo "::error::In der Demo läuft «${ist:-unbekannt}», nicht ${GITHUB_SHA::7}. Zuerst mit «instanz: demo» deployen und prüfen."
+            exit 1
+          fi
+          echo "ok: ${GITHUB_SHA::7} läuft in der Demo"
+
       - name: Geheimnisse und Variablen vorhanden
         env:
-          SSH_KEY: ${{ secrets.INFOMANIAK_SSH_KEY }}
+          SSH_KEY: ${{ secrets[format('{0}INFOMANIAK_SSH_KEY', env.PRAEFIX)] }}
           KNOWN_HOSTS: ${{ vars.INFOMANIAK_KNOWN_HOSTS }}
-          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
-          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
-          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
-          DROSSEL_SCHLUESSEL: ${{ secrets.DROSSEL_SCHLUESSEL }}
-          SPONSORPLATZ_ADMIN_EMAIL: ${{ vars.SPONSORPLATZ_ADMIN_EMAIL }}
-          SMTP_HOST: ${{ vars.SMTP_HOST }}
+          DB_PASSWORD: ${{ secrets[format('{0}DB_PASSWORD', env.PRAEFIX)] }}
+          ADMIN_PASSWORD: ${{ secrets[format('{0}ADMIN_PASSWORD', env.PRAEFIX)] }}
+          SMTP_PASSWORD: ${{ secrets[format('{0}SMTP_PASSWORD', env.PRAEFIX)] }}
+          DROSSEL_SCHLUESSEL: ${{ secrets[format('{0}DROSSEL_SCHLUESSEL', env.PRAEFIX)] }}
+          SPONSORPLATZ_ADMIN_EMAIL: ${{ secrets[format('{0}SPONSORPLATZ_ADMIN_EMAIL', env.PRAEFIX)] }}
+          SMTP_HOST: ${{ vars[format('{0}SMTP_HOST', env.PRAEFIX)] }}
+          SMTP_USER: ${{ secrets[format('{0}SMTP_USER', env.PRAEFIX)] }}
+          ANDERE_APPS: ${{ secrets.INFOMANIAK_ANDERE_APPS_HEALTH }}
+          SITE_MODE: ${{ vars[format('{0}SITE_MODE', env.PRAEFIX)] }}
+          PREVIEW_PASSWORD: ${{ secrets[format('{0}PREVIEW_PASSWORD', env.PRAEFIX)] }}
         run: |
           fehlt=0
           pruefe() { if [ -z "$2" ]; then echo "::error::$1 fehlt (Secret bzw. Variable im Repo setzen)"; fehlt=1; fi; }
-          pruefe INFOMANIAK_SSH_KEY "$SSH_KEY"
+          pruefe "${PRAEFIX}INFOMANIAK_SSH_KEY" "$SSH_KEY"
           pruefe INFOMANIAK_KNOWN_HOSTS "$KNOWN_HOSTS"
-          pruefe DB_PASSWORD "$DB_PASSWORD"
-          pruefe DROSSEL_SCHLUESSEL "$DROSSEL_SCHLUESSEL"
+          pruefe "${PRAEFIX}DB_PASSWORD" "$DB_PASSWORD"
+          pruefe "${PRAEFIX}DROSSEL_SCHLUESSEL" "$DROSSEL_SCHLUESSEL"
+          if [ "${SITE_MODE:-vorschau}" = vorschau ]; then pruefe "${PRAEFIX}PREVIEW_PASSWORD" "$PREVIEW_PASSWORD"; fi
           # Form prüfen, nicht nur «nicht leer»: Ein falsch geformtes Secret zeigt sich sonst erst als
           # Absturzschleife auf dem Server. Werte erscheinen nie im Log.
           form() { if [ -n "$2" ] && ! printf '%s' "$2" | grep -Eq "$3"; then echo "::error::$1 hat nicht die erwartete Form ($4)"; fehlt=1; fi; }
-          form DB_PASSWORD "$DB_PASSWORD" '^[A-Za-z0-9_.-]{24,128}$' '24 bis 128 Zeichen aus A–Z, a–z, 0–9, _ . -; z. B. openssl rand -hex 24'
+          form "${PRAEFIX}DB_PASSWORD" "$DB_PASSWORD" '^[A-Za-z0-9_.-]{24,128}$' '24 bis 128 Zeichen aus A–Z, a–z, 0–9, _ . -; z. B. openssl rand -hex 24'
           # Die Anwendung verlangt mindestens 32 Zeichen (FormularDrosselungService)
-          form DROSSEL_SCHLUESSEL "$DROSSEL_SCHLUESSEL" '^[A-Za-z0-9]{32,128}$' '32 bis 128 Zeichen aus A–Z, a–z, 0–9; z. B. openssl rand -hex 32'
+          form "${PRAEFIX}DROSSEL_SCHLUESSEL" "$DROSSEL_SCHLUESSEL" '^[A-Za-z0-9]{32,128}$' '32 bis 128 Zeichen aus A–Z, a–z, 0–9; z. B. openssl rand -hex 32'
+          # Ohne Demodaten gibt es nur dieses Konto: Ohne Adresse käme niemand in die Verwaltung
+          if [ "$INSTANZ" = live ]; then pruefe "${PRAEFIX}SPONSORPLATZ_ADMIN_EMAIL" "$SPONSORPLATZ_ADMIN_EMAIL"; fi
           if [ -n "$SPONSORPLATZ_ADMIN_EMAIL" ]; then
-            pruefe ADMIN_PASSWORD "$ADMIN_PASSWORD"
-            form ADMIN_PASSWORD "$ADMIN_PASSWORD" '^[^[:space:]]{16,128}$' 'mindestens 16 Zeichen ohne Leerraum'
+            pruefe "${PRAEFIX}ADMIN_PASSWORD" "$ADMIN_PASSWORD"
+            form "${PRAEFIX}ADMIN_PASSWORD" "$ADMIN_PASSWORD" '^[^[:space:]]{16,128}$' 'mindestens 16 Zeichen ohne Leerraum'
           fi
-          if [ -n "$SMTP_HOST" ]; then pruefe SMTP_PASSWORD "$SMTP_PASSWORD"; fi
+          if [ -n "$SMTP_HOST" ]; then
+            pruefe "${PRAEFIX}SMTP_PASSWORD" "$SMTP_PASSWORD"; pruefe "${PRAEFIX}SMTP_USER" "$SMTP_USER"
+          fi
+          if [ -z "$ANDERE_APPS" ]; then echo "::warning::INFOMANIAK_ANDERE_APPS_HEALTH fehlt: Die anderen Apps der VPS werden nicht geprüft"; fi
           for wert in "$DB_PASSWORD" "$ADMIN_PASSWORD" "$SMTP_PASSWORD" "$DROSSEL_SCHLUESSEL"; do
             if [ "$(printf '%s' "$wert" | wc -l)" -ne 0 ]; then echo "::error::Ein Secret ist mehrzeilig"; fehlt=1; fi
           done
@@ -118,30 +158,30 @@ jobs:
       - name: Bundle schnüren
         env:
           TAGS: ${{ steps.images.outputs.tags }}
-          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
-          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
-          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
-          DROSSEL_SCHLUESSEL: ${{ secrets.DROSSEL_SCHLUESSEL }}
-          PREVIEW_PASSWORD: ${{ secrets.PREVIEW_PASSWORD }}
+          DB_PASSWORD: ${{ secrets[format('{0}DB_PASSWORD', env.PRAEFIX)] }}
+          ADMIN_PASSWORD: ${{ secrets[format('{0}ADMIN_PASSWORD', env.PRAEFIX)] }}
+          SMTP_PASSWORD: ${{ secrets[format('{0}SMTP_PASSWORD', env.PRAEFIX)] }}
+          DROSSEL_SCHLUESSEL: ${{ secrets[format('{0}DROSSEL_SCHLUESSEL', env.PRAEFIX)] }}
+          PREVIEW_PASSWORD: ${{ secrets[format('{0}PREVIEW_PASSWORD', env.PRAEFIX)] }}
           PREVIEW_USER: ${{ vars.PREVIEW_USER }}
-          SITE_MODE: ${{ vars.SITE_MODE }}
-          SPONSORPLATZ_PROFILE: ${{ vars.SPONSORPLATZ_PROFILE }}
-          SPONSORPLATZ_ADMIN_EMAIL: ${{ vars.SPONSORPLATZ_ADMIN_EMAIL }}
-          SMTP_HOST: ${{ vars.SMTP_HOST }}
-          SMTP_PORT: ${{ vars.SMTP_PORT }}
-          SMTP_USER: ${{ vars.SMTP_USER }}
-          MAIL_LIVE: ${{ vars.MAIL_LIVE }}
-          MAIL_TEST_EMPFAENGER: ${{ vars.MAIL_TEST_EMPFAENGER }}
-          BETREIBER_NAME: ${{ vars.BETREIBER_NAME }}
-          BETREIBER_ANSCHRIFT: ${{ vars.BETREIBER_ANSCHRIFT }}
-          BETREIBER_UID: ${{ vars.BETREIBER_UID }}
-          BETREIBER_KONTAKT: ${{ vars.BETREIBER_KONTAKT }}
+          SITE_MODE: ${{ vars[format('{0}SITE_MODE', env.PRAEFIX)] }}
+          SPONSORPLATZ_PROFILE: ${{ inputs.instanz == 'live' && 'prod' || vars.SPONSORPLATZ_PROFILE }}
+          SPONSORPLATZ_ADMIN_EMAIL: ${{ secrets[format('{0}SPONSORPLATZ_ADMIN_EMAIL', env.PRAEFIX)] }}
+          SMTP_HOST: ${{ vars[format('{0}SMTP_HOST', env.PRAEFIX)] }}
+          SMTP_PORT: ${{ vars[format('{0}SMTP_PORT', env.PRAEFIX)] }}
+          SMTP_USER: ${{ secrets[format('{0}SMTP_USER', env.PRAEFIX)] }}
+          MAIL_LIVE: ${{ vars[format('{0}MAIL_LIVE', env.PRAEFIX)] }}
+          MAIL_TEST_EMPFAENGER: ${{ secrets[format('{0}MAIL_TEST_EMPFAENGER', env.PRAEFIX)] }}
+          BETREIBER_NAME: ${{ secrets.BETREIBER_NAME }}
+          BETREIBER_ANSCHRIFT: ${{ secrets.BETREIBER_ANSCHRIFT }}
+          BETREIBER_UID: ${{ secrets.BETREIBER_UID }}
+          BETREIBER_KONTAKT: ${{ secrets.BETREIBER_KONTAKT }}
         run: |
           umask 077
           mkdir -p bundle/secrets
           read -r -a tags <<< "$TAGS"
           docker save "${tags[@]}" -o bundle/image.tar
-          cp deploy/infomaniak/compose.yml bundle/compose.yml
+          cp "$COMPOSE" bundle/compose.yml
           # Eine Datei je Secret, nur der Wert; optionale bleiben leer
           schreibe() { printf '%s' "$2" > "bundle/secrets/$1"; }
           schreibe db_password "$DB_PASSWORD"
@@ -159,7 +199,7 @@ jobs:
 
       - name: SSH vorbereiten
         env:
-          SSH_KEY: ${{ secrets.INFOMANIAK_SSH_KEY }}
+          SSH_KEY: ${{ secrets[format('{0}INFOMANIAK_SSH_KEY', env.PRAEFIX)] }}
           KNOWN_HOSTS: ${{ vars.INFOMANIAK_KNOWN_HOSTS }}
         run: |
           umask 077
@@ -170,17 +210,23 @@ jobs:
       - name: Andere Apps der VPS vor dem Deploy
         id: andere
         env:
-          ANDERE_APPS: ${{ vars.INFOMANIAK_ANDERE_APPS_HEALTH }}
+          ANDERE_APPS: ${{ secrets.INFOMANIAK_ANDERE_APPS_HEALTH }}
         run: |
-          # Adressen stehen in einer Variable des Repos und erscheinen nicht im Log
+          # Adressen stehen in einem Secret: GitHub druckt die Variablen jedes Schritts ins öffentliche Log
           if ! .github/scripts/andere_apps_pruefen.sh; then
             echo "::error::Eine andere App ist schon vor dem Deploy nicht gesund; kein Deploy, Fabian prüft die VPS."
             exit 1
           fi
+          # Auch die andere Instanz darf nicht leiden. Nur wenn sie vorher gesund war: Sonst blockierte sie ihre eigene Reparatur
+          if [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 --retry 2 "https://$ANDERE_INSTANZ/livez" || true)" = 200 ]; then
+            echo "ANDERE_INSTANZ_URL=https://$ANDERE_INSTANZ/livez" >> "$GITHUB_ENV"
+          else
+            echo "::notice::Die andere Instanz antwortet vorher nicht mit 200 und wird danach nicht geprüft"
+          fi
 
       - name: Domain vor dem Deploy
         # Zertifikate und DNS der Domain; scheitert es, hat sich auf dem Server nichts geändert
-        if: env.HOST_APP != 'sponsorplatz.apps.urinet.ch'
+        if: env.HOST_APP != env.PRUEF_HOST
         run: SCHUTZ_WWW="https://www.$HOST_APP" .github/scripts/schutz_pruefen.sh vorab
 
       - name: Deployen
@@ -238,23 +284,23 @@ jobs:
 
       - name: Schutz von aussen
         env:
-          SITE_MODE: ${{ vars.SITE_MODE }}
+          SITE_MODE: ${{ vars[format('{0}SITE_MODE', env.PRAEFIX)] }}
           PREVIEW_USER: ${{ vars.PREVIEW_USER }}
-          PREVIEW_PASSWORD: ${{ secrets.PREVIEW_PASSWORD }}
+          PREVIEW_PASSWORD: ${{ secrets[format('{0}PREVIEW_PASSWORD', env.PRAEFIX)] }}
         run: |
           # Die erste gescheiterte Prüfung beendet den Schritt (bash -e)
           .github/scripts/schutz_pruefen.sh deploy
-          # Nach dem Umschalten bleibt die Vorschau-Adresse erreichbar und braucht denselben Schutz
-          if [ "$HOST_APP" != sponsorplatz.apps.urinet.ch ]; then
+          # Nach dem Umschalten bleibt die Prüfadresse erreichbar und braucht denselben Schutz
+          if [ "$HOST_APP" != "$PRUEF_HOST" ]; then
             SCHUTZ_WWW="https://www.$HOST_APP" .github/scripts/schutz_pruefen.sh weiterleitungen
-            HOST_APP=sponsorplatz.apps.urinet.ch .github/scripts/schutz_pruefen.sh deploy
+            HOST_APP="$PRUEF_HOST" .github/scripts/schutz_pruefen.sh deploy
           fi
 
       - name: Andere Apps der VPS nach dem Deploy
         env:
-          ANDERE_APPS: ${{ vars.INFOMANIAK_ANDERE_APPS_HEALTH }}
+          ANDERE_APPS: ${{ secrets.INFOMANIAK_ANDERE_APPS_HEALTH }}
         run: |
-          .github/scripts/andere_apps_pruefen.sh "nach dem Deploy"
+          ANDERE_APPS="$ANDERE_APPS ${ANDERE_INSTANZ_URL:-}" .github/scripts/andere_apps_pruefen.sh "nach dem Deploy"
 
       - name: Rollback
         # Nur wenn der Server den neuen Stand übernommen hat. Ein abgelehnter Deploy hat nichts geändert.

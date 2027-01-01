@@ -51,8 +51,8 @@ class SchutzTest(unittest.TestCase):
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
 
-    def pruefe(self, umfang="deploy", modus="vorschau"):
-        env = dict(os.environ, SCHUTZ_BASIS=f"http://127.0.0.1:{self.server.server_port}", SCHUTZ_PAUSE="0",
+    def pruefe(self, umfang="deploy", modus="vorschau", host="sponsorplatz-live.apps.urinet.ch"):
+        env = dict(os.environ, HOST_APP=host, SCHUTZ_BASIS=f"http://127.0.0.1:{self.server.server_port}", SCHUTZ_PAUSE="0",
                    SCHUTZ_ZEITLIMIT="1", SITE_MODE=modus, PREVIEW_USER="test", PREVIEW_PASSWORD=KENNWORT)
         lauf = subprocess.run([SKRIPT, umfang], env=env, capture_output=True, text=True, timeout=60)
         self.assertNotIn(KENNWORT, lauf.stdout + lauf.stderr)
@@ -168,6 +168,13 @@ class SchutzTest(unittest.TestCase):
         self.server.geschuetzt = False
         self.assertEqual(0, self.pruefe(modus="oeffentlich").returncode)
         self.assertEqual(["/", "/actuator/prometheus"], self.server.aufrufe)
+
+    def test_oeffentlich_noindex_nur_auf_der_pruefadresse(self):
+        self.server.geschuetzt = False
+        self.assertEqual(1, self.pruefe(modus="oeffentlich", host="sponsorplatz.ch").returncode)
+        self.server.noindex = False
+        self.assertEqual(0, self.pruefe(modus="oeffentlich", host="sponsorplatz.ch").returncode)
+        self.assertEqual(1, self.pruefe(modus="oeffentlich").returncode)
 
     def test_unbekannter_umfang(self):
         self.assertEqual(2, self.pruefe("irgendwas").returncode)

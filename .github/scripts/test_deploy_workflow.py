@@ -19,10 +19,46 @@ class DeployWorkflowTest(unittest.TestCase):
             cls.zeilen = datei.read().splitlines()
         cls.text = "\n".join(cls.zeilen)
 
+    def test_produktion_nimmt_nie_werte_der_demo(self):
+        """Jedes Secret geht über den Präfix; ein Rückfall («||») auf den Wert der Demo ist ausgeschlossen."""
+        rollback = os.path.join(os.path.dirname(__file__), "..", "workflows", "infomaniak-rollback.yml")
+        with open(rollback, encoding="utf-8") as datei:
+            texte = (self.text, datei.read())
+        for text in texte:
+            ausdruecke = re.findall(r"\$\{\{([^}]*\bsecrets\b.*?)\}\}", text)
+            self.assertTrue(ausdruecke)
+            gemeinsam = {"INFOMANIAK_ANDERE_APPS_HEALTH", "BETREIBER_NAME", "BETREIBER_ANSCHRIFT", "BETREIBER_UID",
+                         "BETREIBER_KONTAKT"}
+            for a in ausdruecke:
+                if a.strip().removeprefix("secrets.") in gemeinsam:
+                    continue
+                self.assertRegex(a.strip(), r"^secrets\[format\('\{0\}[A-Z_]+', env\.PRAEFIX\)\]$")
+            self.assertIn("PRAEFIX: ${{ inputs.instanz == 'live' && 'LIVE_' || '' }}", text)
+            self.assertIn("environment: ${{ inputs.instanz == 'live' && 'produktion' || 'demo' }}", text)
+            self.assertIn("default: demo", text)
+            variablen = [a.strip() for a in re.findall(r"\$\{\{([^}]*\bvars\b.*?)\}\}", text)]
+            for name in ("SITE_MODE", "SMTP_HOST", "SMTP_PORT", "MAIL_LIVE"):
+                if name + ":" in text:
+                    self.assertIn(f"vars[format('{{0}}{name}', env.PRAEFIX)]", variablen)
+            # Personendaten und fremde Adressen nie als Variable: GitHub druckt sie ins öffentliche Log
+            for a in variablen:
+                self.assertNotRegex(a, r"\bvars\.(SITE_MODE|SMTP_|MAIL_)")
+                self.assertNotRegex(a, "EMAIL|BETREIBER|SMTP_USER|EMPFAENGER|ANDERE_APPS")
+            # gleiche Gruppe: nie zwei Deploys gleichzeitig auf der VPS
+            self.assertIn("group: infomaniak-deploy-sponsorplatz\n", text)
+        self.assertIn("SPONSORPLATZ_PROFILE: ${{ inputs.instanz == 'live' && 'prod' || vars.SPONSORPLATZ_PROFILE }}", self.text)
+
+    def test_produktion_nur_nach_der_demo(self):
+        self.assertLess(self.text.index("- name: Stand läuft in der Demo"), self.text.index("- name: Deployen"))
+
     def test_geheimnisse_nur_ueber_env(self):
-        for zeile in self.zeilen:
-            if "secrets." in zeile and not zeile.lstrip().startswith("#"):
-                self.assertRegex(zeile, r"^\s+[A-Z_]+: \$\{\{ secrets\.[A-Z_]+ \}\}$")
+        rollback = os.path.join(os.path.dirname(__file__), "..", "workflows", "infomaniak-rollback.yml")
+        with open(rollback, encoding="utf-8") as datei:
+            zeilen = self.zeilen + datei.read().splitlines()
+        treffer = [z for z in zeilen if re.search(r"\$\{\{.*\bsecrets\b", z)]
+        self.assertGreater(len(treffer), 10)
+        for zeile in treffer:
+            self.assertRegex(zeile, r"^ {10}[A-Z_]+: \$\{\{ secrets(\.[A-Z_]+|\[format\('\{0\}[A-Z_]+', env\.PRAEFIX\)\]) \}\}$")
 
     def test_ausloeser_nur_von_hand_oder_release(self):
         kopf = self.text.split("permissions:")[0]

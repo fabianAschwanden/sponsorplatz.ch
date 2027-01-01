@@ -19,21 +19,49 @@ def hasher(benutzer, passwort):
 
 class SchreibeEnvTest(unittest.TestCase):
 
+    def test_produktion_hat_eigene_middlewares(self):
+        live = {**BASIS, **BETREIBER, "APP": "sponsorplatz-live", "HOST_APP": "sponsorplatz.ch"}
+        aus = s.werte(live, hasher)
+        self.assertEqual(aus["SPONSORPLATZ_MIDDLEWARES"],
+                         "sponsorplatz-live-drossel,sponsorplatz-live-vorschau,sponsorplatz-live-noindex")
+        self.assertEqual(aus["BASIS_URL"], "https://sponsorplatz.ch")
+        aus = s.werte({**live, "SITE_MODE": "oeffentlich"}, hasher)
+        self.assertEqual(aus["SPONSORPLATZ_MIDDLEWARES"], "sponsorplatz-live-drossel")
+
+    def test_produktion_nie_mit_demodaten(self):
+        for modus in ("vorschau", "oeffentlich"):
+            with self.assertRaises(s.Fehler):
+                s.werte({**BASIS, **BETREIBER, "APP": "sponsorplatz-live", "SITE_MODE": modus,
+                         "SPONSORPLATZ_PROFILE": "prod,demo"}, hasher)
+
+    def test_unbekannte_app(self):
+        with self.assertRaises(s.Fehler):
+            s.werte({**BASIS, "APP": "andere"}, hasher)
+
     def test_vorschau_ist_der_normalfall(self):
         w = s.werte(dict(BASIS), hasher)
         self.assertEqual(w["VORSCHAU_BENUTZER"], "vorschau:" + HASH)
-        self.assertEqual(w["SPONSORPLATZ_MIDDLEWARES"], s.MIDDLEWARES_VORSCHAU)
+        self.assertEqual(w["SPONSORPLATZ_MIDDLEWARES"], "sponsorplatz-drossel,sponsorplatz-vorschau,sponsorplatz-noindex")
         self.assertEqual(w["SPONSORPLATZ_PROFILE"], "prod")
         self.assertEqual(w["BASIS_URL"], "https://sponsorplatz.apps.urinet.ch")
 
     def test_oeffentlich_ohne_vorschau_schutz(self):
-        w = s.werte(dict(BETREIBER, HOST_APP="sponsorplatz.ch", SITE_MODE="oeffentlich"), hasher)
+        w = s.werte(dict(BETREIBER, APP="sponsorplatz-live", HOST_APP="sponsorplatz.ch", SITE_MODE="oeffentlich"), hasher)
         self.assertEqual(w["VORSCHAU_BENUTZER"], "")
-        self.assertEqual(w["SPONSORPLATZ_MIDDLEWARES"], s.MIDDLEWARES_OEFFENTLICH)
+        self.assertEqual(w["SPONSORPLATZ_MIDDLEWARES"], "sponsorplatz-live-drossel")
+
+    def test_demo_wird_nie_oeffentlich(self):
+        with self.assertRaisesRegex(s.Fehler, "Demo"):
+            s.werte(dict(BETREIBER, HOST_APP="sponsorplatz.ch", SITE_MODE="oeffentlich"), hasher)
+
+    def test_oeffentlich_nur_auf_der_domain(self):
+        with self.assertRaisesRegex(s.Fehler, "LIVE_HOST_APP"):
+            s.werte(dict(BETREIBER, APP="sponsorplatz-live", HOST_APP="sponsorplatz-live.apps.urinet.ch",
+                         SITE_MODE="oeffentlich"), hasher)
 
     def test_oeffentlich_mit_demo_wird_abgelehnt(self):
         with self.assertRaises(s.Fehler):
-            s.werte(dict(BETREIBER, HOST_APP="sponsorplatz.ch", SITE_MODE="oeffentlich",
+            s.werte(dict(BETREIBER, APP="sponsorplatz-live", HOST_APP="sponsorplatz.ch", SITE_MODE="oeffentlich",
                          SPONSORPLATZ_PROFILE="prod,demo"), hasher)
 
     def test_vorschau_mit_demo_ist_erlaubt(self):
@@ -93,13 +121,13 @@ class SchreibeEnvTest(unittest.TestCase):
 
     def test_oeffentlich_ohne_betreiber_wird_abgelehnt(self):
         for fehlt in ("BETREIBER_NAME", "BETREIBER_ANSCHRIFT"):
-            umgebung = dict(BETREIBER, HOST_APP="sponsorplatz.ch", SITE_MODE="oeffentlich")
+            umgebung = dict(BETREIBER, APP="sponsorplatz-live", HOST_APP="sponsorplatz.ch", SITE_MODE="oeffentlich")
             umgebung[fehlt] = "  "
             with self.assertRaises(s.Fehler):
                 s.werte(umgebung, hasher)
 
     def test_oeffentlich_mit_betreiber(self):
-        w = s.werte(dict(BETREIBER, HOST_APP="sponsorplatz.ch", SITE_MODE="oeffentlich",
+        w = s.werte(dict(BETREIBER, APP="sponsorplatz-live", HOST_APP="sponsorplatz.ch", SITE_MODE="oeffentlich",
                          BETREIBER_UID="CHE-123.456.789 MWST", BETREIBER_KONTAKT="kontakt@example.ch"), hasher)
         self.assertEqual(w["SPONSORPLATZ_OEFFENTLICH"], "true")
         self.assertEqual(w["SPONSORPLATZ_BETREIBER_ANSCHRIFT"], "Musterweg 1, 6000 Musterstadt")
