@@ -5,6 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
+
 import ch.sponsorplatz.benutzer.SponsorplatzUserDetailsService;
 import ch.sponsorplatz.shared.config.SecurityConfig;
 import org.junit.jupiter.api.Test;
@@ -42,11 +44,35 @@ class RobotsTxtOeffentlichePlattformTest {
                 .andExpect(content().contentType("text/plain;charset=UTF-8"))
                 .andReturn().getResponse().getContentAsString();
 
+        List<String> disallowPfade = antwort.lines()
+                .filter(zeile -> zeile.startsWith("Disallow: "))
+                .map(zeile -> zeile.substring("Disallow: ".length()))
+                .toList();
+        List.of(
+                "/",
+                "/sponsoren",
+                "/vereine/beispiel",
+                "/regionen/beispiel/schaufenster",
+                "/so-funktioniert-es",
+                "/kontakt",
+                "/pilot",
+                "/kunde/",
+                "/v/beispiel",
+                "/a/beispiel"
+        ).forEach(pfad -> assertThat(disallowPfade)
+                .as("Öffentliche Seite %s darf nicht durch eine Disallow-Präfixregel gesperrt werden", pfad)
+                .noneMatch(pfad::startsWith));
+
         assertThat(antwort)
                 .contains("User-agent: *", "Allow: /", "Disallow: /dashboard", "Disallow: /admin",
                         "Disallow: /marktplatz", "Disallow: /paketsuche",
+                        "Disallow: /sponsor/\n",
                         "Disallow: /organisationen", "Allow: /organisationen/*/engagements",
                         "Sitemap: https://example.test/sitemap.xml")
-                .doesNotContain("Disallow: /kunde", "Disallow: /v/", "Disallow: /a/");
+                .doesNotContain("Disallow: /sponsor\n", "Disallow: /kunde", "Disallow: /v/", "Disallow: /a/");
+
+        assertThat(disallowPfade)
+                .anyMatch("/sponsor/registrieren"::startsWith);
+        assertThat(antwort).contains("Allow: /organisationen/*/engagements\n");
     }
 }

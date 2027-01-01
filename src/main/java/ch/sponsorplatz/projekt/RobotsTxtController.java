@@ -27,7 +27,7 @@ public class RobotsTxtController {
         "/support",
         "/hilfe",
         "/statistiken",
-        "/sponsor",
+        "/sponsor/",
         "/marken",
         "/fuer-marken",
         "/readyz"
