@@ -9,6 +9,12 @@ name: Infomaniak Rollback
 
 on:
   workflow_dispatch:
+    inputs:
+      instanz:
+        description: 'Instanz: demo (sponsorplatz.apps.urinet.ch) oder live (sponsorplatz.ch)'
+        type: choice
+        options: [demo, live]
+        default: demo
 
 permissions:
   contents: read
@@ -19,14 +25,22 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  APP: sponsorplatz
-  # Hauptadresse: Vorschau, bis die Repo-Variable HOST_APP die Domain nennt (docs/betrieb: «Auf die Domain umschalten»)
-  HOST_APP: ${{ vars.HOST_APP || 'sponsorplatz.apps.urinet.ch' }}
+  # Zwei getrennte Apps auf derselben VPS. Ohne Angabe (auch bei einem Release-Tag) gilt die Demo.
+  INSTANZ: ${{ inputs.instanz || 'demo' }}
+  APP: ${{ inputs.instanz == 'live' && 'sponsorplatz-live' || 'sponsorplatz' }}
+  # Secrets und Variablen der Produktion heissen LIVE_…: Fehlt einer, bricht der Lauf ab und nimmt nie den Wert der Demo
+  PRAEFIX: ${{ inputs.instanz == 'live' && 'LIVE_' || '' }}
+  # Immer erreichbare Adresse der Instanz auf der VPS
+  PRUEF_HOST: ${{ inputs.instanz == 'live' && 'sponsorplatz-live.apps.urinet.ch' || 'sponsorplatz.apps.urinet.ch' }}
+  # Hauptadresse: nur die Produktion zieht auf die Domain, sobald LIVE_HOST_APP sie nennt (docs/betrieb: «Auf die Domain umschalten»)
+  HOST_APP: ${{ inputs.instanz == 'live' && (vars.LIVE_HOST_APP || 'sponsorplatz-live.apps.urinet.ch') || 'sponsorplatz.apps.urinet.ch' }}
 
 jobs:
   rollback:
     name: Rollback
     if: vars.INFOMANIAK_HOST != '' && github.ref == 'refs/heads/main'
+    # Die Produktion wartet auf die Freigabe der Umgebung «produktion»; dort liegen auch ihre Secrets
+    environment: ${{ inputs.instanz == 'live' && 'produktion' || 'demo' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -37,7 +51,7 @@ jobs:
           sparse-checkout: .github/scripts
       - name: SSH vorbereiten
         env:
-          SSH_KEY: ${{ secrets.INFOMANIAK_SSH_KEY }}
+          SSH_KEY: ${{ secrets[format('{0}INFOMANIAK_SSH_KEY', env.PRAEFIX)] }}
           KNOWN_HOSTS: ${{ vars.INFOMANIAK_KNOWN_HOSTS }}
         run: |
           umask 077
@@ -121,16 +135,16 @@ jobs:
 
       - name: Schutz von aussen
         env:
-          SITE_MODE: ${{ vars.SITE_MODE }}
+          SITE_MODE: ${{ vars[format('{0}SITE_MODE', env.PRAEFIX)] }}
           PREVIEW_USER: ${{ vars.PREVIEW_USER }}
-          PREVIEW_PASSWORD: ${{ secrets.PREVIEW_PASSWORD }}
+          PREVIEW_PASSWORD: ${{ secrets[format('{0}PREVIEW_PASSWORD', env.PRAEFIX)] }}
         run: |
           # Die erste gescheiterte Prüfung beendet den Schritt (bash -e)
           .github/scripts/schutz_pruefen.sh rollback
-          # Nach dem Umschalten bleibt die Vorschau-Adresse erreichbar und braucht denselben Schutz
-          if [ "$HOST_APP" != sponsorplatz.apps.urinet.ch ]; then
+          # Nach dem Umschalten bleibt die Prüfadresse erreichbar und braucht denselben Schutz
+          if [ "$HOST_APP" != "$PRUEF_HOST" ]; then
             SCHUTZ_WWW="https://www.$HOST_APP" .github/scripts/schutz_pruefen.sh weiterleitungen
-            HOST_APP=sponsorplatz.apps.urinet.ch .github/scripts/schutz_pruefen.sh rollback
+            HOST_APP="$PRUEF_HOST" .github/scripts/schutz_pruefen.sh rollback
           fi
 
       - name: Andere Apps der VPS nach dem Rollback

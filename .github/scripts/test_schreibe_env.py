@@ -19,17 +19,36 @@ def hasher(benutzer, passwort):
 
 class SchreibeEnvTest(unittest.TestCase):
 
+    def test_produktion_hat_eigene_middlewares(self):
+        live = {**BASIS, **BETREIBER, "APP": "sponsorplatz-live", "HOST_APP": "sponsorplatz.ch"}
+        aus = s.werte(live, hasher)
+        self.assertEqual(aus["SPONSORPLATZ_MIDDLEWARES"],
+                         "sponsorplatz-live-drossel,sponsorplatz-live-vorschau,sponsorplatz-live-noindex")
+        self.assertEqual(aus["BASIS_URL"], "https://sponsorplatz.ch")
+        aus = s.werte({**live, "SITE_MODE": "oeffentlich"}, hasher)
+        self.assertEqual(aus["SPONSORPLATZ_MIDDLEWARES"], "sponsorplatz-live-drossel")
+
+    def test_produktion_nie_mit_demodaten(self):
+        for modus in ("vorschau", "oeffentlich"):
+            with self.assertRaises(s.Fehler):
+                s.werte({**BASIS, **BETREIBER, "APP": "sponsorplatz-live", "SITE_MODE": modus,
+                         "SPONSORPLATZ_PROFILE": "prod,demo"}, hasher)
+
+    def test_unbekannte_app(self):
+        with self.assertRaises(s.Fehler):
+            s.werte({**BASIS, "APP": "andere"}, hasher)
+
     def test_vorschau_ist_der_normalfall(self):
         w = s.werte(dict(BASIS), hasher)
         self.assertEqual(w["VORSCHAU_BENUTZER"], "vorschau:" + HASH)
-        self.assertEqual(w["SPONSORPLATZ_MIDDLEWARES"], s.MIDDLEWARES_VORSCHAU)
+        self.assertEqual(w["SPONSORPLATZ_MIDDLEWARES"], "sponsorplatz-drossel,sponsorplatz-vorschau,sponsorplatz-noindex")
         self.assertEqual(w["SPONSORPLATZ_PROFILE"], "prod")
         self.assertEqual(w["BASIS_URL"], "https://sponsorplatz.apps.urinet.ch")
 
     def test_oeffentlich_ohne_vorschau_schutz(self):
         w = s.werte(dict(BETREIBER, HOST_APP="sponsorplatz.ch", SITE_MODE="oeffentlich"), hasher)
         self.assertEqual(w["VORSCHAU_BENUTZER"], "")
-        self.assertEqual(w["SPONSORPLATZ_MIDDLEWARES"], s.MIDDLEWARES_OEFFENTLICH)
+        self.assertEqual(w["SPONSORPLATZ_MIDDLEWARES"], "sponsorplatz-drossel")
 
     def test_oeffentlich_mit_demo_wird_abgelehnt(self):
         with self.assertRaises(s.Fehler):

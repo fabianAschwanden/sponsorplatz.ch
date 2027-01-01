@@ -4,6 +4,20 @@ Wie die Plattform auf der VPS läuft, wie sie dorthin kommt und was bei einer St
 
 Stand 25.12.2026: Die Plattform läuft seit dem 28.11.2026 hinter dem Vorschau-Schutz mit Demodaten. Deploy und Rollback sind erprobt. Abschnitte mit dem Vermerk «noch offen» beschreiben den geplanten Weg, nicht einen erprobten; offen ist vor allem die Sicherung ausserhalb des Servers (Spec 01, Aufgabe 1.11).
 
+## Zwei Instanzen
+
+| | Demo (`instanz: demo`) | Produktion (`instanz: live`) |
+| --- | --- | --- |
+| App auf der VPS | `sponsorplatz` | `sponsorplatz-live` |
+| Datei | `deploy/infomaniak/compose.yml` | `deploy/infomaniak/compose.live.yml` |
+| Adresse | `sponsorplatz.apps.urinet.ch` | `sponsorplatz.ch`; Prüfadresse `sponsorplatz-live.apps.urinet.ch` (immer `noindex`) |
+| Daten | Demodaten, Konten mit bekannten Passwörtern | echte Daten, eigene Datenbank und eigene Medien |
+| Profil | `prod,demo` | fest `prod` |
+| Zugang | immer hinter dem Vorschau-Schutz | Vorschau-Schutz bis zur Abnahme (Spec 06), danach öffentlich |
+| Secrets, Variablen | ohne Vorsatz | mit Vorsatz `LIVE_`, Secrets in der Umgebung `produktion` |
+
+Beide Instanzen teilen sich nur den Server und den Workflow. `www.sponsorplatz.ch` leitet dauerhaft auf die Domain ohne `www`, `/sca` und alles darunter auf `https://sca.urinet.ch`. In die Produktion kommt nur ein Stand, der gerade in der Demo läuft; der Deploy prüft das.
+
 ## Aufbau
 
 | Baustein | Festlegung |
@@ -12,17 +26,17 @@ Stand 25.12.2026: Die Plattform läuft seit dem 28.11.2026 hinter dem Vorschau-S
 | Volumes | `db` (Daten von PostgreSQL), `daten` (unter `/daten`: `medien/` und `sicherung/`) |
 | Geheimnisse | je eine Datei unter `/run/secrets/`: `db_password`, `smtp_password`, `admin_password`, `drossel_schluessel` |
 | Prüfpfad | `/livez` auf dem Anwendungs-Port, ohne Anmeldung. Actuator liegt auf Port 9090 und ist von aussen nicht erreichbar |
-| Speicherbudget | `app` 768 MiB, `db` 256 MiB, zusammen 1.0 CPU |
+| Speicherbudget | je Instanz `app` 768 MiB, `db` 256 MiB, zusammen 1.0 CPU |
 | Vorschau | Basic-Auth und `noindex` am Reverse-Proxy, solange `SITE_MODE` nicht `oeffentlich` ist |
 
-Alles steht in `deploy/infomaniak/compose.yml`. `DeployHaertungTest` prüft die Datei bei jedem Testlauf.
+Alles steht in `deploy/infomaniak/compose.yml` und `compose.live.yml`. `DeployHaertungTest` prüft die Demo bei jedem Testlauf, `DeployInstanzenTest` hält die Produktion bis auf Namen, Profil und Router gleich.
 
 ## Deploy
 
 Ein Deploy geht nur über den Workflow «Infomaniak Deploy». Niemand ändert auf dem Server von Hand: Sonst weicht der Server vom Repo ab, und niemand weiss, was läuft.
 
 1. Der Stand liegt auf `main`, und die CI für genau diesen Commit ist grün.
-2. Workflow von Hand starten (`gh workflow run infomaniak-deploy.yml --ref main`) oder ein Tag `v…` auf einen Commit von `main` setzen.
+2. Workflow von Hand starten (`gh workflow run infomaniak-deploy.yml --ref main`) oder ein Tag `v…` auf einen Commit von `main` setzen. Beides geht in die Demo. In die Produktion: danach `gh workflow run infomaniak-deploy.yml --ref main -f instanz=live`, dann den Lauf freigeben.
 3. Der Workflow prüft Budget, CI und Geheimnisse, baut beide Images, schickt das Bundle und prüft danach von aussen.
 
 Der Lauf ist rot, wenn eine Prüfung scheitert. Was die Meldung bedeutet:
@@ -31,28 +45,38 @@ Der Lauf ist rot, wenn eine Prüfung scheitert. Was die Meldung bedeutet:
 | --- | --- | --- |
 | «Kein grüner CI-Lauf» | Die CI auf `main` läuft noch oder ist rot | abwarten oder `gh workflow run ci.yml --ref main`, dann neu auslösen |
 | «Summe über dem Speicherbudget» | Limits in `compose.yml` liegen über dem Budget | Limits senken, oder das Budget bewusst anheben (Workflow, `tech.md`, Test) |
+| «In der Demo läuft …, nicht …» | Dieser Stand war noch nicht in der Demo | zuerst die Demo deployen und prüfen, dann die Produktion |
 | «hat nicht die erwartete Form» | ein Secret ist zu kurz oder enthält unerlaubte Zeichen | Secret neu setzen |
 | «abgelehnt … Compose-Policy» | Der Server lehnt `compose.yml` ab; auf dem Server ist nichts geändert | `compose.yml` anpassen, nie die Policy |
-| «Domain vor dem Deploy» ist rot | Zertifikat oder DNS der Domain stimmt nicht, `HOST_APP` ist falsch, oder die Vorschau-Adresse antwortet nicht (die Meldung nennt die Adresse); auf dem Server ist nichts geändert | siehe «Auf die Domain umschalten» |
-| «/livez liefert … nicht 200» | Die Anwendung startet nicht, oder die Adresse in `HOST_APP` ist nicht erreichbar | der Workflow hat schon zurückgerollt; Ursache im Log der Anwendung suchen (Zugang zum Server) |
+| «Domain vor dem Deploy» ist rot | Zertifikat oder DNS der Domain stimmt nicht, `LIVE_HOST_APP` ist falsch, oder die Demo antwortet nicht (die Meldung nennt die Adresse); auf dem Server ist nichts geändert | siehe «Produktion einrichten und auf die Domain umschalten» |
+| «/livez liefert … nicht 200» | Die Anwendung startet nicht, oder die Adresse in `LIVE_HOST_APP` ist nicht erreichbar | der Workflow hat schon zurückgerollt; Ursache im Log der Anwendung suchen (Zugang zum Server) |
 | «App N ist nicht gesund» | Eine andere App der VPS antwortete vor dem Deploy dreimal (Abstand 30 Sekunden, je 15 Sekunden Wartezeit) nicht gesund (HTTP 403 der Länder-Sperre zählt als «gesperrt, nicht prüfbar»); auf dem Server ist nichts geändert | einmal nach zwei Minuten wiederholen (`gh run rerun <id>`). Scheitert es erneut: kein weiterer Deploy, die VPS prüfen |
 | «App N ist nach dem Deploy nicht gesund» | Eine andere App antwortete nach dem Deploy dreimal nicht; der Workflow hat automatisch auf den vorherigen Stand zurückgerollt (die Datenbank bleibt auf dem neuen Schema) | nicht wiederholen, zuerst die VPS und die betroffene App prüfen |
 
-## Auf die Domain umschalten
-Gilt für die DNS-Umstellung (Spec 01: 3.3), noch nicht erprobt. Voraussetzung: Die Router der Domain sind deployt (3.1).
+## Produktion einrichten und auf die Domain umschalten
+Gilt für die Instanz `live` (Spec 01: 3.1 und 3.3), noch nicht erprobt.
 
-1. DNS umstellen und warten, bis A und AAAA beider Namen auf die VPS zeigen. AAAA prüft kein Workflow, also von Hand (`dig AAAA sponsorplatz.ch`).
-2. «Infomaniak Deploy» auslösen. Erst damit holt der Reverse-Proxy die Zertifikate.
+**Einrichten, ohne dass jemand etwas davon merkt:**
+
+1. Im Infra-Repo sind `sponsorplatz-live` mit Deploy-Key, Domain und Sicherung eingetragen und ausgerollt.
+2. Die Umgebung `produktion` im Repo verlangt eine Freigabe und enthält die Secrets `LIVE_…` (Tabelle unten).
+3. Den Stand in der Demo deployen und prüfen, dann denselben Commit mit `instanz: live` deployen. Die Produktion läuft jetzt auf ihrer Prüfadresse `sponsorplatz-live.apps.urinet.ch`.
+4. Dort prüfen: Anmeldung mit dem Verwaltungskonto, leere Datenbank, Sicherung der folgenden Nacht.
+
+**DNS umstellen:**
+
+1. A-Records von `sponsorplatz.ch` und `www` auf die VPS, AAAA-Records löschen; MX und TXT bleiben. Warten, bis beide Namen auf die VPS zeigen. AAAA prüft kein Workflow, also von Hand (`dig AAAA sponsorplatz.ch`).
+2. Mit `instanz: live` deployen. Erst damit holt der Reverse-Proxy die Zertifikate.
 3. Im Browser prüfen: `sponsorplatz.ch` und `www.sponsorplatz.ch` haben ein gültiges Zertifikat, und die Domain verlangt den Vorschau-Zugang. Bis Schritt 5 prüft das kein Workflow.
-4. Repo-Variable setzen: `gh variable set HOST_APP --body sponsorplatz.ch`.
-5. Nochmals «Infomaniak Deploy» auslösen. Links in E-Mails und in der Sitemap nennen jetzt die Domain. Geprüft werden nach Deploy und Rollback die Domain, die Weiterleitungen von `www` und `/sca` und weiterhin die Vorschau-Adresse. Stimmen Zertifikat oder DNS der Domain nicht, bricht der Schritt «Domain vor dem Deploy» ab, bevor sich auf dem Server etwas ändert. Falsche Weiterleitungen oder ein fehlender Schutz fallen erst nach dem Deploy auf und lösen den Rollback aus.
+4. Repo-Variable setzen: `gh variable set LIVE_HOST_APP --body sponsorplatz.ch`.
+5. Nochmals mit `instanz: live` deployen. Links in E-Mails und in der Sitemap nennen jetzt die Domain. Geprüft werden nach Deploy und Rollback die Domain, die Weiterleitungen von `www` und `/sca` und weiterhin die Prüfadresse. Stimmen Zertifikat oder DNS der Domain nicht, bricht der Schritt «Domain vor dem Deploy» ab, bevor sich auf dem Server etwas ändert. Falsche Weiterleitungen oder ein fehlender Schutz fallen erst nach dem Deploy auf und lösen den Rollback aus.
 6. Die externe Überwachung von `/livez` um `https://sponsorplatz.ch/livez` ergänzen.
 
-Zurück geht es mit `gh variable delete HOST_APP` und einem Deploy; danach die Domain wieder von Hand prüfen. Der Vorschau-Schutz bleibt von all dem unberührt, er hängt allein an `SITE_MODE`.
+Zurück geht es mit `gh variable delete LIVE_HOST_APP` und einem Deploy; danach die Domain wieder von Hand prüfen. Der Vorschau-Schutz bleibt von all dem unberührt, er hängt allein an `LIVE_SITE_MODE`.
 
 Muss trotz eines Fehlers an der Domain dringend eine Korrektur live, die Variable löschen und deployen. Ist die Domain wieder in Ordnung, die Variable erneut setzen und nochmals deployen.
 
-Schritt 2 und 5 deployen meist denselben Commit. «Infomaniak Rollback» setzt dann zwar zurück, endet aber rot mit «derselbe Stand wie vorher», und Links zeigen wieder auf die Vorschau. In diesem Fall nicht zurückrollen, sondern den Rückweg oben nehmen.
+Schritt 2 und 5 deployen meist denselben Commit. «Infomaniak Rollback» setzt dann zwar zurück, endet aber rot mit «derselbe Stand wie vorher», und Links zeigen wieder auf die Prüfadresse. In diesem Fall nicht zurückrollen, sondern den Rückweg oben nehmen.
 
 ## Rollback
 
@@ -63,7 +87,8 @@ Der Workflow rollt selbst zurück, wenn nach dem Umschalten eine Prüfung scheit
 Von Hand zurückrollen, etwa wenn ein Fehler erst nach dem Deploy auffällt:
 
 ```sh
-gh workflow run infomaniak-rollback.yml --ref main
+gh workflow run infomaniak-rollback.yml --ref main                    # Demo
+gh workflow run infomaniak-rollback.yml --ref main -f instanz=live    # Produktion, mit Freigabe
 gh run watch
 ```
 Der Workflow «Infomaniak Rollback» setzt alle Dienste auf die Images des vorherigen Deploys zurück und prüft danach von aussen wie der Deploy (erprobt am 28.11.2026, Aufgabe 1.10). Zurück auf den aktuellen Stand kommt man mit einem neuen Deploy. Deploy und Rollback laufen nie gleichzeitig.
@@ -83,14 +108,15 @@ gh secret set PREVIEW_PASSWORD
 
 Der Workflow prüft die Form jedes Werts, bevor er etwas an den Server schickt (`.github/scripts/schreibe_env.py`, Schritt «Geheimnisse und Variablen vorhanden»).
 
+Die Produktion liest dieselben Namen mit dem Vorsatz `LIVE_` (`LIVE_DB_PASSWORD`, `LIVE_SITE_MODE` …), ihre Secrets liegen in der Umgebung `produktion` (`gh secret set LIVE_DB_PASSWORD --env produktion`). Fehlt einer, bricht der Deploy ab; er nimmt nie den Wert der Demo. Gemeinsam sind nur `INFOMANIAK_HOST`, `INFOMANIAK_KNOWN_HOSTS`, `INFOMANIAK_ANDERE_APPS_HEALTH`, `PREVIEW_USER` und `BETREIBER_…`.
+
 | Art | Name | Bemerkung |
 | --- | --- | --- |
 | Variable | `INFOMANIAK_HOST`, `INFOMANIAK_KNOWN_HOSTS` | Server und sein Host-Schlüssel; ohne `INFOMANIAK_HOST` läuft der Workflow nicht |
 | Variable | `SITE_MODE` | `vorschau` (Standard) oder `oeffentlich` |
-| Variable | `HOST_APP` | Hauptadresse: ohne Variable `sponsorplatz.apps.urinet.ch`, sonst nur `sponsorplatz.ch`; siehe «Auf die Domain umschalten» |
-| Variable | `SPONSORPLATZ_PROFILE` | `prod` (Standard) oder `prod,demo` |
+| Variable | `LIVE_HOST_APP` | nur Produktion, Hauptadresse: ohne Variable die Prüfadresse, sonst nur `sponsorplatz.ch`; siehe «Produktion einrichten und auf die Domain umschalten» |
+| Variable | `SPONSORPLATZ_PROFILE` | nur Demo: `prod` (Standard) oder `prod,demo`; die Produktion läuft fest mit `prod` |
 | Variable | `PREVIEW_USER` | Benutzer der Vorschau |
-| Variable | `SPONSORPLATZ_ADMIN_EMAIL` | optional: erster Verwaltungszugang |
 | Variable | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` | optional: ohne sie bleibt der Mailversand aus |
 | Variable | `MAIL_LIVE` | `false` (Standard) oder `true`; siehe «Mailversand» |
 | Variable | `MAIL_TEST_EMPFAENGER` | optional: eine Adresse, an die Mails gehen, solange `MAIL_LIVE` aus ist |
@@ -100,6 +126,7 @@ Der Workflow prüft die Form jedes Werts, bevor er etwas an den Server schickt (
 | Secret | `INFOMANIAK_SSH_KEY` | Deploy-Key der App |
 | Secret | `DB_PASSWORD` | 24 bis 128 Zeichen aus Buchstaben, Ziffern, Unterstrich, Punkt und Bindestrich |
 | Secret | `PREVIEW_PASSWORD` | mindestens 12 Zeichen, ohne Anführungszeichen und Rückstrich |
+| Secret | `SPONSORPLATZ_ADMIN_EMAIL` | erster Verwaltungszugang; in der Produktion Pflicht. Secret statt Variable, weil die Logs öffentlich sind |
 | Secret | `ADMIN_PASSWORD` | mindestens 16 Zeichen; nötig, sobald `SPONSORPLATZ_ADMIN_EMAIL` gesetzt ist |
 | Secret | `DROSSEL_SCHLUESSEL` | Pflicht, 32 bis 128 Zeichen aus Buchstaben und Ziffern (`openssl rand -hex 32`); Schlüssel für den Prüfwert der Client-Adresse in der Drosselung der öffentlichen Formulare |
 | Secret | `SMTP_PASSWORD` | nötig, sobald `SMTP_HOST` gesetzt ist |
@@ -116,7 +143,7 @@ Der Workflow prüft die Form jedes Werts, bevor er etwas an den Server schickt (
 ## Sicherung
 
 - Die Anwendung schreibt jede Nacht um 02:00 einen Dump nach `/daten/sicherung/` und behält drei Tage.
-- Die zentrale Sicherung (Site `sponsorplatz` in maintenance) holt das Volume `daten` täglich über den Sicherungszugang der VPS ab und legt es mit restic verschlüsselt ab. Bei mehreren Volumes gibt der Zugang nur `<app>_daten` heraus; das Volume `db` verlässt den Server nicht, der Dump genügt. In Betrieb seit 26. Dezember 2026; erste Sicherung und Restore-Probe bestanden (`protokoll-wiederherstellung.md`).
+- Die zentrale Sicherung (Site `sponsorplatz` in maintenance) holt das Volume `daten` täglich über den Sicherungszugang der VPS ab und legt es mit restic verschlüsselt ab. Bei mehreren Volumes gibt der Zugang nur `<app>_daten` heraus; das Volume `db` verlässt den Server nicht, der Dump genügt. In Betrieb seit 26. Dezember 2026; erste Sicherung und Restore-Probe bestanden (`protokoll-wiederherstellung.md`). Für die Produktion gilt dasselbe mit der Site `sponsorplatz-live`; noch offen, bis sie läuft.
 - Die monatliche Restore-Probe von maintenance spielt den jüngsten Dump in ein leeres PostgreSQL 17 ein. Sie prüft die Endmarke, das Alter (höchstens 50 Stunden) und die Zahl der Tabellen.
 - Ist der jüngste Dump älter als 26 Stunden, meldet die Überwachung das (siehe «Überwachung»).
 
@@ -129,12 +156,12 @@ Eingerichtet mit Aufgabe 1.12; die Regeln liegen ausserhalb dieses Repos bei der
 | Seite von aussen erreichbar | externe Prüfung von `/livez` alle 5 Minuten | Mail und Push nach 10 Minuten ohne Antwort |
 | Sicherung | Alter des jüngsten Dumps in `/daten/sicherung/` | Alarm über 26 Stunden |
 
-Bei einer Meldung: zuerst `curl -sI https://sponsorplatz.apps.urinet.ch/livez` (200 und `X-App-Version`). Antwortet die Seite nicht und lief kurz vorher ein Deploy, zurückrollen; sonst die VPS prüfen.
+Bei einer Meldung: zuerst `curl -sI https://sponsorplatz.apps.urinet.ch/livez` (Demo) oder `https://sponsorplatz-live.apps.urinet.ch/livez` (Produktion) aufrufen (200 und `X-App-Version`). Antwortet die Seite nicht und lief kurz vorher ein Deploy, zurückrollen; sonst die VPS prüfen.
 
 ## Mailversand
 - Ohne `SMTP_HOST` verschickt die Plattform keine Mails.
 - Mit `SMTP_HOST` und `MAIL_LIVE=false` (Standard) gehen Mails nur an den Test-Empfänger: zuerst den aus den Plattform-Einstellungen der Verwaltung, sonst `MAIL_TEST_EMPFAENGER`. Ist keiner gesetzt, wird die Mail übersprungen und nur im Log vermerkt.
-- `MAIL_LIVE=true` schickt Mails an die echten Empfänger. Der Deploy lehnt das ab ohne `SMTP_HOST` und zusammen mit dem Profil `demo`, weil sonst Mails an die Adressen der Demo-Konten gingen. Einschalten erst nach dem Entfernen der Demodaten (Spec 06, Aufgabe 6.4).
+- `MAIL_LIVE=true` schickt Mails an die echten Empfänger. Der Deploy lehnt das ab ohne `SMTP_HOST` und zusammen mit dem Profil `demo`, weil sonst Mails an die Adressen der Demo-Konten gingen. Darum geht es nur in der Produktion (`LIVE_MAIL_LIVE`), nach der Abnahme (Spec 06).
 - Die Anwendung meldet beim Start im Log, ob der Live-Modus an ist.
 
 ## Wiederherstellung
@@ -158,4 +185,4 @@ Ein Dump passt zu dem Stand der Anwendung, der ihn geschrieben hat, und zu jedem
 
 - `SITE_MODE=vorschau` (Standard): Die Seite verlangt den Vorschau-Zugang, Suchmaschinen sehen `noindex`. Der Deploy prüft beides.
 - Das Profil `demo` legt Konten mit bekannten Passwörtern an, darunter eine Plattform-Verwaltung. Es darf nur hinter dem Vorschau-Schutz laufen. Der Deploy bricht ab, wenn `SITE_MODE=oeffentlich` und `demo` zusammenkommen.
-- Vor dem Öffentlichschalten: Profil `demo` aus, Datenbank ohne Demo-Konten, Verwaltungszugang aus `ADMIN_PASSWORD`, danach `MAIL_LIVE=true` (Spec 06).
+- Öffentlich wird nur die Produktion: nach der Abnahme `LIVE_MAIL_LIVE=true` und `LIVE_SITE_MODE=oeffentlich` setzen und deployen (Spec 06, 6.6). Die Demo bleibt hinter dem Vorschau-Schutz.

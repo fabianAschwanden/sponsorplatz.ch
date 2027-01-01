@@ -65,7 +65,9 @@ Die Plattform ist ein bestehendes System. Für sie gilt:
 ## Plattform und Betrieb (nicht verhandelbar)
 - **Dienste:** `app` (läuft als nicht privilegierter Benutzer, Dateisystem nur lesbar, alle Capabilities entzogen)
   und `db`. Nur `app` ist von aussen erreichbar, die Datenbank nur im internen Netz.
-- **Speicherbudget:** Startwert 1'024 MiB und 1.0 CPU über beide Dienste (`app` 768 MiB, `db` 256 MiB). Der
+- **Zwei Instanzen:** Demo (`compose.yml`) und Produktion (`compose.live.yml`) sind getrennte Apps mit eigenen
+  Daten und Geheimnissen. Jede Änderung an einer Datei gehört in beide; `DeployInstanzenTest` prüft das.
+- **Speicherbudget:** je Instanz 1'024 MiB und 1.0 CPU über beide Dienste (`app` 768 MiB, `db` 256 MiB). Der
   Deploy bricht ab, wenn die Summe der Limits über dem Budget liegt. Die JVM hat feste Grenzen für Heap,
   Metaspace und Codecache statt eines Prozentwerts. Geändert wird das Budget nur per PR mit Messung.
 - **Prüfpfad:** `/livez` auf dem App-Port, ohne Login. Actuator bleibt intern.

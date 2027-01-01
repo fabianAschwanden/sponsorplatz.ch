@@ -12,6 +12,7 @@ Regeln:
 - In «vorschau» schützen Benutzer und Passwort die Seite; der Hash entsteht hier.
 - In «oeffentlich» darf das Profil «demo» nicht aktiv sein: Der Demo-Seed legt
   Konten mit bekannten Passwörtern an, darunter einen Plattform-Admin.
+- APP ist «sponsorplatz» (Demo) oder «sponsorplatz-live» (Produktion, nur Profil «prod»).
 - MAIL_LIVE ist «false» (Standard) oder «true». Live verlangt einen Mail-Server
   und schliesst das Profil «demo» aus: Sonst gingen Mails an die erfundenen
   Adressen der Demo-Konten. Ohne Live gehen Mails nur an MAIL_TEST_EMPFAENGER.
@@ -31,8 +32,8 @@ HOSTNAME = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z
 EMAIL = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 BENUTZER = re.compile(r"^[a-z0-9_-]{1,32}$")
 BCRYPT = re.compile(r"^\$2[aby]\$[0-9]{2}\$[./A-Za-z0-9]{53}$")
-MIDDLEWARES_VORSCHAU = "sponsorplatz-drossel,sponsorplatz-vorschau,sponsorplatz-noindex"
-MIDDLEWARES_OEFFENTLICH = "sponsorplatz-drossel"
+# Zwei Instanzen auf derselben VPS; die Middlewares in compose*.yml tragen den Namen der App
+DEMO, LIVE = "sponsorplatz", "sponsorplatz-live"
 PASSWORT_MIN = 12
 UID = re.compile(r"^CHE-[0-9]{3}\.[0-9]{3}\.[0-9]{3}( (MWST|TVA|IVA))?$")
 
@@ -53,12 +54,18 @@ def bcrypt_hash(benutzer: str, passwort: str) -> str:
 
 def werte(umgebung: dict, hasher=bcrypt_hash) -> dict:
     """Geprüfte Zeilen der .env als Abbildung Name → Wert."""
+    app = umgebung.get("APP") or DEMO
+    if app not in (DEMO, LIVE):
+        raise Fehler(f"APP muss «{DEMO}» oder «{LIVE}» sein")
     modus = umgebung.get("SITE_MODE") or "vorschau"
     if modus not in MODI:
         raise Fehler("SITE_MODE muss «vorschau» oder «oeffentlich» sein")
     profil = umgebung.get("SPONSORPLATZ_PROFILE") or "prod"
     if profil not in PROFILE:
         raise Fehler("SPONSORPLATZ_PROFILE muss «prod» oder «prod,demo» sein")
+    if app == LIVE and profil != "prod":
+        raise Fehler("Die produktive Instanz läuft nur mit dem Profil «prod»: "
+                     "Der Demo-Seed legt Konten mit bekannten Passwörtern an")
     if modus == "oeffentlich" and "demo" in profil.split(","):
         raise Fehler("SITE_MODE «oeffentlich» und Profil «demo» schliessen sich aus: "
                      "Der Demo-Seed legt Konten mit bekannten Passwörtern an")
@@ -80,10 +87,10 @@ def werte(umgebung: dict, hasher=bcrypt_hash) -> dict:
         if not BCRYPT.match(gehasht):
             raise Fehler("Der Hash des Vorschau-Passworts hat nicht die erwartete Form")
         aus["VORSCHAU_BENUTZER"] = f"{benutzer}:{gehasht}"
-        aus["SPONSORPLATZ_MIDDLEWARES"] = MIDDLEWARES_VORSCHAU
+        aus["SPONSORPLATZ_MIDDLEWARES"] = f"{app}-drossel,{app}-vorschau,{app}-noindex"
     else:
         aus["VORSCHAU_BENUTZER"] = ""
-        aus["SPONSORPLATZ_MIDDLEWARES"] = MIDDLEWARES_OEFFENTLICH
+        aus["SPONSORPLATZ_MIDDLEWARES"] = f"{app}-drossel"
 
     admin = umgebung.get("SPONSORPLATZ_ADMIN_EMAIL") or ""
     if admin and not EMAIL.match(admin):

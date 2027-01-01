@@ -244,3 +244,6 @@ niemand ausser uns merkt.
 4. Vor dem Umzug SOLLEN die bisherigen Pilot-Anmeldungen als Pilot-Anfragen übernommen sein, und die alte
    Anmeldung SOLL gesperrt sein. Nachweis: manuell [Fabian].
 5. Der alte Betrieb SOLL frühestens 14 Tage nach dem Umzug abgebaut werden. Nachweis: manuell [Fabian].
+6. Die Domain SOLL eine eigene produktive Instanz zeigen, mit eigener Datenbank, eigenen Medien und eigenen
+   Geheimnissen und ohne Demodaten. Die Demo SOLL unter ihrer bisherigen Adresse hinter dem Vorschau-Schutz
+   weiterlaufen. (Entscheid Fabian, 01.01.2027) Nachweis: manuell [Fabian].

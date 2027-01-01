@@ -34,8 +34,9 @@ Der folgende Weg galt für einen eigenen Server: gleiches Muster wie in Spec 01,
 die Domain. Die Vorschau mit Demodaten kann auf dem bisherigen Server bleiben oder entfällt.
 
 ### Demodaten entfernen
-Das Profil `demo` wird abgeschaltet. Die produktive Datenbank beginnt leer oder wird bereinigt; der erste
-Verwaltungszugang entsteht aus dem Secret (Spec 01, 8.4).
+Entschieden (Fabian, 01.01.2027): Die Produktion ist eine eigene Instanz (Spec 01, 14.6). Ihre Datenbank beginnt
+leer, das Profil `demo` ist dort nicht einschaltbar; der erste Verwaltungszugang entsteht aus dem Secret (Spec 01,
+8.4). Die Demo läuft getrennt weiter.
 
 ## Data Models
 Für Aufgabe 6.2 wird die additive Tabelle `organisations_loeschauftrag` ergänzt. Sie speichert Organisation,

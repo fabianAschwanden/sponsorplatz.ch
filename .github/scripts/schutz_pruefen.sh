@@ -12,7 +12,7 @@ umfang="${1:-}"
 case "$umfang" in deploy|rollback|vorab|weiterleitungen) ;; *) echo "Aufruf: schutz_pruefen.sh deploy|rollback|vorab|weiterleitungen" >&2; exit 2 ;; esac
 # Nur eigene Adressen: Der Vorschau-Zugang geht nie an einen anderen Server
 if [ -z "${SCHUTZ_BASIS:-}" ]; then
-  case "${HOST_APP:-}" in sponsorplatz.apps.urinet.ch|sponsorplatz.ch) ;; *)
+  case "${HOST_APP:-}" in sponsorplatz.apps.urinet.ch|sponsorplatz-live.apps.urinet.ch|sponsorplatz.ch) ;; *)
     echo "::error::HOST_APP «${HOST_APP:-}» ist keine Adresse der Plattform"; exit 1 ;;
   esac
 fi

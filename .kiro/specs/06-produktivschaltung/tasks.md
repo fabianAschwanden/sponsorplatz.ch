@@ -24,7 +24,8 @@ Nachweis wie in Spec 01, `tasks.md`.
   - _Abhängig von: 2.8_
 
 - [ ] 6.4 Demodaten entfernen [Infra] [Fabian]
-  - Profil `demo` aus, Verwaltungszugang aus dem Secret, Datenbank ohne Demo-Konten.
+  - Eigene produktive Instanz ohne Profil `demo` (Spec 01, 3.1), Verwaltungszugang aus dem Secret, Datenbank
+    ohne Demo-Konten.
   - _Anforderungen: 3.2_
   - _Abhängig von: 6.1_
 

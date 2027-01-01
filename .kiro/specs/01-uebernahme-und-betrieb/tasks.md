@@ -109,8 +109,10 @@ Aufgabe liefert für ihre Anforderungen den Nachweis nach `tech.md` und hakt ihr
   - _Anforderungen: 11.1, 11.2, 11.3, 13.1, 13.2_
 
 ## Welle 3 — Domain-Umzug
-- [ ] 3.1 Router für die Domain und `www`, Weiterleitung `/sca` [Infra] [Fabian]
-  - _Anforderungen: 14.2_
+- [ ] 3.1 Produktive Instanz mit Routern für die Domain und `www`, Weiterleitung `/sca` [Infra] [Fabian]
+  - Entscheid Fabian 01.01.2027: zwei Instanzen. Die Demo bleibt, die Domain zeigt die neue App
+    `sponsorplatz-live`.
+  - _Anforderungen: 14.2, 14.6_
   - _Abhängig von: 1.10_
 
 - [x] 3.2 Bisherige Pilot-Anmeldungen übernehmen [Fabian] [Backend]

@@ -19,6 +19,26 @@ class DeployWorkflowTest(unittest.TestCase):
             cls.zeilen = datei.read().splitlines()
         cls.text = "\n".join(cls.zeilen)
 
+    def test_produktion_nimmt_nie_werte_der_demo(self):
+        """Jedes Secret geht über den Präfix; ein Rückfall («||») auf den Wert der Demo ist ausgeschlossen."""
+        rollback = os.path.join(os.path.dirname(__file__), "..", "workflows", "infomaniak-rollback.yml")
+        with open(rollback, encoding="utf-8") as datei:
+            texte = (self.text, datei.read())
+        for text in texte:
+            ausdruecke = re.findall(r"\$\{\{([^}]*\bsecrets\b.*?)\}\}", text)
+            self.assertTrue(ausdruecke)
+            for a in ausdruecke:
+                self.assertRegex(a.strip(), r"^secrets\[format\('\{0\}[A-Z_]+', env\.PRAEFIX\)\]$")
+            self.assertIn("PRAEFIX: ${{ inputs.instanz == 'live' && 'LIVE_' || '' }}", text)
+            self.assertIn("environment: ${{ inputs.instanz == 'live' && 'produktion' || 'demo' }}", text)
+            self.assertIn("default: demo", text)
+            # gleiche Gruppe: nie zwei Deploys gleichzeitig auf der VPS
+            self.assertIn("group: infomaniak-deploy-sponsorplatz\n", text)
+        self.assertIn("SPONSORPLATZ_PROFILE: ${{ inputs.instanz == 'live' && 'prod' || vars.SPONSORPLATZ_PROFILE }}", self.text)
+
+    def test_produktion_nur_nach_der_demo(self):
+        self.assertLess(self.text.index("- name: Stand läuft in der Demo"), self.text.index("- name: Deployen"))
+
     def test_geheimnisse_nur_ueber_env(self):
         for zeile in self.zeilen:
             if "secrets." in zeile and not zeile.lstrip().startswith("#"):
