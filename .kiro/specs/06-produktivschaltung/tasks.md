@@ -37,3 +37,6 @@ Nachweis wie in Spec 01, `tasks.md`.
 - [ ] 6.6 Öffentlich schalten [Fabian]
   - _Anforderungen: 3.4_
   - _Abhängig von: 6.5_
+
+- [x] 6.7 Robots.txt für die öffentliche Plattform [Backend]
+  - _Anforderungen: 3.6_
