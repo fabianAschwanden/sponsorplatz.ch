@@ -111,6 +111,8 @@ jobs:
           DROSSEL_SCHLUESSEL: ${{ secrets[format('{0}DROSSEL_SCHLUESSEL', env.PRAEFIX)] }}
           SPONSORPLATZ_ADMIN_EMAIL: ${{ secrets[format('{0}SPONSORPLATZ_ADMIN_EMAIL', env.PRAEFIX)] }}
           SMTP_HOST: ${{ vars[format('{0}SMTP_HOST', env.PRAEFIX)] }}
+          SMTP_USER: ${{ secrets[format('{0}SMTP_USER', env.PRAEFIX)] }}
+          ANDERE_APPS: ${{ secrets.INFOMANIAK_ANDERE_APPS_HEALTH }}
           SITE_MODE: ${{ vars[format('{0}SITE_MODE', env.PRAEFIX)] }}
           PREVIEW_PASSWORD: ${{ secrets[format('{0}PREVIEW_PASSWORD', env.PRAEFIX)] }}
         run: |
@@ -133,7 +135,10 @@ jobs:
             pruefe "${PRAEFIX}ADMIN_PASSWORD" "$ADMIN_PASSWORD"
             form "${PRAEFIX}ADMIN_PASSWORD" "$ADMIN_PASSWORD" '^[^[:space:]]{16,128}$' 'mindestens 16 Zeichen ohne Leerraum'
           fi
-          if [ -n "$SMTP_HOST" ]; then pruefe "${PRAEFIX}SMTP_PASSWORD" "$SMTP_PASSWORD"; fi
+          if [ -n "$SMTP_HOST" ]; then
+            pruefe "${PRAEFIX}SMTP_PASSWORD" "$SMTP_PASSWORD"; pruefe "${PRAEFIX}SMTP_USER" "$SMTP_USER"
+          fi
+          if [ -z "$ANDERE_APPS" ]; then echo "::warning::INFOMANIAK_ANDERE_APPS_HEALTH fehlt: Die anderen Apps der VPS werden nicht geprüft"; fi
           for wert in "$DB_PASSWORD" "$ADMIN_PASSWORD" "$SMTP_PASSWORD" "$DROSSEL_SCHLUESSEL"; do
             if [ "$(printf '%s' "$wert" | wc -l)" -ne 0 ]; then echo "::error::Ein Secret ist mehrzeilig"; fehlt=1; fi
           done

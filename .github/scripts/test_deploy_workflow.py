@@ -42,6 +42,7 @@ class DeployWorkflowTest(unittest.TestCase):
                     self.assertIn(f"vars[format('{{0}}{name}', env.PRAEFIX)]", variablen)
             # Personendaten und fremde Adressen nie als Variable: GitHub druckt sie ins öffentliche Log
             for a in variablen:
+                self.assertNotRegex(a, r"\bvars\.(SITE_MODE|SMTP_|MAIL_)")
                 self.assertNotRegex(a, "EMAIL|BETREIBER|SMTP_USER|EMPFAENGER|ANDERE_APPS")
             # gleiche Gruppe: nie zwei Deploys gleichzeitig auf der VPS
             self.assertIn("group: infomaniak-deploy-sponsorplatz\n", text)
@@ -51,7 +52,10 @@ class DeployWorkflowTest(unittest.TestCase):
         self.assertLess(self.text.index("- name: Stand läuft in der Demo"), self.text.index("- name: Deployen"))
 
     def test_geheimnisse_nur_ueber_env(self):
-        treffer = [z for z in self.zeilen if re.search(r"\$\{\{.*\bsecrets\b", z)]
+        rollback = os.path.join(os.path.dirname(__file__), "..", "workflows", "infomaniak-rollback.yml")
+        with open(rollback, encoding="utf-8") as datei:
+            zeilen = self.zeilen + datei.read().splitlines()
+        treffer = [z for z in zeilen if re.search(r"\$\{\{.*\bsecrets\b", z)]
         self.assertGreater(len(treffer), 10)
         for zeile in treffer:
             self.assertRegex(zeile, r"^ {10}[A-Z_]+: \$\{\{ secrets(\.[A-Z_]+|\[format\('\{0\}[A-Z_]+', env\.PRAEFIX\)\]) \}\}$")

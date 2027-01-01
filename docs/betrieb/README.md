@@ -74,7 +74,9 @@ Gilt für die Instanz `live` (Spec 01: 3.1 und 3.3), noch nicht erprobt.
 
 Zurück geht es mit `gh variable delete LIVE_HOST_APP` und einem Deploy; danach die Domain wieder von Hand prüfen. Der Vorschau-Schutz bleibt von all dem unberührt, er hängt an `LIVE_SITE_MODE` zum Zeitpunkt des Deploys.
 
-Muss trotz eines Fehlers an der Domain dringend eine Korrektur live, die Variable löschen und deployen. Ist die Domain wieder in Ordnung, die Variable erneut setzen und nochmals deployen.
+**Ist die Produktion schon öffentlich,** geht dieser Rückweg nur zusammen mit `gh variable set LIVE_SITE_MODE --body vorschau`: Öffentlich läuft sie nur auf der Domain, der Deploy bricht sonst ab. Die Seite ist dann für alle gesperrt, bis beide Variablen wieder stimmen.
+
+Muss trotz eines Fehlers an der Domain dringend eine Korrektur live, gilt derselbe Rückweg: Variable löschen (öffentlich: auch auf `vorschau` stellen) und deployen. Ist die Domain wieder in Ordnung, die Variable erneut setzen und nochmals deployen.
 
 Schritt 2 und 5 deployen meist denselben Commit. «Infomaniak Rollback» setzt dann zwar zurück, endet aber rot mit «derselbe Stand wie vorher», und Links zeigen wieder auf die Prüfadresse. In diesem Fall nicht zurückrollen, sondern den Rückweg oben nehmen.
 
@@ -119,14 +121,14 @@ Die Produktion liest dieselben Namen mit dem Vorsatz `LIVE_` (`LIVE_DB_PASSWORD`
 | Art | Name | Bemerkung |
 | --- | --- | --- |
 | Variable | `INFOMANIAK_HOST`, `INFOMANIAK_KNOWN_HOSTS` | Server und sein Host-Schlüssel; ohne `INFOMANIAK_HOST` läuft der Workflow nicht |
-| Variable | `SITE_MODE` | `vorschau` (Standard) oder `oeffentlich` |
+| Variable | `SITE_MODE` | `vorschau` (Standard) oder `oeffentlich`; `oeffentlich` gibt es nur für die Produktion (`LIVE_SITE_MODE`), die Demo lehnt es ab |
 | Variable | `LIVE_HOST_APP` | nur Produktion, Hauptadresse: ohne Variable die Prüfadresse, sonst nur `sponsorplatz.ch`; siehe «Produktion einrichten und auf die Domain umschalten» |
 | Variable | `SPONSORPLATZ_PROFILE` | nur Demo: `prod` (Standard) oder `prod,demo`; die Produktion läuft fest mit `prod` |
 | Variable | `PREVIEW_USER` | Benutzer der Vorschau |
 | Variable, Secret | `SMTP_HOST`, `SMTP_PORT` (Variablen), `SMTP_USER` (Secret) | optional: ohne sie bleibt der Mailversand aus |
 | Variable | `MAIL_LIVE` | `false` (Standard) oder `true`; siehe «Mailversand» |
 | Secret | `MAIL_TEST_EMPFAENGER` | optional: eine Adresse, an die Mails gehen, solange `MAIL_LIVE` aus ist |
-| Secret | `BETREIBER_NAME`, `BETREIBER_ANSCHRIFT` | Pflicht für `SITE_MODE=oeffentlich` (Spec 06 Req 2.2): ohne beide bricht der Deploy ab, und die App startet öffentlich nicht; Zeilen der Anschrift erscheinen mit «, » verbunden |
+| Secret | `BETREIBER_NAME`, `BETREIBER_ANSCHRIFT` | Pflicht für `LIVE_SITE_MODE=oeffentlich` (Spec 06 Req 2.2): ohne beide bricht der Deploy ab, und die App startet öffentlich nicht; Zeilen der Anschrift erscheinen mit «, » verbunden |
 | Secret | `BETREIBER_UID`, `BETREIBER_KONTAKT` | optional: UID der Form `CHE-123.456.789`, Kontakt-Adresse (sonst verweist das Impressum aufs Kontaktformular) |
 | Secret | `INFOMANIAK_ANDERE_APPS_HEALTH` | optional: Prüfadressen der anderen Apps, durch Leerzeichen getrennt. Die andere Instanz von Sponsorplatz gehört nicht hinein, die prüft der Workflow selbst |
 | Secret | `INFOMANIAK_SSH_KEY` | Deploy-Key der App |
@@ -190,5 +192,5 @@ Ein Dump passt zu dem Stand der Anwendung, der ihn geschrieben hat, und zu jedem
 ## Vorschau und Öffentlichschalten
 
 - `SITE_MODE=vorschau` (Standard): Die Seite verlangt den Vorschau-Zugang, Suchmaschinen sehen `noindex`. Der Deploy prüft beides.
-- Das Profil `demo` legt Konten mit bekannten Passwörtern an, darunter eine Plattform-Verwaltung. Es darf nur hinter dem Vorschau-Schutz laufen. Der Deploy bricht ab, wenn `SITE_MODE=oeffentlich` und `demo` zusammenkommen.
+- Das Profil `demo` legt Konten mit bekannten Passwörtern an, darunter eine Plattform-Verwaltung. Es darf nur hinter dem Vorschau-Schutz laufen. Der Deploy lehnt `oeffentlich` für die Demo ab und lässt das Profil `demo` in der Produktion nicht zu.
 - Öffentlich wird nur die Produktion: nach der DNS-Umstellung (`LIVE_HOST_APP=sponsorplatz.ch`) und der Abnahme `LIVE_MAIL_LIVE=true` und `LIVE_SITE_MODE=oeffentlich` setzen und deployen (Spec 06, 6.6). Die Demo bleibt hinter dem Vorschau-Schutz.
