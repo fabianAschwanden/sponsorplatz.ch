@@ -31,10 +31,12 @@ env:
   # Zwei getrennte Apps auf derselben VPS. Ohne Angabe (auch bei einem Release-Tag) gilt die Demo.
   INSTANZ: ${{ inputs.instanz || 'demo' }}
   APP: ${{ inputs.instanz == 'live' && 'sponsorplatz-live' || 'sponsorplatz' }}
-  # Secrets und Variablen der Produktion heissen LIVE_…: Fehlt einer, bricht der Lauf ab und nimmt nie den Wert der Demo
+  # Secrets und Variablen der Produktion heissen LIVE_…: Fehlt einer, gilt nie der Wert der Demo: Pflichtwerte brechen den Lauf ab, sonst gilt der sichere Standard (Vorschau, keine Mails)
   PRAEFIX: ${{ inputs.instanz == 'live' && 'LIVE_' || '' }}
   # Immer erreichbare Adresse der Instanz auf der VPS
   PRUEF_HOST: ${{ inputs.instanz == 'live' && 'sponsorplatz-live.apps.urinet.ch' || 'sponsorplatz.apps.urinet.ch' }}
+  # Die jeweils andere Instanz: muss nach dem Lauf noch gesund sein
+  ANDERE_INSTANZ: ${{ inputs.instanz == 'live' && 'sponsorplatz.apps.urinet.ch' || 'sponsorplatz-live.apps.urinet.ch' }}
   # Hauptadresse: nur die Produktion zieht auf die Domain, sobald LIVE_HOST_APP sie nennt (docs/betrieb: «Auf die Domain umschalten»)
   HOST_APP: ${{ inputs.instanz == 'live' && (vars.LIVE_HOST_APP || 'sponsorplatz-live.apps.urinet.ch') || 'sponsorplatz.apps.urinet.ch' }}
   COMPOSE: ${{ inputs.instanz == 'live' && 'deploy/infomaniak/compose.live.yml' || 'deploy/infomaniak/compose.yml' }}
@@ -109,6 +111,8 @@ jobs:
           DROSSEL_SCHLUESSEL: ${{ secrets[format('{0}DROSSEL_SCHLUESSEL', env.PRAEFIX)] }}
           SPONSORPLATZ_ADMIN_EMAIL: ${{ secrets[format('{0}SPONSORPLATZ_ADMIN_EMAIL', env.PRAEFIX)] }}
           SMTP_HOST: ${{ vars[format('{0}SMTP_HOST', env.PRAEFIX)] }}
+          SITE_MODE: ${{ vars[format('{0}SITE_MODE', env.PRAEFIX)] }}
+          PREVIEW_PASSWORD: ${{ secrets[format('{0}PREVIEW_PASSWORD', env.PRAEFIX)] }}
         run: |
           fehlt=0
           pruefe() { if [ -z "$2" ]; then echo "::error::$1 fehlt (Secret bzw. Variable im Repo setzen)"; fehlt=1; fi; }
@@ -116,6 +120,7 @@ jobs:
           pruefe INFOMANIAK_KNOWN_HOSTS "$KNOWN_HOSTS"
           pruefe "${PRAEFIX}DB_PASSWORD" "$DB_PASSWORD"
           pruefe "${PRAEFIX}DROSSEL_SCHLUESSEL" "$DROSSEL_SCHLUESSEL"
+          if [ "${SITE_MODE:-vorschau}" = vorschau ]; then pruefe "${PRAEFIX}PREVIEW_PASSWORD" "$PREVIEW_PASSWORD"; fi
           # Form prüfen, nicht nur «nicht leer»: Ein falsch geformtes Secret zeigt sich sonst erst als
           # Absturzschleife auf dem Server. Werte erscheinen nie im Log.
           form() { if [ -n "$2" ] && ! printf '%s' "$2" | grep -Eq "$3"; then echo "::error::$1 hat nicht die erwartete Form ($4)"; fehlt=1; fi; }
@@ -159,13 +164,13 @@ jobs:
           SPONSORPLATZ_ADMIN_EMAIL: ${{ secrets[format('{0}SPONSORPLATZ_ADMIN_EMAIL', env.PRAEFIX)] }}
           SMTP_HOST: ${{ vars[format('{0}SMTP_HOST', env.PRAEFIX)] }}
           SMTP_PORT: ${{ vars[format('{0}SMTP_PORT', env.PRAEFIX)] }}
-          SMTP_USER: ${{ vars[format('{0}SMTP_USER', env.PRAEFIX)] }}
+          SMTP_USER: ${{ secrets[format('{0}SMTP_USER', env.PRAEFIX)] }}
           MAIL_LIVE: ${{ vars[format('{0}MAIL_LIVE', env.PRAEFIX)] }}
-          MAIL_TEST_EMPFAENGER: ${{ vars[format('{0}MAIL_TEST_EMPFAENGER', env.PRAEFIX)] }}
-          BETREIBER_NAME: ${{ vars.BETREIBER_NAME }}
-          BETREIBER_ANSCHRIFT: ${{ vars.BETREIBER_ANSCHRIFT }}
-          BETREIBER_UID: ${{ vars.BETREIBER_UID }}
-          BETREIBER_KONTAKT: ${{ vars.BETREIBER_KONTAKT }}
+          MAIL_TEST_EMPFAENGER: ${{ secrets[format('{0}MAIL_TEST_EMPFAENGER', env.PRAEFIX)] }}
+          BETREIBER_NAME: ${{ secrets.BETREIBER_NAME }}
+          BETREIBER_ANSCHRIFT: ${{ secrets.BETREIBER_ANSCHRIFT }}
+          BETREIBER_UID: ${{ secrets.BETREIBER_UID }}
+          BETREIBER_KONTAKT: ${{ secrets.BETREIBER_KONTAKT }}
         run: |
           umask 077
           mkdir -p bundle/secrets
@@ -200,12 +205,18 @@ jobs:
       - name: Andere Apps der VPS vor dem Deploy
         id: andere
         env:
-          ANDERE_APPS: ${{ vars.INFOMANIAK_ANDERE_APPS_HEALTH }}
+          ANDERE_APPS: ${{ secrets.INFOMANIAK_ANDERE_APPS_HEALTH }}
         run: |
-          # Adressen stehen in einer Variable des Repos und erscheinen nicht im Log
+          # Adressen stehen in einem Secret: GitHub druckt die Variablen jedes Schritts ins öffentliche Log
           if ! .github/scripts/andere_apps_pruefen.sh; then
             echo "::error::Eine andere App ist schon vor dem Deploy nicht gesund; kein Deploy, Fabian prüft die VPS."
             exit 1
+          fi
+          # Auch die andere Instanz darf nicht leiden. Nur wenn sie vorher gesund war: Sonst blockierte sie ihre eigene Reparatur
+          if [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 --retry 2 "https://$ANDERE_INSTANZ/livez" || true)" = 200 ]; then
+            echo "ANDERE_INSTANZ_URL=https://$ANDERE_INSTANZ/livez" >> "$GITHUB_ENV"
+          else
+            echo "::notice::Die andere Instanz antwortet vorher nicht mit 200 und wird danach nicht geprüft"
           fi
 
       - name: Domain vor dem Deploy
@@ -282,9 +293,9 @@ jobs:
 
       - name: Andere Apps der VPS nach dem Deploy
         env:
-          ANDERE_APPS: ${{ vars.INFOMANIAK_ANDERE_APPS_HEALTH }}
+          ANDERE_APPS: ${{ secrets.INFOMANIAK_ANDERE_APPS_HEALTH }}
         run: |
-          .github/scripts/andere_apps_pruefen.sh "nach dem Deploy"
+          ANDERE_APPS="$ANDERE_APPS ${ANDERE_INSTANZ_URL:-}" .github/scripts/andere_apps_pruefen.sh "nach dem Deploy"
 
       - name: Rollback
         # Nur wenn der Server den neuen Stand übernommen hat. Ein abgelehnter Deploy hat nichts geändert.

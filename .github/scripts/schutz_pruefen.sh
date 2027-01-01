@@ -100,6 +100,13 @@ elif [ "${SITE_MODE:-vorschau}" = vorschau ]; then
   fi
 else
   erwarte 200 "/" "$basis/"
-  if [ "$umfang" = deploy ]; then erwarte 302 "Actuator" "$basis/actuator/prometheus"; fi
+  if [ "$umfang" = deploy ]; then
+    # Die Domain soll in Suchmaschinen, die Prüfadresse nie
+    noindex=nein; if grep -qi '^x-robots-tag:.*noindex' "$kopf"; then noindex=ja; fi
+    soll=ja; if [ "${HOST_APP:-}" = sponsorplatz.ch ]; then soll=nein; fi
+    if [ "$noindex" = "$soll" ]; then echo "ok: noindex $noindex"
+    else echo "::error::X-Robots-Tag noindex: $noindex, erwartet $soll"; fehler=1; fi
+    erwarte 302 "Actuator" "$basis/actuator/prometheus"
+  fi
 fi
 exit "$fehler"

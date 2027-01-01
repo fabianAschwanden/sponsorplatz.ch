@@ -57,6 +57,26 @@ class DeployInstanzenTest {
     }
 
     @Test
+    @DisplayName("Vorschau-Schutz, Drosselung und noindex der Demo gelten unter eigenem Namen auch in der Produktion")
+    void gleicheLabels() {
+        abbildung(dienst(demo, "app").get("labels")).forEach((schluessel, wert) -> {
+            String name = fuerLive(schluessel);
+            String erwartet = fuerLive(String.valueOf(wert));
+            if (name.equals("traefik.http.routers.sponsorplatz-live.middlewares")) {
+                erwartet = "sponsorplatz-live-noindex-pruefadresse," + erwartet;
+            }
+            assertThat(String.valueOf(labels().get(name))).as(name).isEqualTo(erwartet);
+        });
+        assertThat(labels().get("traefik.http.middlewares.sponsorplatz-live-noindex-pruefadresse.headers"
+                + ".customresponseheaders.X-Robots-Tag")).isEqualTo("noindex, nofollow");
+    }
+
+    /** Name der App klein geschrieben; «Sponsorplatz Vorschau» und SPONSORPLATZ_… bleiben. */
+    private static String fuerLive(String text) {
+        return text.replace("sponsorplatz", "sponsorplatz-live");
+    }
+
+    @Test
     @DisplayName("Die Domain hat eigene Router: Anwendung, Prüfpfad, /sca und www schliessen sich aus")
     void domainRouterSchliessenSichAus() {
         Map<String, Object> labels = labels();

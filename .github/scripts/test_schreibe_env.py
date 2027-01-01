@@ -46,13 +46,22 @@ class SchreibeEnvTest(unittest.TestCase):
         self.assertEqual(w["BASIS_URL"], "https://sponsorplatz.apps.urinet.ch")
 
     def test_oeffentlich_ohne_vorschau_schutz(self):
-        w = s.werte(dict(BETREIBER, HOST_APP="sponsorplatz.ch", SITE_MODE="oeffentlich"), hasher)
+        w = s.werte(dict(BETREIBER, APP="sponsorplatz-live", HOST_APP="sponsorplatz.ch", SITE_MODE="oeffentlich"), hasher)
         self.assertEqual(w["VORSCHAU_BENUTZER"], "")
-        self.assertEqual(w["SPONSORPLATZ_MIDDLEWARES"], "sponsorplatz-drossel")
+        self.assertEqual(w["SPONSORPLATZ_MIDDLEWARES"], "sponsorplatz-live-drossel")
+
+    def test_demo_wird_nie_oeffentlich(self):
+        with self.assertRaisesRegex(s.Fehler, "Demo"):
+            s.werte(dict(BETREIBER, HOST_APP="sponsorplatz.ch", SITE_MODE="oeffentlich"), hasher)
+
+    def test_oeffentlich_nur_auf_der_domain(self):
+        with self.assertRaisesRegex(s.Fehler, "LIVE_HOST_APP"):
+            s.werte(dict(BETREIBER, APP="sponsorplatz-live", HOST_APP="sponsorplatz-live.apps.urinet.ch",
+                         SITE_MODE="oeffentlich"), hasher)
 
     def test_oeffentlich_mit_demo_wird_abgelehnt(self):
         with self.assertRaises(s.Fehler):
-            s.werte(dict(BETREIBER, HOST_APP="sponsorplatz.ch", SITE_MODE="oeffentlich",
+            s.werte(dict(BETREIBER, APP="sponsorplatz-live", HOST_APP="sponsorplatz.ch", SITE_MODE="oeffentlich",
                          SPONSORPLATZ_PROFILE="prod,demo"), hasher)
 
     def test_vorschau_mit_demo_ist_erlaubt(self):
@@ -112,13 +121,13 @@ class SchreibeEnvTest(unittest.TestCase):
 
     def test_oeffentlich_ohne_betreiber_wird_abgelehnt(self):
         for fehlt in ("BETREIBER_NAME", "BETREIBER_ANSCHRIFT"):
-            umgebung = dict(BETREIBER, HOST_APP="sponsorplatz.ch", SITE_MODE="oeffentlich")
+            umgebung = dict(BETREIBER, APP="sponsorplatz-live", HOST_APP="sponsorplatz.ch", SITE_MODE="oeffentlich")
             umgebung[fehlt] = "  "
             with self.assertRaises(s.Fehler):
                 s.werte(umgebung, hasher)
 
     def test_oeffentlich_mit_betreiber(self):
-        w = s.werte(dict(BETREIBER, HOST_APP="sponsorplatz.ch", SITE_MODE="oeffentlich",
+        w = s.werte(dict(BETREIBER, APP="sponsorplatz-live", HOST_APP="sponsorplatz.ch", SITE_MODE="oeffentlich",
                          BETREIBER_UID="CHE-123.456.789 MWST", BETREIBER_KONTAKT="kontakt@example.ch"), hasher)
         self.assertEqual(w["SPONSORPLATZ_OEFFENTLICH"], "true")
         self.assertEqual(w["SPONSORPLATZ_BETREIBER_ANSCHRIFT"], "Musterweg 1, 6000 Musterstadt")

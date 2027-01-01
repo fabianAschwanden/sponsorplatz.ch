@@ -25,13 +25,15 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # Zwei getrennte Apps auf derselben VPS. Ohne Angabe (auch bei einem Release-Tag) gilt die Demo.
+  # Zwei getrennte Apps auf derselben VPS. Ohne Angabe gilt die Demo.
   INSTANZ: ${{ inputs.instanz || 'demo' }}
   APP: ${{ inputs.instanz == 'live' && 'sponsorplatz-live' || 'sponsorplatz' }}
-  # Secrets und Variablen der Produktion heissen LIVE_…: Fehlt einer, bricht der Lauf ab und nimmt nie den Wert der Demo
+  # Secrets und Variablen der Produktion heissen LIVE_…: Fehlt einer, gilt nie der Wert der Demo: Pflichtwerte brechen den Lauf ab, sonst gilt der sichere Standard (Vorschau, keine Mails)
   PRAEFIX: ${{ inputs.instanz == 'live' && 'LIVE_' || '' }}
   # Immer erreichbare Adresse der Instanz auf der VPS
   PRUEF_HOST: ${{ inputs.instanz == 'live' && 'sponsorplatz-live.apps.urinet.ch' || 'sponsorplatz.apps.urinet.ch' }}
+  # Die jeweils andere Instanz: muss nach dem Lauf noch gesund sein
+  ANDERE_INSTANZ: ${{ inputs.instanz == 'live' && 'sponsorplatz.apps.urinet.ch' || 'sponsorplatz-live.apps.urinet.ch' }}
   # Hauptadresse: nur die Produktion zieht auf die Domain, sobald LIVE_HOST_APP sie nennt (docs/betrieb: «Auf die Domain umschalten»)
   HOST_APP: ${{ inputs.instanz == 'live' && (vars.LIVE_HOST_APP || 'sponsorplatz-live.apps.urinet.ch') || 'sponsorplatz.apps.urinet.ch' }}
 
@@ -61,11 +63,17 @@ jobs:
 
       - name: Andere Apps der VPS vor dem Rollback
         env:
-          ANDERE_APPS: ${{ vars.INFOMANIAK_ANDERE_APPS_HEALTH }}
+          ANDERE_APPS: ${{ secrets.INFOMANIAK_ANDERE_APPS_HEALTH }}
         run: |
           if ! .github/scripts/andere_apps_pruefen.sh; then
             echo "::error::Eine andere App ist schon vorher nicht gesund; kein Rollback, Fabian prüft die VPS."
             exit 1
+          fi
+          # Auch die andere Instanz darf nicht leiden. Nur wenn sie vorher gesund war: Sonst blockierte sie ihre eigene Reparatur
+          if [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 --retry 2 "https://$ANDERE_INSTANZ/livez" || true)" = 200 ]; then
+            echo "ANDERE_INSTANZ_URL=https://$ANDERE_INSTANZ/livez" >> "$GITHUB_ENV"
+          else
+            echo "::notice::Die andere Instanz antwortet vorher nicht mit 200 und wird danach nicht geprüft"
           fi
 
       - name: Stand vor dem Rollback
@@ -149,9 +157,9 @@ jobs:
 
       - name: Andere Apps der VPS nach dem Rollback
         env:
-          ANDERE_APPS: ${{ vars.INFOMANIAK_ANDERE_APPS_HEALTH }}
+          ANDERE_APPS: ${{ secrets.INFOMANIAK_ANDERE_APPS_HEALTH }}
         run: |
-          .github/scripts/andere_apps_pruefen.sh "nach dem Rollback"
+          ANDERE_APPS="$ANDERE_APPS ${ANDERE_INSTANZ_URL:-}" .github/scripts/andere_apps_pruefen.sh "nach dem Rollback"
 
       - name: Aufräumen
         if: always()

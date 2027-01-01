@@ -66,6 +66,11 @@ def werte(umgebung: dict, hasher=bcrypt_hash) -> dict:
     if app == LIVE and profil != "prod":
         raise Fehler("Die produktive Instanz läuft nur mit dem Profil «prod»: "
                      "Der Demo-Seed legt Konten mit bekannten Passwörtern an")
+    if modus == "oeffentlich" and app == DEMO:
+        raise Fehler("Öffentlich wird nur die produktive Instanz; die Demo bleibt hinter dem Vorschau-Schutz")
+    if modus == "oeffentlich" and umgebung.get("HOST_APP") != "sponsorplatz.ch":
+        raise Fehler("SITE_MODE «oeffentlich» braucht LIVE_HOST_APP «sponsorplatz.ch»: "
+                     "Sonst zeigen Links und Sitemap auf die Prüfadresse")
     if modus == "oeffentlich" and "demo" in profil.split(","):
         raise Fehler("SITE_MODE «oeffentlich» und Profil «demo» schliessen sich aus: "
                      "Der Demo-Seed legt Konten mit bekannten Passwörtern an")
