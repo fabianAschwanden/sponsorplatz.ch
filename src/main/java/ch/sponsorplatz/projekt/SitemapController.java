@@ -9,16 +9,19 @@ import org.springframework.web.bind.annotation.ResponseBody;
 
 /**
  * Generiert eine XML-Sitemap für Suchmaschinen.
- * Enthält öffentliche Seiten und öffentliche Vereinsprofile.
+ * Enthält: Startseite, Marktplatz, alle öffentlichen Projekte, alle Vereinsprofile.
  */
 @Controller
 public class SitemapController {
 
+    private final ProjektService projektService;
     private final OrganisationService organisationService;
     private final String basisUrl;
 
-    public SitemapController(OrganisationService organisationService,
+    public SitemapController(ProjektService projektService,
+                             OrganisationService organisationService,
                              @Value("${sponsorplatz.basis-url:http://localhost:8080}") String basisUrl) {
+        this.projektService = projektService;
         this.organisationService = organisationService;
         this.basisUrl = basisUrl;
     }
@@ -33,6 +36,12 @@ public class SitemapController {
         // Statische Seiten
         fuegeUrlHinzu(xml, "/", "1.0", "daily");
         fuegeUrlHinzu(xml, "/so-funktioniert-es", "0.8", "monthly");
+        fuegeUrlHinzu(xml, "/marktplatz", "0.9", "daily");
+
+        // Öffentliche Projekte (Slugs)
+        for (String slug : projektService.findeOeffentlicheSlugs()) {
+            fuegeUrlHinzu(xml, "/marktplatz/" + slug, "0.8", "weekly");
+        }
 
         // Vereinsprofile (Slugs)
         for (String slug : organisationService.alleOeffentlicheSlugs()) {

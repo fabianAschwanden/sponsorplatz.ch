@@ -31,19 +31,23 @@ class SitemapControllerTest {
     private SponsorplatzUserDetailsService userDetailsService;
 
     @MockitoBean
+    private ProjektService projektService;
+
+    @MockitoBean
     private OrganisationService organisationService;
 
     /** SEO-01: GET /sitemap.xml ist public und liefert XML. */
     @Test
     void sitemapIstPublicUndLiefertXml() throws Exception {
+        when(projektService.findeOeffentlicheSlugs()).thenReturn(List.of("beispiel"));
         when(organisationService.alleOeffentlicheSlugs()).thenReturn(List.of());
 
         mockMvc.perform(get("/sitemap.xml"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("application/xml"))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("<urlset")))
-                .andExpect(content().string(org.hamcrest.Matchers.not(
-                        org.hamcrest.Matchers.containsString("/marktplatz"))))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("/marktplatz")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("/marktplatz/beispiel")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("/so-funktioniert-es")));
     }
 }

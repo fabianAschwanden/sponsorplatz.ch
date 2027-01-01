@@ -7,6 +7,8 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
 
+import ch.sponsorplatz.shared.config.OeffentlichProperties;
+
 @Controller
 public class RobotsTxtController {
 
@@ -33,13 +35,13 @@ public class RobotsTxtController {
         "/readyz"
     );
 
-    private final boolean oeffentlich;
+    private final OeffentlichProperties oeffentlichProperties;
     private final String basisUrl;
 
     public RobotsTxtController(
-            @Value("${sponsorplatz.oeffentlich:false}") boolean oeffentlich,
+            OeffentlichProperties oeffentlichProperties,
             @Value("${sponsorplatz.basis-url:http://localhost:8080}") String basisUrl) {
-        this.oeffentlich = oeffentlich;
+        this.oeffentlichProperties = oeffentlichProperties;
         this.basisUrl = basisUrl.replaceAll("/+$", "");
     }
 
@@ -47,7 +49,7 @@ public class RobotsTxtController {
     @ResponseBody
     public String robotsTxt() {
         StringBuilder robots = new StringBuilder("User-agent: *\n");
-        if (!oeffentlich) {
+        if (!oeffentlichProperties.isOeffentlich()) {
             return robots.append("Disallow: /\n").toString();
         }
 
@@ -55,7 +57,6 @@ public class RobotsTxtController {
         for (String bereich : ANMELDEBEREICHE) {
             robots.append("Disallow: ").append(bereich).append('\n');
         }
-        robots.append("Allow: /organisationen/*/engagements\n");
         robots.append("Sitemap: ").append(basisUrl).append("/sitemap.xml\n");
         return robots.toString();
     }

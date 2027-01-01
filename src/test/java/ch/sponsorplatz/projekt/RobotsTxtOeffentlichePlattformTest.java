@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.List;
 
 import ch.sponsorplatz.benutzer.SponsorplatzUserDetailsService;
+import ch.sponsorplatz.shared.config.OeffentlichConfig;
 import ch.sponsorplatz.shared.config.SecurityConfig;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Tag;
@@ -20,7 +21,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(controllers = RobotsTxtController.class)
-@Import(SecurityConfig.class)
+@Import({OeffentlichConfig.class, SecurityConfig.class})
 @ActiveProfiles("prod")
 @TestPropertySource(properties = {
     "sponsorplatz.oeffentlich=true",
@@ -67,12 +68,12 @@ class RobotsTxtOeffentlichePlattformTest {
                 .contains("User-agent: *", "Allow: /", "Disallow: /dashboard", "Disallow: /admin",
                         "Disallow: /marktplatz", "Disallow: /paketsuche",
                         "Disallow: /sponsor/\n",
-                        "Disallow: /organisationen", "Allow: /organisationen/*/engagements",
+                        "Disallow: /organisationen",
                         "Sitemap: https://example.test/sitemap.xml")
-                .doesNotContain("Disallow: /sponsor\n", "Disallow: /kunde", "Disallow: /v/", "Disallow: /a/");
+                .doesNotContain("Allow: /organisationen/*/engagements\n",
+                        "Disallow: /sponsor\n", "Disallow: /kunde", "Disallow: /v/", "Disallow: /a/");
 
         assertThat(disallowPfade)
                 .anyMatch("/sponsor/registrieren"::startsWith);
-        assertThat(antwort).contains("Allow: /organisationen/*/engagements\n");
     }
 }
