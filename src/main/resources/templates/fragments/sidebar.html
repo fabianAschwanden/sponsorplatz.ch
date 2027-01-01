@@ -12,7 +12,8 @@
 <aside th:fragment="app-sidebar(aktiv, badgeAnfragen)" class="dash-sidebar">
     <div class="dash-sidebar-top">
         <th:block th:replace="~{fragments/marke :: marke(@{/}, 'dash-logo', null)}"></th:block>
-        <th:block th:replace="~{fragments/farbschalter :: schalter}"></th:block>
+        <th:block sec:authorize="!isAuthenticated()"
+                  th:replace="~{fragments/farbschalter :: schalter}"></th:block>
         <a class="dash-back" th:href="@{/}">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M15 18l-6-6 6-6"/>
@@ -258,6 +259,26 @@
             </button>
         </form>
     </footer>
+
+    <button sec:authorize="isAuthenticated()" class="dash-nav-item dash-theme-toggle" id="theme-toggle"
+            type="button" data-state="auto"
+            th:title="#{farbschema.label} + ': ' + #{farbschema.automatisch}"
+            th:aria-label="#{farbschema.wechseln} + ': ' + #{farbschema.automatisch}"
+            th:attr="data-label-prefix=#{farbschema.label},data-label-switch=#{farbschema.wechseln},
+                    data-auto=#{farbschema.automatisch},data-light=#{farbschema.hell},data-dark=#{farbschema.dunkel}">
+        <svg class="ico t-ico t-auto" viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/>
+        </svg>
+        <svg class="ico t-ico t-light" viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="10" cy="10" r="3.5"/>
+            <path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2M4 4l1.6 1.6M14.4 14.4 16 16M4 16l1.6-1.6M14.4 5.6 16 4"/>
+        </svg>
+        <svg class="ico t-ico t-dark" viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M16.5 12.5A7 7 0 0 1 7.5 3.5a7 7 0 1 0 9 9z"/>
+        </svg>
+        <span class="dash-theme-label" th:text="#{farbschema.label}">Farbschema</span>
+        <span class="dash-theme-state" id="theme-state" th:text="#{farbschema.automatisch}">Automatisch</span>
+    </button>
 
     <!--
       Sprachumschalter — bewusst auf der Sidebar, damit auch eingeloggte

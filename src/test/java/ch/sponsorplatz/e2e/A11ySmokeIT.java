@@ -58,6 +58,7 @@ import com.microsoft.playwright.options.ColorScheme;
 import com.microsoft.playwright.options.LoadState;
 import com.microsoft.playwright.options.ReducedMotion;
 import com.microsoft.playwright.options.ScreenshotType;
+import com.microsoft.playwright.options.WaitUntilState;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -1391,6 +1392,98 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("Organisationen, Projekte und Dashboard scrollen bei 360 px nicht seitlich")
+    void angemeldeteListenUndDashboardSindBei360PixelnUeberlauffrei() {
+        for (String pfad : List.of("/organisationen", "/meine-projekte", "/dashboard")) {
+            for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+                try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                        .setViewportSize(360, 800)
+                        .setColorScheme(farbschema))) {
+                    kontext.addCookies(authContext.cookies());
+                    try (Page page = kontext.newPage()) {
+                        page.navigate("http://localhost:" + port + pfad);
+                        page.waitForLoadState(LoadState.NETWORKIDLE);
+                        assertThat((Boolean) page.evaluate(
+                                "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
+                                .as("%s darf bei 360 px und %s nicht seitlich scrollen",
+                                        pfad, farbschema)
+                                .isTrue();
+                        if (!pfad.equals("/dashboard")) {
+                            assertThat(page.locator("table").count())
+                                    .as("%s enthält eine Liste als Tabelle", pfad)
+                                    .isPositive();
+                            assertThat((Boolean) page.locator("table").first().evaluate(
+                                    "table => table.parentElement.classList.contains('app-table-scroll')"))
+                                    .as("Die Tabelle von %s scrollt in ihrem eigenen Rahmen", pfad)
+                                    .isTrue();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Der Farbschalter bleibt in allen vier Sprachen verständlich")
+    void farbschalterIstInAllenSprachenBeschriftet() {
+        Map<String, List<String>> texte = Map.of(
+                "de", List.of("Farbschema wechseln", "Automatisch", "Hell", "Dunkel"),
+                "fr", List.of("Changer le thème", "Automatique", "Clair", "Sombre"),
+                "it", List.of("Cambia tema", "Automatico", "Chiaro", "Scuro"),
+                "en", List.of("Change colour scheme", "Automatic", "Light", "Dark"));
+        for (var eintrag : texte.entrySet()) {
+            try (BrowserContext kontext = browser.newContext()) {
+                kontext.addCookies(authContext.cookies());
+                try (Page page = kontext.newPage()) {
+                    page.navigate("http://localhost:" + port + "/dashboard?lang=" + eintrag.getKey(),
+                            new Page.NavigateOptions().setWaitUntil(WaitUntilState.NETWORKIDLE));
+                    var schalter = page.locator("#theme-toggle");
+                    assertThat(schalter.getAttribute("aria-label"))
+                            .isEqualTo(eintrag.getValue().get(0) + ": " + eintrag.getValue().get(1));
+                    for (int zustand = 2; zustand < eintrag.getValue().size(); zustand++) {
+                        schalter.click();
+                        assertThat(schalter.getAttribute("aria-label"))
+                                .isEqualTo(eintrag.getValue().get(0) + ": " + eintrag.getValue().get(zustand));
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Angemeldete Ansichten werden nach vollständig geladenen Bildern erfasst")
+    void designresteAnsichtenWerdenNachGeladenenBildernErfasst() {
+        for (String pfad : List.of("/organisationen", "/meine-projekte", "/dashboard", "/admin/benutzer")) {
+            for (int breite : List.of(360, 1280)) {
+                for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+                    try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                            .setViewportSize(breite, 900)
+                            .setColorScheme(farbschema))) {
+                        kontext.addCookies(authContext.cookies());
+                        try (Page page = kontext.newPage()) {
+                            page.navigate("http://localhost:" + port + pfad,
+                                    new Page.NavigateOptions().setWaitUntil(WaitUntilState.NETWORKIDLE));
+                            page.evaluate("""
+                                    async () => {
+                                      const bilder = [...document.images];
+                                      bilder.forEach(bild => bild.loading = "eager");
+                                      await Promise.all(bilder.map(bild => bild.decode()));
+                                    }
+                                    """);
+                            String farbname = farbschema == ColorScheme.LIGHT ? "hell" : "dunkel";
+                            page.screenshot(new Page.ScreenshotOptions()
+                                    .setPath(Path.of("target/design-reste-" + pfad.substring(1).replace("/", "-")
+                                            + "-" + breite + "-" + farbname + ".png"))
+                                    .setType(ScreenshotType.PNG)
+                                    .setFullPage(true));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     @DisplayName("A11Y-08: /aufgaben (auth) hat keine kritischen WCAG-Verstösse")
     void aufgaben() {
         pruefeAuthSeite("/aufgaben");
@@ -1784,6 +1877,8 @@ class A11ySmokeIT {
         verein.setBranche(Branche.SPORT);
         verein.setStatus(OrgStatus.VERIFIED);
         Organisation gespeicherterVerein = organisationen.saveAndFlush(verein);
+        AppUser admin = benutzer.findByEmail("dev@sponsorplatz.ch").orElseThrow();
+        mitgliedschaften.fuegeHinzu(gespeicherterVerein.getId(), admin.getId(), Rolle.ORG_OWNER, null);
 
         Projekt projekt = new Projekt();
         projekt.setOrg(gespeicherterVerein);

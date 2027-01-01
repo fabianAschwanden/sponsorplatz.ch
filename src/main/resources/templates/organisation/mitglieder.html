@@ -35,7 +35,8 @@
             <span class="liste-anzahl" th:text="#{mitglieder.anzahl(${#lists.size(mitglieder)})}">3 Mitglieder</span>
         </div>
 
-        <table class="app-table" th:if="${!mitglieder.isEmpty()}">
+        <div class="app-table-scroll" th:if="${!mitglieder.isEmpty()}">
+        <table class="app-table">
             <thead>
             <tr>
                 <th th:replace="~{organisation/mitglieder :: sortKopf('name', #{mitglieder.feld.name})}">Name</th>
@@ -72,6 +73,7 @@
             </tr>
             </tbody>
         </table>
+        </div>
 
         <div th:if="${mitglieder.isEmpty()}" class="app-empty">
             <strong th:text="#{mitglieder.empty.titel}">Noch keine Mitglieder.</strong>

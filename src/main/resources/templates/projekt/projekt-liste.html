@@ -71,7 +71,8 @@
             <strong th:text="#{projektListe.filter.empty}">Keine Projekte passen zu Filter/Suche.</strong>
         </div>
 
-        <table th:if="${anzahlGezeigt > 0}" class="app-table">
+        <div class="app-table-scroll" th:if="${anzahlGezeigt > 0}">
+        <table class="app-table">
             <thead>
             <tr>
                 <th th:replace="~{projekt/projekt-liste :: sortKopf('name', #{projektListe.feld.name})}">Name</th>
@@ -91,6 +92,7 @@
             </tr>
             </tbody>
         </table>
+        </div>
 
         <!-- Paginierung -->
         <nav class="liste-pager" th:if="${liste.hatMehrereSeiten() or liste.gesamt > 25}" aria-label="Seitennavigation">

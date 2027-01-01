@@ -2,7 +2,10 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
 <button th:fragment="schalter" class="theme-btn" id="theme-toggle" type="button" data-state="auto"
-        title="Farbschema: Automatisch" aria-label="Farbschema wechseln">
+        th:title="#{farbschema.label} + ': ' + #{farbschema.automatisch}"
+        th:aria-label="#{farbschema.wechseln} + ': ' + #{farbschema.automatisch}"
+        th:attr="data-label-prefix=#{farbschema.label},data-label-switch=#{farbschema.wechseln},
+                data-auto=#{farbschema.automatisch},data-light=#{farbschema.hell},data-dark=#{farbschema.dunkel}">
     <svg class="ico t-ico t-auto" viewBox="0 0 20 20" aria-hidden="true">
         <circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/>
     </svg>
@@ -13,7 +16,8 @@
     <svg class="ico t-ico t-dark" viewBox="0 0 20 20" aria-hidden="true">
         <path d="M16.5 12.5A7 7 0 0 1 7.5 3.5a7 7 0 1 0 9 9z"/>
     </svg>
-    <span class="t-text">Farbschema: </span><span class="t-text" id="theme-state">Automatisch</span>
+    <span class="theme-label" th:text="#{farbschema.label}">Farbschema</span>
+    <span class="theme-state" id="theme-state" th:text="#{farbschema.automatisch}">Automatisch</span>
 </button>
 </body>
 </html>
