@@ -14,10 +14,7 @@
 
 <header class="public-topbar">
     <div class="public-topbar-inner">
-        <a class="public-logo" th:href="@{/}">
-            <img class="dash-logo-icon" th:src="@{/images/logo/icon-ringe.svg}" alt="">
-            <span>Sponsorplatz</span>
-        </a>
+        <th:block th:replace="~{fragments/marke :: marke(@{/}, 'public-logo', null)}"></th:block>
         <nav class="public-nav">
             <a th:href="@{/login}" th:text="#{navigation.anmelden}">Anmelden</a>
         </nav>
@@ -38,7 +35,7 @@
         </div>
 
         <div th:unless="${erfolgsMeldung != null}">
-            <p style="margin-bottom:1.5rem; color:var(--dash-muted, #6b7280);"
+            <p style="margin-bottom:1.5rem; color:var(--dash-muted, var(--muted));"
                th:text="#{kontakt.intro}">Erzähle uns kurz, worum es geht — wir melden uns innert ein bis zwei Werktagen.</p>
 
             <form th:action="@{/kontakt}" th:object="${kontaktForm}" method="post" class="app-form">

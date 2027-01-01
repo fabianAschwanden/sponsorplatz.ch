@@ -59,7 +59,7 @@
             <h2 class="app-section-title" th:text="#{eventBild.titel}">Bild</h2>
             <img th:if="${eventBildUrl != null}" th:src="${eventBildUrl}"
                  th:alt="#{eventBild.vorschau}" width="160" height="120"
-                 style="object-fit:cover; border-radius:0.75rem;">
+                 style="object-fit:cover; border-radius: var(--radius);">
             <p class="app-muted" th:text="#{eventBild.rechteHinweis}">
                 Verwendet nur Bilder, für die ihr die Rechte habt und abgebildete Personen ihr Einverständnis gegeben haben.
             </p>

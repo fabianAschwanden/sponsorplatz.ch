@@ -250,13 +250,13 @@
 <style>
     /* Portfolio-spezifisch — die generische Listen-UX (.liste-*) lebt in dashboard.css. */
     .app-table { width:100%; border-collapse:collapse; }
-    .app-table th, .app-table td { padding:0.6rem 0.5rem; text-align:left; border-bottom:1px solid var(--dash-border, #e5e7eb); vertical-align:middle; }
+    .app-table th, .app-table td { padding:0.6rem 0.5rem; text-align:left; border-bottom:1px solid var(--dash-border, var(--surface-2)); vertical-align:middle; }
     .app-btn-sm { font-size:0.8rem; padding:0.3rem 0.7rem; }
-    .crm-renewal { margin:1.5rem 0; padding:1rem 1.2rem; border:1px solid #fbbf24; border-radius:8px; background:#fffbeb; }
+    .crm-renewal { margin:1.5rem 0; padding:1rem 1.2rem; border:1px solid var(--sponsor); border-radius: var(--radius); background:var(--sponsor-soft); }
     .crm-renewal h2 { margin:0 0 0.2rem; font-size:1.05rem; }
     .crm-renewal .app-table { margin-top:0.8rem; }
-    .crm-renewal-faellig td { background:#fef2f2; }
-    .crm-chip-faellig { background:#fecaca; color:#991b1b; }
+    .crm-renewal-faellig td { background:var(--danger-soft); }
+    .crm-chip-faellig { background:var(--danger-soft); color:var(--danger); }
 </style>
 
 <!-- Bulk-Auswahl: Select-all, Zähler, „Alle N Treffer", Leiste ein-/ausblenden, Lösch-Bestätigung.

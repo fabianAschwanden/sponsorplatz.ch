@@ -122,6 +122,24 @@ Der HMAC-Aufruf liegt in `shared.crypto`; ARCH-23 beschränkt `javax.crypto` auf
 
 Die erste Aufgabe mit neuem Fachbereich ist 2.5. Sie setzt das Muster für alle weiteren.
 
+### Einheitliche Gestaltung nach der Anmeldung
+Für Requirement 19 liegen gemeinsame Schrift-, Grund-, Marken- und Knopfregeln in `designsystem.css`. Die
+öffentliche Kopfzeile und die angemeldeten Seiten laden dieselbe Datei; `hallenboden.css` behält nur die
+Regeln des öffentlichen Layouts. Die angemeldeten Seiten laden zusätzlich `farben.css`; die verbliebenen
+`--dash-*`-Variablen sind Verweise auf die gemeinsamen Tokens.
+
+Das Zeichen und die Wortmarke werden ausschliesslich über `templates/fragments/marke.html` ausgegeben. Die
+Startseite, ihr Fussbereich und die Seitenleiste verwenden dieses Fragment. Das Favicon enthält eine statische
+Version desselben Zeichens, da SVG-Favicons keine Seiten-CSS-Variablen übernehmen.
+
+`DesignsystemLintTest` prüft die Gestaltungs-CSS und HTML-Vorlagen auf feste Farben, alte Schriften und alte
+Logo-Referenzen. Druckvorlagen bleiben ausserhalb des Redesigns; Schwarz und Weiss im QR-SVG bleiben als
+maschinenlesbare Daten erhalten. `A11ySmokeIT` prüft die angemeldeten Ansichten bei 360 und 1280 px in beiden
+Farbschemata, einschliesslich Seitenleisten-Fokus und Scrollrahmen der Benutzertabelle.
+
+Knopf-Farben wechseln ohne Übergangsanimation, damit beim Wechsel des Farbschemas der Kontrast nicht kurzzeitig
+unter den WCAG-Grenzwert fällt.
+
 ## Open Points
 - U2, U3, E6, O1, O5 (Tabelle in `requirements.md`).
 - Ob die Liste der Sportarten der Startseite und die Branchen des Bestands zusammengeführt oder nebeneinander

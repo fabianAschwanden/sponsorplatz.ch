@@ -12,10 +12,7 @@
 
 <header class="public-topbar">
     <div class="public-topbar-inner">
-        <a class="public-logo" th:href="@{/}">
-            <img class="dash-logo-icon" th:src="@{/images/logo/icon-ringe.svg}" alt="">
-            <span>Sponsorplatz</span>
-        </a>
+        <th:block th:replace="~{fragments/marke :: marke(@{/}, 'public-logo', null)}"></th:block>
         <nav class="public-nav">
             <a sec:authorize="isAuthenticated()" th:href="@{/marktplatz}" th:text="#{navigation.marktplatz}">Marktplatz</a>
             <a sec:authorize="!isAuthenticated()" th:href="@{/kontakt}" th:text="#{navigation.kontakt}">Kontakt</a>

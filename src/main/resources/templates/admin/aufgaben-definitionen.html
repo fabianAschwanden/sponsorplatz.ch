@@ -33,7 +33,7 @@
         <div class="app-card" style="padding:0;">
             <table class="app-table" style="width:100%; border-collapse:collapse;">
                 <thead>
-                    <tr style="background:#f3f4f6;">
+                    <tr style="background:var(--surface);">
                         <th th:replace="~{admin/aufgaben-definitionen :: sortKopf('titel', #{aufgabenDefinitionen.spalte.titel}, 'left')}">Titel</th>
                         <th th:replace="~{admin/aufgaben-definitionen :: sortKopf('trigger', #{aufgabenDefinitionen.spalte.trigger}, 'left')}">Trigger</th>
                         <th style="text-align:left; padding:0.75rem 1rem;" th:text="#{aufgabenDefinitionen.spalte.ziel}">Ziel-Status</th>
@@ -43,11 +43,11 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <tr th:each="d : ${definitionen}" style="border-top:1px solid #e5e7eb;">
+                    <tr th:each="d : ${definitionen}" style="border-top:1px solid var(--surface-2);">
                         <td style="padding:0.75rem 1rem; font-weight:600;">
                             <span th:text="${d.titel()}">Titel</span>
                             <span th:if="${d.systemDefinition()}" class="app-muted"
-                                  style="font-size:0.75rem; margin-left:0.5rem; padding:0.1rem 0.4rem; background:#e5e7eb; border-radius:3px;"
+                                  style="font-size:0.75rem; margin-left:0.5rem; padding:0.1rem 0.4rem; background:var(--surface-2); border-radius: var(--radius);"
                                   th:text="#{aufgabenDefinitionen.system}">System</span>
                         </td>
                         <td style="padding:0.75rem 1rem;" class="app-muted">
@@ -59,7 +59,7 @@
                         </td>
                         <td style="padding:0.75rem 1rem;" class="app-muted" th:text="${d.assigneeRegel()}">PLATFORM_ADMIN</td>
                         <td style="padding:0.75rem 1rem; text-align:center;">
-                            <span th:if="${d.aktiv()}" style="color:#16a34a;" th:text="#{aufgabenDefinitionen.aktiv.ja}">Ja</span>
+                            <span th:if="${d.aktiv()}" style="color:var(--verein);" th:text="#{aufgabenDefinitionen.aktiv.ja}">Ja</span>
                             <span th:unless="${d.aktiv()}" class="app-muted" th:text="#{aufgabenDefinitionen.aktiv.nein}">Nein</span>
                         </td>
                         <td style="padding:0.75rem 1rem; text-align:right;">

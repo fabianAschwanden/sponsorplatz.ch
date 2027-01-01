@@ -15,16 +15,15 @@
             align-items: center;
             justify-content: center;
             padding: 2rem;
-            background: var(--dash-bg, #f7f8fa);
+            background: var(--dash-bg, var(--verein-soft));
         }
         .onboarding-card {
-            background: #fff;
-            border: 1px solid #e5e7eb;
-            border-radius: 1rem;
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
             padding: 2rem;
             max-width: 560px;
             width: 100%;
-            box-shadow: 0 4px 16px rgba(0,0,0,0.06);
         }
         .onboarding-header {
             text-align: center;
@@ -35,7 +34,7 @@
             margin: 0.5rem 0 0.25rem;
         }
         .onboarding-header p {
-            color: #6b7280;
+            color: var(--muted);
             font-size: 0.95rem;
             margin: 0;
         }
@@ -46,15 +45,14 @@
             margin-top: 1.5rem;
         }
         .onboarding-option {
-            border: 2px solid #e5e7eb;
-            border-radius: 0.75rem;
+            border: 2px solid var(--surface-2);
+            border-radius: var(--radius);
             padding: 1.25rem;
             cursor: pointer;
-            transition: border-color 0.2s, box-shadow 0.2s;
+            transition: border-color 0.2s;
         }
         .onboarding-option:hover, .onboarding-option.aktiv {
-            border-color: var(--dash-violet, #7c3aed);
-            box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.1);
+            border-color: var(--dash-violet, var(--verein));
         }
         .onboarding-option h3 {
             margin: 0 0 0.3rem;
@@ -62,7 +60,7 @@
         }
         .onboarding-option p {
             margin: 0;
-            color: #6b7280;
+            color: var(--muted);
             font-size: 0.88rem;
         }
         .onboarding-form {
@@ -84,8 +82,8 @@
         .onboarding-form input, .onboarding-form select, .onboarding-form textarea {
             width: 100%;
             padding: 0.55rem 0.75rem;
-            border: 1px solid #d1d5db;
-            border-radius: 0.375rem;
+            border: 1px solid var(--surface-2);
+            border-radius: var(--radius);
             font-size: 0.9rem;
         }
         .onboarding-form textarea {
@@ -96,14 +94,14 @@
             align-items: center;
             gap: 0.75rem;
             margin: 1.25rem 0;
-            color: #9ca3af;
+            color: var(--muted);
             font-size: 0.85rem;
         }
         .onboarding-divider::before, .onboarding-divider::after {
             content: '';
             flex: 1;
             height: 1px;
-            background: #e5e7eb;
+            background: var(--surface-2);
         }
         /* Onboarding-CTA „Erstmal stöbern" — bewusst nicht .skip-link, weil
            das mit der a11y-Skip-Navigation (.a11y-skip-link) namens-kollidiert. */
@@ -111,12 +109,12 @@
             display: block;
             text-align: center;
             margin-top: 1.25rem;
-            color: #6b7280;
+            color: var(--muted);
             font-size: 0.85rem;
             text-decoration: none;
         }
         .onboarding-skip-cta:hover {
-            color: var(--dash-violet, #7c3aed);
+            color: var(--dash-violet, var(--verein));
         }
     </style>
 </head>
@@ -129,9 +127,7 @@
     <div class="onboarding-card">
 
         <div class="onboarding-header">
-            <a th:href="@{/}">
-                <img th:src="@{/images/logo/icon-ringe.svg}" alt="Sponsorplatz" width="48" height="48">
-            </a>
+            <th:block th:replace="~{fragments/marke :: marke(@{/}, 'onboarding-brand', null)}"></th:block>
             <h1 th:text="#{onboarding.h1}">Willkommen bei Sponsorplatz!</h1>
             <p th:text="#{onboarding.intro}">Noch ein Schritt — wie möchten Sie starten?</p>
         </div>
@@ -152,7 +148,7 @@
                            th:placeholder="#{onboarding.feld.vereinNamePlaceholder}"
                            placeholder="z.B. FC Musterstadt" required autofocus>
                     <span th:if="${#fields.hasErrors('vereinName')}" th:errors="*{vereinName}"
-                          style="color:#ef4444; font-size:0.8rem;"></span>
+                          style="color:var(--danger); font-size:0.8rem;"></span>
                 </div>
 
                 <div class="app-form-group">
@@ -162,7 +158,7 @@
                         <option th:each="b : ${branchen}" th:value="${b}" th:text="${b.anzeige}"></option>
                     </select>
                     <span th:if="${#fields.hasErrors('branche')}" th:errors="*{branche}"
-                          style="color:#ef4444; font-size:0.8rem;"></span>
+                          style="color:var(--danger); font-size:0.8rem;"></span>
                 </div>
 
                 <div class="app-form-group">

@@ -32,14 +32,14 @@
             <a th:href="@{/admin/backlog}" class="app-btn app-btn-ghost">Backlog</a>
         </nav>
 
-        <div th:if="${erfolgsMeldung != null}" class="app-card" style="border-left: 4px solid #16a34a;"
+        <div th:if="${erfolgsMeldung != null}" class="app-card" style="border-left: 4px solid var(--verein);"
              th:text="${erfolgsMeldung}"></div>
-        <div th:if="${fehlermeldung != null}" class="app-card" style="border-left: 4px solid #dc2626;"
+        <div th:if="${fehlermeldung != null}" class="app-card" style="border-left: 4px solid var(--danger);"
              th:text="${fehlermeldung}"></div>
 
         <!-- ── Live-Mode-Banner ─────────────────────────────────────── -->
         <div class="app-card" th:classappend="${einstellungen.liveModus} ? '' : ''"
-             th:style="${einstellungen.liveModus} ? 'border-left: 4px solid #dc2626;' : 'border-left: 4px solid #f59e0b;'">
+             th:style="${einstellungen.liveModus} ? 'border-left: 4px solid var(--danger);' : 'border-left: 4px solid var(--sponsor);'">
             <strong th:if="${einstellungen.liveModus}">Live-Modus AKTIV</strong>
             <strong th:unless="${einstellungen.liveModus}">Live-Modus AUS (Test/Skip)</strong>
             <p style="margin: 0.5rem 0 0;" th:if="${einstellungen.liveModus}">
@@ -60,8 +60,8 @@
             <dl class="app-dl">
                 <dt>SMTP konfiguriert</dt>
                 <dd>
-                    <span th:if="${einstellungen.konfiguriert}" style="color: #16a34a;">Ja</span>
-                    <span th:unless="${einstellungen.konfiguriert}" style="color: #dc2626;">
+                    <span th:if="${einstellungen.konfiguriert}" style="color: var(--verein);">Ja</span>
+                    <span th:unless="${einstellungen.konfiguriert}" style="color: var(--danger);">
                         Nein — kein SMTP-Host gesetzt, Versand deaktiviert
                     </span>
                 </dd>

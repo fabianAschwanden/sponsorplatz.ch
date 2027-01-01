@@ -14,10 +14,7 @@
 
 <header class="public-topbar">
     <div class="public-topbar-inner">
-        <a class="public-logo" th:href="@{/}">
-            <img class="dash-logo-icon" th:src="@{/images/logo/icon-ringe.svg}" alt="">
-            <span>Sponsorplatz</span>
-        </a>
+        <th:block th:replace="~{fragments/marke :: marke(@{/}, 'public-logo', null)}"></th:block>
     </div>
 </header>
 

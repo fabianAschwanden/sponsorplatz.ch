@@ -32,7 +32,7 @@
     <aside th:replace="~{fragments/sidebar :: app-sidebar('marktplatz', ${anzahlOffeneAnfragen})}"></aside>
 
     <main class="app-main">
-    <nav style="font-size:0.85rem; color:#4b5563; margin-bottom:1rem;">
+    <nav style="font-size:0.85rem; color:var(--muted); margin-bottom:1rem;">
         <a th:href="@{/}" style="color:inherit;">Sponsorplatz</a> &gt;
         <a th:href="@{/marktplatz}" th:text="#{navigation.marktplatz}" style="color:inherit;">Marktplatz</a> &gt;
         <span th:text="${org.name()}">Verein</span>

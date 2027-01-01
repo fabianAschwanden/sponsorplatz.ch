@@ -12,6 +12,7 @@
     <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
     <script defer th:src="@{/js/farbschema.js}"></script>
     <link rel="stylesheet" th:href="@{/css/farben.css}">
+    <link rel="stylesheet" th:href="@{/css/designsystem.css}">
     <link rel="stylesheet" th:href="@{/css/hallenboden.css}">
     <link rel="stylesheet" th:href="@{/css/vorteilsseite.css}">
     <script defer th:src="@{/js/vorteilsseite.js}"></script>
@@ -42,17 +43,7 @@
 
 <header class="site-header" id="top">
   <div class="wrap header-inner">
-    <a class="brand" href="/" th:aria-label="#{vorteilsseite.aria.logo}"
-       aria-label="Sponsorplatz Gesundheit, zur Hauptseite">
-      <svg class="mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <path d="M1 15.5 23 12.5" style="stroke:var(--verein)" stroke-width="2.2" stroke-linecap="round"/>
-        <path d="M6.5 1 9.5 23" style="stroke:var(--sponsor)" stroke-width="2.2" stroke-linecap="round"/>
-        <path d="M19 1 14.5 23" style="stroke:var(--mitglieder)" stroke-width="2.2" stroke-linecap="round"/>
-        <circle cx="12" cy="11" r="7" fill="none" style="stroke:var(--ink)" stroke-width="2"/>
-        <circle cx="12" cy="11" r="1.8" style="fill:var(--ink)"/>
-      </svg>
-      <span class="wordmark"><span class="wm-main">[[#{vorteilsseite.text.002}]]</span><span class="wm-sub">[[#{vorteilsseite.text.003}]]</span></span>
-    </a>
+    <th:block th:replace="~{fragments/marke :: marke(@{/}, '', #{vorteilsseite.aria.logo})}"></th:block>
     <span class="badge-pilot">[[#{vorteilsseite.text.004}]]</span>
     <button class="theme-btn nur-js" id="theme-toggle" type="button" data-state="auto"
             th:title="#{vorteilsseite.title.theme}" title="Farbschema: Automatisch">
@@ -531,17 +522,7 @@
 <footer class="site-footer">
   <div class="wrap">
     <div class="footer-top">
-      <a class="brand" href="/" th:aria-label="#{vorteilsseite.aria.logo}"
-         aria-label="Sponsorplatz Gesundheit, zur Hauptseite">
-        <svg class="mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path d="M1 15.5 23 12.5" style="stroke:var(--verein)" stroke-width="2.2" stroke-linecap="round"/>
-          <path d="M6.5 1 9.5 23" style="stroke:var(--sponsor)" stroke-width="2.2" stroke-linecap="round"/>
-          <path d="M19 1 14.5 23" style="stroke:var(--mitglieder)" stroke-width="2.2" stroke-linecap="round"/>
-          <circle cx="12" cy="11" r="7" fill="none" style="stroke:var(--ink)" stroke-width="2"/>
-          <circle cx="12" cy="11" r="1.8" style="fill:var(--ink)"/>
-        </svg>
-        <span class="wordmark"><span class="wm-main" style="font-size:1.2rem">[[#{vorteilsseite.text.002}]]</span><span class="wm-sub">[[#{vorteilsseite.text.003}]]</span></span>
-      </a>
+      <th:block th:replace="~{fragments/marke :: marke(@{/}, '', #{vorteilsseite.aria.logo})}"></th:block>
       <p>[[#{vorteilsseite.text.243}]]</p>
     </div>
     <ul class="footer-links">

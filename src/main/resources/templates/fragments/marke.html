@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="zeichen">
+    <svg class="mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M1 15.5 23 12.5" style="stroke:var(--verein)" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M6.5 1 9.5 23" style="stroke:var(--sponsor)" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M19 1 14.5 23" style="stroke:var(--mitglieder)" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="12" cy="11" r="7" fill="none" style="stroke:var(--ink)" stroke-width="2"/>
+        <circle cx="12" cy="11" r="1.8" style="fill:var(--ink)"/>
+    </svg>
+</th:block>
+<th:block th:fragment="wortmarke">
+    <span class="wordmark"><span class="wm-main">sponsorplatz</span><span class="wm-sub">GESUNDHEIT</span></span>
+</th:block>
+<a th:fragment="marke(adresse, zusatzklasse, ariaLabel)" class="brand" th:classappend="${zusatzklasse}"
+   th:aria-label="${ariaLabel}"
+   th:href="${adresse}">
+    <th:block th:replace="~{fragments/marke :: zeichen}"></th:block>
+    <th:block th:replace="~{fragments/marke :: wortmarke}"></th:block>
+</a>
+</body>
+</html>

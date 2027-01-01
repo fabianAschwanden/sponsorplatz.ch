@@ -118,13 +118,12 @@
     /* ============ Engagement-Schaufenster ============ */
     .sf-hero {
         display:flex; align-items:center; gap:1.5rem;
-        background:linear-gradient(120deg, var(--dash-violet-dark) 0%, var(--dash-violet) 100%);
-        color:#fff; border-radius:var(--dash-radius); padding:1.75rem 2rem; margin-bottom:1.5rem;
+        background:var(--verein);
+        color:var(--on-accent); border-radius:var(--dash-radius); padding:1.75rem 2rem; margin-bottom:1.5rem;
     }
     .sf-hero-logo {
-        flex:0 0 auto; width:84px; height:84px; border-radius:18px; background:#fff;
+        flex:0 0 auto; width:84px; height:84px; border-radius: var(--radius); background:var(--surface);
         display:flex; align-items:center; justify-content:center; overflow:hidden;
-        box-shadow:0 6px 18px rgba(0,0,0,0.18);
     }
     .sf-hero-logo img { width:100%; height:100%; object-fit:contain; padding:8px; }
     .sf-hero-logo span { font-size:2.4rem; font-weight:800; color:var(--dash-violet-dark); }
@@ -145,7 +144,7 @@
     .sf-filter-feld { display:flex; flex-direction:column; gap:0.3rem; font-size:0.8rem; color:var(--dash-muted); font-weight:600; }
     .sf-filter-feld select {
         padding:0.5rem 0.8rem; border:1px solid var(--dash-border); border-radius:var(--dash-radius-pill);
-        background:#fff; font-size:0.9rem; color:var(--dash-text); min-width:200px;
+        background:var(--surface); font-size:0.9rem; color:var(--dash-text); min-width:200px;
     }
     .sf-filter-feld select:focus { outline:2px solid var(--dash-violet); outline-offset:1px; }
     .sf-reset { font-size:0.85rem; color:var(--dash-violet-dark); align-self:center; }
@@ -156,7 +155,7 @@
     .sf-region-anzahl {
         font-size:0.72rem; font-weight:700; color:var(--dash-muted);
         background:var(--dash-bg); border:1px solid var(--dash-border);
-        border-radius:999px; padding:0.1rem 0.6rem;
+        border-radius: var(--radius); padding:0.1rem 0.6rem;
     }
 
     /* Karten-Raster */
@@ -164,25 +163,25 @@
     .sf-karte {
         position:relative; background:var(--dash-card); border:1px solid var(--dash-border);
         border-radius:var(--dash-radius); padding:1.2rem 1.25rem 1rem; overflow:hidden;
-        transition:transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
-        --bc:#6366f1;
+        transition:transform 0.15s ease, border-color 0.15s ease;
+        --bc:var(--verein);
     }
-    .sf-karte:hover { transform:translateY(-3px); box-shadow:0 10px 26px rgba(15,23,42,0.10); border-color:var(--bc); }
+    .sf-karte:hover { transform:translateY(-3px); border-color:var(--bc); }
     .sf-karte-akzent { position:absolute; top:0; left:0; right:0; height:4px; background:var(--bc); }
     .sf-karte-kopf { display:flex; align-items:center; gap:0.75rem; margin-top:0.25rem; }
     .sf-avatar {
-        flex:0 0 auto; width:44px; height:44px; border-radius:12px; background:var(--bc); overflow:hidden;
-        color:#fff; font-weight:800; font-size:1.2rem; display:flex; align-items:center; justify-content:center;
+        flex:0 0 auto; width:44px; height:44px; border-radius: var(--radius); background:var(--bc); overflow:hidden;
+        color:var(--on-accent); font-weight:800; font-size:1.2rem; display:flex; align-items:center; justify-content:center;
     }
-    .sf-avatar-logo { background:#fff; border:1px solid var(--dash-border); }
+    .sf-avatar-logo { background:var(--surface); border:1px solid var(--dash-border); }
     .sf-avatar img { width:100%; height:100%; object-fit:contain; padding:3px; }
     .sf-karte-titel { display:flex; flex-direction:column; gap:0.3rem; min-width:0; }
     .sf-verein { font-weight:700; color:var(--dash-text); text-decoration:none; font-size:1.02rem; }
     .sf-verein:hover { color:var(--bc); }
     .sf-chip {
         align-self:flex-start; font-size:0.72rem; font-weight:600; padding:0.12rem 0.55rem;
-        border-radius:999px; color:var(--bc);
-        background:color-mix(in srgb, var(--bc) 13%, #fff);
+        border-radius: var(--radius); color:var(--bc);
+        background:color-mix(in srgb, var(--bc) 13%, var(--surface));
     }
     .sf-projekt { display:block; margin:0.9rem 0 0; color:var(--dash-text); text-decoration:none; font-size:0.92rem; }
     .sf-projekt:hover { color:var(--bc); }
@@ -191,21 +190,21 @@
     .sf-paket {
         font-size:0.72rem; font-weight:600; color:var(--dash-muted);
         background:var(--dash-bg); border:1px solid var(--dash-border);
-        border-radius:6px; padding:0.15rem 0.55rem;
+        border-radius: var(--radius); padding:0.15rem 0.55rem;
     }
 
     /* Branche-Farben (CSS-Variable je Karte) */
-    .branche-SPORT { --bc:#2563eb; }
-    .branche-BEWEGUNG { --bc:#0891b2; }
-    .branche-REHA { --bc:#0d9488; }
-    .branche-BEHINDERTENSPORT { --bc:#7c3aed; }
-    .branche-SENIORENSPORT { --bc:#c026d3; }
-    .branche-PRAEVENTION { --bc:#16a34a; }
-    .branche-MENTAL_HEALTH { --bc:#db2777; }
-    .branche-ERNAEHRUNG { --bc:#ea580c; }
-    .branche-WELLNESS { --bc:#ca8a04; }
-    .branche-SELBSTHILFE { --bc:#4f46e5; }
-    .branche-PATIENTENORGANISATION { --bc:#dc2626; }
+    .branche-SPORT { --bc:var(--verein); }
+    .branche-BEWEGUNG { --bc:var(--verein); }
+    .branche-REHA { --bc:var(--verein); }
+    .branche-BEHINDERTENSPORT { --bc:var(--verein); }
+    .branche-SENIORENSPORT { --bc:var(--verein); }
+    .branche-PRAEVENTION { --bc:var(--verein); }
+    .branche-MENTAL_HEALTH { --bc:var(--verein); }
+    .branche-ERNAEHRUNG { --bc:var(--sponsor); }
+    .branche-WELLNESS { --bc:var(--sponsor); }
+    .branche-SELBSTHILFE { --bc:var(--verein); }
+    .branche-PATIENTENORGANISATION { --bc:var(--danger); }
 
     @media (max-width:640px) {
         .sf-hero { flex-direction:column; text-align:center; }

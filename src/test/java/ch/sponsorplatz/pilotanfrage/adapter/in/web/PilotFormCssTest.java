@@ -14,15 +14,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PilotFormCssTest {
 
     @Test
-    void jedeKlasseImPilotFormularIstImEingebundenenHallenbodenGestaltet() throws IOException {
+    void jedeKlasseImPilotFormularIstImGemeinsamenDesignsystemGestaltet() throws IOException {
         String formular = lese("templates/pilotanfrage/formular.html");
         String fragment = lese("templates/fragments/oeffentlich.html");
-        String css = lese("static/css/hallenboden.css");
+        String css = lese("static/css/designsystem.css") + lese("static/css/hallenboden.css");
         Pattern klasseAttribut = Pattern.compile("class=\"([^\"]+)\"");
         String selektorBeginn = "(?m)(?:^|[\\s,])\\.%s(?![\\w-])";
         List<String> ungestalteteKlassen = new ArrayList<>();
 
-        assertThat(fragment).contains("/css/hallenboden.css");
+        assertThat(fragment).contains("/css/designsystem.css", "/css/hallenboden.css");
         var klassen = klasseAttribut.matcher(formular);
         while (klassen.find()) {
             for (String klasse : klassen.group(1).split("\\s+")) {

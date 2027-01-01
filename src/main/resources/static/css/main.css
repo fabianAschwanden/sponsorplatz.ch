@@ -1,20 +1,15 @@
-/* =============================================================================
-   Sponsorplatz — Brand-Stylesheet (Phase 0)
-   Farben:  Teal #1E3A5F · Korall #E07A5F · Cream #F4F1ED
-   ============================================================================= */
-
 :root {
-    --farbe-primaer: #1E3A5F;
-    --farbe-primaer-dunkel: #12253D;
-    --farbe-akzent: #E07A5F;
-    --farbe-akzent-dunkel: #B85C44;
-    --farbe-cream: #F4F1ED;
-    --farbe-text: #1A202C;
-    --farbe-text-muted: #64748B;
-    --farbe-rand: #E2DAD0;
-    --farbe-success: #2C7A7B;
-    --schrift-headline: 'Cambria', 'Georgia', serif;
-    --schrift-body: 'Inter', 'Calibri', system-ui, -apple-system, sans-serif;
+    --farbe-primaer: var(--verein);
+    --farbe-primaer-dunkel: var(--verein);
+    --farbe-akzent: var(--sponsor);
+    --farbe-akzent-dunkel: var(--sponsor);
+    --farbe-cream: var(--bg);
+    --farbe-text: var(--ink);
+    --farbe-text-muted: var(--muted);
+    --farbe-rand: var(--line);
+    --farbe-success: var(--verein);
+    --schrift-headline: var(--font-display);
+    --schrift-body: var(--font-body);
     --container-breite: 64rem;
     --abstand: 1rem;
 }
@@ -49,7 +44,7 @@ body {
 /* Kopfzeile */
 .kopfzeile {
     background: var(--farbe-primaer);
-    color: #fff;
+    color: var(--surface);
     padding: 1rem 0;
     border-bottom: 4px solid var(--farbe-akzent);
 }
@@ -64,7 +59,7 @@ body {
     font-family: var(--schrift-headline);
     font-size: 1.5rem;
     font-weight: 700;
-    color: #fff;
+    color: var(--surface);
     text-decoration: none;
     letter-spacing: 0.5px;
 }
@@ -76,7 +71,7 @@ body {
 }
 
 .navigation a {
-    color: #fff;
+    color: var(--surface);
     text-decoration: none;
     font-size: 0.95rem;
     opacity: 0.85;
@@ -90,7 +85,7 @@ body {
 .navigation a.cta {
     background: var(--farbe-akzent);
     padding: 0.5rem 1rem;
-    border-radius: 0.25rem;
+    border-radius: var(--radius);
     opacity: 1;
     font-weight: 600;
 }
@@ -132,11 +127,11 @@ body {
 }
 
 .hinweis-box {
-    background: #fff;
+    background: var(--surface);
     border: 1px solid var(--farbe-rand);
     border-left: 4px solid var(--farbe-akzent);
     padding: 1.5rem;
-    border-radius: 0.25rem;
+    border-radius: var(--radius);
     max-width: 40rem;
 }
 
@@ -164,9 +159,9 @@ body {
     display: inline-block;
     margin-top: 2rem;
     background: var(--farbe-primaer);
-    color: #fff;
+    color: var(--surface);
     padding: 0.75rem 1.5rem;
-    border-radius: 0.25rem;
+    border-radius: var(--radius);
     text-decoration: none;
 }
 
@@ -189,9 +184,9 @@ body {
 
 .seitenkopf .cta {
     background: var(--farbe-akzent);
-    color: #fff;
+    color: var(--surface);
     padding: 0.5rem 1rem;
-    border-radius: 0.25rem;
+    border-radius: var(--radius);
     text-decoration: none;
     font-weight: 600;
 }
@@ -200,9 +195,9 @@ body {
 .tabelle {
     width: 100%;
     border-collapse: collapse;
-    background: #fff;
+    background: var(--surface);
     border: 1px solid var(--farbe-rand);
-    border-radius: 0.25rem;
+    border-radius: var(--radius);
     overflow: hidden;
 }
 
@@ -244,7 +239,7 @@ body {
 .chip, .status {
     display: inline-block;
     padding: 0.15rem 0.6rem;
-    border-radius: 1rem;
+    border-radius: var(--radius);
     font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.5px;
@@ -255,16 +250,16 @@ body {
     color: var(--farbe-text);
 }
 
-.status-pending   { background: #FCE7C9; color: #7A4F0F; }
-.status-verified  { background: #C9E5D7; color: #1F5C3F; }
-.status-active    { background: #C8DEFB; color: #1B3F77; }
-.status-suspended { background: #F8D5D5; color: #7B2222; }
+.status-pending   { background: var(--sponsor-soft); color: var(--sponsor); }
+.status-verified  { background: var(--verein-soft); color: var(--verein); }
+.status-active    { background: var(--verein-soft); color: var(--verein); }
+.status-suspended { background: var(--danger-soft); color: var(--danger); }
 
 /* Daten-Liste auf Detail-Seite */
 .datenliste {
-    background: #fff;
+    background: var(--surface);
     border: 1px solid var(--farbe-rand);
-    border-radius: 0.25rem;
+    border-radius: var(--radius);
     padding: 1.5rem;
     margin-bottom: 2rem;
 }
@@ -289,7 +284,7 @@ body {
 .datenliste code {
     background: var(--farbe-cream);
     padding: 0.1rem 0.4rem;
-    border-radius: 0.2rem;
+    border-radius: var(--radius);
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 0.9rem;
 }
@@ -320,10 +315,10 @@ body {
     width: 100%;
     padding: 0.6rem 0.75rem;
     border: 1px solid var(--farbe-rand);
-    border-radius: 0.25rem;
+    border-radius: var(--radius);
     font-family: inherit;
     font-size: 0.95rem;
-    background: #fff;
+    background: var(--surface);
 }
 
 .feldgruppe input:focus,
@@ -350,10 +345,10 @@ body {
 .aktionen .cta,
 .aktionen button.cta {
     background: var(--farbe-primaer);
-    color: #fff;
+    color: var(--surface);
     border: none;
     padding: 0.6rem 1.5rem;
-    border-radius: 0.25rem;
+    border-radius: var(--radius);
     font-weight: 600;
     cursor: pointer;
     font-size: 0.95rem;
@@ -374,7 +369,7 @@ body {
 }
 
 .abbrechen.loeschen {
-    color: #7B2222;
+    color: var(--danger);
 }
 
 .loesch-form {
@@ -384,26 +379,26 @@ body {
 /* Meldungen */
 .meldung {
     padding: 0.75rem 1rem;
-    border-radius: 0.25rem;
+    border-radius: var(--radius);
     margin-bottom: 1.5rem;
 }
 
 .meldung.erfolg {
-    background: #C9E5D7;
-    color: #1F5C3F;
-    border: 1px solid #95D2B5;
+    background: var(--verein-soft);
+    color: var(--verein);
+    border: 1px solid var(--verein);
 }
 
 .meldung.fehler {
-    background: #F8D5D5;
-    color: #7B2222;
-    border: 1px solid #E89A9A;
+    background: var(--danger-soft);
+    color: var(--danger);
+    border: 1px solid var(--danger);
 }
 
 /* Fußzeile */
 .fusszeile {
     background: var(--farbe-primaer-dunkel);
-    color: #ECE2D0;
+    color: var(--sponsor-soft);
     padding: 1.5rem 0;
     font-size: 0.9rem;
 }
@@ -422,7 +417,7 @@ body {
 }
 
 .fusszeile a {
-    color: #ECE2D0;
+    color: var(--sponsor-soft);
     text-decoration: none;
     opacity: 0.7;
 }
@@ -446,10 +441,10 @@ body {
 .branche-chip {
     display: inline-block;
     padding: 0.25rem 0.75rem;
-    border-radius: 1rem;
+    border-radius: var(--radius);
     font-size: 0.8rem;
     font-weight: 600;
-    background: #fff;
+    background: var(--surface);
     color: var(--farbe-text);
     border: 1px solid var(--farbe-rand);
     transition: all 0.15s ease;
@@ -462,49 +457,49 @@ body {
 
 .branche-chip-aktiv {
     background: var(--farbe-akzent-dunkel);
-    color: #fff;
+    color: var(--surface);
     border-color: var(--farbe-akzent-dunkel);
 }
 
 .branche-chip-aktiv:hover {
     background: var(--farbe-akzent-dunkel);
     border-color: var(--farbe-akzent-dunkel);
-    color: #fff;
+    color: var(--surface);
 }
 
 /* Health-Hero auf Vereinsprofil */
 .health-hero-chip {
     display: inline-block;
     padding: 0.35rem 1rem;
-    border-radius: 1rem;
+    border-radius: var(--radius);
     font-size: 0.9rem;
     font-weight: 700;
     background: var(--farbe-akzent-dunkel);
-    color: #fff;
+    color: var(--surface);
     text-decoration: none;
     transition: background 0.15s ease;
 }
 
 .health-hero-chip:hover {
     background: var(--farbe-akzent-dunkel);
-    color: #fff;
+    color: var(--surface);
 }
 
 .health-subhead {
-    color: #475569;
+    color: var(--verein);
     font-size: 0.95rem;
     margin-top: 0.25rem;
 }
 
 /* Demo-Disclaimer-Banner */
 .demo-disclaimer {
-    background: #fff3cd;
-    color: #664d03;
+    background: var(--sponsor-soft);
+    color: var(--sponsor);
     text-align: center;
     padding: 0.5rem 1rem;
     font-weight: 600;
     font-size: 0.85rem;
-    border-bottom: 2px solid #ffecb5;
+    border-bottom: 2px solid var(--sponsor-soft);
     position: sticky;
     top: 0;
     z-index: 9999;
@@ -515,7 +510,7 @@ body {
     width: fit-content;
     padding: 0.15rem 0.5rem;
     border: 1px solid currentColor;
-    border-radius: 999px;
+    border-radius: var(--radius);
     color: var(--dash-text);
     font-size: 0.75rem;
     font-weight: 700;
@@ -528,7 +523,7 @@ body {
     gap: 0.5rem;
     margin-left: 1rem;
     padding-left: 1rem;
-    border-left: 1px solid rgba(255, 255, 255, 0.3);
+    border-left: 1px solid color-mix(in srgb, var(--surface) 30%, transparent);
 }
 
 .lang-switch a {
@@ -549,22 +544,21 @@ body {
 .neueste-card {
     display: flex;
     flex-direction: column;
-    background: #fff;
-    border: 1px solid #e5e7eb;
-    border-radius: 0.75rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     overflow: hidden;
     text-decoration: none;
     color: inherit;
-    transition: box-shadow 0.2s, transform 0.15s;
+    transition: transform 0.15s;
 }
 .neueste-card:hover {
-    box-shadow: 0 4px 16px rgba(0,0,0,0.1);
     transform: translateY(-2px);
 }
 .neueste-card-img {
     width: 100%;
     height: 160px;
-    background: #f3f4f6;
+    background: var(--surface);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -575,7 +569,7 @@ body {
     justify-content: center;
     width: 100%;
     height: 100%;
-    background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+    background: var(--surface-2);
 }
 .neueste-card-body {
     padding: 1rem;
@@ -587,7 +581,7 @@ body {
 .neueste-card-badge {
     font-size: 0.75rem;
     font-weight: 600;
-    color: var(--farbe-primaer, #1E3A5F);
+    color: var(--farbe-primaer, var(--verein));
     text-transform: uppercase;
     letter-spacing: 0.03em;
 }
@@ -598,13 +592,13 @@ body {
 }
 .neueste-card-desc {
     font-size: 0.85rem;
-    color: #6b7280;
+    color: var(--muted);
     line-height: 1.5;
     margin: 0;
 }
 .neueste-card-meta {
     font-size: 0.8rem;
-    color: #9ca3af;
+    color: var(--muted);
     margin-top: auto;
     padding-top: 0.3rem;
 }
@@ -620,9 +614,9 @@ body {
     left: 1rem;
     z-index: 9999;
     padding: 0.75rem 1.25rem;
-    background: var(--farbe-primaer, #1E3A5F);
-    color: #fff;
-    border-radius: 0.375rem;
+    background: var(--farbe-primaer, var(--verein));
+    color: var(--surface);
+    border-radius: var(--radius);
     font-weight: 600;
     font-size: 0.9rem;
     text-decoration: none;
@@ -630,35 +624,35 @@ body {
 }
 .a11y-skip-link:focus {
     top: 1rem;
-    outline: 3px solid var(--farbe-akzent, #E07A5F);
+    outline: 3px solid var(--farbe-akzent, var(--danger));
     outline-offset: 2px;
 }
 
 /* Flash-Meldungen — zugänglich mit Fokus-Ring bei programmatischem Focus */
 .app-flash {
     padding: 0.75rem 1rem;
-    border-radius: 0.5rem;
+    border-radius: var(--radius);
     margin-bottom: 1rem;
     font-size: 0.9rem;
     font-weight: 500;
 }
 .app-flash:focus {
-    outline: 3px solid var(--farbe-akzent, #E07A5F);
+    outline: 3px solid var(--farbe-akzent, var(--danger));
     outline-offset: 2px;
 }
 .app-flash-success {
-    background: #ecfdf5;
-    color: #065f46;
-    border: 1px solid #a7f3d0;
+    background: var(--verein-soft);
+    color: var(--verein);
+    border: 1px solid var(--verein-soft);
 }
 .app-flash-error {
-    background: #fef2f2;
-    color: #991b1b;
-    border: 1px solid #fecaca;
+    background: var(--danger-soft);
+    color: var(--danger);
+    border: 1px solid var(--danger-soft);
 }
 
 /* Visible Focus Ring für alle interaktiven Elemente */
 :focus-visible {
-    outline: 3px solid var(--farbe-akzent, #E07A5F);
+    outline: 3px solid var(--farbe-akzent, var(--danger));
     outline-offset: 2px;
 }
