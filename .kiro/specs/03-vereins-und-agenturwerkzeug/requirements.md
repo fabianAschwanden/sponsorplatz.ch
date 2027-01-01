@@ -280,3 +280,15 @@ auf einen Blick erkennen.
    SOLL denselben Personen wie die Anlassliste der Organisation angezeigt werden. Das Dashboard SOLL das Bild
    beim Anlass anzeigen und ohne Bild eine gleich grosse neutrale Kachel zeigen. WIRD ein Bild ersetzt oder der
    Anlass gelöscht, DANN SOLL das bisherige Bild einschliesslich Datei entfernt werden.
+
+### Requirement 19: Einheitliches Design vor und nach der Anmeldung
+**User Story:** Als angemeldete Person möchte ich mich in allen Bereichen der Plattform zurechtfinden und die
+gleiche Gestaltung wie auf der Startseite wiedererkennen.
+
+Entscheid Fabian vom 01.01.2027: Die Seiten nach der Anmeldung, auch alle unter `/admin`, erhalten dasselbe
+Design und Logo wie die Startseite. Texte, Verhalten, Rechte, Adressen und Formulare bleiben unverändert.
+
+#### Acceptance Criteria
+1. Die Plattform SOLL die Startseite und alle Seiten vor und nach der Anmeldung mit derselben Gestaltung und
+   demselben Logo in hellem und dunklem Farbschema ausliefern. Nachweis: manuell [Fabian] (Bildvergleich bei
+   360 und 1280 px, hell und dunkel; A11y-Smoke-Test für angemeldete Seiten).

@@ -44,6 +44,11 @@ Nachweis wie in Spec 01, `tasks.md`.
     Mailversand nach dem Commit.
   - _Anforderungen: 3.4_
 
+- [ ] 2.13 Einheitliches Design vor und nach der Anmeldung [Frontend] [QA] [Copilot]
+  - Gemeinsames Designsystem, Logo, helles und dunkles Farbschema für alle angemeldeten Seiten; Regressionstest,
+    A11y-Smoke-Tests und Bildvergleich.
+  - _Anforderungen: 19.1_
+
 ## Welle 4 — Stufe 1: Angebot und Vorteile (Anteil dieser Spec)
 - [x] 4.1 Vereinsprofil [Backend] [Frontend]
   - Sportart, Mitgliederzahl, Region aus PLZ; Formular für Anlässe mit Anlassbildern und Dashboardanzeige.
