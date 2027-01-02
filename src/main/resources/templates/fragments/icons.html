@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+
+<!--
+  Browser-Icons, einzige Stelle für alle Seiten. Ändert sich das Zeichen, bekommt die Datei einen neuen Namen:
+  Browser behalten ein Icon unter derselben Adresse oft wochenlang. Ohne SVG-Unterstützung gilt /favicon.ico.
+-->
+<th:block th:fragment="icons">
+    <link rel="icon" href="/favicon.ico" th:href="@{/favicon.ico}" sizes="48x48">
+    <link rel="icon" type="image/svg+xml" href="/images/icon/sponsorplatz.svg" th:href="@{/images/icon/sponsorplatz.svg}" sizes="any">
+    <link rel="apple-touch-icon" href="/images/icon/apple-touch-icon.png" th:href="@{/images/icon/apple-touch-icon.png}">
+</th:block>
+
+</head>
+</html>

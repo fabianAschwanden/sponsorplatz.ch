@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="light dark">
     <meta name="robots" content="noindex, nofollow">
     <title th:text="#{vorteilsseite.datenbank.titel}">Vorteilsseite · Sponsorplatz</title>
-    <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
+    <th:block th:replace="~{fragments/icons :: icons}"></th:block>
     <script defer th:src="@{/js/farbschema.js}"></script>
     <script defer th:src="@{/js/vorteilsseite-weiche.js}"></script>
     <link rel="stylesheet" th:href="@{/css/farben.css}">
