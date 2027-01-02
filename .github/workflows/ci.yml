@@ -25,7 +25,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  # Entwurf und «bereit» in getrennten Gruppen: Kommen Push und «Ready for review» gleichzeitig, bräche sonst der leere
+  # Lauf des Entwurfs den echten ab, und der PR stünde ohne Tests, aber ohne Rot da (übersprungen gilt als bestanden)
+  group: ci-${{ github.event_name == 'pull_request' && format('{0}-{1}', github.ref, github.event.pull_request.draft && 'entwurf' || 'bereit') || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
