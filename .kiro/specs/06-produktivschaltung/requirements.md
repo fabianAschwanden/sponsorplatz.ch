@@ -64,3 +64,8 @@ Stand der Plattform: anpassen. Die Texte sind auf dem Stand vom 1.1.2026 und nen
 4. Der Modus `oeffentlich` SOLL erst nach der Abnahme gesetzt werden. Nachweis: manuell [Fabian].
 5. Die Auftragsbearbeitung mit dem Hoster und dem Anbieter des Postfachs SOLL geklärt sein. Nachweis: manuell
    [Fabian].
+6. `GET /robots.txt` SOLL ohne Anmeldung `200` als `text/plain; charset=UTF-8` liefern. Im Modus `oeffentlich`
+   SOLLEN alle Suchmaschinen öffentliche Seiten lesen können; nur Anmeldebereiche SOLLEN ausgeschlossen sein,
+   Seiten mit `noindex` jedoch nicht. Die Antwort SOLL die Sitemap unter der konfigurierten Basis-Adresse nennen.
+   SOLANGE der Modus nicht öffentlich ist, SOLL sie `Disallow: /` enthalten und keine Sitemap nennen.
+   Nachweis: JUnit.

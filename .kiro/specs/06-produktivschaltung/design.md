@@ -12,6 +12,7 @@ Löschung, die Sperre «ohne Betreiberangaben nicht öffentlich»), der Rest sin
 | `organisation` | Bestand, angepasst | Löschung einer Organisation mit Hinweis auf laufende Engagements |
 | `home` | Bestand, angepasst | Rechtsseiten mit den Texten der bisherigen Startseite |
 | Deploy-Workflow | Spec 01, erweitert | verweigert `oeffentlich`, solange die Betreiberangaben fehlen |
+| `projekt` | Bestand, angepasst | `/robots.txt` richtet Crawling nach dem Modus `oeffentlich` und verweist im öffentlichen Modus auf die Sitemap |
 
 ### Export
 Der Export enthält alles, was die Plattform zur Person hält: Konto, Mitgliedschaften, Merkliste, gestellte und
@@ -56,6 +57,7 @@ Branchen-Kategorien erhalten; sie enthalten keine Personendaten und erfüllen di
 | --- | --- |
 | Export, Löschung, Pseudonymisierung | Cucumber mit `@spec-06` |
 | Sperre ohne Betreiberangaben | Cucumber oder JUnit über den Workflow |
+| Robots-Regeln und Freigabe über den Security-Filter | JUnit mit beiden Zuständen des Schalters |
 | Rechtstexte, Ort der Daten, Abnahme | Protokoll der Abnahme unter `docs/betrieb/` |
 
 ## Open Points
