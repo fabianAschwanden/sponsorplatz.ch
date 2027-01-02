@@ -1,5 +1,6 @@
 package ch.sponsorplatz.benutzer;
 import ch.sponsorplatz.shared.config.LoginBruteForceSchutz;
+import ch.sponsorplatz.shared.mail.MailNachricht;
 import ch.sponsorplatz.shared.mail.MailVersand;
 import ch.sponsorplatz.shared.util.TokenGenerator;
 
@@ -7,11 +8,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.util.HtmlUtils;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Locale;
 
 /**
  * Service für E-Mail-Verifizierung nach Registrierung.
@@ -86,11 +88,11 @@ public class VerifikationsService {
         user.setTokenGueltigBis(jetzt.plus(TOKEN_GUELTIG_STUNDEN, ChronoUnit.HOURS));
         AppUser gespeichert = repository.save(user);
         String link = basisUrl + "/verifizieren?token=" + token;
+        MailNachricht nachricht = MailNachricht.deutsch(
+                "mail.verifikation.betreff", "mail.verifikation.text", gespeichert.getAnzeigename())
+                .mitAktion("mail.action.verifikation", link);
         eventPublisher.publishEvent(new VerifikationsMailEvent(
-                gespeichert.getId(),
-                gespeichert.getEmail(),
-                "Sponsorplatz — E-Mail bestätigen",
-                mailInhalt(gespeichert.getAnzeigename(), link)));
+                gespeichert.getId(), gespeichert.getEmail(), nachricht));
     }
 
     /**
@@ -116,15 +118,10 @@ public class VerifikationsService {
     }
 
     private void sendeMail(String empfaenger, String name, String link) {
-        mailService.sendeHtml(empfaenger, "Sponsorplatz — E-Mail bestätigen", mailInhalt(name, link));
-    }
-
-    private String mailInhalt(String name, String link) {
-        return "<h2>Willkommen bei Sponsorplatz, " + HtmlUtils.htmlEscape(name) + "!</h2>" +
-                "<p>Bitte bestätige deine E-Mail-Adresse:</p>" +
-                "<p><a href=\"" + link + "\">E-Mail bestätigen</a></p>" +
-                "<p>Der Link ist 24 Stunden gültig.</p>" +
-                "<p>Falls du dich nicht registriert hast, ignoriere diese Mail.</p>";
+        MailNachricht nachricht = MailNachricht.deutsch(
+                "mail.verifikation.betreff", "mail.verifikation.text", name)
+                .mitAktion("mail.action.verifikation", link);
+        mailService.sende(empfaenger, nachricht);
     }
 }
 

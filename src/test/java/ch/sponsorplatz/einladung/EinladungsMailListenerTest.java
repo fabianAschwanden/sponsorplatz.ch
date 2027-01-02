@@ -1,5 +1,6 @@
 package ch.sponsorplatz.einladung;
 import ch.sponsorplatz.shared.mail.MailVersand;
+import ch.sponsorplatz.shared.mail.MailNachricht;
 
 import ch.sponsorplatz.organisation.Rolle;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,7 +42,7 @@ class EinladungsMailListenerTest {
 
         listener.aufEinladungErstellt(event);
 
-        verify(mailService).sendeHtml(eq("neu@example.ch"), any(String.class), any());
+        verify(mailService).sende(eq("neu@example.ch"), any(MailNachricht.class));
     }
 
     @Test
@@ -54,19 +55,19 @@ class EinladungsMailListenerTest {
                 "<Admin>",
                 Rolle.ORG_EDITOR));
 
-        org.mockito.ArgumentCaptor<String> inhalt = org.mockito.ArgumentCaptor.forClass(String.class);
-        verify(mailService).sendeHtml(eq("neu@example.ch"), any(String.class), inhalt.capture());
-        assertThat(inhalt.getValue()).contains("&lt;Admin&gt;", "&lt;Organisation &amp; Partner&gt;")
-                .contains("Sie wurden eingeladen", "hat Sie eingeladen")
-                .doesNotContain("dich eingeladen")
-                .doesNotContain("<Admin>", "<Organisation & Partner>");
+        org.mockito.ArgumentCaptor<MailNachricht> inhalt = org.mockito.ArgumentCaptor.forClass(MailNachricht.class);
+        verify(mailService).sende(eq("neu@example.ch"), inhalt.capture());
+        assertThat(inhalt.getValue().textArgumente())
+                .contains("<Admin>", "<Organisation & Partner>");
+        assertThat(inhalt.getValue().aktion()).get().extracting(MailNachricht.Aktion::url)
+                .asString().contains("/einladung/annehmen?token=");
     }
 
     /** EINL-12b: Mail-Failure führt nicht zur Exception nach oben — DB-Commit ist schon durch. */
     @Test
     void mailFailureWirdGeschluckt() {
         doThrow(new MailSendException("SMTP down"))
-                .when(mailService).sendeHtml(any(), any(), any());
+                .when(mailService).sende(any(), any());
 
         EinladungErstelltEvent event = neuerEvent();
 

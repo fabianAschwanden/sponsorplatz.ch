@@ -15,14 +15,11 @@ package ch.sponsorplatz.shared.mail;
  */
 public interface MailVersand {
 
-    /** Sendet eine einfache Plain-Text-Mail. */
-    void sendePlain(String to, String subject, String body);
+    /** Sendet eine Mail mit gleichwertiger HTML- und Textfassung. */
+    void sende(String to, MailNachricht nachricht);
 
-    /** Sendet eine HTML-Mail (ohne Anhang). */
-    void sendeHtml(String to, String subject, String htmlBody);
-
-    /** Sendet eine HTML-Mail mit genau einem Anhang. */
-    void sendeHtmlMitAnhang(String to, String subject, String htmlBody, MailAnhang anhang);
+    /** Sendet eine Mail mit gleichwertiger HTML- und Textfassung sowie Anhang. */
+    void sendeMitAnhang(String to, MailNachricht nachricht, MailAnhang anhang);
 
     // ── Konfigurations-Introspektion (für Admin-UI / Ops) ──────────────────
 

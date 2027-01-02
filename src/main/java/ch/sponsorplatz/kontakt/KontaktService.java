@@ -2,11 +2,13 @@ package ch.sponsorplatz.kontakt;
 
 import ch.sponsorplatz.benutzer.AppUserService;
 import ch.sponsorplatz.shared.mail.MailVersand;
+import ch.sponsorplatz.shared.mail.MailNachricht;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Service;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -48,16 +50,15 @@ public class KontaktService {
             return;
         }
 
-        String subject = "[Sponsorplatz] Kontakt: " + form.getBetreff();
-        String body = "Neue Kontakt-Anfrage über die öffentliche /kontakt-Seite:\n\n"
-                + "Name:    " + form.getName() + "\n"
-                + "E-Mail:  " + form.getEmail() + "\n"
-                + "Betreff: " + form.getBetreff() + "\n\n"
-                + "Nachricht:\n"
-                + form.getNachricht() + "\n";
+        MailNachricht nachricht = MailNachricht.mitArgumenten(
+                "mail.kontakt.betreff",
+                List.of(form.getBetreff()),
+                "mail.kontakt.text",
+                Arrays.asList(form.getName(), form.getEmail(), form.getBetreff(), form.getNachricht()),
+                Locale.forLanguageTag("de-CH"));
 
         for (String adminEmail : adminEmails) {
-            sendeStillSicher(adminEmail, subject, body);
+            sendeStillSicher(adminEmail, nachricht);
         }
     }
 
@@ -70,9 +71,9 @@ public class KontaktService {
         return messageSource.getMessage("kontakt.bestaetigung", null, locale);
     }
 
-    private void sendeStillSicher(String to, String subject, String body) {
+    private void sendeStillSicher(String to, MailNachricht nachricht) {
         try {
-            mailService.sendePlain(to, subject, body);
+            mailService.sende(to, nachricht);
         } catch (RuntimeException ex) {
             log.warn("Kontakt-Mail konnte nicht versendet werden");
         }

@@ -82,12 +82,6 @@ public class ProjektService {
         return findeNachOrgIds(orgIds).stream().map(ProjektView::von).toList();
     }
 
-    /** Slugs aller öffentlichen Projekte — für Sitemap, ohne Entity-Touch (ARCH-02). */
-    @Transactional(readOnly = true)
-    public List<String> findeOeffentlicheSlugs() {
-        return findeOeffentliche().stream().map(Projekt::getSlug).toList();
-    }
-
     /** View-Variante — Controller braucht keine Entity-Liste (ARCH-02). */
     @Transactional(readOnly = true)
     public List<ProjektView> findeOeffentlicheAlsViews() {

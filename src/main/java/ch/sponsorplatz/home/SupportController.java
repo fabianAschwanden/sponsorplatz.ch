@@ -1,6 +1,7 @@
 package ch.sponsorplatz.home;
 
 import ch.sponsorplatz.shared.config.ModelAttributeNames;
+import ch.sponsorplatz.shared.mail.MailNachricht;
 import ch.sponsorplatz.shared.mail.MailVersand;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -18,6 +19,9 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.util.List;
+import java.util.Locale;
 
 /**
  * Support-Seite — eingeloggte User können eine Nachricht an den
@@ -59,18 +63,17 @@ public class SupportController {
         }
 
         String absenderEmail = auth.getName();
-        String betreff = "[Sponsorplatz Support] " + dto.getBetreff();
-        String inhalt = """
-                Support-Anfrage von: %s
-                Betreff: %s
-
-                %s
-                """.formatted(absenderEmail, dto.getBetreff(), dto.getNachricht());
+        MailNachricht nachricht = MailNachricht.mitArgumenten(
+                "mail.support.betreff",
+                List.of(dto.getBetreff()),
+                "mail.support.text",
+                List.of(absenderEmail, dto.getBetreff(), dto.getNachricht()),
+                Locale.forLanguageTag("de-CH"));
 
         String empfaenger = ermittleEmpfaenger();
 
         try {
-            mailService.sendePlain(empfaenger, betreff, inhalt);
+            mailService.sende(empfaenger, nachricht);
             log.info("Support-Anfrage wurde versendet.");
             redirect.addFlashAttribute(ModelAttributeNames.ERFOLGS_MELDUNG,
                     "Ihre Support-Anfrage wurde gesendet. Wir melden uns so schnell wie möglich.");

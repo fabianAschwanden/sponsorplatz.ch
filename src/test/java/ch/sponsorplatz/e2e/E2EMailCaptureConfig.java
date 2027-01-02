@@ -1,8 +1,10 @@
 package ch.sponsorplatz.e2e;
 
 import ch.sponsorplatz.shared.mail.MailAnhang;
+import ch.sponsorplatz.shared.mail.MailNachricht;
 import ch.sponsorplatz.shared.mail.MailVersand;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.mail.MailSendException;
@@ -16,30 +18,33 @@ public class E2EMailCaptureConfig {
 
     @Bean
     @Primary
-    CapturingMailVersand e2eMailVersand() {
-        return new CapturingMailVersand();
+    CapturingMailVersand e2eMailVersand(MessageSource messageSource) {
+        return new CapturingMailVersand(messageSource);
     }
 
     public static class CapturingMailVersand implements MailVersand {
         private final List<Nachricht> nachrichten = new CopyOnWriteArrayList<>();
         private final AtomicBoolean plainMailFehlerAktiv = new AtomicBoolean();
+        private final MessageSource messageSource;
+
+        public CapturingMailVersand(MessageSource messageSource) {
+            this.messageSource = messageSource;
+        }
 
         @Override
-        public void sendePlain(String to, String subject, String body) {
+        public void sende(String to, MailNachricht mail) {
             if (plainMailFehlerAktiv.get()) {
                 throw new MailSendException("Testversand fehlgeschlagen.");
             }
-            nachrichten.add(new Nachricht(to, subject, body));
+            nachrichten.add(renderiere(to, mail));
         }
 
         @Override
-        public void sendeHtml(String to, String subject, String htmlBody) {
-            nachrichten.add(new Nachricht(to, subject, htmlBody));
-        }
-
-        @Override
-        public void sendeHtmlMitAnhang(String to, String subject, String htmlBody, MailAnhang anhang) {
-            nachrichten.add(new Nachricht(to, subject, htmlBody));
+        public void sendeMitAnhang(String to, MailNachricht mail, MailAnhang anhang) {
+            if (plainMailFehlerAktiv.get()) {
+                throw new MailSendException("Testversand fehlgeschlagen.");
+            }
+            nachrichten.add(renderiere(to, mail));
         }
 
         @Override
@@ -69,6 +74,19 @@ public class E2EMailCaptureConfig {
 
         @Override
         public void sendeTestMail() {
+        }
+
+        private Nachricht renderiere(String empfaenger, MailNachricht mail) {
+            String betreff = messageSource.getMessage(
+                    mail.betreffSchluessel(), mail.betreffArgumente().toArray(), mail.sprache());
+            String text = messageSource.getMessage(
+                    mail.textSchluessel(), mail.textArgumente().toArray(), mail.sprache());
+            if (mail.aktion().isPresent()) {
+                MailNachricht.Aktion aktion = mail.aktion().orElseThrow();
+                text += "\n\n" + messageSource.getMessage(aktion.textSchluessel(), null, mail.sprache())
+                        + "\n" + aktion.url();
+            }
+            return new Nachricht(empfaenger, betreff, text);
         }
 
         public void leere() {

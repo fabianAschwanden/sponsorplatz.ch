@@ -2,7 +2,7 @@
 
 Wie die Plattform auf der VPS läuft, wie sie dorthin kommt und was bei einer Störung zu tun ist. Anforderungen dazu: Spec 01, Requirements 3 bis 9.
 
-Stand 25.12.2026: Die Plattform läuft seit dem 28.11.2026 hinter dem Vorschau-Schutz mit Demodaten. Deploy und Rollback sind erprobt. Abschnitte mit dem Vermerk «noch offen» beschreiben den geplanten Weg, nicht einen erprobten; offen ist vor allem die Sicherung ausserhalb des Servers (Spec 01, Aufgabe 1.11).
+Stand 02.01.2027: Die Plattform läuft seit dem 28.11.2026 hinter dem Vorschau-Schutz mit Demodaten. Deploy und Rollback sind erprobt. Die Produktion wird gesichert; die erste Restore-Probe war am 02.01.2027 erfolgreich. Abschnitte mit dem Vermerk «noch offen» beschreiben den geplanten Weg, nicht einen erprobten; offen ist vor allem die Umschaltung auf die öffentliche Domain.
 
 ## Zwei Instanzen
 
@@ -151,7 +151,7 @@ Die Produktion liest dieselben Namen mit dem Vorsatz `LIVE_` (`LIVE_DB_PASSWORD`
 ## Sicherung
 
 - Die Anwendung schreibt jede Nacht um 02:00 einen Dump nach `/daten/sicherung/` und behält drei Tage.
-- Die zentrale Sicherung (Site `sponsorplatz` in maintenance) holt das Volume `daten` täglich über den Sicherungszugang der VPS ab und legt es mit restic verschlüsselt ab. Bei mehreren Volumes gibt der Zugang nur `<app>_daten` heraus; das Volume `db` verlässt den Server nicht, der Dump genügt. In Betrieb seit 26. Dezember 2026; erste Sicherung und Restore-Probe bestanden (`protokoll-wiederherstellung.md`). Für die Produktion gilt dasselbe mit der Site `sponsorplatz-live`; noch offen, bis sie läuft.
+- Die zentrale Sicherung holt das Volume `daten` täglich ab und legt es verschlüsselt ab. Bei mehreren Volumes gibt der Zugang nur das Daten-Volume heraus; das Volume `db` verlässt den Server nicht, der Dump genügt. Die Demo-Sicherung ist seit 26. Dezember 2026 in Betrieb. Die Produktion wird ebenfalls gesichert; die erste Restore-Probe am 02.01.2027 war erfolgreich (`protokoll-wiederherstellung.md`).
 - Die monatliche Restore-Probe von maintenance spielt den jüngsten Dump in ein leeres PostgreSQL 17 ein. Sie prüft die Endmarke, das Alter (höchstens 50 Stunden) und die Zahl der Tabellen.
 - Ist der jüngste Dump älter als 26 Stunden, meldet die Überwachung das (siehe «Überwachung»).
 

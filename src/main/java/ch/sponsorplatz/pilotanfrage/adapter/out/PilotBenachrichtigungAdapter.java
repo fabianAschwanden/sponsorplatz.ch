@@ -5,6 +5,7 @@ import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageBereich;
 import ch.sponsorplatz.pilotanfrage.domain.PilotAnfrageRolle;
 import ch.sponsorplatz.pilotanfrage.domain.PilotSponsorArt;
 import ch.sponsorplatz.shared.mail.MailVersand;
+import ch.sponsorplatz.shared.mail.MailNachricht;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -12,6 +13,7 @@ import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Component;
 
 import java.util.Locale;
+import java.util.List;
 import java.util.UUID;
 
 @Component
@@ -42,17 +44,15 @@ public class PilotBenachrichtigungAdapter implements PilotBenachrichtigungPort {
             return;
         }
 
-        String text = """
-                Neue Pilot-Anfrage #%s
-
-                Rolle: %s
-                Bereich: %s
-                PLZ-Kreis: %s
-
-                Liste: %s/admin/pilot-anfragen
-                """.formatted(anfrageId, rolleText(rolle), bereichText(rolle, bereich, sponsorArt), plzKreis, basisUrl);
+        MailNachricht nachricht = MailNachricht.mitArgumenten(
+                "mail.pilot.neu.betreff",
+                List.of(anfrageId),
+                "mail.pilot.neu.text",
+                List.of(anfrageId, rolleText(rolle), bereichText(rolle, bereich, sponsorArt), plzKreis),
+                Locale.forLanguageTag("de-CH"))
+                .mitAktion("mail.action.pilot", basisUrl + "/admin/pilot-anfragen");
         try {
-            mailVersand.sendePlain(empfaenger, "Neue Pilot-Anfrage #" + anfrageId, text);
+            mailVersand.sende(empfaenger, nachricht);
         } catch (RuntimeException ex) {
             log.warn("Benachrichtigung für Pilot-Anfrage {} fehlgeschlagen ({}).",
                     anfrageId, ex.getClass().getSimpleName());

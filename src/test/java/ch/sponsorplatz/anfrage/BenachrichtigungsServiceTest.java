@@ -1,5 +1,6 @@
 package ch.sponsorplatz.anfrage;
 import ch.sponsorplatz.shared.mail.MailVersand;
+import ch.sponsorplatz.shared.mail.MailNachricht;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,7 +35,7 @@ class BenachrichtigungsServiceTest {
 
         service.benachrichtigeUeberNeueAnfrage(anfrage, "verein@example.com");
 
-        verify(mailService).sendePlain(eq("verein@example.com"), any(String.class), any(String.class));
+        verify(mailService).sende(eq("verein@example.com"), any(MailNachricht.class));
     }
 
     /** BEN-02: Ohne Empfänger-E-Mail wird keine Mail gesendet. */
@@ -45,7 +46,7 @@ class BenachrichtigungsServiceTest {
 
         service.benachrichtigeUeberNeueAnfrage(anfrage, null);
 
-        verify(mailService, never()).sendePlain(any(), any(), any());
+        verify(mailService, never()).sende(any(), any());
     }
 
     /** BEN-03: Anfrage angenommen sendet E-Mail an Anfragenden. */
@@ -59,9 +60,11 @@ class BenachrichtigungsServiceTest {
 
         service.benachrichtigeUeberAntwort(anfrage, "sponsor@example.com");
 
-        ArgumentCaptor<String> inhalt = ArgumentCaptor.forClass(String.class);
-        verify(mailService).sendePlain(eq("sponsor@example.com"), any(String.class), inhalt.capture());
-        assertThat(inhalt.getValue()).contains("ANGENOMMEN", "https://sponsorplatz.example/anfragen")
-                .doesNotContain("Vertraulicher Antworttext");
+        ArgumentCaptor<MailNachricht> inhalt = ArgumentCaptor.forClass(MailNachricht.class);
+        verify(mailService).sende(eq("sponsor@example.com"), inhalt.capture());
+        assertThat(inhalt.getValue().textArgumente()).contains("ANGENOMMEN");
+        assertThat(inhalt.getValue().aktion()).get().extracting(MailNachricht.Aktion::url)
+                .isEqualTo("https://sponsorplatz.example/anfragen");
+        assertThat(inhalt.getValue().textArgumente()).doesNotContain("Vertraulicher Antworttext");
     }
 }

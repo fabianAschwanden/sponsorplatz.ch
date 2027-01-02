@@ -1,6 +1,7 @@
 package ch.sponsorplatz.benutzer;
 import ch.sponsorplatz.shared.config.LoginBruteForceSchutz;
 import ch.sponsorplatz.shared.mail.MailVersand;
+import ch.sponsorplatz.shared.mail.MailNachricht;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -60,7 +61,7 @@ class PasswortResetServiceTest {
         verify(repository).save(user);
         assertThat(user.getResetToken()).isNotNull();
         assertThat(user.getResetTokenGueltigBis()).isAfter(Instant.now());
-        verify(mailService).sendeHtml(eq("test@sp.ch"), eq("Sponsorplatz — Passwort zurücksetzen"), any());
+        verify(mailService).sende(eq("test@sp.ch"), any(MailNachricht.class));
         assertThat(ausgabe.getOut() + ausgabe.getErr()).doesNotContain("test@sp.ch");
     }
 
@@ -74,9 +75,10 @@ class PasswortResetServiceTest {
 
         service.sendeResetMail("test@sp.ch");
 
-        org.mockito.ArgumentCaptor<String> inhalt = org.mockito.ArgumentCaptor.forClass(String.class);
-        verify(mailService).sendeHtml(eq("test@sp.ch"), any(String.class), inhalt.capture());
-        assertThat(inhalt.getValue()).contains("&lt;&amp;&gt;").doesNotContain("<&>");
+        org.mockito.ArgumentCaptor<MailNachricht> inhalt = org.mockito.ArgumentCaptor.forClass(MailNachricht.class);
+        verify(mailService).sende(eq("test@sp.ch"), inhalt.capture());
+        assertThat(inhalt.getValue().textArgumente()).containsExactly("<&>");
+        assertThat(inhalt.getValue().aktion()).isPresent();
     }
 
     @Test
@@ -87,7 +89,7 @@ class PasswortResetServiceTest {
         service.sendeResetMail("nope@sp.ch");
 
         verify(repository, never()).save(any());
-        verify(mailService, never()).sendeHtml(any(), any(), any());
+        verify(mailService, never()).sende(any(), any());
     }
 
     @Test

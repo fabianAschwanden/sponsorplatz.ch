@@ -4,11 +4,13 @@ import ch.sponsorplatz.engagement.application.EngagementErinnerung;
 import ch.sponsorplatz.engagement.application.EngagementErinnerungMailPort;
 import ch.sponsorplatz.engagement.application.ErinnerungEmpfaenger;
 import ch.sponsorplatz.shared.mail.MailVersand;
+import ch.sponsorplatz.shared.mail.MailNachricht;
 import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Component;
 
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import java.util.List;
 import java.util.Set;
 
 @Component
@@ -28,17 +30,15 @@ public class EngagementErinnerungMailAdapter implements EngagementErinnerungMail
     public void sendeErinnerung(
             EngagementErinnerung engagement, ErinnerungEmpfaenger empfaenger, String link) {
         Locale locale = locale(empfaenger.sprache());
-        String betreff = messageSource.getMessage("engagement.erinnerung.mail.betreff", null, locale);
-        String text = messageSource.getMessage(
+        MailNachricht nachricht = MailNachricht.mitArgumenten(
+                "engagement.erinnerung.mail.betreff",
+                List.of(),
                 "engagement.erinnerung.mail.text",
-                new Object[]{
-                        engagement.sponsorName(),
-                        engagement.vereinName(),
-                        engagement.laufzeitBis().format(DATUM_FORMAT),
-                        link
-                },
-                locale);
-        mailVersand.sendePlain(empfaenger.email(), betreff, text);
+                List.of(engagement.sponsorName(), engagement.vereinName(),
+                        engagement.laufzeitBis().format(DATUM_FORMAT)),
+                locale)
+                .mitAktion("mail.action.engagement", link);
+        mailVersand.sende(empfaenger.email(), nachricht);
     }
 
     private static Locale locale(String sprache) {

@@ -106,9 +106,9 @@ class VerifikationsPostgresIT {
                 .isNotEqualTo("abgelaufen");
 
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
-                verify(mailVersand).sendeHtml(eq("unbestaetigt@example.test"), any(), any()));
-        verify(mailVersand, times(1)).sendeHtml(eq("unbestaetigt@example.test"), any(), any());
-        verify(mailVersand, times(1)).sendeHtml(any(), any(), any());
+                verify(mailVersand).sende(eq("unbestaetigt@example.test"), any()));
+        verify(mailVersand, times(1)).sende(eq("unbestaetigt@example.test"), any());
+        verify(mailVersand, times(1)).sende(any(), any());
     }
 
     @Test
@@ -126,7 +126,7 @@ class VerifikationsPostgresIT {
         String zweiterToken = benutzer.findById(user.getId()).orElseThrow().getVerifikationsToken();
         assertThat(zweiterToken).isNotEqualTo(ersterToken);
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
-                verify(mailVersand, times(2)).sendeHtml(eq(user.getEmail()), any(), any()));
+                verify(mailVersand, times(2)).sende(eq(user.getEmail()), any()));
     }
 
     @Test
@@ -156,8 +156,8 @@ class VerifikationsPostgresIT {
 
             assertThat(benutzer.findById(user.getId()).orElseThrow().getVerifikationsToken()).isNotBlank();
             await().during(Duration.ofMillis(150)).atMost(Duration.ofSeconds(5)).untilAsserted(() ->
-                    verify(mailVersand, times(aktuelleRunde + 1)).sendeHtml(any(), any(), any()));
-            verify(mailVersand).sendeHtml(eq(email), any(), any());
+                    verify(mailVersand, times(aktuelleRunde + 1)).sende(any(), any()));
+            verify(mailVersand).sende(eq(email), any());
         }
     }
 
@@ -198,7 +198,7 @@ class VerifikationsPostgresIT {
     void mailfehlerAendertDieAntwortNicht() throws Exception {
         AppUser user = konto("mailfehler@example.test", false, true, null);
         doThrow(new IllegalStateException("Versand fehlgeschlagen"))
-                .when(mailVersand).sendeHtml(any(), any(), any());
+                .when(mailVersand).sende(any(), any());
 
         MvcResult result = anfordern(user.getEmail());
 
@@ -206,7 +206,7 @@ class VerifikationsPostgresIT {
         assertThat(result.getResponse().getContentAsString())
                 .contains("Falls zu dieser Adresse ein unbestätigtes Konto besteht");
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
-                verify(mailVersand).sendeHtml(eq(user.getEmail()), any(), any()));
+                verify(mailVersand).sende(eq(user.getEmail()), any()));
     }
 
     @Test
@@ -218,7 +218,7 @@ class VerifikationsPostgresIT {
             mailGestartet.countDown();
             mailFreigeben.await();
             return null;
-        }).when(mailVersand).sendeHtml(any(), any(), any());
+        }).when(mailVersand).sende(any(), any());
 
         try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
             try {

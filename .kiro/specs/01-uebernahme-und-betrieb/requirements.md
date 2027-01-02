@@ -247,3 +247,24 @@ niemand ausser uns merkt.
 6. Die Domain SOLL eine eigene produktive Instanz zeigen, mit eigener Datenbank, eigenen Medien und eigenen
    Geheimnissen und ohne Demodaten. Die Demo SOLL unter ihrer bisherigen Adresse hinter dem Vorschau-Schutz
    weiterlaufen. (Entscheid Fabian, 01.01.2027) Nachweis: manuell [Fabian].
+
+### Requirement 15: Maildarstellung und Versand (ohne v5-Kennung)
+**User Story:** Als Empfänger möchte ich verständliche, sichere und einheitlich gestaltete Mails erhalten, damit
+ich weiss, weshalb die Plattform mich kontaktiert und was ich als Nächstes tun kann.
+
+Entscheid Fabian, 02.01.2027: Alle Mails erhalten dasselbe Design und sprechen Personen mit «du» sowie
+Organisationen als Gruppe mit «ihr» und «euer Verein» an. «Sie», «Ihr» und «Ihnen» als Anrede kommen in keiner
+Mail vor, auch nicht im Betreff.
+
+#### Acceptance Criteria
+1. Jede von der Plattform versandte Mail SOLL einen HTML- und einen gleichwertigen Textteil im Format
+   `multipart/alternative` enthalten; Rechnungsanhänge SOLLEN erhalten bleiben. Jede Mail SOLL dieselbe
+   Thymeleaf-Rahmenvorlage verwenden, auch interne Mails. Nachweis: JUnit.
+2. Der HTML-Teil SOLL einspaltig, ohne externe Ressourcen und bei 320 bis 600 Pixeln lesbar sein. Dynamische
+   Werte SOLLEN ausschliesslich mit Thymeleaf `th:text` ausgegeben werden. Die Textfassung SOLL Links
+   ausgeschrieben enthalten. Nachweis: JUnit.
+3. Mails SOLLEN sagen, weshalb die Person sie erhält, was sie tun kann und wie lange ein Link gültig ist,
+   soweit die Mail einen befristeten Link enthält. Fusszeilenangaben zu Betreiber und Datenschutz SOLLEN nur
+   aus vorhandenen Betreiberangaben bestehen; fehlende Angaben SOLLEN entfallen. Nachweis: JUnit.
+4. Mails SOLLEN Personen mit «du» ansprechen und Organisationen als Gruppe mit «ihr» und «euer Verein».
+   Betreffzeilen SOLLEN keine Zeilenumbrüche enthalten. Nachweis: JUnit.

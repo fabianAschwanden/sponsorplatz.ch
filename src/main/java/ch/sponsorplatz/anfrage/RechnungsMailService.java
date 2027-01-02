@@ -1,6 +1,7 @@
 package ch.sponsorplatz.anfrage;
 
 import ch.sponsorplatz.shared.mail.MailAnhang;
+import ch.sponsorplatz.shared.mail.MailNachricht;
 import ch.sponsorplatz.shared.mail.MailVersand;
 import ch.sponsorplatz.shared.pdf.PdfGeneratorService;
 import org.slf4j.Logger;
@@ -8,10 +9,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.util.HtmlUtils;
 
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -75,10 +77,17 @@ public class RechnungsMailService {
         try {
             byte[] pdf = erzeugePdf(rechnung);
             String dateiname = "sponsorplatz-rechnung-" + rechnung.getRechnungsnummer() + ".pdf";
-            String betreff = "Rechnung " + rechnung.getRechnungsnummer()
-                    + " — " + rechnung.getOrg().getName();
+            MailNachricht nachricht = MailNachricht.mitArgumenten(
+                    "mail.rechnung.betreff",
+                    List.of(rechnung.getRechnungsnummer(), rechnung.getOrg().getName()),
+                    "mail.rechnung.text",
+                    List.of(rechnung.getRechnungsnummer(), rechnung.getBetragChf().toPlainString(),
+                            rechnung.getOrg().getName(), rechnung.getFaelligAm().toString(),
+                            rechnung.getIban(), rechnung.getZahlungszweck() != null
+                                    ? rechnung.getZahlungszweck() : rechnung.getRechnungsnummer()),
+                    Locale.forLanguageTag("de-CH"));
 
-            mailService.sendeHtmlMitAnhang(empfaenger, betreff, mailBody(rechnung),
+            mailService.sendeMitAnhang(empfaenger, nachricht,
                     new MailAnhang(dateiname, pdf, "application/pdf"));
 
             log.info("Rechnung {} per E-Mail versendet", rechnungId);
@@ -96,35 +105,4 @@ public class RechnungsMailService {
         return pdfGenerator.erzeuge("anfrage/rechnung-pdf", vars, "/");
     }
 
-    private String mailBody(Rechnung rechnung) {
-        String organisationsname = HtmlUtils.htmlEscape(rechnung.getOrg().getName());
-        String iban = HtmlUtils.htmlEscape(rechnung.getIban());
-        String zahlungszweck = HtmlUtils.htmlEscape(rechnung.getZahlungszweck() != null
-                ? rechnung.getZahlungszweck()
-                : rechnung.getRechnungsnummer());
-        return """
-                <h2>Rechnung %s</h2>
-                <p>Guten Tag</p>
-                <p>Anbei erhalten Sie die Rechnung <strong>%s</strong> über
-                <strong>CHF %s</strong> von %s.</p>
-                <p>Die Rechnung ist fällig am <strong>%s</strong>.</p>
-                <h3>So bezahlen Sie</h3>
-                <p>Scannen Sie den <strong>Swiss QR-Code</strong> im angehängten PDF
-                mit Ihrer Banking-App (TWINT, Postfinance, UBS, ZKB etc.) —
-                die Zahlungsdaten werden automatisch übernommen.</p>
-                <p>Alternativ überweisen Sie manuell auf:<br/>
-                IBAN: <code>%s</code><br/>
-                Verwendungszweck: <code>%s</code></p>
-                <p>Freundliche Grüsse<br/>%s via Sponsorplatz</p>
-                """.formatted(
-                rechnung.getRechnungsnummer(),
-                rechnung.getRechnungsnummer(),
-                rechnung.getBetragChf().toPlainString(),
-                organisationsname,
-                rechnung.getFaelligAm().toString(),
-                iban,
-                zahlungszweck,
-                organisationsname
-        );
-    }
 }

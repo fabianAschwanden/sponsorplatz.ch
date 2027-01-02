@@ -1,6 +1,7 @@
 package ch.sponsorplatz.organisation;
 
 import ch.sponsorplatz.shared.mail.MailVersand;
+import ch.sponsorplatz.shared.mail.MailNachricht;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -21,22 +22,18 @@ public class OrganisationPruefentscheidMailListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void aufPruefentscheid(OrganisationPruefentscheidEvent event) {
         try {
-            mailVersand.sendePlain(event.empfaengerEmail(),
-                    "Sponsorplatz — Ergebnis der Organisationsprüfung",
-                    mailText(event));
+            MailNachricht nachricht = event.angenommen()
+                    ? MailNachricht.deutsch(
+                            "mail.org.pruefung.betreff", "mail.org.pruefung.angenommen.text",
+                            event.organisationName())
+                    : MailNachricht.deutsch(
+                            "mail.org.pruefung.betreff", "mail.org.pruefung.abgelehnt.text",
+                            event.organisationName(), event.ablehnungsgrund());
+            mailVersand.sende(event.empfaengerEmail(), nachricht);
         } catch (RuntimeException ex) {
             log.warn("Prüfentscheid-Mail für Organisation {} konnte nicht gesendet werden ({})",
                     event.organisationId(), ex.getClass().getSimpleName());
         }
     }
 
-    private String mailText(OrganisationPruefentscheidEvent event) {
-        if (event.angenommen()) {
-            return "Die Prüfung eurer Organisation «" + event.organisationName()
-                    + "» ist abgeschlossen. Eure Organisation wurde freigegeben.";
-        }
-        return "Die Prüfung eurer Organisation «" + event.organisationName()
-                + "» ist abgeschlossen. Eure Organisation wurde abgelehnt.\n\nGrund: "
-                + event.ablehnungsgrund();
-    }
 }

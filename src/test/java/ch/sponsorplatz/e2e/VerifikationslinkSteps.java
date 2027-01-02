@@ -22,7 +22,7 @@ public class VerifikationslinkSteps {
 
     private static final String PASSWORT = "Verifikations-Passwort-2026!";
     private static final Pattern TOKEN_LINK =
-            Pattern.compile("href=\"[^\"]*/verifizieren\\?token=([a-fA-F0-9]{64})\"");
+            Pattern.compile("/verifizieren\\?token=([a-fA-F0-9]{64})");
 
     @Autowired private E2EContext ctx;
     @Autowired private AppUserRepository benutzer;

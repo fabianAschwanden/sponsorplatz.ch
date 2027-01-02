@@ -4,12 +4,11 @@ import ch.sponsorplatz.benutzer.AppUser;
 import ch.sponsorplatz.organisation.Mitgliedschaft;
 import ch.sponsorplatz.organisation.MitgliedschaftRepository;
 import ch.sponsorplatz.organisation.Rolle;
+import ch.sponsorplatz.shared.mail.MailNachricht;
 import ch.sponsorplatz.shared.mail.MailVersand;
 import ch.sponsorplatz.vorteilsseite.adapter.in.event.VorteilsseiteBeratungMailListener;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeratungEreignis;
 import org.junit.jupiter.api.Test;
-import org.springframework.context.MessageSource;
-import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
@@ -36,7 +35,7 @@ class VorteilsseiteBeratungsMailAdapterTest {
                 mitgliedschaft("viewer@example.test", Rolle.ORG_VIEWER, "de_CH", true),
                 mitgliedschaft("deaktiviert@example.test", Rolle.ORG_EDITOR, "de_CH", false)));
         VorteilsseiteBeratungsMailAdapter adapter = new VorteilsseiteBeratungsMailAdapter(
-                mitgliedschaften, mail, nachrichten(), "https://beispiel.test");
+                mitgliedschaften, mail, "https://beispiel.test");
         var ereignis = new VorteilsseiteBeratungEreignis(
                 LEAD_ID, PARTNER_ID, "beispiel-agentur", "Turnverein Beispiel",
                 "person@example.test", "geheimer-widerrufs-token");
@@ -44,20 +43,27 @@ class VorteilsseiteBeratungsMailAdapterTest {
         adapter.benachrichtige(ereignis);
 
         var empfaenger = org.mockito.ArgumentCaptor.forClass(String.class);
-        var betreff = org.mockito.ArgumentCaptor.forClass(String.class);
-        var inhalt = org.mockito.ArgumentCaptor.forClass(String.class);
-        verify(mail, org.mockito.Mockito.times(3)).sendePlain(empfaenger.capture(), betreff.capture(), inhalt.capture());
+        var inhalt = org.mockito.ArgumentCaptor.forClass(MailNachricht.class);
+        verify(mail, org.mockito.Mockito.times(3)).sende(empfaenger.capture(), inhalt.capture());
         assertThat(empfaenger.getAllValues())
                 .containsExactlyInAnyOrder("owner@example.test", "editor@example.test", "person@example.test")
                 .doesNotContain("viewer@example.test", "deaktiviert@example.test");
 
         int ownerMail = empfaenger.getAllValues().indexOf("owner@example.test");
-        assertThat(betreff.getAllValues().get(ownerMail)).contains("Nouvelle demande");
-        assertThat(inhalt.getAllValues().get(ownerMail))
-                .contains("Turnverein Beispiel", "/organisationen/beispiel-agentur/kontakte")
+        assertThat(inhalt.getAllValues().get(ownerMail).betreffSchluessel())
+                .isEqualTo("vorteilsseite.beratung.mail.agentur.betreff");
+        assertThat(inhalt.getAllValues().get(ownerMail).betreffArgumente())
+                .containsExactly("Turnverein Beispiel");
+        assertThat(inhalt.getAllValues().get(ownerMail).aktion()).get()
+                .extracting(MailNachricht.Aktion::url)
+                .isEqualTo("https://beispiel.test/organisationen/beispiel-agentur/kontakte");
+        assertThat(inhalt.getAllValues().get(ownerMail).textArgumente())
+                .containsExactly("Turnverein Beispiel")
                 .doesNotContain("person@example.test", "Mira", "Muster", "079", "geheimer-widerrufs-token");
         int mitgliedMail = empfaenger.getAllValues().indexOf("person@example.test");
-        assertThat(inhalt.getAllValues().get(mitgliedMail)).contains("/widerruf/geheimer-widerrufs-token");
+        assertThat(inhalt.getAllValues().get(mitgliedMail).aktion()).get()
+                .extracting(MailNachricht.Aktion::url)
+                .isEqualTo("https://beispiel.test/widerruf/geheimer-widerrufs-token");
     }
 
     @Test
@@ -67,13 +73,13 @@ class VorteilsseiteBeratungsMailAdapterTest {
         when(mitgliedschaften.findByOrgId(PARTNER_ID))
                 .thenReturn(List.of(mitgliedschaft("owner@example.test", Rolle.ORG_OWNER, "de_CH", true)));
         VorteilsseiteBeratungsMailAdapter adapter = new VorteilsseiteBeratungsMailAdapter(
-                mitgliedschaften, mail, nachrichten(), "https://beispiel.test");
+                mitgliedschaften, mail, "https://beispiel.test");
 
         adapter.benachrichtige(new VorteilsseiteBeratungEreignis(
                 LEAD_ID, PARTNER_ID, "beispiel-agentur", "Turnverein Beispiel", null, "token"));
 
-        verify(mail).sendePlain(org.mockito.ArgumentMatchers.eq("owner@example.test"),
-                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString());
+        verify(mail).sende(org.mockito.ArgumentMatchers.eq("owner@example.test"),
+                org.mockito.ArgumentMatchers.any(MailNachricht.class));
     }
 
     @Test
@@ -96,10 +102,4 @@ class VorteilsseiteBeratungsMailAdapterTest {
         return mitgliedschaft;
     }
 
-    private static MessageSource nachrichten() {
-        ResourceBundleMessageSource quelle = new ResourceBundleMessageSource();
-        quelle.setBasename("messages");
-        quelle.setDefaultEncoding("UTF-8");
-        return quelle;
-    }
 }

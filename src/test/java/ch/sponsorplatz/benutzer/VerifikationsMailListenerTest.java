@@ -1,6 +1,7 @@
 package ch.sponsorplatz.benutzer;
 
 import ch.sponsorplatz.shared.mail.MailVersand;
+import ch.sponsorplatz.shared.mail.MailNachricht;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -23,23 +24,26 @@ class VerifikationsMailListenerTest {
     void versendetDieMailNachDemEreignis() {
         MailVersand mailVersand = mock(MailVersand.class);
         VerifikationsMailListener listener = new VerifikationsMailListener(mailVersand);
+        MailNachricht nachricht = MailNachricht.deutsch(
+                "mail.verifikation.betreff", "mail.verifikation.text", "Test");
         VerifikationsMailEvent event = new VerifikationsMailEvent(
-                UUID.randomUUID(), "test@example.test", "Betreff", "<p>Text</p>");
+                UUID.randomUUID(), "test@example.test", nachricht);
 
         listener.nachCommit(event);
 
-        verify(mailVersand).sendeHtml(event.empfaengerEmail(), event.betreff(), event.htmlInhalt());
+        verify(mailVersand).sende(event.empfaengerEmail(), event.nachricht());
     }
 
     @Test
     void versandfehlerVeraendertDenAufrufNicht(CapturedOutput ausgabe) {
         MailVersand mailVersand = mock(MailVersand.class);
         doThrow(new MailSendException("SMTP down for private@example.test"))
-                .when(mailVersand).sendeHtml(any(), any(), any());
+                .when(mailVersand).sende(any(), any());
         VerifikationsMailListener listener = new VerifikationsMailListener(mailVersand);
 
         assertThatCode(() -> listener.nachCommit(new VerifikationsMailEvent(
-                UUID.randomUUID(), "private@example.test", "Betreff", "<p>Text</p>")))
+                UUID.randomUUID(), "private@example.test",
+                MailNachricht.deutsch("mail.verifikation.betreff", "mail.verifikation.text", "Test"))))
                 .doesNotThrowAnyException();
         assertThat(ausgabe.getOut() + ausgabe.getErr()).doesNotContain("private@example.test");
     }

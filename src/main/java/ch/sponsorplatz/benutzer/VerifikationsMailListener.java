@@ -23,7 +23,7 @@ public class VerifikationsMailListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void nachCommit(VerifikationsMailEvent event) {
         try {
-            mailVersand.sendeHtml(event.empfaengerEmail(), event.betreff(), event.htmlInhalt());
+            mailVersand.sende(event.empfaengerEmail(), event.nachricht());
         } catch (RuntimeException ex) {
             log.warn("Verifizierungs-Mail für Benutzer {} konnte nicht gesendet werden ({}).",
                     event.benutzerId(), ex.getClass().getSimpleName());

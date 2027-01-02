@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="de" th:lang="${sprache}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta name="supported-color-schemes" content="light dark">
+    <title th:text="${betreff}">Sponsorplatz</title>
+    <!-- Farben aus static/css/farben.css, als feste Werte für Mailprogramme. -->
+    <style>
+        @media (prefers-color-scheme: dark) {
+            .mail-flaeche { background-color: #273830 !important; color: #E8F0EB !important; }
+            .mail-flaeche h1 { color: #E8F0EB !important; }
+            .mail-akzent { color: #45C99C !important; }
+            .mail-fuss { border-top-color: #43574D !important; }
+            .mail-knopf { background-color: #45C99C !important; }
+            .mail-knopf-text { background-color: #45C99C !important; color: #0E1915 !important; }
+            .mail-hintergrund { background-color: #1D2B25 !important; }
+            .mail-fuss { color: #B4C3BB !important; }
+        }
+    </style>
+</head>
+<body class="mail-hintergrund" style="margin:0;padding:0;background-color:#F3F5F2;color:#13221B;font-family:Barlow,Arial,Helvetica,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="mail-hintergrund"
+       style="width:100%;margin:0;padding:0;background-color:#F3F5F2;">
+    <tr>
+        <td align="center" style="padding:20px 10px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="mail-flaeche"
+                   style="width:100%;max-width:600px;background-color:#FFFFFF;color:#13221B;">
+                <tr>
+                    <td style="padding:20px 20px 12px;border-bottom:3px solid #0A7A5C;">
+                        <span style="font-size:21px;font-weight:700;letter-spacing:0.02em;">sponsorplatz</span>
+                        <span class="mail-akzent"
+                              style="font-size:12px;font-weight:700;letter-spacing:0.12em;color:#0A7A5C;"> / GESUNDHEIT</span>
+                    </td>
+                </tr>
+                <tr>
+                    <td style="padding:24px 20px 28px;">
+                        <h1 th:text="${betreff}" style="margin:0 0 18px;font-size:23px;line-height:1.3;color:#13221B;">
+                            Deine Nachricht von Sponsorplatz
+                        </h1>
+                        <div th:text="${text}" style="font-size:16px;line-height:1.55;white-space:pre-line;overflow-wrap:anywhere;">
+                            Inhalt der Nachricht
+                        </div>
+                        <table th:if="${aktionVorhanden}" role="presentation" cellpadding="0" cellspacing="0" border="0"
+                               style="margin-top:22px;">
+                            <tr>
+                                <td class="mail-knopf" bgcolor="#0A7A5C" style="background-color:#0A7A5C;">
+                                    <a class="mail-knopf-text" th:href="${aktionUrl}" th:text="${aktionText}"
+                                       style="display:inline-block;padding:13px 18px;background-color:#0A7A5C;color:#FFFFFF;font-size:16px;font-weight:700;text-decoration:none;">
+                                        Öffnen
+                                    </a>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="mail-fuss" style="padding:16px 20px;border-top:1px solid #D5DCD7;color:#4C5C54;font-size:13px;line-height:1.5;">
+                        <p th:if="${betreiberName != null and !#strings.isEmpty(betreiberName)}"
+                           th:text="${betreiberName}" style="margin:0 0 4px;">Betreiber</p>
+                        <p th:if="${betreiberAnschrift != null and !#strings.isEmpty(betreiberAnschrift)}"
+                           th:text="${betreiberAnschrift}" style="margin:0 0 8px;white-space:pre-line;">Adresse</p>
+                        <a class="mail-akzent" th:href="${datenschutzUrl}" th:text="${datenschutzText}"
+                           style="color:#0A7A5C;text-decoration:underline;">Datenschutz</a>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+</body>
+</html>
