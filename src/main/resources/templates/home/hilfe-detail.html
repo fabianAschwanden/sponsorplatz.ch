@@ -5,7 +5,7 @@
     <title th:text="#{'hilfe.' + ${themaKey} + '.titel'} + ' — ' + #{hilfe.titel} + ' — Sponsorplatz'">Hilfe — Sponsorplatz</title>
     <link rel="stylesheet" th:href="@{/css/main.css}">
     <th:block th:replace="~{fragments/styles :: styles}"></th:block>
-    <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
+    <th:block th:replace="~{fragments/icons :: icons}"></th:block>
 </head>
 <body class="dashboard-body">
 <div class="dashboard-layout">

@@ -26,7 +26,7 @@
     <link rel="stylesheet" th:href="@{/css/hallenboden.css}">
     <link th:if="${aktiveSeite == 'home' or aktiveSeite == 'sponsoren' or aktiveSeite == 'so-funktioniert-es'}"
           rel="stylesheet" th:href="@{/css/startseite.css}">
-    <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
+    <th:block th:replace="~{fragments/icons :: icons}"></th:block>
 </head>
 <body>
 <a class="skip" th:fragment="sprungmarke" href="#inhalt">Zum Inhalt springen</a>

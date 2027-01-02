@@ -5,7 +5,7 @@
     <title th:text="#{benachrichtigungen.title} + ' — Sponsorplatz'">Benachrichtigungen — Sponsorplatz</title>
     <link rel="stylesheet" th:href="@{/css/main.css}">
     <th:block th:replace="~{fragments/styles :: styles}"></th:block>
-    <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
+    <th:block th:replace="~{fragments/icons :: icons}"></th:block>
     <style>
         .b-item { display:flex; gap:0.75rem; padding:0.875rem 1rem; border-bottom:1px solid var(--verein-soft); transition:background 0.15s; }
         .b-item:hover { background:var(--surface); }

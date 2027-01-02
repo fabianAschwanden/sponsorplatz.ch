@@ -5,7 +5,7 @@
     <title th:text="#{admin.rubrik} + ' — ' + #{admin.system.titel} + ' — Sponsorplatz'">Admin — System — Sponsorplatz</title>
     <link rel="stylesheet" th:href="@{/css/main.css}">
     <th:block th:replace="~{fragments/styles :: styles}"></th:block>
-    <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
+    <th:block th:replace="~{fragments/icons :: icons}"></th:block>
     <style>
         .ops-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:1rem; margin-bottom:1.5rem; }
         .ops-metric { display:flex; flex-direction:column; gap:0.25rem; }

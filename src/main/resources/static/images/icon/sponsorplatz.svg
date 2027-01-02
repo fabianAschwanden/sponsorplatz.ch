@@ -1,7 +1,11 @@
 <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    .ring { stroke: #13221B; } .punkt { fill: #13221B; }
+    @media (prefers-color-scheme: dark) { .ring { stroke: #E8F0EB; } .punkt { fill: #E8F0EB; } }
+  </style>
   <path d="M5 38 59 30" fill="none" stroke="#0A7A5C" stroke-width="5" stroke-linecap="round"/>
   <path d="M18 5 24 59" fill="none" stroke="#B5400F" stroke-width="5" stroke-linecap="round"/>
   <path d="M47 5 37 59" fill="none" stroke="#E3B518" stroke-width="5" stroke-linecap="round"/>
-  <circle cx="32" cy="31" r="16" fill="none" stroke="#13221B" stroke-width="4"/>
-  <circle cx="32" cy="31" r="4" fill="#13221B"/>
+  <circle class="ring" cx="32" cy="31" r="16" fill="none" stroke-width="4"/>
+  <circle class="punkt" cx="32" cy="31" r="4"/>
 </svg>

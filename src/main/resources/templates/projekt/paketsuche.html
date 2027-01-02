@@ -9,7 +9,7 @@
     <title th:text="#{paketsuche.title}">Pakete suchen — Sponsorplatz</title>
     <link rel="stylesheet" th:href="@{/css/main.css}">
     <th:block th:replace="~{fragments/styles :: styles}"></th:block>
-    <link rel="icon" type="image/svg+xml" th:href="@{/images/favicon.svg}">
+    <th:block th:replace="~{fragments/icons :: icons}"></th:block>
 </head>
 <body class="app-body">
 <div th:if="${demoModus}" class="demo-disclaimer" th:text="#{demo.disclaimer}">
