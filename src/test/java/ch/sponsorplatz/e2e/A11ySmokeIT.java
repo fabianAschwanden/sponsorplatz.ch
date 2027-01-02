@@ -1392,38 +1392,6 @@ class A11ySmokeIT {
     }
 
     @Test
-    @DisplayName("Organisationen, Projekte und Dashboard scrollen bei 360 px nicht seitlich")
-    void angemeldeteListenUndDashboardSindBei360PixelnUeberlauffrei() {
-        for (String pfad : List.of("/organisationen", "/meine-projekte", "/dashboard")) {
-            for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
-                try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
-                        .setViewportSize(360, 800)
-                        .setColorScheme(farbschema))) {
-                    kontext.addCookies(authContext.cookies());
-                    try (Page page = kontext.newPage()) {
-                        page.navigate("http://localhost:" + port + pfad);
-                        page.waitForLoadState(LoadState.NETWORKIDLE);
-                        assertThat((Boolean) page.evaluate(
-                                "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
-                                .as("%s darf bei 360 px und %s nicht seitlich scrollen",
-                                        pfad, farbschema)
-                                .isTrue();
-                        if (!pfad.equals("/dashboard")) {
-                            assertThat(page.locator("table").count())
-                                    .as("%s enthält eine Liste als Tabelle", pfad)
-                                    .isPositive();
-                            assertThat((Boolean) page.locator("table").first().evaluate(
-                                    "table => table.parentElement.classList.contains('app-table-scroll')"))
-                                    .as("Die Tabelle von %s scrollt in ihrem eigenen Rahmen", pfad)
-                                    .isTrue();
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    @Test
     @DisplayName("Der Farbschalter bleibt in allen vier Sprachen verständlich")
     void farbschalterIstInAllenSprachenBeschriftet() {
         Map<String, List<String>> texte = Map.of(
@@ -1468,6 +1436,15 @@ class A11ySmokeIT {
                                     .as("%s darf bei %d px im Schema %s nicht horizontal überlaufen",
                                             pfad, breite, farbschema)
                                     .isTrue();
+                            if (breite == 360 && List.of("/organisationen", "/meine-projekte").contains(pfad)) {
+                                assertThat(page.locator("table").count())
+                                        .as("%s enthält eine Liste als Tabelle", pfad)
+                                        .isPositive();
+                                assertThat((Boolean) page.locator("table").first().evaluate(
+                                        "table => table.parentElement.classList.contains('app-table-scroll')"))
+                                        .as("Die Tabelle von %s scrollt in ihrem eigenen Rahmen", pfad)
+                                        .isTrue();
+                            }
                         }
                     }
                 }

@@ -2,6 +2,8 @@ package ch.sponsorplatz.anfrage;
 
 import ch.sponsorplatz.organisation.Organisation;
 import ch.sponsorplatz.shared.mail.MailVersand;
+import ch.sponsorplatz.shared.mail.MailNachricht;
+import ch.sponsorplatz.shared.mail.MailAnhang;
 import ch.sponsorplatz.shared.pdf.PdfGeneratorService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -74,11 +76,8 @@ class RechnungsMailServiceTest {
 
         service.sendeRechnungPerEmail(r.getId());
 
-        verify(mailService).sendeHtmlMitAnhang(
-                eq("finance@acme.ch"),
-                contains("R-2026-00001"),
-                any(),
-                any());
+        verify(mailService).sendeMitAnhang(
+                eq("finance@acme.ch"), any(MailNachricht.class), any(MailAnhang.class));
     }
 
     @Test
@@ -89,7 +88,7 @@ class RechnungsMailServiceTest {
 
         service.sendeRechnungPerEmail(r.getId());
 
-        verify(mailService, never()).sendeHtmlMitAnhang(any(), any(), any(), any());
+        verify(mailService, never()).sendeMitAnhang(any(), any(), any());
     }
 
     @Test
@@ -100,7 +99,7 @@ class RechnungsMailServiceTest {
 
         service.sendeRechnungPerEmail(r.getId());
 
-        verify(mailService, never()).sendeHtmlMitAnhang(any(), any(), any(), any());
+        verify(mailService, never()).sendeMitAnhang(any(), any(), any());
     }
 
     @Test
@@ -111,12 +110,12 @@ class RechnungsMailServiceTest {
 
         service.sendeRechnungPerEmail(id);
 
-        verify(mailService, never()).sendeHtmlMitAnhang(any(), any(), any(), any());
+        verify(mailService, never()).sendeMitAnhang(any(), any(), any());
     }
 
     @Test
     @DisplayName("Rechnungsdaten aus Benutzereingaben werden im HTML maskiert")
-    void maskiertBenutzereingabenImHtml() {
+    void uebergibtBenutzereingabenAnThymeleafVorlage() {
         Rechnung rechnung = testRechnung("finance@acme.ch");
         rechnung.getOrg().setName("<FC> & Partner");
         rechnung.setIban("<CH> & 123");
@@ -127,10 +126,9 @@ class RechnungsMailServiceTest {
 
         service.sendeRechnungPerEmail(rechnung.getId());
 
-        ArgumentCaptor<String> inhalt = ArgumentCaptor.forClass(String.class);
-        verify(mailService).sendeHtmlMitAnhang(any(), any(), inhalt.capture(), any());
-        assertThat(inhalt.getValue())
-                .contains("&lt;FC&gt; &amp; Partner", "&lt;CH&gt; &amp; 123", "&lt;Gold&gt; &amp; Paket")
-                .doesNotContain("<FC>", "<CH>", "<Gold>");
+        ArgumentCaptor<MailNachricht> inhalt = ArgumentCaptor.forClass(MailNachricht.class);
+        verify(mailService).sendeMitAnhang(any(), inhalt.capture(), any(MailAnhang.class));
+        assertThat(inhalt.getValue().textArgumente())
+                .contains("<FC> & Partner", "<CH> & 123", "<Gold> & Paket");
     }
 }

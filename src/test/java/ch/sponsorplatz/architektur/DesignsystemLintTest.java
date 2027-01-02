@@ -30,10 +30,11 @@ class DesignsystemLintTest {
             Pattern.compile("(?i)(?:images/logo/(?:icon|wordmark)-[^\\s\"')]+|dash-logo-(?:mark|icon))");
     private static final Pattern QR_CODE =
             Pattern.compile("(?s)<svg\\b(?=[^>]*\\bclass=\"qr\")[^>]*>.*?</svg>");
-    private static final List<String> AUSGENOMMENE_DRUCKVORLAGEN = List.of(
+    private static final List<String> VORLAGEN_MIT_FESTEN_FARBEN = List.of(
             "anfrage/rechnung-pdf.html",
             "anfrage/vertrag-pdf.html",
-            "vorteilsseite/plakat.html");
+            "vorteilsseite/plakat.html",
+            "shared/mail/email.html");
 
     @Test
     @DisplayName("Gestaltungsseiten verwenden weder feste Farben noch alte Schriften oder Logos")
@@ -57,13 +58,14 @@ class DesignsystemLintTest {
                 }
                 inhalt = QR_CODE.matcher(inhalt).replaceAll("");
                 pruefeDatei(vorlage, inhalt, fundstellen, false,
-                        AUSGENOMMENE_DRUCKVORLAGEN.contains(relativ));
+                        VORLAGEN_MIT_FESTEN_FARBEN.contains(relativ));
             }
         }
 
         assertThat(fundstellen)
                 .as("Feste Gestaltungswerte durch Tokens ersetzen; Ausnahmen: "
-                        + "Rechnungs-/Vertrags-PDF und Plakat sind Druckvorlagen ausserhalb des Redesigns; "
+                        + "Rechnungs-/Vertrags-PDF und Plakat sind Druckvorlagen; "
+                        + "die Mailvorlage verwendet feste Farben für Mailprogramme; "
                         + "das QR-SVG in vorteilsseite/index.html behält Schwarz/Weiss als Scan-Daten.")
                 .isEmpty();
     }

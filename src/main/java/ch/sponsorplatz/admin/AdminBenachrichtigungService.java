@@ -9,13 +9,17 @@ import ch.sponsorplatz.organisation.NeueOrgRegistrierungEvent;
 import ch.sponsorplatz.organisation.OrgTyp;
 import ch.sponsorplatz.organisation.Organisation;
 import ch.sponsorplatz.shared.mail.MailVersand;
+import ch.sponsorplatz.shared.mail.MailNachricht;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
+import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.beans.factory.annotation.Value;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Pusht Admin-relevante Events an alle {@link PlatformRolle#PLATFORM_ADMIN}-User
@@ -36,13 +40,19 @@ public class AdminBenachrichtigungService {
     private final AppUserRepository appUserRepository;
     private final NotificationService notificationService;
     private final MailVersand mailService;
+    private final MessageSource messageSource;
+    private final String basisUrl;
 
     public AdminBenachrichtigungService(AppUserRepository appUserRepository,
                                          NotificationService notificationService,
-                                         MailVersand mailService) {
+                                         MailVersand mailService,
+                                         MessageSource messageSource,
+                                         @Value("${sponsorplatz.basis-url:http://localhost:8080}") String basisUrl) {
         this.appUserRepository = appUserRepository;
         this.notificationService = notificationService;
         this.mailService = mailService;
+        this.messageSource = messageSource;
+        this.basisUrl = basisUrl;
     }
 
     /**
@@ -69,17 +79,28 @@ public class AdminBenachrichtigungService {
         String titel = titelFuer(org);
         String text = textFuer(org);
         String link = "/admin/verifizierungen";
+        String typLabel = org.getTyp() == OrgTyp.VEREIN ? "Verein" : "Sponsor-Organisation";
+        String typText = org.getTyp() == OrgTyp.VEREIN
+                ? messageSource.getMessage("mail.admin.neue-org.verein", null, Locale.forLanguageTag("de-CH"))
+                : messageSource.getMessage("mail.admin.neue-org.sponsor", null, Locale.forLanguageTag("de-CH"));
+        MailNachricht mail = MailNachricht.mitArgumenten(
+                "mail.admin.neue-org.betreff",
+                List.of(typLabel, org.getName()),
+                "mail.admin.neue-org.text",
+                List.of(typText, org.getName()),
+                Locale.forLanguageTag("de-CH"))
+                .mitAktion("mail.action.admin", basisUrl + link);
 
         for (AppUser admin : admins) {
             notificationService.benachrichtige(admin.getId(),
                     BenachrichtigungTyp.NEUE_ORG_REGISTRIERT, titel, text, link);
-            sendeMailStillSicher(admin, titel, text);
+            sendeMailStillSicher(admin, mail);
         }
     }
 
-    private void sendeMailStillSicher(AppUser admin, String subject, String body) {
+    private void sendeMailStillSicher(AppUser admin, MailNachricht nachricht) {
         try {
-            mailService.sendePlain(admin.getEmail(), subject, body);
+            mailService.sende(admin.getEmail(), nachricht);
         } catch (RuntimeException ex) {
             log.warn("Admin-Mail für Benutzer {} fehlgeschlagen ({})",
                     admin.getId(), ex.getClass().getSimpleName());

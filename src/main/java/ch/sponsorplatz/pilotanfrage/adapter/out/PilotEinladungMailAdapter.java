@@ -3,8 +3,12 @@ package ch.sponsorplatz.pilotanfrage.adapter.out;
 import ch.sponsorplatz.pilotanfrage.application.PilotEinladungMailEvent;
 import ch.sponsorplatz.pilotanfrage.application.PilotEinladungMailPort;
 import ch.sponsorplatz.shared.mail.MailVersand;
+import ch.sponsorplatz.shared.mail.MailNachricht;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.Locale;
 
 @Component
 public class PilotEinladungMailAdapter implements PilotEinladungMailPort {
@@ -22,16 +26,13 @@ public class PilotEinladungMailAdapter implements PilotEinladungMailPort {
     @Override
     public void sendeEinladung(PilotEinladungMailEvent ereignis) {
         String link = basisUrl + "/pilot?einladung=" + ereignis.token();
-        String text = """
-                Guten Tag
-
-                %s lädt den Verein %s ein, eine Pilot-Anfrage auf Sponsorplatz auszufüllen.
-
-                Pilot-Anfrage: %s
-
-                Der Link ist 30 Tage gültig. Im Formular sind der Vereinsname und die Kontakt-E-Mail bereits eingetragen.
-                Die Einladung überspringt die Prüfung nicht.
-                """.formatted(ereignis.sponsorName(), ereignis.vereinsName(), link);
-        mailVersand.sendePlain(ereignis.empfaengerEmail(), "Einladung zur Pilot-Anfrage", text);
+        MailNachricht nachricht = MailNachricht.mitArgumenten(
+                "mail.pilot.einladung.betreff",
+                List.of(),
+                "mail.pilot.einladung.text",
+                List.of(ereignis.sponsorName(), ereignis.vereinsName()),
+                Locale.forLanguageTag("de-CH"))
+                .mitAktion("mail.action.pilot", link);
+        mailVersand.sende(ereignis.empfaengerEmail(), nachricht);
     }
 }

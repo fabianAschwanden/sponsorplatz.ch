@@ -1,6 +1,7 @@
 package ch.sponsorplatz.benutzer;
 import ch.sponsorplatz.shared.config.LoginBruteForceSchutz;
 import ch.sponsorplatz.shared.mail.MailVersand;
+import ch.sponsorplatz.shared.mail.MailNachricht;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,7 +55,7 @@ class VerifikationsServiceTest {
         assertThat(user.getVerifikationsToken()).isNotNull();
         assertThat(user.getVerifikationsToken()).hasSize(64);
         assertThat(user.getTokenGueltigBis()).isEqualTo(JETZT.plus(24, ChronoUnit.HOURS));
-        verify(mailService).sendeHtml(eq("test@example.com"), any(String.class), any());
+        verify(mailService).sende(eq("test@example.com"), any(MailNachricht.class));
     }
 
     @Test
@@ -66,10 +67,11 @@ class VerifikationsServiceTest {
 
         service.sendeVerifikationsMail(user);
 
-        org.mockito.ArgumentCaptor<String> inhalt = org.mockito.ArgumentCaptor.forClass(String.class);
-        verify(mailService).sendeHtml(eq("test@example.com"), any(String.class), inhalt.capture());
-        assertThat(inhalt.getValue()).contains("&lt;&amp;&gt;", "deine E-Mail-Adresse", "Falls du dich")
-                .doesNotContain("<&>");
+        org.mockito.ArgumentCaptor<MailNachricht> inhalt = org.mockito.ArgumentCaptor.forClass(MailNachricht.class);
+        verify(mailService).sende(eq("test@example.com"), inhalt.capture());
+        assertThat(inhalt.getValue().textArgumente()).contains("<&>");
+        assertThat(inhalt.getValue().aktion()).get().extracting(MailNachricht.Aktion::url)
+                .asString().contains("/verifizieren?token=");
     }
 
     @Test
@@ -86,7 +88,7 @@ class VerifikationsServiceTest {
         assertThat(user.getTokenGueltigBis()).isEqualTo(JETZT.plus(24, ChronoUnit.HOURS));
         verify(repository).save(user);
         verify(eventPublisher).publishEvent(any(VerifikationsMailEvent.class));
-        verify(mailService, never()).sendeHtml(any(), any(), any());
+        verify(mailService, never()).sende(any(), any());
     }
 
     @Test

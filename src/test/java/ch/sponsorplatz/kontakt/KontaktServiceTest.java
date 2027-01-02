@@ -12,6 +12,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -32,7 +33,7 @@ class KontaktServiceTest {
         form.setNachricht("Beispielnachricht mit vertraulichem Inhalt");
         when(benutzer.findeAdminEmails()).thenReturn(List.of("admin@example.test"));
         doThrow(new IllegalStateException("Mailversand fehlgeschlagen"))
-                .when(mail).sendePlain(eq("admin@example.test"), anyString(), anyString());
+                .when(mail).sende(eq("admin@example.test"), any());
 
         service.verarbeite(form);
 

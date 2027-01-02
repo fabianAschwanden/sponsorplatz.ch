@@ -3,6 +3,7 @@ import ch.sponsorplatz.shared.einstellungen.PlattformEinstellungenService;
 
 import ch.sponsorplatz.shared.einstellungen.PlattformEinstellungen;
 import ch.sponsorplatz.shared.mail.MailAnhang;
+import ch.sponsorplatz.shared.mail.MailNachricht;
 import ch.sponsorplatz.shared.mail.MailVersand;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
@@ -13,15 +14,19 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.lang.NonNull;
 import org.springframework.lang.Nullable;
 import org.springframework.mail.MailSendException;
-import org.springframework.mail.SimpleMailMessage;
+import org.springframework.context.MessageSource;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
+import org.thymeleaf.context.Context;
+import org.thymeleaf.spring6.SpringTemplateEngine;
 
 import java.nio.charset.StandardCharsets;
+import java.net.URI;
+import java.util.List;
+import java.util.Locale;
 import java.util.Properties;
-import java.util.function.Consumer;
 
 /**
  * SMTP-Adapter des {@link MailVersand}-Ports (Ports-&-Adapter). Kapselt die
@@ -54,6 +59,11 @@ public class SmtpMailVersand implements MailVersand {
 
     private final JavaMailSender fallbackSender;
     private final PlattformEinstellungenService einstellungenService;
+    private final SpringTemplateEngine templateEngine;
+    private final MessageSource messageSource;
+    private final String basisUrl;
+    private final String betreiberName;
+    private final String betreiberAnschrift;
 
     private final String envHost;
     private final int envPort;
@@ -67,6 +77,11 @@ public class SmtpMailVersand implements MailVersand {
 
     public SmtpMailVersand(JavaMailSender fallbackSender,
                        PlattformEinstellungenService einstellungenService,
+                       SpringTemplateEngine templateEngine,
+                       MessageSource messageSource,
+                       @Value("${sponsorplatz.basis-url:http://localhost:8080}") String basisUrl,
+                       @Value("${sponsorplatz.betreiber.name:}") String betreiberName,
+                       @Value("${sponsorplatz.betreiber.anschrift:}") String betreiberAnschrift,
                        @Value("${spring.mail.host:}") String envHost,
                        @Value("${spring.mail.port:587}") int envPort,
                        @Value("${spring.mail.username:}") String envUser,
@@ -78,6 +93,11 @@ public class SmtpMailVersand implements MailVersand {
                        @Value("${sponsorplatz.mail.live:false}") boolean liveMode) {
         this.fallbackSender = fallbackSender;
         this.einstellungenService = einstellungenService;
+        this.templateEngine = templateEngine;
+        this.messageSource = messageSource;
+        this.basisUrl = basisUrl;
+        this.betreiberName = betreiberName;
+        this.betreiberAnschrift = betreiberAnschrift;
         this.envHost = nvl(envHost);
         this.envPort = envPort;
         this.envUser = nvl(envUser);
@@ -124,67 +144,38 @@ public class SmtpMailVersand implements MailVersand {
         return !dbVal.isBlank() ? dbVal : envAbsender;
     }
 
-    /**
-     * Sendet eine einfache Plain-Text-Mail.
-     */
     @Override
-    public void sendePlain(String to, String subject, String body) {
-        Routing routing = wendeLiveModusAn(to, subject);
-        if (routing.skip()) return;
-
-        SimpleMailMessage msg = new SimpleMailMessage();
-        msg.setTo(routing.to());
-        msg.setFrom(effektiverAbsender());
-        msg.setSubject(routing.subject());
-        msg.setText(body);
-        sender().send(msg);
+    public void sende(String to, MailNachricht nachricht) {
+        sendeIntern(to, nachricht, null, false);
     }
 
-    /** Sendet eine HTML-Mail ohne Anhang. */
     @Override
-    public void sendeHtml(String to, String subject, String htmlBody) {
-        sendeHtmlIntern(to, subject, helper -> {
-            try {
-                helper.setText(htmlBody, true);
-            } catch (MessagingException e) {
-                throw new MailSendException("HTML-Body konnte nicht gesetzt werden", e);
-            }
-        });
+    public void sendeMitAnhang(String to, MailNachricht nachricht, MailAnhang anhang) {
+        sendeIntern(to, nachricht, anhang, false);
     }
 
-    /** Sendet eine HTML-Mail mit genau einem Anhang. */
-    @Override
-    public void sendeHtmlMitAnhang(String to, String subject, String htmlBody, MailAnhang anhang) {
-        sendeHtmlIntern(to, subject, helper -> {
-            try {
-                helper.setText(htmlBody, true);
-                helper.addAttachment(anhang.dateiname(),
-                        new ByteArrayDataSource(anhang.inhalt(), anhang.contentTyp()));
-            } catch (MessagingException e) {
-                throw new MailSendException("HTML-Mail mit Anhang konnte nicht aufgebaut werden", e);
-            }
-        });
-    }
-
-    /**
-     * Baut + sendet die MimeMessage. Der {@code helperConfigurer} ergänzt Body
-     * (und ggf. Anhänge) auf einem Helper mit bereits gesetztem to/from/subject.
-     * Adapter-intern — der {@link MimeMessageHelper} verlässt diese Klasse nie.
-     */
-    private void sendeHtmlIntern(String to, String subject, Consumer<MimeMessageHelper> helperConfigurer) {
-        Routing routing = wendeLiveModusAn(to, subject);
+    private void sendeIntern(String to, MailNachricht nachricht, MailAnhang anhang, boolean direkt) {
+        String betreff = nachricht(nachricht.betreffSchluessel(), nachricht.betreffArgumente(), nachricht.sprache());
+        Routing routing = direkt
+                ? new Routing(to, betreff, false)
+                : wendeLiveModusAn(to, betreff);
         if (routing.skip()) return;
 
         JavaMailSender s = sender();
         MimeMessage mime = s.createMimeMessage();
+        String saubererBetreff = bereinigeBetreff(routing.subject());
         try {
             MimeMessageHelper helper = new MimeMessageHelper(mime, true, StandardCharsets.UTF_8.name());
             helper.setTo(routing.to());
             helper.setFrom(effektiverAbsender());
-            helper.setSubject(routing.subject());
-            helperConfigurer.accept(helper);
+            helper.setSubject(saubererBetreff);
+            helper.setText(textFassung(nachricht), htmlFassung(nachricht, saubererBetreff));
+            if (anhang != null) {
+                helper.addAttachment(anhang.dateiname(),
+                        new ByteArrayDataSource(anhang.inhalt(), anhang.contentTyp()));
+            }
         } catch (MessagingException e) {
-            throw new MailSendException("MimeMessage konnte nicht aufgebaut werden", e);
+            throw new MailSendException("Mail konnte nicht aufgebaut werden", e);
         }
         s.send(mime);
     }
@@ -204,24 +195,54 @@ public class SmtpMailVersand implements MailVersand {
                     "Kein Test-Empfänger konfiguriert — bitte unter Mail-Einstellungen setzen");
         }
 
-        SimpleMailMessage msg = new SimpleMailMessage();
-        msg.setTo(empfaenger);
-        msg.setFrom(effektiverAbsender());
-        msg.setSubject("Sponsorplatz — Test-Mail");
-        msg.setText("""
-                Diese Test-Mail bestätigt, dass der SMTP-Versand korrekt konfiguriert ist.
+        MailNachricht nachricht = MailNachricht.deutsch(
+                "mail.test.betreff",
+                "mail.test.text",
+                effektiverHost(),
+                effektiverAbsender(),
+                liveMode ? "AN — Mails gehen an echte Empfänger" : "AUS — Mails werden umgeleitet",
+                java.time.LocalDateTime.now());
+        sendeIntern(empfaenger, nachricht, null, true);
+    }
 
-                Effektiver Host:    %s
-                Absender:           %s
-                Live-Mode:          %s
+    private String textFassung(MailNachricht nachricht) {
+        String text = nachricht(nachricht.textSchluessel(), nachricht.textArgumente(), nachricht.sprache());
+        if (nachricht.aktion().isEmpty()) {
+            return text;
+        }
+        MailNachricht.Aktion aktion = nachricht.aktion().orElseThrow();
+        return text + "\n\n" + nachricht(aktion.textSchluessel(), List.of(), nachricht.sprache())
+                + "\n" + aktion.url();
+    }
 
-                Zeitstempel: %s
-                """.formatted(
-                        effektiverHost(),
-                        effektiverAbsender(),
-                        liveMode ? "AN — Mails gehen an echte Empfänger" : "AUS — Mails werden umgeleitet",
-                        java.time.LocalDateTime.now()));
-        sender().send(msg);
+    private String htmlFassung(MailNachricht nachricht, String betreff) {
+        Context context = new Context(nachricht.sprache());
+        context.setVariable("sprache", nachricht.sprache().toLanguageTag());
+        context.setVariable("betreff", betreff);
+        context.setVariable("text", nachricht(nachricht.textSchluessel(),
+                nachricht.textArgumente(), nachricht.sprache()));
+        context.setVariable("aktionVorhanden", nachricht.aktion().isPresent());
+        if (nachricht.aktion().isPresent()) {
+            MailNachricht.Aktion aktion = nachricht.aktion().orElseThrow();
+            context.setVariable("aktionText",
+                    nachricht(aktion.textSchluessel(), List.of(), nachricht.sprache()));
+            context.setVariable("aktionUrl", aktion.url());
+        }
+        context.setVariable("betreiberName", betreiberName);
+        context.setVariable("betreiberAnschrift", betreiberAnschrift);
+        context.setVariable("datenschutzUrl",
+                URI.create(basisUrl).resolve("/datenschutz").toASCIIString());
+        context.setVariable("datenschutzText", nachricht(
+                "mail.fuss.datenschutz", List.of(), nachricht.sprache()));
+        return templateEngine.process("shared/mail/email", context);
+    }
+
+    private String nachricht(String schluessel, List<?> argumente, Locale sprache) {
+        return messageSource.getMessage(schluessel, argumente.toArray(), sprache);
+    }
+
+    private static String bereinigeBetreff(String betreff) {
+        return betreff.replaceAll("[\\r\\n\\u0000-\\u001F\\u007F]+", " ").trim();
     }
 
     // ── Effective-Settings (DB > ENV) ─────────────────────────────────────

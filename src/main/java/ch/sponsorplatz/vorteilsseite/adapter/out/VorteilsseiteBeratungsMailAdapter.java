@@ -5,12 +5,12 @@ import ch.sponsorplatz.organisation.Mitgliedschaft;
 import ch.sponsorplatz.organisation.MitgliedschaftRepository;
 import ch.sponsorplatz.organisation.Rolle;
 import ch.sponsorplatz.shared.mail.MailVersand;
+import ch.sponsorplatz.shared.mail.MailNachricht;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeratungEreignis;
 import ch.sponsorplatz.vorteilsseite.application.VorteilsseiteBeratungsBenachrichtigungPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
@@ -27,17 +27,14 @@ public class VorteilsseiteBeratungsMailAdapter implements VorteilsseiteBeratungs
 
     private final MitgliedschaftRepository mitgliedschaften;
     private final MailVersand mailVersand;
-    private final MessageSource nachrichten;
     private final String basisUrl;
 
     public VorteilsseiteBeratungsMailAdapter(
             MitgliedschaftRepository mitgliedschaften,
             MailVersand mailVersand,
-            MessageSource nachrichten,
             @Value("${sponsorplatz.basis-url:http://localhost:8080}") String basisUrl) {
         this.mitgliedschaften = mitgliedschaften;
         this.mailVersand = mailVersand;
-        this.nachrichten = nachrichten;
         this.basisUrl = basisUrl;
     }
 
@@ -64,11 +61,15 @@ public class VorteilsseiteBeratungsMailAdapter implements VorteilsseiteBeratungs
     private void sendeAgenturMail(VorteilsseiteBeratungEreignis ereignis, String kontaktliste, AppUser benutzer) {
         String sprache = Objects.requireNonNullElse(benutzer.getSprache(), "de_CH");
         Locale locale = Locale.forLanguageTag(sprache.replace('_', '-'));
-        String betreff = nachricht("vorteilsseite.beratung.mail.agentur.betreff", ereignis.vereinName(), locale);
-        String text = nachricht("vorteilsseite.beratung.mail.agentur.text",
-                ereignis.vereinName(), kontaktliste, locale);
+        MailNachricht mail = MailNachricht.mitArgumenten(
+                "vorteilsseite.beratung.mail.agentur.betreff",
+                List.of(ereignis.vereinName()),
+                "vorteilsseite.beratung.mail.agentur.text",
+                List.of(ereignis.vereinName()),
+                locale)
+                .mitAktion("mail.action.kontakte", kontaktliste);
         try {
-            mailVersand.sendePlain(benutzer.getEmail(), betreff, text);
+            mailVersand.sende(benutzer.getEmail(), mail);
         } catch (RuntimeException ex) {
             log.warn("Benachrichtigung für Beratungsanfrage {} fehlgeschlagen ({}).",
                     ereignis.leadId(), ex.getClass().getSimpleName());
@@ -79,28 +80,20 @@ public class VorteilsseiteBeratungsMailAdapter implements VorteilsseiteBeratungs
         String link = URI.create(basisUrl)
                 .resolve("/widerruf/" + ereignis.widerrufsToken())
                 .toASCIIString();
-        String betreff = nachricht(
-                "vorteilsseite.beratung.mail.mitglied.betreff", Locale.forLanguageTag("de-CH"));
-        String text = nachricht(
-                "vorteilsseite.beratung.mail.mitglied.text", ereignis.vereinName(), link,
-                Locale.forLanguageTag("de-CH"));
+        Locale locale = Locale.forLanguageTag("de-CH");
+        MailNachricht mail = MailNachricht.mitArgumenten(
+                "vorteilsseite.beratung.mail.mitglied.betreff",
+                List.of(),
+                "vorteilsseite.beratung.mail.mitglied.text",
+                List.of(ereignis.vereinName()),
+                locale)
+                .mitAktion("mail.action.widerruf", link);
         try {
-            mailVersand.sendePlain(email, betreff, text);
+            mailVersand.sende(email, mail);
         } catch (RuntimeException ex) {
             log.warn("Bestätigung für Beratungsanfrage {} fehlgeschlagen ({}).",
                     ereignis.leadId(), ex.getClass().getSimpleName());
         }
     }
 
-    private String nachricht(String schluessel, Object argument, Locale locale) {
-        return nachrichten.getMessage(schluessel, new Object[]{argument}, locale);
-    }
-
-    private String nachricht(String schluessel, Locale locale) {
-        return nachrichten.getMessage(schluessel, null, locale);
-    }
-
-    private String nachricht(String schluessel, Object ersterWert, Object zweiterWert, Locale locale) {
-        return nachrichten.getMessage(schluessel, new Object[]{ersterWert, zweiterWert}, locale);
-    }
 }

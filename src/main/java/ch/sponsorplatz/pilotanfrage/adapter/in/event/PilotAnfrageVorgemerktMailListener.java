@@ -1,6 +1,7 @@
 package ch.sponsorplatz.pilotanfrage.adapter.in.event;
 
 import ch.sponsorplatz.pilotanfrage.application.PilotAnfrageVormerkMailPort.PilotAnfrageVorgemerktEvent;
+import ch.sponsorplatz.shared.mail.MailNachricht;
 import ch.sponsorplatz.shared.mail.MailVersand;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,8 +22,8 @@ public class PilotAnfrageVorgemerktMailListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void nachCommit(PilotAnfrageVorgemerktEvent event) {
         try {
-            mailVersand.sendeHtml(event.email(), "Ihre Pilot-Anfrage ist vorgemerkt",
-                    "<p>Ihre Pilot-Anfrage ist vorgemerkt. Wir melden uns, sobald Ihre Region freigeschaltet ist.</p>");
+            mailVersand.sende(event.email(), MailNachricht.deutsch(
+                    "mail.pilot.vorgemerkt.betreff", "mail.pilot.vorgemerkt.text"));
         } catch (RuntimeException ex) {
             log.warn("Mail zur vorgemerkten Pilot-Anfrage {} konnte nicht gesendet werden.", event.anfrageId());
         }

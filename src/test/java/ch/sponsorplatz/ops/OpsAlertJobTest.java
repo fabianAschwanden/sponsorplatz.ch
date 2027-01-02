@@ -1,11 +1,13 @@
 package ch.sponsorplatz.ops;
 import ch.sponsorplatz.shared.mail.MailVersand;
+import ch.sponsorplatz.shared.mail.MailNachricht;
 
 import ch.sponsorplatz.ops.SystemSnapshotView.Cpu;
 import ch.sponsorplatz.ops.SystemSnapshotView.DbPool;
 import ch.sponsorplatz.ops.SystemSnapshotView.DbSize;
 import ch.sponsorplatz.ops.SystemSnapshotView.Heap;
 import ch.sponsorplatz.ops.SystemSnapshotView.Jvm;
+import ch.sponsorplatz.ops.RecentErrorsAppender.RecentError;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,6 +21,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -43,7 +46,7 @@ class OpsAlertJobTest {
     @BeforeEach
     void setUp() {
         // heapGrenze=80, cpuGrenze=80, errorGrenze=3, minPause=60min
-        job = new OpsAlertJob(snapshotService, mailService, 80.0, 80.0, 3, 60);
+        job = new OpsAlertJob(snapshotService, mailService, "https://example.test", 80.0, 80.0, 3, 60);
         when(mailService.effektiverTestEmpfaenger()).thenReturn("admin@example.ch");
     }
 
@@ -54,7 +57,7 @@ class OpsAlertJobTest {
 
         job.pruefeUndAlarmiere();
 
-        verify(mailService, never()).sendePlain(any(), any(), any());
+        verify(mailService, never()).sende(any(), any());
     }
 
     @Test
@@ -64,9 +67,11 @@ class OpsAlertJobTest {
 
         job.pruefeUndAlarmiere();
 
-        verify(mailService).sendePlain(eq("admin@example.ch"),
-                contains("Heap-Auslastung kritisch"),
-                contains("95"));
+        org.mockito.ArgumentCaptor<MailNachricht> mail = org.mockito.ArgumentCaptor.forClass(MailNachricht.class);
+        verify(mailService).sende(eq("admin@example.ch"), mail.capture());
+        assertThat(mail.getValue().betreffSchluessel()).isEqualTo("mail.ops.heap.betreff");
+        assertThat(mail.getValue().textSchluessel()).isEqualTo("mail.ops.heap.text");
+        assertThat(mail.getValue().textArgumente().getFirst().toString()).contains("95");
     }
 
     @Test
@@ -77,7 +82,7 @@ class OpsAlertJobTest {
         job.pruefeUndAlarmiere();
         job.pruefeUndAlarmiere();
 
-        verify(mailService, times(1)).sendePlain(any(), any(), any());
+        verify(mailService, times(1)).sende(any(), any());
     }
 
     @Test
@@ -91,9 +96,12 @@ class OpsAlertJobTest {
         when(snapshotService.snapshot(5)).thenReturn(snapshot(50.0, 10.0, 5));
         job.pruefeUndAlarmiere();
 
-        verify(mailService).sendePlain(eq("admin@example.ch"),
-                contains("Errors seit letztem Check"),
-                contains("5 neue Error-Events"));
+        org.mockito.ArgumentCaptor<MailNachricht> mail = org.mockito.ArgumentCaptor.forClass(MailNachricht.class);
+        verify(mailService).sende(eq("admin@example.ch"), mail.capture());
+        assertThat(mail.getValue().betreffSchluessel()).isEqualTo("mail.ops.errors.betreff");
+        assertThat(mail.getValue().textSchluessel()).isEqualTo("mail.ops.errors.text");
+        assertThat(mail.getValue().textArgumente().getFirst()).isEqualTo(5);
+        assertThat(mail.getValue().textArgumente().get(1).toString()).contains("[WARN] Beispiel-Fehler");
     }
 
     private SystemSnapshotView snapshot(double heapPct, double cpuPct, int errorTotal) {
@@ -105,7 +113,8 @@ class OpsAlertJobTest {
                 new DbPool(1, 2, 8, 0),
                 new DbSize(true, 1024 * 1024),
                 new Jvm("Test", "21", "VM", "1.0"),
-                List.of(),
+                errorTotal == 0 ? List.of() : List.of(new RecentError(
+                        LocalDateTime.now(), "WARN", "TestLogger", "test", "Beispiel-Fehler", "")),
                 errorTotal,
                 LocalDateTime.now()
         );

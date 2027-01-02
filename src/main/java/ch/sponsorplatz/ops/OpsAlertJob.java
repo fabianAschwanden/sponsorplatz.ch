@@ -1,5 +1,6 @@
 package ch.sponsorplatz.ops;
 import ch.sponsorplatz.shared.mail.MailVersand;
+import ch.sponsorplatz.shared.mail.MailNachricht;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,13 +12,14 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.List;
+import java.util.Locale;
 
 /**
  * Geplanter Schwellen-Check + Mail-Alert für Plattform-Admin.
  *
- * <p>Cron: alle 15 Minuten. Prüft Heap-Auslastung, CPU, neue Errors seit
- * letztem Tick und alarmiert per {@link MailVersand#sendePlain} an den
- * konfigurierten Test-Empfänger (DB &gt; ENV).
+ * <p>Cron: alle 15 Minuten. Prüft Heap-Auslastung, CPU und neue Errors seit
+ * letztem Tick und alarmiert den konfigurierten Test-Empfänger.
  *
  * <p>Throttling: Pro Schwellen-Typ wird höchstens alle 60 Minuten gemailt
  * (verhindert Mail-Sturm bei dauerhaft erhöhtem Heap).
@@ -37,6 +39,7 @@ public class OpsAlertJob {
 
     private final SystemSnapshotService snapshotService;
     private final MailVersand mailService;
+    private final String basisUrl;
 
     private final double heapGrenze;
     private final double cpuGrenze;
@@ -48,12 +51,14 @@ public class OpsAlertJob {
 
     public OpsAlertJob(SystemSnapshotService snapshotService,
                        MailVersand mailService,
+                       @Value("${sponsorplatz.basis-url:http://localhost:8080}") String basisUrl,
                        @Value("${sponsorplatz.alerts.heap-prozent:85}") double heapGrenze,
                        @Value("${sponsorplatz.alerts.cpu-prozent:85}") double cpuGrenze,
                        @Value("${sponsorplatz.alerts.error-grenze:5}") int errorGrenze,
                        @Value("${sponsorplatz.alerts.min-pause-minuten:60}") long minPauseMinuten) {
         this.snapshotService = snapshotService;
         this.mailService = mailService;
+        this.basisUrl = basisUrl;
         this.heapGrenze = heapGrenze;
         this.cpuGrenze = cpuGrenze;
         this.errorGrenze = errorGrenze;
@@ -67,16 +72,16 @@ public class OpsAlertJob {
 
             if (snap.heap().prozent() > heapGrenze) {
                 vielleichtAlarmieren("heap",
-                        "Heap-Auslastung kritisch",
-                        String.format("Heap %.1f%% (Grenze %.1f%%) — %d von %d MB belegt.",
-                                snap.heap().prozent(), heapGrenze, snap.heap().usedMb(), snap.heap().maxMb()));
+                        "mail.ops.heap.betreff", List.of(),
+                        "mail.ops.heap.text",
+                        List.of(snap.heap().prozent(), heapGrenze, snap.heap().usedMb(), snap.heap().maxMb()));
             }
 
             if (snap.cpu().processProzent() > cpuGrenze) {
                 vielleichtAlarmieren("cpu",
-                        "CPU-Auslastung kritisch",
-                        String.format("Process-CPU %.1f%% (Grenze %.1f%%), Load 1m %.2f.",
-                                snap.cpu().processProzent(), cpuGrenze, snap.cpu().load1m()));
+                        "mail.ops.cpu.betreff", List.of(),
+                        "mail.ops.cpu.text",
+                        List.of(snap.cpu().processProzent(), cpuGrenze, snap.cpu().load1m()));
             }
 
             int neueErrors = snap.errorAnzahlTotal() - errorAnzahlBeimLetztenTick;
@@ -87,16 +92,17 @@ public class OpsAlertJob {
                         .map(e -> "  • [" + e.level() + "] " + e.message())
                         .reduce("", (a, b) -> a + b + "\n");
                 vielleichtAlarmieren("errors",
-                        "Mehrere Errors seit letztem Check",
-                        String.format("%d neue Error-Events in den letzten ~15 Minuten.%n%n%s",
-                                neueErrors, details));
+                        "mail.ops.errors.betreff", List.of(),
+                        "mail.ops.errors.text", List.of(neueErrors, details));
             }
         } catch (RuntimeException e) {
             log.warn("Ops-Alert-Job fehlgeschlagen: {}", e.getMessage(), e);
         }
     }
 
-    private void vielleichtAlarmieren(String typ, String betreff, String body) {
+    private void vielleichtAlarmieren(
+            String typ, String betreffSchluessel, List<?> betreffArgumente,
+            String textSchluessel, List<?> textArgumente) {
         Instant zuletzt = letzterAlert.get(typ);
         if (zuletzt != null && zuletzt.isAfter(Instant.now().minus(minPauseMinuten, ChronoUnit.MINUTES))) {
             log.debug("Alert '{}' geblockt — letzter Alarm {} (min-pause {} min)", typ, zuletzt, minPauseMinuten);
@@ -108,8 +114,14 @@ public class OpsAlertJob {
             return;
         }
         try {
-            mailService.sendePlain(empfaenger, "[Sponsorplatz Ops] " + betreff,
-                    body + "\n\nDashboard: https://sponsorplatz.for-better.biz/admin/system");
+            MailNachricht nachricht = MailNachricht.mitArgumenten(
+                    betreffSchluessel,
+                    betreffArgumente,
+                    textSchluessel,
+                    textArgumente,
+                    Locale.forLanguageTag("de-CH"))
+                    .mitAktion("mail.ops.dashboard", basisUrl + "/admin/system");
+            mailService.sende(empfaenger, nachricht);
             letzterAlert.put(typ, Instant.now());
             log.info("Ops-Alert '{}' gesendet", typ);
         } catch (RuntimeException e) {

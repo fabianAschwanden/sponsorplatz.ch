@@ -25,6 +25,7 @@ import ch.sponsorplatz.shared.config.BetriebsUmgebung;
 import ch.sponsorplatz.shared.config.Formular;
 import ch.sponsorplatz.shared.config.FormularDrosselungService;
 import ch.sponsorplatz.shared.mail.MailVersand;
+import ch.sponsorplatz.shared.mail.MailNachricht;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -64,6 +65,7 @@ import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
@@ -208,12 +210,14 @@ class PilotAnfragePostgresIT {
         String email = "aufbewahrung-" + UUID.randomUUID() + "@example.test";
         pilotEinladungService.erstelle(sponsor.id(), sponsor.email(),
                 new PilotEinladungEingabe("Beispielverein", email, "Willkommen"));
-        org.mockito.ArgumentCaptor<String> mailText = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.ArgumentCaptor<MailNachricht> mailText =
+                org.mockito.ArgumentCaptor.forClass(MailNachricht.class);
         Awaitility.await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
-                verify(mailVersand).sendePlain(eq(email), anyString(), anyString()));
-        verify(mailVersand).sendePlain(eq(email), anyString(), mailText.capture());
+                verify(mailVersand).sende(eq(email), any(MailNachricht.class)));
+        verify(mailVersand).sende(eq(email), mailText.capture());
+        String mailLink = mailText.getValue().aktion().orElseThrow().url();
         String pilotToken = java.util.regex.Pattern.compile("/pilot\\?einladung=([A-Za-z0-9_-]+)")
-                .matcher(mailText.getValue())
+                .matcher(mailLink)
                 .results()
                 .findFirst()
                 .orElseThrow()
@@ -347,13 +351,15 @@ class PilotAnfragePostgresIT {
         pilotEinladungService.erstelle(sponsor.id(), sponsor.email(),
                 new PilotEinladungEingabe("Eingeladener Beispielverein", kontaktEmail, "Willkommen"));
 
-        org.mockito.ArgumentCaptor<String> mailText = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.ArgumentCaptor<MailNachricht> mailText =
+                org.mockito.ArgumentCaptor.forClass(MailNachricht.class);
         Awaitility.await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
-                verify(mailVersand).sendePlain(eq(kontaktEmail), anyString(), anyString()));
-        verify(mailVersand).sendePlain(eq(kontaktEmail), anyString(), mailText.capture());
-        assertThat(mailText.getValue()).contains("/pilot?einladung=").doesNotContain(kontaktEmail, "Willkommen");
+                verify(mailVersand).sende(eq(kontaktEmail), any(MailNachricht.class)));
+        verify(mailVersand).sende(eq(kontaktEmail), mailText.capture());
+        String mailLink = mailText.getValue().aktion().orElseThrow().url();
+        assertThat(mailLink).contains("/pilot?einladung=").doesNotContain(kontaktEmail, "Willkommen");
         String token = java.util.regex.Pattern.compile("/pilot\\?einladung=([A-Za-z0-9_-]+)")
-                .matcher(mailText.getValue())
+                .matcher(mailLink)
                 .results()
                 .findFirst()
                 .orElseThrow()
@@ -409,12 +415,14 @@ class PilotAnfragePostgresIT {
         String email = "abgelaufen-" + UUID.randomUUID() + "@example.test";
         pilotEinladungService.erstelle(sponsor.id(), sponsor.email(),
                 new PilotEinladungEingabe("Beispielverein abgelaufen", email, null));
-        org.mockito.ArgumentCaptor<String> mailText = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.ArgumentCaptor<MailNachricht> mailText =
+                org.mockito.ArgumentCaptor.forClass(MailNachricht.class);
         Awaitility.await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
-                verify(mailVersand).sendePlain(eq(email), anyString(), anyString()));
-        verify(mailVersand).sendePlain(eq(email), anyString(), mailText.capture());
+                verify(mailVersand).sende(eq(email), any(MailNachricht.class)));
+        verify(mailVersand).sende(eq(email), mailText.capture());
+        String mailLink = mailText.getValue().aktion().orElseThrow().url();
         String token = java.util.regex.Pattern.compile("/pilot\\?einladung=([A-Za-z0-9_-]+)")
-                .matcher(mailText.getValue())
+                .matcher(mailLink)
                 .results()
                 .findFirst()
                 .orElseThrow()
@@ -510,7 +518,7 @@ class PilotAnfragePostgresIT {
                 "select count(*) from audit_log where ziel_id = ? and benutzer_id = ? "
                         + "and aktion = 'PILOT_ANFRAGE_ZUGESAGT' and zeitpunkt is not null",
                 Integer.class, anfrageId, adminId)).isEqualTo(1);
-        verify(mailVersand).sendeHtml(eq(email), anyString(), anyString());
+        verify(mailVersand).sende(eq(email), any(MailNachricht.class));
 
         clock.setInstant(START.plusSeconds(2 * 24 * 60 * 60));
         verwaltungService.erneuereEinladung(anfrageId, adminId);
@@ -608,7 +616,7 @@ class PilotAnfragePostgresIT {
         assertThat(jdbc.queryForObject(
                 "select rolle from einladung where org_id = ? and email = ?",
                 String.class, neueOrganisationId, email)).isEqualTo(Rolle.ORG_OWNER.name());
-        verify(mailVersand).sendeHtml(eq(email), anyString(), anyString());
+        verify(mailVersand).sende(eq(email), any(MailNachricht.class));
     }
 
     @Test
@@ -656,8 +664,8 @@ class PilotAnfragePostgresIT {
                 "select rolle from einladung where org_id = ? and email = ?",
                 String.class, neueOrganisationId, "doppelagentur-" + kennung + "@example.test"))
                 .isEqualTo(Rolle.ORG_OWNER.name());
-        verify(mailVersand).sendeHtml(
-                eq("doppelagentur-" + kennung + "@example.test"), anyString(), anyString());
+        verify(mailVersand).sende(
+                eq("doppelagentur-" + kennung + "@example.test"), any(MailNachricht.class));
     }
 
     @Test
@@ -693,7 +701,7 @@ class PilotAnfragePostgresIT {
         assertThat(jdbc.queryForObject(
                 "select rolle from einladung where org_id = ? and email = ?",
                 String.class, neueOrganisationId, email)).isEqualTo(Rolle.ORG_OWNER.name());
-        verify(mailVersand).sendeHtml(eq(email), anyString(), anyString());
+        verify(mailVersand).sende(eq(email), any(MailNachricht.class));
     }
 
     @Test
@@ -764,7 +772,7 @@ class PilotAnfragePostgresIT {
                 .isEqualTo(PilotAnfrageStatus.VORGEMERKT.name());
         assertThat(jdbc.queryForObject(
                 "select count(*) from organisation where name = 'Vorgemerkter Verein'", Integer.class)).isZero();
-        verify(mailVersand).sendeHtml(eq(email), anyString(), anyString());
+        verify(mailVersand).sende(eq(email), any(MailNachricht.class));
     }
 
     @Test

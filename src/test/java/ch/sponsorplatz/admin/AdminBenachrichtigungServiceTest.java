@@ -7,6 +7,7 @@ import ch.sponsorplatz.benutzer.AppUserRepository;
 import ch.sponsorplatz.benutzer.PlatformRolle;
 import ch.sponsorplatz.organisation.OrgTyp;
 import ch.sponsorplatz.organisation.Organisation;
+import ch.sponsorplatz.shared.mail.MailNachricht;
 import ch.sponsorplatz.shared.mail.MailVersand;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -16,12 +17,14 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mail.MailSendException;
+import org.springframework.context.support.ResourceBundleMessageSource;
 
 import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
@@ -38,12 +41,16 @@ class AdminBenachrichtigungServiceTest {
     @Mock private AppUserRepository appUserRepository;
     @Mock private NotificationService notificationService;
     @Mock private MailVersand mailService;
+    private final ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
 
     private AdminBenachrichtigungService service;
 
     @BeforeEach
     void setUp() {
-        service = new AdminBenachrichtigungService(appUserRepository, notificationService, mailService);
+        messageSource.setBasename("messages");
+        messageSource.setDefaultEncoding("UTF-8");
+        service = new AdminBenachrichtigungService(
+                appUserRepository, notificationService, mailService, messageSource, "https://example.test");
     }
 
     @Test
@@ -63,8 +70,8 @@ class AdminBenachrichtigungServiceTest {
         verify(notificationService).benachrichtige(eq(admin2.getId()),
                 eq(BenachrichtigungTyp.NEUE_ORG_REGISTRIERT),
                 anyString(), anyString(), eq("/admin/verifizierungen"));
-        verify(mailService).sendePlain(eq("admin1@sponsorplatz.ch"), anyString(), anyString());
-        verify(mailService).sendePlain(eq("admin2@sponsorplatz.ch"), anyString(), anyString());
+        verify(mailService).sende(eq("admin1@sponsorplatz.ch"), any(MailNachricht.class));
+        verify(mailService).sende(eq("admin2@sponsorplatz.ch"), any(MailNachricht.class));
     }
 
     @Test
@@ -76,11 +83,12 @@ class AdminBenachrichtigungServiceTest {
 
         service.benachrichtigeUeberNeueOrgRegistrierung(org("Muster AG", OrgTyp.UNTERNEHMEN));
 
-        ArgumentCaptor<String> subjectCap = ArgumentCaptor.forClass(String.class);
-        ArgumentCaptor<String> bodyCap = ArgumentCaptor.forClass(String.class);
-        verify(mailService).sendePlain(eq("a@s.ch"), subjectCap.capture(), bodyCap.capture());
-        assertThat(subjectCap.getValue()).contains("Sponsor-Organisation", "Muster AG");
-        assertThat(bodyCap.getValue()).contains("registriert", "Muster AG", "Verifizierung");
+        ArgumentCaptor<MailNachricht> mail = ArgumentCaptor.forClass(MailNachricht.class);
+        verify(mailService).sende(eq("a@s.ch"), mail.capture());
+        assertThat(mail.getValue().betreffArgumente()).containsExactly("Sponsor-Organisation", "Muster AG");
+        assertThat(mail.getValue().textArgumente()).containsExactly("Eine Sponsor-Organisation", "Muster AG");
+        assertThat(mail.getValue().aktion()).get().extracting(MailNachricht.Aktion::url)
+                .isEqualTo("https://example.test/admin/verifizierungen");
     }
 
     @Test
@@ -91,7 +99,7 @@ class AdminBenachrichtigungServiceTest {
         when(appUserRepository.findByPlatformRolle(PlatformRolle.PLATFORM_ADMIN))
                 .thenReturn(List.of(admin1, admin2));
         doThrow(new MailSendException("SMTP down"))
-                .when(mailService).sendePlain(eq("admin1@s.ch"), anyString(), anyString());
+                .when(mailService).sende(eq("admin1@s.ch"), any(MailNachricht.class));
 
         service.benachrichtigeUeberNeueOrgRegistrierung(org("FC Beispiel", OrgTyp.VEREIN));
 
@@ -101,7 +109,7 @@ class AdminBenachrichtigungServiceTest {
         verify(notificationService).benachrichtige(eq(admin2.getId()),
                 eq(BenachrichtigungTyp.NEUE_ORG_REGISTRIERT),
                 anyString(), anyString(), anyString());
-        verify(mailService).sendePlain(eq("admin2@s.ch"), anyString(), anyString());
+        verify(mailService).sende(eq("admin2@s.ch"), any(MailNachricht.class));
     }
 
     @Test
