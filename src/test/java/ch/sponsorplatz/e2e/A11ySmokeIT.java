@@ -58,6 +58,7 @@ import com.microsoft.playwright.options.ColorScheme;
 import com.microsoft.playwright.options.LoadState;
 import com.microsoft.playwright.options.ReducedMotion;
 import com.microsoft.playwright.options.ScreenshotType;
+import com.microsoft.playwright.options.WaitUntilState;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -1391,6 +1392,151 @@ class A11ySmokeIT {
     }
 
     @Test
+    @DisplayName("Organisationen, Projekte und Dashboard scrollen bei 360 px nicht seitlich")
+    void angemeldeteListenUndDashboardSindBei360PixelnUeberlauffrei() {
+        for (String pfad : List.of("/organisationen", "/meine-projekte", "/dashboard")) {
+            for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+                try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                        .setViewportSize(360, 800)
+                        .setColorScheme(farbschema))) {
+                    kontext.addCookies(authContext.cookies());
+                    try (Page page = kontext.newPage()) {
+                        page.navigate("http://localhost:" + port + pfad);
+                        page.waitForLoadState(LoadState.NETWORKIDLE);
+                        assertThat((Boolean) page.evaluate(
+                                "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
+                                .as("%s darf bei 360 px und %s nicht seitlich scrollen",
+                                        pfad, farbschema)
+                                .isTrue();
+                        if (!pfad.equals("/dashboard")) {
+                            assertThat(page.locator("table").count())
+                                    .as("%s enthält eine Liste als Tabelle", pfad)
+                                    .isPositive();
+                            assertThat((Boolean) page.locator("table").first().evaluate(
+                                    "table => table.parentElement.classList.contains('app-table-scroll')"))
+                                    .as("Die Tabelle von %s scrollt in ihrem eigenen Rahmen", pfad)
+                                    .isTrue();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Der Farbschalter bleibt in allen vier Sprachen verständlich")
+    void farbschalterIstInAllenSprachenBeschriftet() {
+        Map<String, List<String>> texte = Map.of(
+                "de", List.of("Farbschema wechseln", "Automatisch", "Hell", "Dunkel"),
+                "fr", List.of("Changer le thème", "Automatique", "Clair", "Sombre"),
+                "it", List.of("Cambia tema", "Automatico", "Chiaro", "Scuro"),
+                "en", List.of("Change colour scheme", "Automatic", "Light", "Dark"));
+        for (var eintrag : texte.entrySet()) {
+            try (BrowserContext kontext = browser.newContext()) {
+                kontext.addCookies(authContext.cookies());
+                try (Page page = kontext.newPage()) {
+                    page.navigate("http://localhost:" + port + "/dashboard?lang=" + eintrag.getKey(),
+                            new Page.NavigateOptions().setWaitUntil(WaitUntilState.NETWORKIDLE));
+                    var schalter = page.locator("#theme-toggle");
+                    assertThat(schalter.getAttribute("aria-label"))
+                            .isEqualTo(eintrag.getValue().get(0) + ": " + eintrag.getValue().get(1));
+                    for (int zustand = 2; zustand < eintrag.getValue().size(); zustand++) {
+                        schalter.click();
+                        assertThat(schalter.getAttribute("aria-label"))
+                                .isEqualTo(eintrag.getValue().get(0) + ": " + eintrag.getValue().get(zustand));
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Angemeldete Ansichten bleiben auf Handy und Desktop ohne horizontalen Seitenüberlauf")
+    void angemeldeteAnsichtenBleibenAufHandyUndDesktopUeberlauffrei() {
+        for (String pfad : List.of("/organisationen", "/meine-projekte", "/dashboard", "/admin/benutzer")) {
+            for (int breite : List.of(360, 1280)) {
+                for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
+                    try (BrowserContext kontext = browser.newContext(new Browser.NewContextOptions()
+                            .setViewportSize(breite, 900)
+                            .setColorScheme(farbschema))) {
+                        kontext.addCookies(authContext.cookies());
+                        try (Page page = kontext.newPage()) {
+                            page.navigate("http://localhost:" + port + pfad,
+                                    new Page.NavigateOptions().setWaitUntil(WaitUntilState.NETWORKIDLE));
+                            assertThat((Boolean) page.evaluate(
+                                    "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
+                                    .as("%s darf bei %d px im Schema %s nicht horizontal überlaufen",
+                                            pfad, breite, farbschema)
+                                    .isTrue();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Der anonyme Farbschalter bleibt kompakt; interne Engagementlisten bleiben geschützt")
+    void anonymerFarbschalterIstKompaktUndInterneEngagementlisteGeschuetzt() {
+        for (int breite : List.of(360, 1280)) {
+            try (BrowserContext kontext = browser.newContext(
+                    new Browser.NewContextOptions().setViewportSize(breite, 900));
+                 Page page = kontext.newPage()) {
+                var internesEngagement = page.navigate(
+                        "http://localhost:" + port + engagementPfade.get(0),
+                        new Page.NavigateOptions().setWaitUntil(WaitUntilState.NETWORKIDLE));
+                assertThat(internesEngagement.status())
+                        .as("Die organisationsinterne Engagementliste bleibt ohne Anmeldung verborgen")
+                        .isEqualTo(404);
+
+                page.navigate("http://localhost:" + port + vereinsprofilPfad,
+                        new Page.NavigateOptions().setWaitUntil(WaitUntilState.NETWORKIDLE));
+                assertThat(page.url()).endsWith(vereinsprofilPfad);
+                assertThat((Boolean) page.locator("#theme-toggle").evaluate("""
+                        button => [...button.querySelectorAll(".t-text")].length === 2
+                            && [...button.querySelectorAll(".t-text")].every(label => {
+                                const stil = getComputedStyle(label);
+                                return stil.position === "absolute" && stil.width === "1px"
+                                    && stil.clipPath.includes("inset");
+                            })
+                        """))
+                        .as("Der anonyme Farbschalter bleibt bei %d px ein kompaktes Symbol", breite)
+                        .isTrue();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Admin-Navigation bleibt auf 360 px kompakt und zeigt den aktiven Eintrag")
+    void adminNavigationBleibtAufHandyKompaktUndZeigtAktivenEintrag() {
+        try (BrowserContext kontext = browser.newContext(
+                new Browser.NewContextOptions().setViewportSize(360, 900))) {
+            kontext.addCookies(authContext.cookies());
+            try (Page page = kontext.newPage()) {
+                page.navigate("http://localhost:" + port + "/admin/benutzer",
+                        new Page.NavigateOptions().setWaitUntil(WaitUntilState.NETWORKIDLE));
+
+                double navigationshoehe = (Double) page.locator(".dash-nav")
+                        .evaluate("navigation => navigation.getBoundingClientRect().height");
+                assertThat(navigationshoehe)
+                        .as("Die waagrechte Navigation bleibt kompakt")
+                        .isLessThanOrEqualTo(52);
+                assertThat((Boolean) page.locator(".dash-nav").evaluate("""
+                        navigation => {
+                            const aktiv = navigation.querySelector(".dash-nav-item.aktiv");
+                            if (!aktiv) return false;
+                            const navRand = navigation.getBoundingClientRect();
+                            const aktivRand = aktiv.getBoundingClientRect();
+                            return aktivRand.left >= navRand.left && aktivRand.right <= navRand.right;
+                        }
+                        """))
+                        .as("Der aktive Admin-Eintrag ist beim Laden sichtbar")
+                        .isTrue();
+            }
+        }
+    }
+
+    @Test
     @DisplayName("A11Y-08: /aufgaben (auth) hat keine kritischen WCAG-Verstösse")
     void aufgaben() {
         pruefeAuthSeite("/aufgaben");
@@ -1784,6 +1930,8 @@ class A11ySmokeIT {
         verein.setBranche(Branche.SPORT);
         verein.setStatus(OrgStatus.VERIFIED);
         Organisation gespeicherterVerein = organisationen.saveAndFlush(verein);
+        AppUser admin = benutzer.findByEmail("dev@sponsorplatz.ch").orElseThrow();
+        mitgliedschaften.fuegeHinzu(gespeicherterVerein.getId(), admin.getId(), Rolle.ORG_OWNER, null);
 
         Projekt projekt = new Projekt();
         projekt.setOrg(gespeicherterVerein);

@@ -110,7 +110,7 @@
                 Backlog ist leer — leg oben deine erste Idee an.
             </p>
 
-            <div th:unless="${#lists.isEmpty(items)}" style="overflow-x:auto;">
+            <div th:unless="${#lists.isEmpty(items)}" class="app-table-scroll">
                 <table class="backlog-table">
                     <thead>
                     <tr>

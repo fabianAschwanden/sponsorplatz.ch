@@ -2,7 +2,6 @@
     const wurzel = document.documentElement;
     const schluessel = "sponsorplatz-theme";
     const schema = ["auto", "light", "dark"];
-    const bezeichnung = { auto: "Automatisch", light: "Hell", dark: "Dunkel" };
     let auswahl = "auto";
 
     try {
@@ -19,8 +18,10 @@
         if (auswahl === "auto") wurzel.removeAttribute("data-theme");
         else wurzel.setAttribute("data-theme", auswahl);
         knopf.dataset.state = auswahl;
-        knopf.title = "Farbschema: " + bezeichnung[auswahl];
-        status.textContent = bezeichnung[auswahl];
+        const bezeichnung = knopf.dataset[auswahl];
+        knopf.title = knopf.dataset.labelPrefix + ": " + bezeichnung;
+        knopf.setAttribute("aria-label", knopf.dataset.labelSwitch + ": " + bezeichnung);
+        status.textContent = bezeichnung;
     };
 
     const initialisieren = () => {

@@ -22,7 +22,8 @@
         Sie haben in keiner Organisation Projekte angelegt.
     </p>
 
-    <table class="tabelle" th:unless="${#lists.isEmpty(projekte)}">
+    <div class="app-table-scroll" th:unless="${#lists.isEmpty(projekte)}">
+    <table class="tabelle">
         <thead>
             <tr>
                 <th th:text="#{meineProjekte.feld.name}">Name</th>
@@ -48,6 +49,7 @@
             </tr>
         </tbody>
     </table>
+    </div>
     </main>
 </div>
 

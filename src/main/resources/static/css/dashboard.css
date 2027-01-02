@@ -140,6 +140,21 @@ body.dashboard-body {
 
 .dash-nav-item:focus-visible { outline-offset: -2px; }
 
+.dash-theme-toggle {
+    width: 100%;
+    justify-content: flex-start;
+    background: transparent;
+    color: var(--dash-sidebar-mute);
+    font: inherit;
+    cursor: pointer;
+}
+.dash-theme-toggle:hover { background: var(--surface-2); color: var(--dash-sidebar-text); }
+.dash-theme-toggle .t-ico { display: none; }
+.dash-theme-toggle[data-state="auto"] .t-auto,
+.dash-theme-toggle[data-state="light"] .t-light,
+.dash-theme-toggle[data-state="dark"] .t-dark { display: block; }
+.dash-theme-toggle .dash-theme-state { margin-left: auto; }
+
 /* Hilfe sitzt am unteren Ende der Navigation (über der Benutzer-Box):
    margin-top:auto schiebt es im flex-column-Nav ganz nach unten. */
 .dash-nav-hilfe {
@@ -619,7 +634,6 @@ body.dashboard-body {
 
 .dash-chart-axis span {
     background: var(--dash-violet-light);
-    /* WCAG-AA-safe: var(--verein) auf var(--verein-soft) ≈ 7.5:1 (vorher var(--verein) ≈ 3.2:1) */
     color: var(--verein);
     padding: 0.1rem 0;
     border-radius: 50%;
@@ -679,7 +693,9 @@ body.dashboard-body {
     gap: 1rem;
 }
 
-@media (max-width: 1280px) { .dash-project-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 1280px) {
+    .dash-project-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 .dash-project-card {
     background: var(--dash-card);
@@ -700,7 +716,7 @@ body.dashboard-body {
 .dash-grip {
     width: 18px;
     height: 12px;
-    background-image: none;
+    background-image: radial-gradient(circle, var(--muted) 1.4px, transparent 1.5px);
     background-size: 6px 6px;
     background-position: 0 0;
     opacity: 0.7;
@@ -936,7 +952,7 @@ a.dash-todo-label:hover {
 .dash-mini-avatar:first-child { margin-left: 0; }
 
 .dash-avatar-plus {
-    /* WCAG-AA: weiss auf var(--danger) ≈ 9.5:1 (vorher var(--dash-coral) var(--danger) ≈ 3.0:1). */
+
     background: var(--dash-coral-text);
     color: var(--surface);
 }
@@ -1025,7 +1041,7 @@ a.dash-todo-label:hover {
 
 /* Sprachumschalter unten in der Sidebar — minimal, dezent.
  * Wrapper-Opacity entfernt: senkte den effektiven Kontrast unter WCAG-AA.
- * Stattdessen explizit gemuteter Link-Color (var(--surface-2) ≈ 9.5:1 auf var(--verein)). */
+ * Stattdessen explizit gemuteter Link-Color für den Kontrast auf farbiger Fläche. */
 .dash-sidebar-lang {
     padding: 0.5rem 0.75rem;
     font-size: 0.7rem;
@@ -1265,6 +1281,22 @@ body.app-body {
     max-width: 1180px;
     width: 100%;
     min-width: 0;
+}
+
+.admin-subnav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+}
+
+.marktplatz-anhang-link {
+    background: var(--verein-soft);
+    transition: background 0.15s;
+}
+.marktplatz-anhang-link:hover,
+.marktplatz-anhang-link:focus-visible {
+    background: var(--surface);
 }
 
 .app-table-scroll {
@@ -1531,6 +1563,7 @@ body.app-body {
         flex-wrap: nowrap;
         overflow-x: auto;
         gap: 0.25rem;
+        flex: 0 0 auto;
         margin-top: 0;
         padding-bottom: 0.25rem;
     }
@@ -1552,6 +1585,7 @@ body.app-body {
         margin-top: 0.5rem;
         padding: 0.5rem 0 0;
     }
+    .admin-subnav { gap: 0.5rem; margin-top: -0.75rem; margin-bottom: 0.5rem; }
 
     .dash-main,
     .app-main {
@@ -1565,6 +1599,7 @@ body.app-body {
 
     .dash-topbar { align-items: flex-start; gap: 0.75rem; flex-wrap: wrap; }
     .dash-stats { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+    .dash-project-grid { grid-template-columns: minmax(0, 1fr); }
     .app-page-head { align-items: flex-start; margin-bottom: 1.25rem; }
     .app-page-head h1,
     .dash-main h1,

@@ -100,7 +100,8 @@
         <section class="app-card">
             <h2 class="crm-card-title" th:text="#{crm.kontakte.titel}">Kontakte</h2>
 
-            <table th:if="${not #lists.isEmpty(kontakte)}" class="app-table">
+            <div class="app-table-scroll" th:if="${not #lists.isEmpty(kontakte)}">
+            <table class="app-table">
                 <thead>
                 <tr>
                     <th th:text="#{crm.kontakt.name}">Name</th>
@@ -134,6 +135,7 @@
                 </tr>
                 </tbody>
             </table>
+            </div>
 
             <p th:if="${#lists.isEmpty(kontakte)}" class="app-muted"
                th:text="#{crm.kontakte.empty}">Noch keine Kontakte.</p>

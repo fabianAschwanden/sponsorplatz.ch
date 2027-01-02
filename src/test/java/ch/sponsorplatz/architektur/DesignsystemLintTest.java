@@ -17,9 +17,11 @@ class DesignsystemLintTest {
 
     private static final Path RESSOURCEN = Path.of("src/main/resources");
     private static final Path VORLAGEN = RESSOURCEN.resolve("templates");
+    private static final Path DESIGN_SYSTEM = RESSOURCEN.resolve("static/css/designsystem.css");
     private static final List<Path> STYLESHEETS = List.of(
             RESSOURCEN.resolve("static/css/main.css"),
-            RESSOURCEN.resolve("static/css/dashboard.css"));
+            RESSOURCEN.resolve("static/css/dashboard.css"),
+            DESIGN_SYSTEM);
     private static final Pattern FESTE_FARBE =
             Pattern.compile("(?i)#[0-9a-f]{3,8}\\b|\\b(?:rgb|rgba|hsl|hsla)\\s*\\(");
     private static final Pattern ALTE_SCHRIFT =
@@ -39,15 +41,13 @@ class DesignsystemLintTest {
         List<String> fundstellen = new ArrayList<>();
 
         for (Path stylesheet : STYLESHEETS) {
-            pruefeDatei(stylesheet, Files.readString(stylesheet), fundstellen);
+            pruefeDatei(stylesheet, Files.readString(stylesheet), fundstellen,
+                    stylesheet.equals(DESIGN_SYSTEM), false);
         }
 
         try (Stream<Path> dateien = Files.walk(VORLAGEN)) {
             for (Path vorlage : dateien.filter(p -> p.toString().endsWith(".html")).sorted().toList()) {
                 String relativ = VORLAGEN.relativize(vorlage).toString().replace('\\', '/');
-                if (AUSGENOMMENE_DRUCKVORLAGEN.contains(relativ)) {
-                    continue;
-                }
                 String inhalt = Files.readString(vorlage);
                 if (inhalt.contains("/css/main.css")
                         && !inhalt.contains("fragments/styles :: styles")
@@ -56,7 +56,8 @@ class DesignsystemLintTest {
                     fundstellen.add(vorlage + " lädt main.css ohne die gemeinsamen Farb- und Schrift-Tokens");
                 }
                 inhalt = QR_CODE.matcher(inhalt).replaceAll("");
-                pruefeDatei(vorlage, inhalt, fundstellen);
+                pruefeDatei(vorlage, inhalt, fundstellen, false,
+                        AUSGENOMMENE_DRUCKVORLAGEN.contains(relativ));
             }
         }
 
@@ -67,11 +68,14 @@ class DesignsystemLintTest {
                 .isEmpty();
     }
 
-    private void pruefeDatei(Path datei, String inhalt, List<String> fundstellen) {
+    private void pruefeDatei(Path datei, String inhalt, List<String> fundstellen,
+                             boolean festeFarbenInTokensErlaubt, boolean druckfarbenErlaubt) {
         String[] zeilen = inhalt.split("\\R", -1);
         for (int i = 0; i < zeilen.length; i++) {
             String zeile = zeilen[i];
-            if (FESTE_FARBE.matcher(zeile).find()) {
+            boolean tokenDefinition = festeFarbenInTokensErlaubt
+                    && zeile.matches("\\s*--[\\w-]+\\s*:.*");
+            if (FESTE_FARBE.matcher(zeile).find() && !tokenDefinition && !druckfarbenErlaubt) {
                 fundstellen.add(datei + ":" + (i + 1) + " feste Farbe");
             }
             if (ALTE_SCHRIFT.matcher(zeile).find()) {

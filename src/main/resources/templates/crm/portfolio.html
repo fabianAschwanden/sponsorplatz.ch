@@ -43,6 +43,7 @@
         <section th:if="${not #lists.isEmpty(renewals)}" class="crm-renewal">
             <h2 th:text="#{crm.renewal.titel}">Anstehende Renewals</h2>
             <p class="app-muted" th:text="#{crm.renewal.hinweis}">Verträge, deren Laufzeit bald endet.</p>
+            <div class="app-table-scroll">
             <table class="app-table">
                 <thead>
                 <tr>
@@ -68,6 +69,7 @@
                 </tr>
                 </tbody>
             </table>
+            </div>
         </section>
 
         <!-- Komplett leeres Portfolio (kein Filter aktiv) -->
@@ -157,6 +159,7 @@
             </div>
 
             <!-- Sortierbare Header: jeder Link toggelt asc/desc und bewahrt die aktiven Filter -->
+            <div class="app-table-scroll">
             <table class="app-table crm-portfolio-table">
                 <thead>
                 <tr>
@@ -199,6 +202,7 @@
                 </tr>
                 </tfoot>
             </table>
+            </div>
         </form>
 
         <!-- Paginierung: Seitengrösse + Vor/Zurück, bewahren Filter + Sortierung -->

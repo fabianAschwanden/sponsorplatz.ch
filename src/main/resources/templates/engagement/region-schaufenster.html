@@ -14,10 +14,13 @@
 <body>
 <header class="site-header">
     <div class="wrap header-inner">
-        <th:block th:replace="~{fragments/marke :: marke(@{/}, '', null)}"></th:block>
+        <th:block th:replace="~{fragments/marke :: marke(@{/}, '', #{region.schaufenster.home})}"></th:block>
         <button id="theme-toggle" class="theme-btn" type="button" data-state="auto"
-                th:aria-label="#{region.schaufenster.farbschema}">
-            <span id="theme-state" th:text="#{region.schaufenster.automatisch}">Automatisch</span>
+                th:aria-label="#{farbschema.wechseln} + ': ' + #{farbschema.automatisch}"
+                th:title="#{farbschema.label} + ': ' + #{farbschema.automatisch}"
+                th:attr="data-label-prefix=#{farbschema.label},data-label-switch=#{farbschema.wechseln},
+                        data-auto=#{farbschema.automatisch},data-light=#{farbschema.hell},data-dark=#{farbschema.dunkel}">
+            <span id="theme-state" th:text="#{farbschema.automatisch}">Automatisch</span>
         </button>
     </div>
 </header>

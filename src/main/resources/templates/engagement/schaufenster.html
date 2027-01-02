@@ -194,17 +194,10 @@
     }
 
     /* Branche-Farben (CSS-Variable je Karte) */
-    .branche-SPORT { --bc:var(--verein); }
-    .branche-BEWEGUNG { --bc:var(--verein); }
-    .branche-REHA { --bc:var(--verein); }
-    .branche-BEHINDERTENSPORT { --bc:var(--verein); }
-    .branche-SENIORENSPORT { --bc:var(--verein); }
-    .branche-PRAEVENTION { --bc:var(--verein); }
-    .branche-MENTAL_HEALTH { --bc:var(--verein); }
-    .branche-ERNAEHRUNG { --bc:var(--sponsor); }
-    .branche-WELLNESS { --bc:var(--sponsor); }
-    .branche-SELBSTHILFE { --bc:var(--verein); }
-    .branche-PATIENTENORGANISATION { --bc:var(--danger); }
+    .branche-SPORT, .branche-BEWEGUNG, .branche-ERNAEHRUNG { --bc:var(--verein); }
+    .branche-REHA, .branche-PRAEVENTION, .branche-MENTAL_HEALTH { --bc:var(--sponsor); }
+    .branche-BEHINDERTENSPORT, .branche-SENIORENSPORT, .branche-WELLNESS,
+    .branche-SELBSTHILFE, .branche-PATIENTENORGANISATION { --bc:var(--muted); }
 
     @media (max-width:640px) {
         .sf-hero { flex-direction:column; text-align:center; }

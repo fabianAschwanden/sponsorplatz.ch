@@ -57,6 +57,7 @@
         </div>
 
         <div th:if="${vAnzahlGezeigt > 0}" class="app-card" style="padding:0;">
+            <div class="app-table-scroll">
             <table class="app-table" style="width:100%; border-collapse:collapse;">
                 <thead>
                     <tr style="background:var(--surface);">
@@ -98,6 +99,7 @@
                     </tr>
                 </tbody>
             </table>
+            </div>
         </div>
 
         <nav class="liste-pager" th:if="${vListe.hatMehrereSeiten() or vListe.gesamt > 25}"
@@ -166,6 +168,7 @@
         </div>
 
         <div th:if="${rAnzahlGezeigt > 0}" class="app-card" style="padding:0;">
+            <div class="app-table-scroll">
             <table class="app-table" style="width:100%; border-collapse:collapse;">
                 <thead>
                     <tr style="background:var(--surface);">
@@ -203,6 +206,7 @@
                     </tr>
                 </tbody>
             </table>
+            </div>
         </div>
 
         <nav class="liste-pager" th:if="${rListe.hatMehrereSeiten() or rListe.gesamt > 25}"

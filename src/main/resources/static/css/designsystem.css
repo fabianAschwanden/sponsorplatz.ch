@@ -150,6 +150,8 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+button, input, select, textarea { font: inherit; }
+select { background-color: var(--surface); color: var(--ink); }
 html { scroll-behavior: smooth; scroll-padding-top: 84px; -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
