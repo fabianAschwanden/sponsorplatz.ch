@@ -95,6 +95,11 @@ Aufgabe liefert für ihre Anforderungen den Nachweis nach `tech.md` und hakt ihr
   - _Anforderungen: 7.5, 9.3_
   - _Abhängig von: 1.11_
 
+- [ ] 1.14 Einheitliches Maildesign und Mailversand [Backend]
+  - Gemeinsamer Thymeleaf-Rahmen, HTML/Text-Paare, sichere dynamische Inhalte und Tests für alle Mails;
+    Vorschauen als HTML und Bild erstellen.
+  - _Anforderungen: 15.1, 15.2, 15.3, 15.4_
+
 ## Welle 2 — Webseite in die Plattform (Anteil dieser Spec)
 - [x] 2.1 Rückbau [Backend]
   - Je ein PR: Speicher- und Sicherungs-Adapter anderer Cloud-Anbieter, Infrastruktur-Definitionen,
