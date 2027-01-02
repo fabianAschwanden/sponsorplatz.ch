@@ -68,4 +68,5 @@ Stand der Plattform: anpassen. Die Texte sind auf dem Stand vom 1.1.2026 und nen
    SOLLEN alle Suchmaschinen öffentliche Seiten lesen können; nur Anmeldebereiche SOLLEN ausgeschlossen sein,
    Seiten mit `noindex` jedoch nicht. Die Antwort SOLL die Sitemap unter der konfigurierten Basis-Adresse nennen.
    SOLANGE der Modus nicht öffentlich ist, SOLL sie `Disallow: /` enthalten und keine Sitemap nennen.
-   Nachweis: JUnit.
+   Die Sitemap SOLL `/marktplatz` und `/marktplatz/<slug>` nicht enthalten, solange der Marktplatz eine Anmeldung
+   verlangt. Nachweis: JUnit.

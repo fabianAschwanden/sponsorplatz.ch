@@ -1290,6 +1290,15 @@ body.app-body {
     margin-bottom: 1.25rem;
 }
 
+.marktplatz-anhang-link {
+    background: var(--verein-soft);
+    transition: background 0.15s;
+}
+.marktplatz-anhang-link:hover,
+.marktplatz-anhang-link:focus-visible {
+    background: var(--surface);
+}
+
 .app-table-scroll {
     width: 100%;
     min-width: 0;
@@ -1554,6 +1563,7 @@ body.app-body {
         flex-wrap: nowrap;
         overflow-x: auto;
         gap: 0.25rem;
+        flex: 0 0 auto;
         margin-top: 0;
         padding-bottom: 0.25rem;
     }
@@ -1575,7 +1585,7 @@ body.app-body {
         margin-top: 0.5rem;
         padding: 0.5rem 0 0;
     }
-    .admin-subnav { gap: 0.5rem; margin-bottom: 1rem; }
+    .admin-subnav { gap: 0.5rem; margin-top: -0.75rem; margin-bottom: 0.5rem; }
 
     .dash-main,
     .app-main {

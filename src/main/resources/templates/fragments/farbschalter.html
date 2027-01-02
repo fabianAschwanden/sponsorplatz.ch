@@ -16,8 +16,8 @@
     <svg class="ico t-ico t-dark" viewBox="0 0 20 20" aria-hidden="true">
         <path d="M16.5 12.5A7 7 0 0 1 7.5 3.5a7 7 0 1 0 9 9z"/>
     </svg>
-    <span class="theme-label" th:text="#{farbschema.label}">Farbschema</span>
-    <span class="theme-state" id="theme-state" th:text="#{farbschema.automatisch}">Automatisch</span>
+    <span class="t-text" th:text="#{farbschema.label} + ': '">Farbschema: </span>
+    <span class="t-text" id="theme-state" th:text="#{farbschema.automatisch}">Automatisch</span>
 </button>
 </body>
 </html>

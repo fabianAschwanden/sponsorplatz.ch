@@ -1451,8 +1451,8 @@ class A11ySmokeIT {
     }
 
     @Test
-    @DisplayName("Angemeldete Ansichten werden nach vollständig geladenen Bildern erfasst")
-    void designresteAnsichtenWerdenNachGeladenenBildernErfasst() {
+    @DisplayName("Angemeldete Ansichten bleiben auf Handy und Desktop ohne horizontalen Seitenüberlauf")
+    void angemeldeteAnsichtenBleibenAufHandyUndDesktopUeberlauffrei() {
         for (String pfad : List.of("/organisationen", "/meine-projekte", "/dashboard", "/admin/benutzer")) {
             for (int breite : List.of(360, 1280)) {
                 for (ColorScheme farbschema : List.of(ColorScheme.LIGHT, ColorScheme.DARK)) {
@@ -1463,22 +1463,75 @@ class A11ySmokeIT {
                         try (Page page = kontext.newPage()) {
                             page.navigate("http://localhost:" + port + pfad,
                                     new Page.NavigateOptions().setWaitUntil(WaitUntilState.NETWORKIDLE));
-                            page.evaluate("""
-                                    async () => {
-                                      const bilder = [...document.images];
-                                      bilder.forEach(bild => bild.loading = "eager");
-                                      await Promise.all(bilder.map(bild => bild.decode()));
-                                    }
-                                    """);
-                            String farbname = farbschema == ColorScheme.LIGHT ? "hell" : "dunkel";
-                            page.screenshot(new Page.ScreenshotOptions()
-                                    .setPath(Path.of("target/design-reste-" + pfad.substring(1).replace("/", "-")
-                                            + "-" + breite + "-" + farbname + ".png"))
-                                    .setType(ScreenshotType.PNG)
-                                    .setFullPage(true));
+                            assertThat((Boolean) page.evaluate(
+                                    "() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"))
+                                    .as("%s darf bei %d px im Schema %s nicht horizontal überlaufen",
+                                            pfad, breite, farbschema)
+                                    .isTrue();
                         }
                     }
                 }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Der anonyme Farbschalter bleibt kompakt; interne Engagementlisten bleiben geschützt")
+    void anonymerFarbschalterIstKompaktUndInterneEngagementlisteGeschuetzt() {
+        for (int breite : List.of(360, 1280)) {
+            try (BrowserContext kontext = browser.newContext(
+                    new Browser.NewContextOptions().setViewportSize(breite, 900));
+                 Page page = kontext.newPage()) {
+                var internesEngagement = page.navigate(
+                        "http://localhost:" + port + engagementPfade.get(0),
+                        new Page.NavigateOptions().setWaitUntil(WaitUntilState.NETWORKIDLE));
+                assertThat(internesEngagement.status())
+                        .as("Die organisationsinterne Engagementliste bleibt ohne Anmeldung verborgen")
+                        .isEqualTo(404);
+
+                page.navigate("http://localhost:" + port + vereinsprofilPfad,
+                        new Page.NavigateOptions().setWaitUntil(WaitUntilState.NETWORKIDLE));
+                assertThat(page.url()).endsWith(vereinsprofilPfad);
+                assertThat((Boolean) page.locator("#theme-toggle").evaluate("""
+                        button => [...button.querySelectorAll(".t-text")].length === 2
+                            && [...button.querySelectorAll(".t-text")].every(label => {
+                                const stil = getComputedStyle(label);
+                                return stil.position === "absolute" && stil.width === "1px"
+                                    && stil.clipPath.includes("inset");
+                            })
+                        """))
+                        .as("Der anonyme Farbschalter bleibt bei %d px ein kompaktes Symbol", breite)
+                        .isTrue();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Admin-Navigation bleibt auf 360 px kompakt und zeigt den aktiven Eintrag")
+    void adminNavigationBleibtAufHandyKompaktUndZeigtAktivenEintrag() {
+        try (BrowserContext kontext = browser.newContext(
+                new Browser.NewContextOptions().setViewportSize(360, 900))) {
+            kontext.addCookies(authContext.cookies());
+            try (Page page = kontext.newPage()) {
+                page.navigate("http://localhost:" + port + "/admin/benutzer",
+                        new Page.NavigateOptions().setWaitUntil(WaitUntilState.NETWORKIDLE));
+
+                double navigationshoehe = (Double) page.locator(".dash-nav")
+                        .evaluate("navigation => navigation.getBoundingClientRect().height");
+                assertThat(navigationshoehe)
+                        .as("Die waagrechte Navigation bleibt kompakt")
+                        .isLessThanOrEqualTo(52);
+                assertThat((Boolean) page.locator(".dash-nav").evaluate("""
+                        navigation => {
+                            const aktiv = navigation.querySelector(".dash-nav-item.aktiv");
+                            if (!aktiv) return false;
+                            const navRand = navigation.getBoundingClientRect();
+                            const aktivRand = aktiv.getBoundingClientRect();
+                            return aktivRand.left >= navRand.left && aktivRand.right <= navRand.right;
+                        }
+                        """))
+                        .as("Der aktive Admin-Eintrag ist beim Laden sichtbar")
+                        .isTrue();
             }
         }
     }
